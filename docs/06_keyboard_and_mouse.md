@@ -8,7 +8,7 @@ The keys are in a single table (`KeyBindings` in `src/kernel.cpp`), with the gro
 
 | Key | Function |
 | --- | --- |
-| F1 | Help and status (with the date and time, once the Pi has them); from there, ENTER opens the file browser, C the settings, U the drives, P the pokes, T the list of all keys, S the System screen and A the credits |
+| F1 | Help and status: the model, the joysticks, the speed (and frames per second) and loading, the tape, the drives (floppies, microdrives or real cassette, if any), the sound, the peripherals, the network and the date and time with seconds, once the Pi has them; from there, ENTER opens the file browser, C the settings, U the drives, P the pokes, T the list of all keys, S the System screen and A the credits |
 | Alt+F1 | The settings directly (ESC goes back to the Spectrum) |
 | Alt+U | Drives: see, mount and empty each drive |
 | Alt+K | Keyboard help |
@@ -54,8 +54,8 @@ To load a tape: press F1 and then ENTER, choose the `.TAP`, `.TZX`, `.PZX` or `.
 What to look at when something goes wrong, on a single screen. With the GPIO keyboard, S with the help open.
 
 - **Raspberry Pi**: the model, the RAM (and how much is free), the CPU (MHz and temperature, in red from 80 °C), the firmware **warnings** (**under-voltage** in red: the power supply is too weak, the usual cause of hangs and of USB devices that get lost; **CPU throttled** in yellow: because of heat or voltage), the display (resolution and refresh rate; at 60 Hz the Spectrum will not run smoothly) and the sound.
-- **Emulator**: the version and when it was built, the kernel that booted (and whether it is 32 or 64 bits), the Circle and compiler versions, and the card (its size and free space; "SD (USB)" if it is a USB stick).
-- **Network and time**: cable or WiFi and the IP; with WiFi, the network name and the **signal** (good above -60 dBm, fair down to -70, poor below); the network name of the Pi (`zxmetalcircle.local`); the time and the zone (`tz=`, `dst=`); and how long it has been on.
+- **Emulator**: the version and when it was built, the kernel that booted (and whether it is 32 or 64 bits), the Circle and compiler versions, the card (its size and free space; "SD (USB)" if it is a USB stick) and the border and scanlines.
+- **Network and time**: cable or WiFi and the IP; with WiFi, the network name and the **signal** (good above -60 dBm, fair down to -70, poor below); the network name of the Pi (`zxmetalcircle.local`); the time, with seconds, and the zone (`tz=`, `dst=`); and how long it has been on.
 - **USB**: how many keyboards, mice and gamepads the emulator sees, and whether the GPIO keyboard is there.
 
 The first time the firmware detects under-voltage, a warning is also shown at the bottom ("Under-voltage: weak power supply").

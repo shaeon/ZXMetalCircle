@@ -278,6 +278,9 @@ void CKernel::UpdateSystemLines (boolean bOpening)
 	m_Menu.SetSystemLine (nLine++, Line);
 	Line.Format (m_bSDOnUSB ? T ("SD (USB): %s") : T ("SD:        %s"), (const char *) m_SystemSD);
 	m_Menu.SetSystemLine (nLine++, Line);
+	Line.Format (T ("Borde:     |%s|, scanlines: |%s|"), T (CVideo::GetBorderName (m_BorderSize)),
+		     m_bScanlines ? T ("sí") : T ("no"));
+	m_Menu.SetSystemLine (nLine++, Line);
 	m_Menu.SetSystemLine (nLine++, "");
 
 	// La red y la hora
@@ -327,7 +330,7 @@ void CKernel::UpdateSystemLines (boolean bOpening)
 	char Now[20];
 	if (CMenu::FormatNow (Now, sizeof Now))
 	{
-		Line.Format (T ("Hora:      |%s| (internet)"), Now);
+		Line.Format (T ("Hora:      |%s| (NTP)"), Now);
 	}
 	else
 	{
