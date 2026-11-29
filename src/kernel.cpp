@@ -5428,6 +5428,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 				LoadSettings ();
 			}
 			WiFiRows ();
+			UpdateModelAvailable ();		// el selector de "Modelo"
 			m_Menu.OpenSettings ();
 		}
 		else if (Result == MenuResultSetting)
@@ -5587,32 +5588,10 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 			m_Input.SetCaptured (TRUE);
 		}
 		m_bModelList = TRUE;
-		m_Menu.OpenChoice (T ("Elige el modelo"));
-		for (unsigned i = 0; i < ModelCount; i++)
+		UpdateModelAvailable ();
 		{
-			CString Item (MachineTiming[ModelList[i].Model].pName);
-			if (!m_pSpectrum->IsModelAvailable (ModelList[i].Model))
-			{
-				Item.Append (T (" (falta la ROM)"));
-			}
-			m_Menu.SetChoiceItem (i, Item);
-			if (ModelList[i].Model == m_pSpectrum->GetModel () && !IsZX81Active ())
-			{
-				m_Menu.SetChoiceSelected (i);
-			}
-		}
-		{
-			// el ZX81, con el emulador de Paul Farrow (cartucho del IF2 en el 128K)
-			CString Item (T ("ZX81 (emulador de Paul Farrow)"));
-			if (!IsZX81ROMPresent ())
-			{
-				Item.Append (T (" (falta la ROM)"));
-			}
-			m_Menu.SetChoiceItem (ModelCount, Item);
-			if (IsZX81Active ())
-			{
-				m_Menu.SetChoiceSelected (ModelCount);
-			}
+			unsigned nCurrent = IsZX81Active () ? ModelCount : ModelRow[m_pSpectrum->GetModel ()];
+			m_Menu.OpenModelChoice (T ("Elige el modelo"), nCurrent);
 		}
 		break;
 

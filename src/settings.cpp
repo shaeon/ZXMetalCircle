@@ -480,6 +480,11 @@ int CSettings::GetValueItem (unsigned nIndex) const
 	return nIndex < NUM_SETTINGS ? IndexOf (Settings[nIndex].pValues, m_Value[nIndex]) : -1;
 }
 
+int CSettings::FindValueItem (unsigned nIndex, const char *pValue) const
+{
+	return nIndex < NUM_SETTINGS ? IndexOf (Settings[nIndex].pValues, pValue) : -1;
+}
+
 void CSettings::ChooseValue (unsigned nIndex, unsigned nItem)
 {
 	char Item[SETTING_VALUE_LEN];

@@ -18,7 +18,7 @@ Las teclas están en una sola tabla (`KeyBindings` en `src/kernel.cpp`), con el 
 | F5 | NMI: Multiface, navegador de esxDOS o menú de la Spectranet |
 | Alt+F5 | Navegador de ficheros (como F1 y ENTER). Con `f5=files` se intercambian: F5 abre los ficheros y Alt+F5 hace la NMI. Dentro, F2 copia, mueve, renombra, borra o crea carpetas (ver abajo). Arriba, a la derecha de la carpeta, la fecha y la hora; abajo, el tamaño y la fecha del fichero elegido |
 | F6 | Velocidad de carga: instantánea / rápida / real |
-| F7 | Lista de modelos para elegir (con el actual marcado; los que no tienen ROM lo indican) |
+| F7 | Elegir el modelo: primero la familia (Sinclair, Amstrad, Microdigital y el ZX81), con sus modelos al lado, y luego el modelo (el actual, marcado; los que no tienen ROM lo indican en rojo). Con números van dos pulsaciones: F7, 1, 2 es el 48K. ESC en los modelos vuelve a las familias. ENTER en **Modelo** de la configuración abre lo mismo |
 | Alt+F7 | Pasar al siguiente modelo (16K, 48K, 128K, +2, +2A, +3, +3e) |
 | F8 | Grabar snapshot en `snaps/` (.Z80, .SNA o .SZX según `snapformat=`) |
 | F9 | Reparto estéreo del AY: ABC → ACB → BAC → mono |

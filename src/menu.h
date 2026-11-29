@@ -130,6 +130,18 @@ public:
 	// ^rojo^); en la elegida no. OpenChoice lo quita.
 	void SetChoiceMarked (void)		{ m_bChoiceMarked = TRUE; }
 
+	// Elegir el modelo en dos niveles (F7 y ENTER en "Modelo" de la
+	// configuración): primero las familias del registro (machine.h), con sus
+	// modelos en una línea ("+N" si no caben), y el ZX81; luego los modelos de
+	// la familia (una familia de un solo modelo se elige directamente). ESC
+	// en los modelos vuelve a las familias. nCurrent: fila del registro
+	// (ModelCount = ZX81). Al elegir: MenuResultChoice con GetChoice () = la
+	// fila (ModelCount = ZX81); desde la configuración (nSettingIndex >= 0)
+	// cambia ese valor y da MenuResultSetting.
+	void OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSettingIndex = -1);
+	// Bit i: el modelo de la fila i tiene ROM; bit ModelCount: el ZX81
+	void SetModelAvailable (u32 nMask)	{ m_nModelAvailable = nMask; }
+
 	// Línea de texto (letras, números y espacio): título y dos líneas de
 	// explicación; ENTER da MenuResultInput y ESC MenuResultInputCancel
 	// pFooter: la línea de abajo (0 = la de Alt+V: "ENTER pulsar...")
@@ -243,6 +255,18 @@ private:
 	// ENTER en una opción de muchos valores: su lista (ver HandleKey)
 	#define SETTING_LIST_MIN	2	// con más valores que estos (las de sí/no, ENTER las cambia)
 	boolean m_bSettingChoice;
+
+	// el selector de modelo (OpenModelChoice)
+	void ModelFamilies (void);
+	void ModelFamily (unsigned nFamily);
+	TMenuResult ModelChosen (int nRow);
+	boolean m_bModelChoice;
+	int m_nModelFamily;			// -1: las familias
+	unsigned m_nModelCurrent;
+	int m_nModelSetting;			// -1: F7
+	u32 m_nModelAvailable;
+	char m_ModelTitle[60];
+	unsigned m_ModelRow[MENU_CHOICE_ITEMS > 32 ? 32 : MENU_CHOICE_ITEMS];	// opción -> fila
 	boolean m_bSettingsTitle;	// la barra en el título: las flechas cambian de página
 	boolean m_bSettingsPageChoice;	// ENTER en el título: la lista de páginas
 	unsigned m_nSettingChoiceIndex;

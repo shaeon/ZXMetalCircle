@@ -75,6 +75,7 @@ public:
 	boolean IsValueAllowed (unsigned nIndex, unsigned nItem) const;
 	int GetValueItem (unsigned nIndex) const;
 	void ChooseValue (unsigned nIndex, unsigned nItem);
+	int FindValueItem (unsigned nIndex, const char *pValue) const;	// -1 si no está
 	void SetPads (unsigned nCount, const char Ids[][SETTING_PAD_ID], const char Names[][SETTING_NAME_LEN]);
 	void SetActionText (const char *pKey, const char *pText);
 	static boolean IsValidIP (const char *p);

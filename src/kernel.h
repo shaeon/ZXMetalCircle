@@ -122,6 +122,7 @@ private:
 	boolean MachineAskStateFormat (unsigned nFormat);	// F8: TRUE si pregunta antes
 	boolean MachineStateLoaded (CString *pMessage);	// TRUE si da otro mensaje
 	void MachineStatusLines (void);			// F1: las líneas 0-6 del estado
+	void UpdateModelAvailable (void);		// para el selector de modelo
 	void StopZX81 (void);				// fuera el cartucho del ZX81
 	boolean IsZX81Active (void) const;
 	boolean IsZX81ROMPresent (void);
