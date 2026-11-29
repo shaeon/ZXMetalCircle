@@ -71,6 +71,8 @@ static const TOptionDef Options[] =
 	{"wifilog",	"0|1|2"},
 	{"hdd",		0},
 	{"p3elang",	"es|en"},
+	{"plus2aver",	"41|40|es"},
+	{"plus3ver",	"41|40|es"},
 	{"tkula",	"50|60|ferranti"},
 	{"tkrom",	"v3|v1|v2"},
 	{"tklang",	"auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl"},

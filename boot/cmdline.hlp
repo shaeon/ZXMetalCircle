@@ -64,16 +64,24 @@ defecto.
 
  rom48=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=  romplus3e=
  rominves=  romif1=
-                  (default = la de siempre; tambien en la configuracion,
-                  pagina 8 "ROMs y carpetas")
+                  (default = la de siempre; tambien en la configuracion: la
+                  de cada maquina en sus opciones, F1, C, "Opciones del
+                  modelo", y la del Interface 1 en la pagina 8 "ROMs de
+                  perifericos")
                   Otro nombre de fichero (en la carpeta roms de la SD) para la
                   ROM de cada maquina o del Interface 1. Sin la opcion se usan
-                  48.rom, 128.rom, 128es.rom, plus2.rom, plus2a.rom,
-                  plus3.rom, plus3e.rom (o plus3e-es.rom / plus3e-en.rom),
-                  inves.rom e if1.rom.
+                  48.rom, 128.rom, 128es.rom, plus2.rom, la de la version
+                  del +2A y del +3 (plus2aver=, plus3ver=), plus3e.rom (o
+                  plus3e-es.rom / plus3e-en.rom), inves.rom e if1.rom.
                   Solo el 48K y el 128K tienen ROM dentro del emulador: si
                   falta la ROM de otra maquina, esa maquina no esta disponible
                   (ver roms/LEEME.txt). Ejemplo: romplus3e=zxp3.rom
+
+ plus2aver=41  plus3ver=40
+                  Version de la ROM del +2A y del +3 (tambien en sus opciones
+                  del modelo): 41 = 4.1 ingles (plus3-41.rom), 40 = 4.0 ingles
+                  (plus3-40.rom), es = espanola (plus3-es.rom). Si falta la
+                  de la version por defecto, se usa plus2a.rom / plus3.rom.
 
  issue=3          Placa del teclado del 16K/48K (tambien en F1, C):
                     3   Issue 3 (por defecto)
@@ -119,9 +127,10 @@ defecto.
                   Vale tambien para muchos turbos. 0 = no (si algun juego
                   falla al cargar)
  diskaccel=0      +3 y +3e: emular tan deprisa como se pueda mientras se usa
-                  la disquetera (1 = si). El disco y el controlador siguen en
-                  tiempo del Spectrum, asi que las protecciones no cambian;
-                  solo carga antes. La musica de las cargas va acelerada.
+                  la disquetera (1 = si; tambien en sus opciones del modelo).
+                  El disco y el controlador siguen en tiempo del Spectrum,
+                  asi que las protecciones no cambian; solo carga antes. La
+                  musica de las cargas va acelerada.
 
 
  speaker=auto     Modelo del altavoz para el beeper (como en Fuse): auto (48K =

@@ -2831,7 +2831,8 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "tapesound") == 0)	m_pMachine->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "tapeaccel") == 0)	m_pSpectrum->SetLoaderAcceleration (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "diskaccel") == 0)	m_pSpectrum->SetDiskAcceleration (strcmp (pValue, "1") == 0);
-	else if (strcmp (pKey, "p3elang") == 0 || strncmp (pKey, "rom", 3) == 0)
+	else if (   strcmp (pKey, "p3elang") == 0 || strncmp (pKey, "rom", 3) == 0
+		 || strcmp (pKey, "plus2aver") == 0 || strcmp (pKey, "plus3ver") == 0)
 	{
 		// ROMs: se cargan ya; la del modelo en uso reinicia el Spectrum
 		if (strcmp (pKey, "romif1") == 0 || strcmp (pKey, "romesx") == 0)
@@ -2840,8 +2841,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 		}
 		for (unsigned i = 0; i < ModelROMCount; i++)
 		{
+			const char *pVersionKey = ModelROMVersionOption (GetModelROMInfo (i).Model);
 			if (   strcmp (pKey, GetModelROMInfo (i).pROMOption) == 0
-			    || (strcmp (pKey, "p3elang") == 0 && GetModelROMInfo (i).Model == ModelPlus3E))
+			    || (strcmp (pKey, "p3elang") == 0 && GetModelROMInfo (i).Model == ModelPlus3E)
+			    || (pVersionKey != 0 && strcmp (pKey, pVersionKey) == 0))
 			{
 				ReloadModelROM (i);
 			}
@@ -3260,7 +3263,8 @@ void CKernel::SetupROMLists (void)
 		const TModelInfo &Info = GetModelROMInfo (i);
 		ROMs[i] = {Info.pROMOption, Info.nROMSize,
 			   Info.pROMShort == 0 ? N_("la incluida")
-			   : (Info.pROMFile == 0 ? N_("según el idioma") : Info.pROMFile)};
+			   : Info.pROMFile == 0 ? N_("según el idioma")
+			   : ModelROMVersionOption (Info.Model) != 0 ? N_("según la versión") : Info.pROMFile};
 	}
 	ROMs[ModelROMCount + 0] = {"romif1",  0x2000,  "if1.rom"};
 	ROMs[ModelROMCount + 1] = {"romesx",  0x2000,  "esxmmc.bin"};
@@ -3886,12 +3890,15 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 //   128es.rom   32 KB  128K español
 //   inves.rom   16 KB  Inves Spectrum+
 //   plus2.rom   32 KB  +2 gris
-//   plus2a.rom  64 KB  +2A
-//   plus3.rom   64 KB  +3 (y discos .DSK)
+//   plus3-41.rom / plus3-40.rom / plus3-es.rom  64 KB  +2A y +3 (y discos
+//               .DSK), según su «Versión de la ROM» (plus2aver=, plus3ver=). Si
+//               falta la de la versión por defecto, plus2a.rom / plus3.rom (los
+//               nombres de antes).
 //   plus3e-es.rom / plus3e-en.rom  64 KB  +3e (y disco duro); p3elang=es|en.
 //               Si existe plus3e.rom, tiene preferencia.
 //   if1.rom      8 KB  Interface 1 (microdrives y CP/M de LEC)
-// Con rom48=, rom128=, romplus2=, romplus2a=, romplus3=, romplus3e= y romif1=
+// Con rom48=, rom128=, rom128es=, romplus2=, romplus2a=, romplus3=, romplus3e=,
+// rominves= y romif1=
 // se puede indicar otro fichero de la carpeta roms.
 const u8 *CKernel::LoadROMFile (const char *pName, unsigned nSize)
 {
@@ -3935,7 +3942,22 @@ const u8 *CKernel::LoadModelROM (unsigned nROM)
 	}
 	const u8 *pROM = 0;
 
-	if (pName != 0)
+	const char *pVersionKey = ModelROMVersionOption (Info.Model);
+	if (pName != 0 && pVersionKey != 0 && pName == Info.pROMFile)
+	{
+		// +2A y +3: la de su versión; si falta la de la versión por defecto,
+		// la del nombre de antes (plus2a.rom, plus3.rom)
+		const char *pDefault = ModelROMVersionDefault (Info.Model);
+		const char *pVersion = CurrentOption (pVersionKey, pDefault);
+		CString File;
+		File.Format ("plus3-%s.rom", pVersion);
+		pROM = LoadROMFile (File, Info.nROMSize);
+		if (pROM == 0 && strcasecmp (pVersion, pDefault) == 0)
+		{
+			pROM = LoadROMFile (Info.pROMFile, Info.nROMSize);
+		}
+	}
+	else if (pName != 0)
 	{
 		pROM = LoadROMFile (pName, Info.nROMSize);
 	}
@@ -4022,6 +4044,13 @@ void CKernel::ReloadModelROM (unsigned nROM)
 	{
 		ShowMessage (T ("Falta la ROM de ese modelo (mira el README)"));
 	}
+	else if (IsSettingsModel (Model))
+	{
+		// el modelo elegido en la configuración, que no arrancó porque le
+		// faltaba la ROM: ya la tiene, se pasa a él
+		SetModel (Model);
+		ShowROMChanged (GetModelROMInfo (nROM).pROMOption, TRUE);
+	}
 	else
 	{
 		ShowROMChanged (GetModelROMInfo (nROM).pROMOption, FALSE);
@@ -4078,10 +4107,35 @@ void CKernel::ShowROMChanged (const char *pKey, boolean bReset)
 	{
 		return;
 	}
+	// las de los modelos se llaman «ROM» en sus opciones: aquí, «ROM +3»; y
+	// la del +2A y el +3 «según la versión» dice cuál
+	CString Label (T (m_Settings.GetDef (nIndex).pLabel));
+	const char *pName = m_Settings.GetValueName (nIndex);
+	for (unsigned i = 0; i < ModelROMCount; i++)
+	{
+		if (strcmp (pKey, GetModelROMInfo (i).pROMOption) == 0)
+		{
+			Label.Format ("ROM %s", GetModelROMInfo (i).pLabel);
+			const char *pVersionKey = ModelROMVersionOption (GetModelROMInfo (i).Model);
+			int nVersion = pVersionKey != 0 ? m_Settings.Find (pVersionKey) : -1;
+			if (nVersion >= 0 && strcmp (m_Settings.GetValue (nIndex), "default") == 0)
+			{
+				pName = m_Settings.GetValueName ((unsigned) nVersion);
+			}
+		}
+	}
 	CString Message;
 	Message.Format (bReset ? T ("%s: %s (Spectrum reiniciado)") : "%s: %s",
-			T (m_Settings.GetDef (nIndex).pLabel), m_Settings.GetValueName (nIndex));
+			(const char *) Label, pName);
 	ShowMessage (Message);
+}
+
+// ¿Es el modelo elegido en la configuración? (el 16K usa la ROM del 48K)
+boolean CKernel::IsSettingsModel (TModel Model)
+{
+	int nIndex = m_Settings.Find ("model");
+	const TModelInfo *pInfo = nIndex >= 0 ? FindModel (m_Settings.GetValue ((unsigned) nIndex)) : 0;
+	return pInfo != 0 && (pInfo->Model == Model || (Model == Model48K && pInfo->Model == Model16K));
 }
 
 // Disco duro del +3e (tarjeta de la ZXMMC): abre la imagen y arranca el +3e
@@ -4266,7 +4320,7 @@ void CKernel::InsertDisk (const char *pPath, int nForceUnit)
 {
 	if (!m_pSpectrum->HasDiskDrive () && !m_pSpectrum->IsModelAvailable (ModelPlus3))
 	{
-		ShowMessage (T ("Falta roms/plus3.rom (ver LEEME)"));
+		ShowMessage (T ("Falta la ROM del +3 (ver LEEME)"));
 		return;
 	}
 

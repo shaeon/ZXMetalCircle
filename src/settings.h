@@ -58,6 +58,7 @@ public:
 	// ¿Tiene el modelo elegido opciones propias? (si no, «Opciones del
 	// modelo» sale en gris con «sin opciones»)
 	boolean HasModelOptions (void) const;
+	void StepModel (boolean bBrand, int nDirection);
 	// Nombre del modelo elegido (para el título de sus opciones)
 	const char *GetModelName (void) const;
 	void SetValue (unsigned nIndex, const char *pValue);

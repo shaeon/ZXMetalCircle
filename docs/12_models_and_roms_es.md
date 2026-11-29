@@ -56,8 +56,7 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 | `128es.rom` | 32 KB | 128K español |
 | `inves.rom` | 16 KB | Inves Spectrum+ |
 | `plus2.rom` | 32 KB | +2 gris |
-| `plus2a.rom` | 64 KB | +2A |
-| `plus3.rom` | 64 KB | +3 (y discos .DSK) |
+| `plus3-41.rom`, `plus3-40.rom`, `plus3-es.rom` | 64 KB | +2A y +3 (y discos .DSK): las ROMs 4.1 inglés, 4.0 inglés y española; se elige en «Versión de la ROM» de cada uno (`plus2aver=`, `plus3ver=`) |
 | `plus3e-es.rom` / `plus3e-en.rom` | 64 KB | +3e (y disco duro); se elige con `p3elang=` |
 | `if1.rom` | 8 KB | Interface 1 (microdrives, CP/M de LEC) |
 | `mf1.rom`, `mf128.rom`, `mfplus3.rom` | 8 KB | Multiface One, 128 y 3 (F5); sin ellas, F5 hace una NMI normal |
@@ -66,11 +65,11 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 | `zx81.rom` | 16 KB | Emulador de ZX81 de Paul Farrow (F7 y programas .P) |
 
 **Si falta alguna** (o tiene otro tamaño), lo que la necesita deja de estar disponible y el resto funciona:
-- F7 se salta esa máquina;
+- F7 la muestra con «(falta la ROM)» en rojo y no deja elegirla;
 - `model=` arranca en 48K;
 - el selector y la web avisan al cargar un `.DSK`, una imagen de disco duro o un microdrive;
 - los snapshots de esa máquina se cargan en el 128K, con aviso.
 
 Al arrancar aparece "Faltan ROMs: …". Todo está explicado en `roms/LEEME.txt` (`roms/README.txt` en inglés), por si alguien borra una ROM sin querer.
 
-**ROMs propias**: `48.rom` y `128.rom` sustituyen a las incluidas en el kernel, y `plus3e.rom` tiene preferencia sobre las del +3e por idioma. Con `rom48=`, `rom128=`, `rom128es=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=`, `rominves=` y `romif1=` se puede indicar otro fichero de la carpeta (por ejemplo `romplus3e=zxp3.rom`). Las trampas de cinta solo actúan si la ROM tiene las rutinas estándar en su sitio.
+**ROMs propias**: `48.rom` y `128.rom` sustituyen a las incluidas en el kernel, y `plus3e.rom` tiene preferencia sobre las del +3e por idioma. Si falta la ROM de la versión por defecto del +2A o del +3, se usa `plus2a.rom` o `plus3.rom` (los nombres de antes: la 4.1 y la 4.0). La ROM de cada modelo se elige también en sus opciones (F1, C, página 1, «Opciones del modelo»). Con `rom48=`, `rom128=`, `rom128es=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=`, `rominves=` y `romif1=` se puede indicar otro fichero de la carpeta (por ejemplo `romplus3e=zxp3.rom`). Las trampas de cinta solo actúan si la ROM tiene las rutinas estándar en su sitio.

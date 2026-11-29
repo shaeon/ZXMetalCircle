@@ -26,20 +26,23 @@ included with his permission.
                               Spectrum 128K        model=128kes: the 48K.
                                                    Snapshots: on the 128K.
 
- plus2.rom       32768 bytes  Grey ZX Spectrum +2  F7 skips the +2.
+ plus2.rom       32768 bytes  Grey ZX Spectrum +2  F7: "(ROM missing)".
                                                    model=plus2 boots the 48K.
                                                    +2 snapshots: on the 128K.
 
- plus2a.rom      65536 bytes  ZX Spectrum +2A      F7 skips the +2A.
-                                                   model=plus2a boots the 48K.
-                                                   +2A snapshots: on the 128K
-                                                   (they may not work).
-
- plus3.rom       65536 bytes  ZX Spectrum +3       No +3 and no .DSK disks
-                              (4.0 ROMs)           (the browser and the web
-                                                   warn "roms/plus3.rom is
-                                                   missing"). +3 snapshots:
-                                                   on the 128K.
+ plus3-41.rom    65536 bytes  ZX Spectrum +2A, +3  Without the one of its
+ plus3-40.rom                 (4.1 English, 4.0    version, F7 says "(ROM
+ plus3-es.rom                 English and Spanish  missing)", model= boots the
+                              ROMs; chosen in      48K, there are no .DSK
+                              each one's "ROM      disks (the browser and the
+                              version":            web warn "The +3 ROM is
+                              plus2aver=,          missing") and snapshots go
+                              plus3ver=)           to the 128K (+2A ones may
+                                                   not work). If the default
+                                                   version's one is missing
+                                                   (4.1 on the +2A, 4.0 on the
+                                                   +3), plus2a.rom / plus3.rom
+                                                   (the old names) are used.
 
  plus3e-es.rom   65536 bytes  ZX Spectrum +3e      No +3e and no hard disk
  plus3e-en.rom                (ZXMMC version,      (.vhd .img .raw .hdf).
@@ -124,6 +127,9 @@ only work if the ROM has the standard routines in place.
 4) WHERE THEY COME FROM
 -----------------------
 
+ plus3-es.rom  Spanish +2A/+3 ROM from ZEsarUX (p2as.rom). CRC32: 0ade13f8.
+             The 4.0 and 4.1 ones are the same as ZEsarUX's p2a40.rom and
+             p2a41.rom (CRC32: 96e3c17a and be0d9ec4).
  128es.rom   Spanish 128K ROMs 0 and 1 (V:2) from ZEsarUX (128s.rom), by
              Cesar Hernandez. CRC32: 453d86b2 (ROM 0), 6010e796 (ROM 1).
  inves.rom   Inves Spectrum+ ROM from ZEsarUX (inves.rom). CRC32: 8ff7a4d1.

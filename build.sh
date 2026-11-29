@@ -367,8 +367,12 @@ cp "$ROOT/boot/wpa_supplicant.conf.ejemplo" "$ROOT/boot/cmdline.hlp" "$ROOT/boot
 mkdir -p "$ROOT/sdcard/roms"
 cat "$ROOT/roms/128es-0.rom"  "$ROOT/roms/128es-1.rom"  > "$ROOT/sdcard/roms/128es.rom"
 cat "$ROOT/roms/plus2-0.rom"  "$ROOT/roms/plus2-1.rom"  > "$ROOT/sdcard/roms/plus2.rom"
-cat "$ROOT/roms/plus2a-"[0-3].rom > "$ROOT/sdcard/roms/plus2a.rom"
-cat "$ROOT/roms/plus3-"[0-3].rom  > "$ROOT/sdcard/roms/plus3.rom"
+# +2A y +3 (las mismas ROMs; «Versión de la ROM» en las opciones de cada uno):
+# 4.0 (roms/plus3-N), 4.1 (roms/plus2a-N) y la española (roms/plus3-es-N)
+cat "$ROOT/roms/plus3-"[0-3].rom    > "$ROOT/sdcard/roms/plus3-40.rom"
+cat "$ROOT/roms/plus2a-"[0-3].rom   > "$ROOT/sdcard/roms/plus3-41.rom"
+cat "$ROOT/roms/plus3-es-"[0-3].rom > "$ROOT/sdcard/roms/plus3-es.rom"
+rm -f "$ROOT/sdcard/roms/plus2a.rom" "$ROOT/sdcard/roms/plus3.rom"	# (los nombres de antes)
 cat "$ROOT/roms/plus3e-es-"[0-3].rom > "$ROOT/sdcard/roms/plus3e-es.rom"
 cat "$ROOT/roms/plus3e-en-"[0-3].rom > "$ROOT/sdcard/roms/plus3e-en.rom"
 cp "$ROOT/roms/if1-2.rom" "$ROOT/sdcard/roms/if1.rom"

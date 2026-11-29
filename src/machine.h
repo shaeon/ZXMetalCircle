@@ -30,7 +30,7 @@ enum TModel
 	ModelPlus2A,
 	Model16K,
 	ModelPlus2,		// +2 gris (Amstrad), electrónicamente un 128K
-	ModelPlus3,		// +3: el +2A con disquetera (ROMs 4.0)
+	ModelPlus3,		// +3: el +2A con disquetera
 	ModelPlus3E,		// +3e: el +3 con las ROMs de Garry Lancaster y una ZXMMC
 	ModelTK90X,		// Microdigital TK90X (clon brasileño del 48K)
 	ModelTK95,		// Microdigital TK95 (sucesor del TK90X)
@@ -70,6 +70,21 @@ static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "A
 #define MODEL_SNOW	(1 << 4)	// ULA de Sinclair: el efecto nieve (no el +2A/+3 ni los TK)
 #define MODEL_INVES	(1 << 5)	// TAHC10 del Inves: OUT al FE con AND de la RAM, RAM bajo
 					// la ROM, FF en I:R en cada INT, sin bus flotante
+
+// «Versión de la ROM» del +2A y el +3 (plus2aver=, plus3ver=): 41 (4.1 inglés),
+// 40 (4.0 inglés) o es (española), de roms/plus3-41.rom, plus3-40.rom o
+// plus3-es.rom (las del +2A y el +3 son las mismas). 0: el modelo no la tiene
+static constexpr const char *ModelROMVersionOption (TModel Model)
+{
+	return Model == ModelPlus2A ? "plus2aver" : Model == ModelPlus3 ? "plus3ver" : 0;
+}
+
+// La que se usa si no se dice otra (la de los nombres de antes: plus2a.rom era
+// la 4.1 y plus3.rom la 4.0)
+static constexpr const char *ModelROMVersionDefault (TModel Model)
+{
+	return Model == ModelPlus2A ? "41" : "40";
+}
 
 struct TModelInfo
 {
