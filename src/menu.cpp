@@ -8,6 +8,7 @@
 //
 #include "menu.h"
 #include "filetypes.h"
+#include "machine.h"		// el registro de modelos (OpenModelChoice)
 #include "network.h"		// CNetworkManager::IsNetRunning (la búsqueda en ZXDB)
 #include <circle/string.h>
 #include "exclusions.h"
@@ -63,6 +64,12 @@ CMenu::CMenu (CVideo *pVideo)
 	m_nListKey = 0;
 	m_bSettingChoice = FALSE;
 	m_bSettingsTitle = FALSE;
+	m_bModelChoice = FALSE;
+	m_nModelFamily = -1;
+	m_nModelCurrent = 0;
+	m_nModelSetting = -1;
+	m_nModelAvailable = ~0U;
+	m_ModelTitle[0] = '\0';
 	m_bSettingsPageChoice = FALSE;
 	m_nSettingChoiceIndex = 0;
 	m_nSettingChoiceItems = 0;
@@ -379,6 +386,172 @@ char CMenu::ChoiceKey (unsigned nItem) const
 		return 0;
 	}
 	return nItem < 9 ? '1' + nItem : nItem == 9 ? '0' : 'A' + nItem - 10;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// El selector de modelo (ver menu.h)
+
+// Ancho de la línea de modelos de una familia (lo que queda tras el número y
+// el nombre de la familia)
+#define MODEL_LINE_WIDTH	24
+
+void CMenu::OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSettingIndex)
+{
+	strncpy (m_ModelTitle, pTitle, sizeof m_ModelTitle - 1);
+	m_ModelTitle[sizeof m_ModelTitle - 1] = '\0';
+	m_nModelCurrent = nCurrent;
+	m_nModelSetting = nSettingIndex;
+	m_bModelChoice = TRUE;
+	ModelFamilies ();
+}
+
+static const char *ModelName (unsigned nRow)
+{
+	return nRow < ModelCount ? MachineTiming[ModelList[nRow].Model].pName
+				 : T ("ZX81 (emulador de Paul Farrow)");
+}
+
+// Las familias, con sus modelos en verde, y el ZX81
+void CMenu::ModelFamilies (void)
+{
+	m_nModelFamily = -1;
+	OpenChoice (m_ModelTitle);
+	SetChoiceMarked ();
+	CString Note;
+	Note.Format (T ("Ahora: %s"), ModelName (m_nModelCurrent));
+	SetChoiceNote (Note);
+
+	unsigned nItem = 0;
+	for (unsigned f = 0; f < ModelFamilyCount; f++)
+	{
+		// sus modelos: los que quepan y "+N" con los que faltan
+		unsigned nModels = 0;
+		for (unsigned i = 0; i < ModelCount; i++)
+		{
+			nModels += ModelList[i].Family == (TModelFamily) f;
+		}
+		if (nModels == 0)
+		{
+			continue;
+		}
+
+		CString List;
+		unsigned nShown = 0;
+		for (unsigned i = 0; i < ModelCount; i++)
+		{
+			if (ModelList[i].Family != (TModelFamily) f)
+			{
+				continue;
+			}
+			unsigned nRest = nModels - nShown - 1;
+			unsigned nNeed =   List.GetLength () + (nShown > 0 ? 1 : 0) + strlen (ModelList[i].pLabel)
+					 + (nRest > 0 ? 3 + (nRest > 9) : 0);
+			if (nNeed > MODEL_LINE_WIDTH)
+			{
+				break;
+			}
+			if (nShown > 0)
+			{
+				List.Append (" ");
+			}
+			List.Append (ModelList[i].pLabel);
+			nShown++;
+		}
+
+		CString Item;
+		if (nShown < nModels)
+		{
+			Item.Format ("%-13s |%s| ~+%u~", ModelFamilyName[f], (const char *) List, nModels - nShown);
+		}
+		else
+		{
+			Item.Format ("%-13s |%s|", ModelFamilyName[f], (const char *) List);
+		}
+		m_ModelRow[nItem] = f;
+		if (   m_nModelCurrent < ModelCount
+		    && ModelList[m_nModelCurrent].Family == (TModelFamily) f)
+		{
+			SetChoiceItem (nItem, Item);
+			SetChoiceSelected (nItem);
+		}
+		else
+		{
+			SetChoiceItem (nItem, Item);
+		}
+		nItem++;
+	}
+
+	m_ModelRow[nItem] = ModelFamilyCount;			// el ZX81
+	SetChoiceItem (nItem, ModelName (ModelCount));
+	if (m_nModelCurrent >= ModelCount)
+	{
+		SetChoiceSelected (nItem);
+	}
+}
+
+// Los modelos de una familia, con el actual marcado y "(falta la ROM)" en rojo
+void CMenu::ModelFamily (unsigned nFamily)
+{
+	m_nModelFamily = (int) nFamily;
+	CString Title;
+	Title.Format ("%s > %s", m_ModelTitle, ModelFamilyName[nFamily]);
+	OpenChoice (Title);
+	SetChoiceMarked ();
+
+	unsigned nItem = 0;
+	for (unsigned i = 0; i < ModelCount; i++)
+	{
+		if (ModelList[i].Family != (TModelFamily) nFamily)
+		{
+			continue;
+		}
+		CString Item (ModelName (i));
+		if (!(m_nModelAvailable & (1U << i)))
+		{
+			Item.Append (" ^");
+			Item.Append (T ("(falta la ROM)"));
+			Item.Append ("^");
+		}
+		m_ModelRow[nItem] = i;
+		SetChoiceItem (nItem, Item);
+		if (i == m_nModelCurrent)
+		{
+			SetChoiceSelected (nItem);
+		}
+		nItem++;
+	}
+}
+
+// Fin del selector: nRow = fila del registro (ModelCount = ZX81) o -1 (ESC)
+TMenuResult CMenu::ModelChosen (int nRow)
+{
+	m_bModelChoice = FALSE;
+	m_nModelFamily = -1;
+
+	if (m_nModelSetting >= 0)			// desde la configuración
+	{
+		m_Mode = ModeSettings;
+		if (nRow < 0)
+		{
+			return MenuResultNone;
+		}
+		int nItem = m_pSettings->FindValueItem ((unsigned) m_nModelSetting,
+							nRow < (int) ModelCount ? ModelList[nRow].pKey : "zx81");
+		if (nItem < 0)
+		{
+			return MenuResultNone;
+		}
+		m_nChangedSetting = (unsigned) m_nModelSetting;
+		m_pSettings->ChooseValue ((unsigned) m_nModelSetting, (unsigned) nItem);
+		return MenuResultSetting;
+	}
+
+	if (nRow < 0)
+	{
+		return MenuResultChoiceCancel;
+	}
+	m_nChoiceSelected = (unsigned) nRow;		// F7: GetChoice () da la fila
+	return MenuResultChoice;
 }
 
 void CMenu::OpenChoice (const char *pTitle)
@@ -1655,6 +1828,44 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			Result = MenuResultChoiceCancel;
 		}
 
+		// El selector de modelo: familias, sus modelos y vuelta atrás
+		if (m_bModelChoice && (Result == MenuResultChoice || Result == MenuResultChoiceCancel))
+		{
+			if (m_nModelFamily >= 0)			// en una familia
+			{
+				if (Result == MenuResultChoiceCancel)
+				{
+					ModelFamilies ();		// ESC: a las familias
+					return MenuResultNone;
+				}
+				return ModelChosen ((int) m_ModelRow[m_nChoiceSelected]);
+			}
+
+			if (Result == MenuResultChoiceCancel)
+			{
+				return ModelChosen (-1);
+			}
+			unsigned nFamily = m_ModelRow[m_nChoiceSelected];
+			if (nFamily >= ModelFamilyCount)		// el ZX81
+			{
+				return ModelChosen (ModelCount);
+			}
+			unsigned nFirst = ModelCount, nModels = 0;
+			for (unsigned i = 0; i < ModelCount; i++)
+			{
+				if (ModelList[i].Family == (TModelFamily) nFamily)
+				{
+					nFirst = nModels++ == 0 ? i : nFirst;
+				}
+			}
+			if (nModels == 1)
+			{
+				return ModelChosen ((int) nFirst);	// un solo modelo: ya está
+			}
+			ModelFamily (nFamily);
+			return MenuResultNone;
+		}
+
 		// La lista de páginas (ENTER en el título de la configuración): se
 		// vuelve a la configuración, en la página elegida y con la barra en el
 		// título; con ESC, en la misma página
@@ -1836,6 +2047,16 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			m_EditBuf[sizeof m_EditBuf - 1] = '\0';
 			m_bEditing = TRUE;
 			m_bEditBad = FALSE;
+		}
+		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58) && bApplies
+			 && strcmp (m_pSettings->GetDef (Index[m_nSettingsRow]).pKey, "model") == 0)
+		{
+			// el modelo: el mismo selector que F7 (familias y modelos)
+			unsigned nIndex = Index[m_nSettingsRow];
+			const char *pValue = m_pSettings->GetValue (nIndex);
+			const TModelInfo *pInfo = FindModel (pValue);
+			unsigned nCurrent = pInfo != 0 ? ModelRow[pInfo->Model] : ModelCount;
+			OpenModelChoice (T (m_pSettings->GetDef (nIndex).pLabel), nCurrent, (int) nIndex);
 		}
 		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58) && bApplies
 			 && CSettings::GetValueCount (Index[m_nSettingsRow]) > SETTING_LIST_MIN)

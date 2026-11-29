@@ -263,3 +263,22 @@ void CKernel::MachineStatusLines (void)
 	}
 	m_Menu.SetStatusLine (6, Line);
 }
+
+// Qué modelos tienen ROM, para el selector de modelo (F7 y la configuración):
+// bit i, la fila i del registro; bit ModelCount, el ZX81
+void CKernel::UpdateModelAvailable (void)
+{
+	u32 nMask = 0;
+	for (unsigned i = 0; i < ModelCount; i++)
+	{
+		if (m_pSpectrum->IsModelAvailable (ModelList[i].Model))
+		{
+			nMask |= 1U << i;
+		}
+	}
+	if (IsZX81ROMPresent ())
+	{
+		nMask |= 1U << ModelCount;
+	}
+	m_Menu.SetModelAvailable (nMask);
+}

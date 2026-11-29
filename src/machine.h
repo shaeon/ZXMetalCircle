@@ -53,8 +53,12 @@ enum TModelFamily
 {
 	ModelFamilySinclair,		// 16K, 48K, 128K
 	ModelFamilyAmstrad,		// +2, +2A, +3 (y el +3e, que usa su hardware)
-	ModelFamilyMicrodigital		// TK90X, TK95
+	ModelFamilyMicrodigital,	// TK90X, TK95
+	ModelFamilyCount
 };
+
+// Nombre de cada familia en F7 (nombres propios: no se traducen)
+static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital"};
 
 #define MODEL_DISK	(1 << 0)	// disquetera del +3
 #define MODEL_ZXMMC	(1 << 1)	// ZXMMC (+3e): su disco duro, sin la DivMMC
@@ -69,6 +73,7 @@ struct TModelInfo
 	const char *pAlias;		// otro nombre que se acepta en model= (0 si no hay)
 	TModelFamily Family;
 	unsigned nFlags;		// MODEL_*
+	const char *pLabel;		// corto, para la línea de su familia en F7
 
 	// Su ROM en SD:/roms (fase 3e): la opción de la configuración que la
 	// elige, el fichero por defecto (0: según el idioma, el +3e), el tamaño y
@@ -83,23 +88,23 @@ struct TModelInfo
 
 static constexpr TModelInfo ModelList[ModelCount] =
 {
-	{Model16K,    "16k",    0,     ModelFamilySinclair,     MODEL_48K | MODEL_SNOW,
+	{Model16K,    "16k",    0,     ModelFamilySinclair,     MODEL_48K | MODEL_SNOW, "16K",
 	 0,           0,            0,       0},
-	{Model48K,    "48k",    0,     ModelFamilySinclair,     MODEL_48K | MODEL_SNOW,
+	{Model48K,    "48k",    0,     ModelFamilySinclair,     MODEL_48K | MODEL_SNOW, "48K",
 	 "rom48",     "48.rom",     0x4000,  0},
-	{Model128K,   "128k",   0,     ModelFamilySinclair,     MODEL_SNOW,
+	{Model128K,   "128k",   0,     ModelFamilySinclair,     MODEL_SNOW, "128K",
 	 "rom128",    "128.rom",    0x8000,  0},
-	{ModelPlus2,  "plus2",  "+2",  ModelFamilyAmstrad,      MODEL_SNOW,
+	{ModelPlus2,  "plus2",  "+2",  ModelFamilyAmstrad,      MODEL_SNOW, "+2",
 	 "romplus2",  "plus2.rom",  0x8000,  "+2"},
-	{ModelPlus2A, "plus2a", "+2a", ModelFamilyAmstrad,      0,
+	{ModelPlus2A, "plus2a", "+2a", ModelFamilyAmstrad,      0, "+2A",
 	 "romplus2a", "plus2a.rom", 0x10000, "+2A"},
-	{ModelPlus3,  "plus3",  "+3",  ModelFamilyAmstrad,      MODEL_DISK,
+	{ModelPlus3,  "plus3",  "+3",  ModelFamilyAmstrad,      MODEL_DISK, "+3",
 	 "romplus3",  "plus3.rom",  0x10000, "+3"},
-	{ModelPlus3E, "plus3e", "+3e", ModelFamilyAmstrad,      MODEL_DISK | MODEL_ZXMMC,
+	{ModelPlus3E, "plus3e", "+3e", ModelFamilyAmstrad,      MODEL_DISK | MODEL_ZXMMC, "+3e",
 	 "romplus3e", 0,            0x10000, "+3e"},
-	{ModelTK90X,  "tk90x",  0,     ModelFamilyMicrodigital, MODEL_TK,
+	{ModelTK90X,  "tk90x",  0,     ModelFamilyMicrodigital, MODEL_TK, "TK90X",
 	 0,           0,            0,       0},
-	{ModelTK95,   "tk95",   0,     ModelFamilyMicrodigital, MODEL_TK,
+	{ModelTK95,   "tk95",   0,     ModelFamilyMicrodigital, MODEL_TK, "TK95",
 	 0,           0,            0,       0}
 };
 

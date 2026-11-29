@@ -1,4 +1,5 @@
-// El registro de modelos (machine.h): de él salen model=, F7, las opciones
+// El registro de modelos (machine.h): de él salen model=, F7 (por familias,
+// con el nombre corto de cada modelo), las opciones
 // en gris de la configuración y, desde la fase 3e, las ROMs de cada modelo
 // (la opción que la elige, su fichero, su tamaño y el nombre del aviso de las
 // que faltan). Se compara con la tabla de ROMs que tenía el kernel, copiada
@@ -47,6 +48,11 @@ int main ()
 					&& FindModel ("+2a")->Model == ModelPlus2A && FindModel ("pentagon") == 0);
 	chk ("ModelHas: disco del +3 y +3e", ModelHas (ModelPlus3, MODEL_DISK) && ModelHas (ModelPlus3E, MODEL_DISK)
 					&& !ModelHas (ModelPlus2A, MODEL_DISK));
+	chk ("F7: cada modelo con nombre corto y una familia con nombre",
+	     [] { for (unsigned i = 0; i < ModelCount; i++) if (ModelList[i].pLabel == 0 || ModelList[i].pLabel[0] == 0
+		  || ModelList[i].Family >= ModelFamilyCount || ModelFamilyName[ModelList[i].Family] == 0) return false; return true; } ());
+	chk ("F7: los de una familia, seguidos (en el orden de F7)",
+	     [] { for (unsigned i = 1; i < ModelCount; i++) if (ModelList[i].Family < ModelList[i - 1].Family) return false; return true; } ());
 	chk ("cada modelo, una vez",       [] { for (unsigned i = 0; i < ModelCount; i++) if (GetModelInfo (ModelList[i].Model).Model != ModelList[i].Model) return false; return true; } ());
 
 	printf (fails == 0 ? "todo OK\n" : "%d FALLOS\n", fails);
