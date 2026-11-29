@@ -3020,7 +3020,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	UpdateStatusLines ();
 }
 
-// Escribe los valores en cmdline.txt (con copia en cmdline.bak)
+// Escribe los valores en cmdline.txt (con copia en cmdline.bak). Si no se
+// puede, dice por qué (antes solo «No se ha podido guardar»); si cmdline.txt es de solo lectura (copiado de un ZIP,
+// marcado en Windows...), se le quita el atributo, porque guardar es
+// justo lo que se ha pedido.
 void CKernel::SaveSettings (void)
 {
 	static char Old[1024];
@@ -3035,6 +3038,7 @@ void CKernel::SaveSettings (void)
 		f_close (&File);
 		Old[nBytes] = '\0';
 
+		f_chmod ("SD:/cmdline.bak", 0, AM_RDO);
 		if (f_open (&File, "SD:/cmdline.bak", FA_WRITE | FA_CREATE_ALWAYS) == FR_OK)
 		{
 			f_write (&File, Old, nBytes, &nBytes);
@@ -3043,14 +3047,49 @@ void CKernel::SaveSettings (void)
 	}
 
 	m_Settings.Merge (Old, New, sizeof New);
+	unsigned nLength = strlen (New);
 
-	if (   f_open (&File, "SD:/cmdline.txt", FA_WRITE | FA_CREATE_ALWAYS) != FR_OK
-	    || f_write (&File, New, strlen (New), &nBytes) != FR_OK)
+	FRESULT Result = f_open (&File, "SD:/cmdline.txt", FA_WRITE | FA_CREATE_ALWAYS);
+	if (Result == FR_DENIED)
 	{
-		ShowMessage (T ("No se ha podido guardar cmdline.txt"));
+		// de solo lectura: se quita el atributo y se vuelve a intentar
+		m_Logger.Write (FromKernel, LogNotice, "cmdline.txt is read-only: clearing the attribute");
+		if (f_chmod ("SD:/cmdline.txt", 0, AM_RDO) == FR_OK)
+		{
+			Result = f_open (&File, "SD:/cmdline.txt", FA_WRITE | FA_CREATE_ALWAYS);
+		}
+	}
+	boolean bFull = FALSE;
+	if (Result == FR_OK)
+	{
+		Result = f_write (&File, New, nLength, &nBytes);
+		bFull = Result == FR_OK && nBytes < nLength;
+		FRESULT CloseResult = f_close (&File);	// aquí se escribe de verdad
+		if (Result == FR_OK)
+		{
+			Result = CloseResult;
+		}
+	}
+
+	if (Result != FR_OK || bFull)
+	{
+		// por qué, en pocas palabras (el aviso de abajo no da para más de 31
+		// caracteres con el borde quitado); el número de FatFs, en el registro
+		m_Logger.Write (FromKernel, LogWarning, "Cannot write cmdline.txt (FatFs error %d%s)",
+				(int) Result, bFull ? ", disk full" : "");
+		CString Message;
+		switch (bFull ? FR_OK : Result)
+		{
+		case FR_OK:			Message = T ("La SD está llena");			break;
+		case FR_DENIED:			Message = T ("cmdline.txt es de solo lectura");	break;
+		case FR_WRITE_PROTECTED:	Message = T ("La tarjeta está protegida");		break;
+		case FR_DISK_ERR:
+		case FR_NOT_READY:		Message = T ("No se puede escribir en la SD");	break;
+		default:			Message.Format (T ("Error %d al guardar cmdline.txt"), (int) Result); break;
+		}
+		ShowMessage (Message);
 		return;
 	}
-	f_close (&File);
 
 	m_Settings.ClearDirty ();
 	ShowMessage (T ("Guardado en cmdline.txt (copia: cmdline.bak)"));
