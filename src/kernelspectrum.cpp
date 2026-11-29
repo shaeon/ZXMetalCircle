@@ -173,7 +173,8 @@ void CKernel::MachineStatusLines (void)
 	CString Line;
 
 	Line.Format (T ("Modelo: |%s%s|"), m_pMachine->GetName (),
-		     (m_pSpectrum->IsIssue2 () && m_pSpectrum->GetTiming ()->CodeModel == CodeModel48K)
+		     (   m_pSpectrum->IsIssue2 () && m_pSpectrum->GetTiming ()->CodeModel == CodeModel48K
+		      && !ModelHas (m_pSpectrum->GetModel (), MODEL_INVES))
 		     ? (m_pSpectrum->IsLECConnected () ? " +LEC" : " (Issue 2)")
 		     : (m_pSpectrum->IsLECConnected () && m_pSpectrum->GetModel () == Model48K ? " +LEC" : ""));
 	m_Menu.SetStatusLine (0, Line);

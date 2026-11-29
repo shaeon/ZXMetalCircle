@@ -16,6 +16,7 @@ CULA::CULA (void)
 :	m_pTiming (&MachineTiming[Model48K]),
 	m_pScreenPage (0),
 	m_bPureBlack (FALSE),
+	m_bBrightError (FALSE),
 	m_nSteps (0),
 	m_nStep (0),
 	m_nFirstBorderUpdate (0),
@@ -88,6 +89,32 @@ void CULA::UpdatePalette (void)
 		}
 		m_StdColor[i] = RGB565 (nRGB);
 	}
+}
+
+// «Error de brillo» del Inves: la regla de ZEsarUX (screen.c, hasta 2022),
+// que su autor dejó como aproximada; nadie lo ha medido
+void CULA::BrightError (unsigned nAddr, u8 nByte, u8 nAttr)
+{
+	if (!(nAttr & 0x40))
+	{
+		return;
+	}
+	unsigned nInk = nAttr & 0x07, nPaper = (nAttr >> 3) & 0x07;
+	if ((nAttr & 0x80) && m_bFlash)
+	{
+		unsigned nTemp = nInk; nInk = nPaper; nPaper = nTemp;
+	}
+	boolean bInkFirst = (nByte & 0x80) != 0;
+	if ((bInkFirst ? nInk : nPaper) != 0)
+	{
+		return;				// el primer píxel no es negro con brillo
+	}
+	u8 nLeft = (nAddr & 0x1F) != 0 ? m_pScreenPage[m_Scr2Attr[nAddr] - 1] : 0;
+	if (nLeft & 0x40)
+	{
+		return;				// la celda de la izquierda ya tenía brillo
+	}
+	m_Screen[m_BufAddr[nAddr]] = m_StdColor[1];	// azul
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -202,7 +229,8 @@ int CULA::TstatesToBorderPix (int nTstates)
 	// derecho de la última línea cae ahí (antes se le daba la vuelta al cuadro
 	// y esa esquina, abajo a la derecha, no se pintaba nunca: una raya negra)
 	nTstates -= T->nPaperCol;
-	int nRow = nTstates >= 0 ? nTstates / T->nTstatesLine : -1;
+	int nRow = nTstates >= 0 ? nTstates / T->nTstatesLine
+				 : -((-nTstates + T->nTstatesLine - 1) / T->nTstatesLine);
 	int nCol = nTstates - nRow * T->nTstatesLine;
 
 	// Primera línea visible y primera columna del borde izquierdo
@@ -304,7 +332,13 @@ void CULA::BuildTables (void)
 	}
 
 	// Borde
-	if (T->CodeModel == CodeModel48K)
+	if (T->nTopBorderEnd > 0)
+	{
+		// Inves: el borde de arriba es el final del cuadro (ver StatesToBorderPix)
+		m_nFirstBorderUpdate = 0;
+		m_nLastBorderUpdate = T->nTstatesFrame;
+	}
+	else if (T->CodeModel == CodeModel48K)
 	{
 		m_nFirstBorderUpdate = (T->nUpBorderWidth - BORDER_TOP) * T->nTstatesLine - BORDER_LEFT / 2 + T->nPaperCol;
 		m_nLastBorderUpdate = (T->nUpBorderWidth + 191 + BORDER_BOTTOM) * T->nTstatesLine + 128 + BORDER_RIGHT
@@ -332,14 +366,24 @@ void CULA::BuildTables (void)
 	for (int t = m_nFirstBorderUpdate; t < m_nLastBorderUpdate; t += 4)
 	{
 		int nPix = TstatesToBorderPix (t);
+		if (   nPix == ULA_NO_PIXEL && T->nTopBorderEnd > 0
+		    && t >= T->nTstatesFrame - T->nTopBorderEnd * T->nTstatesLine)
+		{
+			// Inves: las últimas líneas del cuadro son el borde de arriba del
+			// siguiente; se pintan ya arriba en esta imagen (los efectos de
+			// borde de esa zona salen un cuadro antes)
+			nPix = TstatesToBorderPix (t - T->nTstatesFrame);
+		}
 		m_States2Border[t] = m_States2Border[t + 1] =
 		m_States2Border[t + 2] = m_States2Border[t + 3] = nPix;
 	}
 
 	// Contención
 	memset (m_Delay, 0, sizeof m_Delay);
+	if (!T->bNoContention)			// el Inves no tiene
 	switch (T->CodeModel)
 	{
+
 	case CodeModel48K:
 	default:
 		// 14335 a 57247 en el 48K; desde el primer byte de pantalla en los TK
@@ -479,8 +523,8 @@ void CULA::EndFrame (unsigned nBorder)
 	// existen y se pintan del color del borde, en vez de quedarse como
 	// estuvieran. En los demás modelos sobran líneas y no se hace nada.
 	const TMachineTiming *T = m_pTiming;
-	int nTop = BORDER_TOP - T->nUpBorderWidth;
-	int nBottom = BORDER_BOTTOM - (T->nScanLines - T->nUpBorderWidth - 192);
+	int nTop = BORDER_TOP - (T->nUpBorderWidth + T->nTopBorderEnd);
+	int nBottom = BORDER_BOTTOM - (T->nScanLines - T->nUpBorderWidth - T->nTopBorderEnd - 192);
 	if (nTop > 0 || nBottom > 0)
 	{
 		TPixel nColor = BorderColor (nBorder);

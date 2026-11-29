@@ -85,6 +85,12 @@ public:
 	// columna nCol (0-123) de su recorrido
 	u8 VideoFetch (int nRow, int nCol) const;
 
+	// «Error de brillo» del Inves (aproximado, como lo emulaba ZEsarUX): en
+	// una celda con tinta o papel negro con brillo y la de su izquierda sin
+	// brillo, el primer píxel sale azul (rayas verticales de 8 píxeles)
+	void SetBrightError (boolean bOn)	{ m_bBrightError = bOn; }
+	boolean IsBrightError (void) const	{ return m_bBrightError; }
+
 	// Colores
 	void SetPureBlack (boolean bPureBlack)	{ m_bPureBlack = bPureBlack; UpdatePalette (); }
 	boolean IsPureBlack (void) const	{ return m_bPureBlack; }
@@ -144,7 +150,13 @@ private:
 		{
 			*pPixel++ = (nByte & nMask) ? nInk : nPaper;
 		}
+
+		if (m_bBrightError && !m_bULAplusActive)
+		{
+			BrightError (nAddr, nByte, nAttr);
+		}
 	}
+	void BrightError (unsigned nAddr, u8 nByte, u8 nAttr);
 
 private:
 	const TMachineTiming *m_pTiming;
@@ -153,6 +165,7 @@ private:
 	TPixel m_Screen[SCREEN_WIDTH * SCREEN_HEIGHT];
 	TPixel m_StdColor[16];		// colores normales del Spectrum en RGB565
 	boolean m_bPureBlack;
+	boolean m_bBrightError;
 
 	u8 m_Delay[MAX_TSTATES_FRAME + 128];		// contención
 	int m_States2Border[MAX_TSTATES_FRAME + 128];

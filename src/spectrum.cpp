@@ -71,7 +71,9 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bDiskAccel (FALSE),
 	m_bTKDiode (FALSE),
 	m_nTKULA (TKULA50Hz),
-	m_bTKMicro (FALSE)
+	m_bTKMicro (FALSE),
+	m_bInves (FALSE),
+	m_bInvesBright (FALSE)
 {
 	m_nResetCount = 0;
 	m_bIssue2 = FALSE;
@@ -135,6 +137,8 @@ void CSpectrum::SetModel (TModel Model)
 	m_pTiming = &MachineTiming[Model];
 	// TK90X/TK95 con la ULA de Microdigital (50 o 60 Hz): sus propios tiempos
 	m_bTKMicro = ModelHas (Model, MODEL_TK) && m_nTKULA != TKULAFerranti;
+	m_bInves = ModelHas (Model, MODEL_INVES);
+	m_ULA.SetBrightError (m_bInvesBright && m_bInves);
 	if (m_bTKMicro)
 	{
 		m_pTiming = &TKMicroTiming[Model == ModelTK95][m_nTKULA == TKULA60Hz];
@@ -453,6 +457,29 @@ void CSpectrum::addressOnBus (uint16_t address, int32_t wstates)
 void CSpectrum::interruptHandlingTime (int32_t wstates)
 {
 	m_nTstates += wstates;
+
+	// Inves: en el refresco que sigue al M1 de la INT el TAHC10 cree ver una
+	// escritura y pone en la RAM, en la dirección I:R, lo que hay en el bus:
+	// FF (imd.guru; ZEsarUX). En cualquier modo de interrupción. R es el de
+	// después de sumarle 1 en este M1 (z80cpp lo suma al volver), como en la
+	// nieve. Con I por debajo de 0x40, cae en la RAM de debajo de la ROM.
+	if (m_bInves && wstates == 7)		// 7: la INT (la NMI llama con 1)
+	{
+		u8 nR = m_CPU.getRegR ();
+		u16 nAddress = (m_CPU.getRegI () << 8) | (nR & 0x80) | ((nR + 1) & 0x7F);
+		if (nAddress < 0x4000)
+		{
+			m_Mem.GetROMSink ()[nAddress] = 0xFF;
+		}
+		else
+		{
+			if (IsScreenWrite (nAddress))
+			{
+				m_ULA.UpdateScreen (m_nTstates);
+			}
+			m_Mem.WritePage (nAddress >> 14)[nAddress & 0x3FFF] = 0xFF;
+		}
+	}
 }
 
 bool CSpectrum::isActiveINT (void)
@@ -797,6 +824,11 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		return 0xFF;
 	}
 
+	if (m_bInves)
+	{
+		return 0xFF;		// Inves: sin bus flotante, los puertos libres dan FF
+	}
+
 	u8 nFloatBus = m_ULA.FloatingBus (m_nTstates);
 
 	// Solo en el 128K de Sinclair, inglés o español (no +2/+2A/+3): leer
@@ -881,6 +913,15 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 
 	if ((port & 0x0001) == 0)
 	{
+		if (m_bInves)
+		{
+			// Inves: la RAM de la dirección del puerto también sale al bus,
+			// y el TAHC10 recibe el AND de los dos (imd.guru): un POKE en la
+			// ROM en xxFE cambia el borde y el sonido
+			value &= port < 0x4000 ? m_Mem.GetLowRAM ()[port]
+					       : m_Mem.ReadPage (port >> 14)[port & 0x3FFF];
+		}
+
 		if ((m_nPortFE ^ value) & 0x07)
 		{
 			m_ULA.UpdateBorder (m_nTstates, m_nPortFE);
@@ -889,13 +930,22 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 		if ((m_nPortFE ^ value) & 0x18)
 		{
 			m_Audio.AdvanceTo (m_nTstates);
-			m_Audio.SetBeeper (BeeperLevel[(value >> 3) & 3]);
+			if (m_bInves)
+			{
+				// el TAHC10 hace el XOR de MIC y altavoz: los dos a la vez, silencio
+				m_Audio.SetBeeper (BeeperLevel[(((value >> 3) ^ (value >> 4)) & 1) << 1]);
+			}
+			else
+			{
+				m_Audio.SetBeeper (BeeperLevel[(value >> 3) & 3]);
+			}
 		}
 
 		if (m_pTiming->CodeModel != CodeModelPlus3)
 		{
 			// Issue 3: solo el bit EAR (4); Issue 2 (solo 16K/48K): EAR o MIC (3)
-			u8 nIssueMask = (m_bIssue2 && m_pTiming->CodeModel == CodeModel48K) ? 0x18 : 0x10;
+			// (el Inves siempre como el Issue 3: su puerto FE lo lee un 74LS244)
+			u8 nIssueMask = (m_bIssue2 && m_pTiming->CodeModel == CodeModel48K && !m_bInves) ? 0x18 : 0x10;
 			m_bEarOut = (value & nIssueMask) != 0;
 		}
 

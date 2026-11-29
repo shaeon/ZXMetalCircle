@@ -25,11 +25,12 @@ static const struct { const char *pOption, *pDefault; unsigned nSize; TModel Mod
 	{"romplus2a", "plus2a.rom", 0x10000, ModelPlus2A, "+2A"},
 	{"romplus3",  "plus3.rom",  0x10000, ModelPlus3,  "+3"},
 	{"romplus3e", 0,            0x10000, ModelPlus3E, "+3e"},
+	{"rominves",  "inves.rom",  0x4000,  ModelInves,  "Inves"},		// nueva (fase 4)
 };
 
 int main ()
 {
-	chk ("siete modelos con ROM propia", ModelROMCount == sizeof Old / sizeof Old[0]);
+	chk ("ocho modelos con ROM propia", ModelROMCount == sizeof Old / sizeof Old[0]);
 	bool bSame = true;
 	for (unsigned i = 0; i < ModelROMCount && i < sizeof Old / sizeof Old[0]; i++)
 	{
@@ -53,6 +54,17 @@ int main ()
 	     && FindModel ("128es")->Model == Model128KEs
 	     && MachineTiming[Model128KEs].CodeModel == CodeModel128K
 	     && MachineTiming[Model128KEs].nTstatesFrame == MachineTiming[Model128K].nTstatesFrame);
+	chk ("Inves: Investrónica, sin nieve, 3,5469 MHz, 228 x 311, sin contención, INT 212 T antes del papel",
+	     GetModelInfo (ModelInves).Family == ModelFamilyInvestronica && !ModelHas (ModelInves, MODEL_SNOW)
+	     && ModelHas (ModelInves, MODEL_INVES) && !ModelHas (ModelInves, MODEL_48K)
+	     && FindModel ("inves")->Model == ModelInves
+	     && MachineTiming[ModelInves].nClockFreq == 3546900 && MachineTiming[ModelInves].nTstatesLine == 228
+	     && MachineTiming[ModelInves].nScanLines == 311 && MachineTiming[ModelInves].nTstatesFrame == 228 * 311
+	     && MachineTiming[ModelInves].bNoContention && MachineTiming[ModelInves].nFirstScrByte == 212
+	     && MachineTiming[ModelInves].nTopBorderEnd == 59
+	     && MachineTiming[ModelInves].nScanLines - MachineTiming[ModelInves].nTopBorderEnd - 192 == 60);	// 56 + 4 de sincronismo
+	chk ("Investrónica, la última familia (F7 no cambia los números de las demás)",
+	     ModelFamilyInvestronica == ModelFamilyCount - 1 && ModelList[ModelCount - 1].Model == ModelInves);
 	chk ("ModelHas: disco del +3 y +3e", ModelHas (ModelPlus3, MODEL_DISK) && ModelHas (ModelPlus3E, MODEL_DISK)
 					&& !ModelHas (ModelPlus2A, MODEL_DISK));
 	chk ("F7: cada modelo con nombre corto y una familia con nombre",

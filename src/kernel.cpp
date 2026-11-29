@@ -771,6 +771,7 @@ void CKernel::ParseOptions (void)
 	// efecto nieve del 16K, 48K, 128K y +2; snow=0 lo quita
 	m_pSpectrum->SetSnowEnabled (m_Options.GetAppOptionDecimal ("snow", 1) != 0);
 	m_pSpectrum->SetPureBlack (m_Options.GetAppOptionDecimal ("pureblack", 0) != 0);
+	m_pSpectrum->SetInvesBrightError (m_Options.GetAppOptionDecimal ("invesbright", 0) != 0);
 
 	// Recreated ZX: recreated=0 (por defecto: teclado normal sin ningún retardo),
 	// auto (detección automática) o 1 (todos los teclados USB son Recreated)
@@ -2686,6 +2687,7 @@ void CKernel::SyncSetting (const char *pKey)
 	}
 	else if (strcmp (pKey, "scanlines") == 0)	pValue = m_bScanlines ? "1" : "0";
 	else if (strcmp (pKey, "pureblack") == 0)	pValue = m_pSpectrum->IsPureBlack () ? "1" : "0";
+	else if (strcmp (pKey, "invesbright") == 0)	pValue = m_pSpectrum->IsInvesBrightError () ? "1" : "0";
 	else if (strcmp (pKey, "indicators") == 0)	pValue = m_bIndicators ? "1" : "0";
 	else if (strcmp (pKey, "volume") == 0)
 	{
@@ -2789,6 +2791,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "ulaplus") == 0)		m_pSpectrum->SetULAplusEnabled (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "snow") == 0)		m_pSpectrum->SetSnowEnabled (strcmp (pValue, "0") != 0);
 	else if (strcmp (pKey, "pureblack") == 0)	m_pSpectrum->SetPureBlack (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "invesbright") == 0)	m_pSpectrum->SetInvesBrightError (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "indicators") == 0)	m_bIndicators = strcmp (pValue, "1") == 0;
 	else if (strcmp (pKey, "border") == 0 || strcmp (pKey, "scanlines") == 0)
 	{
@@ -3881,6 +3884,7 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 //   48.rom      16 KB  opcional, sustituye a la del 16K/48K incluida
 //   128.rom     32 KB  opcional, sustituye a la del 128K incluida
 //   128es.rom   32 KB  128K español
+//   inves.rom   16 KB  Inves Spectrum+
 //   plus2.rom   32 KB  +2 gris
 //   plus2a.rom  64 KB  +2A
 //   plus3.rom   64 KB  +3 (y discos .DSK)
@@ -3957,7 +3961,7 @@ void CKernel::LoadROMs (void)
 	m_MissingROMs = "";
 	if (!m_bSDMounted)
 	{
-		m_MissingROMs = "128K ES +2 +2A +3 +3e IF1";
+		m_MissingROMs = "128K ES +2 +2A +3 +3e Inves IF1";
 		return;
 	}
 
@@ -5070,6 +5074,7 @@ static const struct { TModel Model; u8 nId; } TZXMachines[] =
 	{Model48K,	0x01},		// en este orden se busca uno en el que funcione
 	{Model128K,	0x03},
 	{Model128KEs,	0x0E},		// 128K español
+	{ModelInves,	0x1E},		// Inves Spectrum+
 	{ModelPlus2,	0x04},
 	{ModelPlus3,	0x05},		// +2A/+3
 	{ModelPlus2A,	0x05},

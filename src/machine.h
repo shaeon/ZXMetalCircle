@@ -35,6 +35,7 @@ enum TModel
 	ModelTK90X,		// Microdigital TK90X (clon brasileño del 48K)
 	ModelTK95,		// Microdigital TK95 (sucesor del TK90X)
 	Model128KEs,		// 128K español (Investrónica, 1985): el 128K con sus ROMs
+	ModelInves,		// Inves Spectrum+ (Investrónica, 1986): un 48K con el TAHC10 de TI
 	ModelCount
 };
 
@@ -55,17 +56,20 @@ enum TModelFamily
 	ModelFamilySinclair,		// 16K, 48K, 128K, 128K español
 	ModelFamilyAmstrad,		// +2, +2A, +3 (y el +3e, que usa su hardware)
 	ModelFamilyMicrodigital,	// TK90X, TK95
+	ModelFamilyInvestronica,	// Inves Spectrum+
 	ModelFamilyCount
 };
 
 // Nombre de cada familia en F7 (nombres propios: no se traducen)
-static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital"};
+static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica"};
 
 #define MODEL_DISK	(1 << 0)	// disquetera del +3
 #define MODEL_ZXMMC	(1 << 1)	// ZXMMC (+3e): su disco duro, sin la DivMMC
 #define MODEL_TK	(1 << 2)	// ULA y ROMs de Microdigital (tkula=, tkrom=)
 #define MODEL_48K	(1 << 3)	// 16K o 48K de Sinclair: Issue 2/3, su paleta
 #define MODEL_SNOW	(1 << 4)	// ULA de Sinclair: el efecto nieve (no el +2A/+3 ni los TK)
+#define MODEL_INVES	(1 << 5)	// TAHC10 del Inves: OUT al FE con AND de la RAM, RAM bajo
+					// la ROM, FF en I:R en cada INT, sin bus flotante
 
 struct TModelInfo
 {
@@ -108,7 +112,9 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	{ModelTK90X,  "tk90x",  0,     ModelFamilyMicrodigital, MODEL_TK, "TK90X",
 	 0,           0,            0,       0},
 	{ModelTK95,   "tk95",   0,     ModelFamilyMicrodigital, MODEL_TK, "TK95",
-	 0,           0,            0,       0}
+	 0,           0,            0,       0},
+	{ModelInves,  "inves",  0,     ModelFamilyInvestronica, MODEL_INVES, "Inves",
+	 "rominves",  "inves.rom",  0x4000,  "Inves"}
 };
 
 // Fila de ModelList de cada TModel (el valor de TModel no es el orden de F7),
@@ -124,7 +130,8 @@ static constexpr unsigned char ModelRow[ModelCount] =
 	7,	// ModelPlus3E
 	8,	// ModelTK90X
 	9,	// ModelTK95
-	3	// Model128KEs
+	3,	// Model128KEs
+	10	// ModelInves
 };
 
 static constexpr bool ModelRowsMatch (unsigned i = 0)
@@ -197,6 +204,10 @@ struct TMachineTiming
 	bool bHasAY;
 	int nPaperCol;		// columna de la línea en la que empieza el papel (0 si no se
 				// indica; 96 en la ULA de Microdigital de los TK)
+	bool bNoContention;	// sin contención (el Inves)
+	int nTopBorderEnd;	// líneas de borde de arriba que van al final del cuadro,
+				// antes de la INT (0 si no; 59 en el Inves, cuya INT
+				// llega 212 T antes del papel)
 };
 
 static const TMachineTiming MachineTiming[ModelCount] =
@@ -231,7 +242,15 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	 14336, 57246, 3, 0, 32, false},
 	// 128K español (mismo hardware y temporizaciones que el 128K inglés)
 	{"ZX Spectrum 128K español", "128K ES", CodeModel128K, 3546900, 70908, 228, 63, 311,
-	 14362, 58040, 1, 2, 36, true}
+	 14362, 58040, 1, 2, 36, true},
+	// Inves Spectrum+: el TAHC10 de Texas Instruments en vez de la ULA. Reloj
+	// de 17,7345 MHz / 5, 228 T por línea y 311 líneas (como el 128K), sin
+	// contención; la INT llega 212 T antes de que lea el primer byte de la
+	// pantalla (medido con analizador lógico, imd.guru), así que las 59
+	// líneas del borde de arriba son las últimas del cuadro. Pulso de INT de
+	// 36 T, como pico-spec-inves (nadie lo ha medido).
+	{"Inves Spectrum+", "Inves", CodeModel48K, 3546900, 70908, 228, 0, 311,
+	 212, 212 + 191 * 228 + 126, 1, 2, 36, false, 212, true, 59}
 };
 // TK90X y TK95 con la ULA de Microdigital (la que hicieron clonando la de
 // Ferranti; funciona a 50 y a 60 Hz). Tiempos de ESPectrum: 228 T-states por

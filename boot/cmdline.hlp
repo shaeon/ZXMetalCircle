@@ -34,6 +34,8 @@ defecto.
                             Lancaster y disco duro en una tarjeta ZXMMC)
                     tk90x   Microdigital TK90X (clon brasileno del 48K)
                     tk95    Microdigital TK95
+                    inves   Inves Spectrum+ (Investronica, 1986; 48K
+                            espanol sin contencion)
                     zx81    ZX81 con el emulador de Paul Farrow (en el 128K;
                             hace falta roms/zx81.rom)
 
@@ -61,14 +63,14 @@ defecto.
                   unidades (Alt+U) o con "cargar" en la web. hdd=none: ninguno.
 
  rom48=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=  romplus3e=
- romif1=
+ rominves=  romif1=
                   (default = la de siempre; tambien en la configuracion,
-                  pagina 7 "ROMs y carpetas")
+                  pagina 8 "ROMs y carpetas")
                   Otro nombre de fichero (en la carpeta roms de la SD) para la
                   ROM de cada maquina o del Interface 1. Sin la opcion se usan
                   48.rom, 128.rom, 128es.rom, plus2.rom, plus2a.rom,
-                  plus3.rom, plus3e.rom (o plus3e-es.rom / plus3e-en.rom) e
-                  if1.rom.
+                  plus3.rom, plus3e.rom (o plus3e-es.rom / plus3e-en.rom),
+                  inves.rom e if1.rom.
                   Solo el 48K y el 128K tienen ROM dentro del emulador: si
                   falta la ROM de otra maquina, esa maquina no esta disponible
                   (ver roms/LEEME.txt). Ejemplo: romplus3e=zxp3.rom
@@ -76,6 +78,12 @@ defecto.
  issue=3          Placa del teclado del 16K/48K (tambien en F1, C):
                     3   Issue 3 (por defecto)
                     2   Issue 2 (algunos programas antiguos lo necesitan)
+
+ invesbright=0    Error de brillo del Inves (tambien en F1, C, Opciones del
+                  modelo): en la maquina real, una celda con negro brillante
+                  a la derecha de una sin brillo empieza con un pixel azul.
+                  Emulado de forma aproximada.
+                    0 = no (por defecto),  1 = si
 
  speed=1          Velocidad de emulacion al arrancar (F10 la cambia):
                     1, 2, 4 o 10 (x1 = velocidad real; a mas, sin sonido)
