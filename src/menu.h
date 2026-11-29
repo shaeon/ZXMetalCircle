@@ -138,7 +138,8 @@ public:
 	// (ModelCount = ZX81). Al elegir: MenuResultChoice con GetChoice () = la
 	// fila (ModelCount = ZX81); desde la configuración (nSettingIndex >= 0)
 	// cambia ese valor y da MenuResultSetting.
-	void OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSettingIndex = -1);
+	void OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSettingIndex = -1,
+			      boolean bModels = FALSE);
 	// Bit i: el modelo de la fila i tiene ROM; bit ModelCount: el ZX81
 	void SetModelAvailable (u32 nMask)	{ m_nModelAvailable = nMask; }
 
@@ -259,9 +260,11 @@ private:
 	// el selector de modelo (OpenModelChoice)
 	void ModelFamilies (void);
 	void ModelFamily (unsigned nFamily);
+	unsigned ModelFamilyRows (unsigned nFamily, unsigned *pRows);
 	TMenuResult ModelChosen (int nRow);
 	boolean m_bModelChoice;
 	int m_nModelFamily;			// -1: las familias
+	boolean m_bModelDirect;			// abierto en los modelos de una marca: ESC sale
 	unsigned m_nModelCurrent;
 	int m_nModelSetting;			// -1: F7
 	u32 m_nModelAvailable;
