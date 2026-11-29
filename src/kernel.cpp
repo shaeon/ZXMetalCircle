@@ -3884,6 +3884,7 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 // periférico que la necesita no está disponible (ver roms/LEEME.txt):
 //   48.rom      16 KB  opcional, sustituye a la del 16K/48K incluida
 //   128.rom     32 KB  opcional, sustituye a la del 128K incluida
+//   128es.rom   32 KB  128K español
 //   plus2.rom   32 KB  +2 gris
 //   plus2a.rom  64 KB  +2A
 //   plus3.rom   64 KB  +3 (y discos .DSK)
@@ -3960,7 +3961,7 @@ void CKernel::LoadROMs (void)
 	m_MissingROMs = "";
 	if (!m_bSDMounted)
 	{
-		m_MissingROMs = "+2 +2A +3 +3e IF1";
+		m_MissingROMs = "128K ES +2 +2A +3 +3e IF1";
 		return;
 	}
 
@@ -5072,6 +5073,7 @@ static const struct { TModel Model; u8 nId; } TZXMachines[] =
 {
 	{Model48K,	0x01},		// en este orden se busca uno en el que funcione
 	{Model128K,	0x03},
+	{Model128KEs,	0x0E},		// 128K español
 	{ModelPlus2,	0x04},
 	{ModelPlus3,	0x05},		// +2A/+3
 	{ModelPlus2A,	0x05},

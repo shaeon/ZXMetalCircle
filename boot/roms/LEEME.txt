@@ -23,6 +23,10 @@ incluye con su permiso.
 
  Fichero         Tamano       Para que sirve       Si falta...
  --------------  -----------  -------------------  ---------------------------
+ 128es.rom       32768 bytes  ZX Spectrum 128K     En F7, "(falta la ROM)".
+                              espanol              model=128kes: en 48K.
+                                                   Snapshots: en 128K.
+
  plus2.rom       32768 bytes  ZX Spectrum +2 gris  F7 se salta el +2.
                                                    model=plus2 arranca en 48K.
                                                    Snapshots de +2: en 128K.

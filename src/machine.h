@@ -34,6 +34,7 @@ enum TModel
 	ModelPlus3E,		// +3e: el +3 con las ROMs de Garry Lancaster y una ZXMMC
 	ModelTK90X,		// Microdigital TK90X (clon brasileño del 48K)
 	ModelTK95,		// Microdigital TK95 (sucesor del TK90X)
+	Model128KEs,		// 128K español (Investrónica, 1985): el 128K con sus ROMs
 	ModelCount
 };
 
@@ -51,7 +52,7 @@ enum TTKULA
 // en MachineTiming) en vez de en cada sitio que repasa los modelos.
 enum TModelFamily
 {
-	ModelFamilySinclair,		// 16K, 48K, 128K
+	ModelFamilySinclair,		// 16K, 48K, 128K, 128K español
 	ModelFamilyAmstrad,		// +2, +2A, +3 (y el +3e, que usa su hardware)
 	ModelFamilyMicrodigital,	// TK90X, TK95
 	ModelFamilyCount
@@ -94,6 +95,8 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	 "rom48",     "48.rom",     0x4000,  0},
 	{Model128K,   "128k",   0,     ModelFamilySinclair,     MODEL_SNOW, "128K",
 	 "rom128",    "128.rom",    0x8000,  0},
+	{Model128KEs, "128kes", "128es", ModelFamilySinclair,   MODEL_SNOW, "128K ES",
+	 "rom128es",  "128es.rom",  0x8000,  "128K ES"},
 	{ModelPlus2,  "plus2",  "+2",  ModelFamilyAmstrad,      MODEL_SNOW, "+2",
 	 "romplus2",  "plus2.rom",  0x8000,  "+2"},
 	{ModelPlus2A, "plus2a", "+2a", ModelFamilyAmstrad,      0, "+2A",
@@ -114,13 +117,14 @@ static constexpr unsigned char ModelRow[ModelCount] =
 {
 	1,	// Model48K
 	2,	// Model128K
-	4,	// ModelPlus2A
+	5,	// ModelPlus2A
 	0,	// Model16K
-	3,	// ModelPlus2
-	5,	// ModelPlus3
-	6,	// ModelPlus3E
-	7,	// ModelTK90X
-	8	// ModelTK95
+	4,	// ModelPlus2
+	6,	// ModelPlus3
+	7,	// ModelPlus3E
+	8,	// ModelTK90X
+	9,	// ModelTK95
+	3	// Model128KEs
 };
 
 static constexpr bool ModelRowsMatch (unsigned i = 0)
@@ -224,7 +228,10 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	{"Microdigital TK90X", "tk90x", CodeModel48K, 3500000, 69888, 224, 64, 312,
 	 14336, 57246, 3, 0, 32, false},
 	{"Microdigital TK95", "tk95", CodeModel48K, 3500000, 69888, 224, 64, 312,
-	 14336, 57246, 3, 0, 32, false}
+	 14336, 57246, 3, 0, 32, false},
+	// 128K español (mismo hardware y temporizaciones que el 128K inglés)
+	{"ZX Spectrum 128K español", "128K ES", CodeModel128K, 3546900, 70908, 228, 63, 311,
+	 14362, 58040, 1, 2, 36, true}
 };
 // TK90X y TK95 con la ULA de Microdigital (la que hicieron clonando la de
 // Ferranti; funciona a 50 y a 60 Hz). Tiempos de ESPectrum: 228 T-states por

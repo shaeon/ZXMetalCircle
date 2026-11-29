@@ -2,6 +2,14 @@
 
 *ZXMetalCircle guide. Index of guides: [docs](README.md). What the emulator is: [README](../README.md).*
 
+## Spanish ZX Spectrum 128K
+
+The first Spectrum 128 was made for Spain (Investrónica, 1985), a year before the English one. The hardware and its timings are those of the English 128K; what changes are the ROMs: it boots straight into 128K BASIC, without the English menu, with a full-screen editor, messages in Spanish, the Ñ and the peseta sign, and its own commands (`EDIT`, `RENUM`, `DELETE`, `WIDTH`; `SPECTRUM` goes to 48K BASIC). Choose it with F7 (Sinclair family, "128K ES") or with `model=128kes`; its ROM is `roms/128es.rom`.
+
+- **Snapshots**: no format tells the Spanish 128K apart, so it is saved as a 128K. A 128K snapshot loads on the Spanish one if that is the current model, and otherwise on the English 128K.
+- **TZX tapes**: if the hardware info block (0x33) says it does not run on the Spanish 128K, you are asked whether to switch model, as with the others.
+- The numeric keypad it came with is not emulated (nor the English one's). Paul Farrow's ZX81 switches to the English 128K.
+
 ## Microdigital TK90X and TK95
 
 Microdigital's TK90X and TK95 (Brazil) were ZX Spectrum 48K clones. Choose them with F7 or with `model=tk90x` / `model=tk95`.
@@ -29,6 +37,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 
 | File | Size | Machine or peripheral |
 | --- | --- | --- |
+| `128es.rom` | 32 KB | Spanish 128K |
 | `plus2.rom` | 32 KB | Grey +2 |
 | `plus2a.rom` | 64 KB | +2A |
 | `plus3.rom` | 64 KB | +3 (and .DSK disks) |
@@ -47,4 +56,4 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 
 At boot, "Missing ROMs: …" appears. Everything is explained in `roms/README.txt`, in case someone deletes a ROM by mistake.
 
-**Your own ROMs**: `48.rom` and `128.rom` replace the ones built into the kernel, and `plus3e.rom` takes priority over the per-language +3e ones. With `rom48=`, `rom128=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=` and `romif1=` you can name another file in the folder (for example `romplus3e=zxp3.rom`). The tape traps only work if the ROM has the standard routines in place.
+**Your own ROMs**: `48.rom` and `128.rom` replace the ones built into the kernel, and `plus3e.rom` takes priority over the per-language +3e ones. With `rom48=`, `rom128=`, `rom128es=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=` and `romif1=` you can name another file in the folder (for example `romplus3e=zxp3.rom`). The tape traps only work if the ROM has the standard routines in place.

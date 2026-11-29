@@ -2,6 +2,14 @@
 
 *Guía de ZXMetalCircle. Índice de guías: [docs](README.md). Qué es el emulador: [README](../README_es.md).*
 
+## ZX Spectrum 128K español
+
+El primer Spectrum 128 se hizo para España (Investrónica, 1985), un año antes que el inglés. El hardware y sus tiempos son los del 128K inglés; lo que cambia son las ROMs: arranca directamente en el BASIC de 128K, sin el menú del inglés, con editor de pantalla completa, los mensajes en castellano, la Ñ y la peseta, y órdenes propias (`EDIT`, `RENUM`, `DELETE`, `WIDTH`; `SPECTRUM` pasa al BASIC de 48K). Se elige con F7 (familia Sinclair, «128K ES») o con `model=128kes`; su ROM es `roms/128es.rom`.
+
+- **Snapshots**: ningún formato distingue el 128K español, así que se graba como 128K. Un snapshot de 128K se carga en el español si es el modelo puesto, y si no, en el 128K inglés.
+- **Cintas TZX**: si el bloque de información de hardware (0x33) dice que no funciona en el 128K español, se pregunta si se cambia de modelo, como en los demás.
+- No se emula el teclado numérico que traía (tampoco el del inglés). El ZX81 de Paul Farrow pasa al 128K inglés.
+
 ## Microdigital TK90X y TK95
 
 Los TK90X y TK95 de Microdigital (Brasil) eran clones del ZX Spectrum 48K. Se eligen con F7 o con `model=tk90x` / `model=tk95`.
@@ -29,6 +37,7 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 
 | Fichero | Tamaño | Máquina o periférico |
 | --- | --- | --- |
+| `128es.rom` | 32 KB | 128K español |
 | `plus2.rom` | 32 KB | +2 gris |
 | `plus2a.rom` | 64 KB | +2A |
 | `plus3.rom` | 64 KB | +3 (y discos .DSK) |
@@ -47,4 +56,4 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 
 Al arrancar aparece "Faltan ROMs: …". Todo está explicado en `roms/LEEME.txt` (`roms/README.txt` en inglés), por si alguien borra una ROM sin querer.
 
-**ROMs propias**: `48.rom` y `128.rom` sustituyen a las incluidas en el kernel, y `plus3e.rom` tiene preferencia sobre las del +3e por idioma. Con `rom48=`, `rom128=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=` y `romif1=` se puede indicar otro fichero de la carpeta (por ejemplo `romplus3e=zxp3.rom`). Las trampas de cinta solo actúan si la ROM tiene las rutinas estándar en su sitio.
+**ROMs propias**: `48.rom` y `128.rom` sustituyen a las incluidas en el kernel, y `plus3e.rom` tiene preferencia sobre las del +3e por idioma. Con `rom48=`, `rom128=`, `rom128es=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=` y `romif1=` se puede indicar otro fichero de la carpeta (por ejemplo `romplus3e=zxp3.rom`). Las trampas de cinta solo actúan si la ROM tiene las rutinas estándar en su sitio.

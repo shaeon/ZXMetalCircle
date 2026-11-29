@@ -244,7 +244,8 @@ private:
 	void UpdateSnow (void)
 	{
 		m_bSnow = m_bSnowEnabled && (m_Model == Model48K || m_Model == Model16K);
-		m_bSnow128 = m_bSnowEnabled && (m_Model == Model128K || m_Model == ModelPlus2);
+		m_bSnow128 = m_bSnowEnabled && (m_Model == Model128K || m_Model == ModelPlus2
+						 || m_Model == Model128KEs);
 	}
 
 	void PreIO (uint16_t nPort);

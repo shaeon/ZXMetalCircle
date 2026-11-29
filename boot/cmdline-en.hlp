@@ -24,6 +24,7 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                     16k     ZX Spectrum 16K
                     48k     ZX Spectrum 48K
                     128k    ZX Spectrum 128K                (default)
+                    128kes  Spanish ZX Spectrum 128K (Investronica, 1985)
                     plus2   ZX Spectrum +2 (grey)
                     plus2a  ZX Spectrum +2A
                     plus3   ZX Spectrum +3 (with disk drive, .DSK disks)
@@ -64,16 +65,17 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                   screen (Alt+U) or with "load" in the web page.
                   hdd=none: none.
 
- rom48=  rom128=  romplus2=  romplus2a=  romplus3=  romplus3e=  romif1=
+ rom48=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=  romplus3e=
+ romif1=
                   (default = the usual one; also in the settings, page 7
                   "ROMs and folders")
                   Another file name (in the roms folder of the SD card) for
                   each machine's ROM or the Interface 1's. Without the
-                  option, 48.rom, 128.rom, plus2.rom, plus2a.rom, plus3.rom,
-                  plus3e.rom (or plus3e-es.rom / plus3e-en.rom) and if1.rom
-                  are used. Only the 48K and 128K have their ROM inside the
-                  emulator: if another machine's ROM is missing, that
-                  machine is not available (see roms/README.txt).
+                  option, 48.rom, 128.rom, 128es.rom, plus2.rom, plus2a.rom,
+                  plus3.rom, plus3e.rom (or plus3e-es.rom / plus3e-en.rom)
+                  and if1.rom are used. Only the 48K and 128K have their ROM
+                  inside the emulator: if another machine's ROM is missing,
+                  that machine is not available (see roms/README.txt).
                   Example: romplus3e=zxp3.rom
 
  issue=3          16K/48K keyboard board (also in F1, C):

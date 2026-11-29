@@ -118,6 +118,7 @@ static TSettingDef Settings[] =
 	// en roms/ con el tamaño de cada una, y con las carpetas de la SD)
 	{"rom48",	N_("ROM 16K/48K"),	7, "default", N_("la incluida"),			"default", TRUE},
 	{"rom128",	N_("ROM 128K"),		7, "default", N_("la incluida"),			"default", TRUE},
+	{"rom128es",	N_("ROM 128K español"),	7, "default", "128es.rom",				"default", TRUE},
 	{"romplus2",	N_("ROM +2"),		7, "default", "plus2.rom",				"default", TRUE},
 	{"romplus2a",	N_("ROM +2A"),		7, "default", "plus2a.rom",				"default", TRUE},
 	{"romplus3",	N_("ROM +3"),		7, "default", "plus3.rom",				"default", TRUE},
@@ -363,6 +364,7 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			// primera de la lista, "default"
 			static const char *Defaults[][2] =
 			{
+				{"rom128es", "128es.rom"},
 				{"romplus2", "plus2.rom"}, {"romplus2a", "plus2a.rom"}, {"romplus3", "plus3.rom"},
 				{"romif1", "if1.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
 			};

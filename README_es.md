@@ -49,7 +49,7 @@ La licencia y los créditos también se ven en el propio emulador: F1 y luego **
 
 - **CPU Z80**: [z80cpp](https://github.com/jsanchezv/z80cpp) de José Luis Sánchez (GPL 3), en `third_party/z80cpp`, con un arreglo de su autor (el registro Q tras los prefijos DD y FD).
 - **ULA, contención, bus flotante, paginación y AY-3-8912**: portados a C++ desde [JSpeccy](https://github.com/jsanchezv/JSpeccy), de José Luis Sánchez.
-- **ROMs**: las de JSpeccy (Spectrum e Interface 1). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
+- **ROMs**: las de JSpeccy (Spectrum e Interface 1); las del 128K español, las de ZEsarUX (César Hernández). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
 - **Circle**: Rene Stange (GPL 3).
 
 ## Asistencia de IA y recursos
@@ -76,11 +76,11 @@ ZX Spectrum y Sinclair son marcas de sus respectivos propietarios; Raspberry Pi 
 
 Hecho:
 
-- Modelos 16K, 48K, 128K, +2 (gris), +2A, +3 y +3e con las temporizaciones de JSpeccy.
-- Contención de memoria y de E/S, bus flotante y lectura de 0x7FFD en el 128K.
+- Modelos 16K, 48K, 128K, 128K español, +2 (gris), +2A, +3 y +3e con las temporizaciones de JSpeccy.
+- Contención de memoria y de E/S, bus flotante y lectura de 0x7FFD en el 128K (inglés y español).
 - Borde completo y pantalla redibujados según el t-state, de modo que funcionan los efectos multicolor y del borde.
 - ULAplus: modo de 64 colores, incluidos los cambios de paleta en mitad del cuadro.
-- **Efecto nieve** en el 16K, 48K, 128K y +2 gris, como en la máquina real (tabla de fases de Weiv): con el registro I en memoria lenta, el refresco del Z80 estorba la lectura de la pantalla de la ULA. `snow=0` lo quita.
+- **Efecto nieve** en el 16K, 48K, 128K (inglés y español) y +2 gris, como en la máquina real (tabla de fases de Weiv): con el registro I en memoria lenta, el refresco del Z80 estorba la lectura de la pantalla de la ULA. `snow=0` lo quita.
 - Tamaño de borde seleccionable (sin borde, estándar, completo, enorme) y scanlines.
 - Beeper y AY-3-8912 a 48 kHz, por HDMI o por el jack de 3,5 mm (PWM). El AY tiene reparto estéreo seleccionable (ABC, ACB, BAC o mono). El beeper pasa por un modelo del altavoz tomado de Fuse.
 - Sonido de la carga: la señal de la cinta se oye por el altavoz, como en el Spectrum real.

@@ -171,11 +171,26 @@ void CKernel::MachineStatusLines (void)
 {
 	CString Line;
 
-	Line.Format (T ("Modelo: |%s%s|  Vel. |x%u|"), m_pMachine->GetName (),
-		     (m_pSpectrum->IsIssue2 () && m_pSpectrum->GetTiming ()->CodeModel == CodeModel48K)
-		     ? (m_pSpectrum->IsLECConnected () ? " +LEC" : " (Issue 2)")
-		     : (m_pSpectrum->IsLECConnected () && m_pSpectrum->GetModel () == Model48K ? " +LEC" : ""),
-		     m_nSpeed);
+	// si no cabe en la ventana de la ayuda (40 letras), el nombre sin "ZX "
+	// ("ZX Spectrum 128K español", "ZX Spectrum 48K (Issue 2)")
+	const char *pName = m_pMachine->GetName ();
+	const char *pExtra =   (m_pSpectrum->IsIssue2 () && m_pSpectrum->GetTiming ()->CodeModel == CodeModel48K)
+			     ? (m_pSpectrum->IsLECConnected () ? " +LEC" : " (Issue 2)")
+			     : (m_pSpectrum->IsLECConnected () && m_pSpectrum->GetModel () == Model48K ? " +LEC" : "");
+	for (unsigned nTry = 0; nTry < 2; nTry++)
+	{
+		Line.Format (T ("Modelo: |%s%s|  Vel. |x%u|"), pName, pExtra, m_nSpeed);
+		unsigned nVisible = 0;
+		for (const char *p = Line; *p != '\0'; p++)
+		{
+			nVisible += *p != '|' && (*p & 0xC0) != 0x80;	// sin las marcas de color ni la 2.ª parte de la ñ
+		}
+		if (nVisible <= 40 || strncmp (pName, "ZX ", 3) != 0)
+		{
+			break;
+		}
+		pName += 3;
+	}
 	m_Menu.SetStatusLine (0, Line);
 
 	CString Joy (T (JoystickNames[m_Keyboard.GetJoystickMode ()]));

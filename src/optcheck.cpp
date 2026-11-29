@@ -89,6 +89,7 @@ static const TOptionDef Options[] =
 	{"earinvert",	"0|1"},
 	{"rom48",	0},
 	{"rom128",	0},
+	{"rom128es",	0},
 	{"romplus2",	0},
 	{"romplus2a",	0},
 	{"romplus3",	0},

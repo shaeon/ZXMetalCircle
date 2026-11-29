@@ -196,6 +196,15 @@ static const TModelDef Models[] =
 	{"tk95-50",	ModelTK95,	"tk95-es",	1, TKULA50Hz},
 };
 
+// Los modelos nuevos (fase 4) se prueban al final, después de la cinta, el
+// disco y la ULAplus: el estado que deja cada prueba (el punto del cuadro en
+// que se queda la CPU) pasa a la siguiente, y así las huellas de antes no
+// cambian al añadir un modelo
+static const TModelDef NewModels[] =
+{
+	{"128kes",	Model128KEs,	"128es",	2, -1},
+};
+
 static bool SetUp (const TModelDef &M)
 {
 	static u8 ROMs[16][0x10000];
@@ -359,6 +368,10 @@ int main (int argc, char **argv)
 	TestTape ();
 	TestDisk ();
 	TestULAplus ();
+	for (const TModelDef &M : NewModels)
+	{
+		TestModel (M);
+	}
 
 	if (bWrite)
 	{

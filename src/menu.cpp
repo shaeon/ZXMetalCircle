@@ -405,6 +405,17 @@ void CMenu::OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSetting
 	ModelFamilies ();
 }
 
+// Letras de un texto en UTF-8 (la ñ son dos bytes)
+static unsigned Utf8Length (const char *p)
+{
+	unsigned n = 0;
+	for (; *p != '\0'; p++)
+	{
+		n += (*p & 0xC0) != 0x80;
+	}
+	return n;
+}
+
 static const char *ModelName (unsigned nRow)
 {
 	return nRow < ModelCount ? MachineTiming[ModelList[nRow].Model].pName
@@ -505,15 +516,27 @@ void CMenu::ModelFamily (unsigned nFamily)
 		{
 			continue;
 		}
-		CString Item (ModelName (i));
+		const char *pName = ModelName (i);
 		if (!(m_nModelAvailable & (1U << i)))
 		{
+			// si no cabe con el aviso (38 letras tras el número), sin "ZX "
+			const char *pMissing = T ("(falta la ROM)");
+			if (   Utf8Length (pName) + 1 + Utf8Length (pMissing) > 38
+			    && strncmp (pName, "ZX ", 3) == 0)
+			{
+				pName += 3;
+			}
+			CString Item (pName);
 			Item.Append (" ^");
-			Item.Append (T ("(falta la ROM)"));
+			Item.Append (pMissing);
 			Item.Append ("^");
+			SetChoiceItem (nItem, Item);
+		}
+		else
+		{
+			SetChoiceItem (nItem, pName);
 		}
 		m_ModelRow[nItem] = i;
-		SetChoiceItem (nItem, Item);
 		if (i == m_nModelCurrent)
 		{
 			SetChoiceSelected (nItem);
