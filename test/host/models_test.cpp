@@ -20,6 +20,7 @@ static const struct { const char *pOption, *pDefault; unsigned nSize; TModel Mod
 {
 	{"rom48",     "48.rom",     0x4000,  Model48K,    0},
 	{"rom128",    "128.rom",    0x8000,  Model128K,   0},
+	{"rom128es",  "128es.rom",  0x8000,  Model128KEs, "128K ES"},	// nueva (fase 4)
 	{"romplus2",  "plus2.rom",  0x8000,  ModelPlus2,  "+2"},
 	{"romplus2a", "plus2a.rom", 0x10000, ModelPlus2A, "+2A"},
 	{"romplus3",  "plus3.rom",  0x10000, ModelPlus3,  "+3"},
@@ -28,7 +29,7 @@ static const struct { const char *pOption, *pDefault; unsigned nSize; TModel Mod
 
 int main ()
 {
-	chk ("seis modelos con ROM propia", ModelROMCount == sizeof Old / sizeof Old[0]);
+	chk ("siete modelos con ROM propia", ModelROMCount == sizeof Old / sizeof Old[0]);
 	bool bSame = true;
 	for (unsigned i = 0; i < ModelROMCount && i < sizeof Old / sizeof Old[0]; i++)
 	{
@@ -46,6 +47,12 @@ int main ()
 					&& GetModelInfo (ModelTK95).pROMOption == 0);
 	chk ("FindModel: clave y alias",   FindModel ("plus2a") != 0 && FindModel ("+2A") != 0
 					&& FindModel ("+2a")->Model == ModelPlus2A && FindModel ("pentagon") == 0);
+	chk ("128K español: Sinclair, tras el 128K, con nieve y su ROM",
+	     ModelRow[Model128KEs] == ModelRow[Model128K] + 1 && GetModelInfo (Model128KEs).Family == ModelFamilySinclair
+	     && ModelHas (Model128KEs, MODEL_SNOW) && FindModel ("128kes")->Model == Model128KEs
+	     && FindModel ("128es")->Model == Model128KEs
+	     && MachineTiming[Model128KEs].CodeModel == CodeModel128K
+	     && MachineTiming[Model128KEs].nTstatesFrame == MachineTiming[Model128K].nTstatesFrame);
 	chk ("ModelHas: disco del +3 y +3e", ModelHas (ModelPlus3, MODEL_DISK) && ModelHas (ModelPlus3E, MODEL_DISK)
 					&& !ModelHas (ModelPlus2A, MODEL_DISK));
 	chk ("F7: cada modelo con nombre corto y una familia con nombre",

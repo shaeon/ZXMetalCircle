@@ -46,6 +46,12 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	{
 		Model = ModelPlus3E;
 	}
+	// y uno de 128K en el 128K español, en el español (los formatos no lo
+	// distinguen: se graba como 128K)
+	if (Model == Model128K && pSpectrum->m_Model == Model128KEs)
+	{
+		Model = Model128KEs;
+	}
 
 	pSpectrum->m_IF2.m_bInserted = FALSE;	// el snapshot trae su propia memoria
 	pSpectrum->SetModel (Model);		// incluye reset
@@ -610,7 +616,8 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case ModelTK90X:
 	case ModelTK95:
 	case Model16K:		pBuffer[34] = 0;	break;
-	case Model128K:		pBuffer[34] = 4;	break;
+	case Model128K:
+	case Model128KEs:	pBuffer[34] = 4;	break;
 	case ModelPlus2:	pBuffer[34] = 12;	break;
 	case ModelPlus2A:	pBuffer[34] = 13;	break;
 	case ModelPlus3:
@@ -955,7 +962,8 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	{
 	case Model16K:		pBuffer[6] = 0;	break;
 	case Model48K:		pBuffer[6] = 1;	break;
-	case Model128K:		pBuffer[6] = 2;	break;
+	case Model128K:
+	case Model128KEs:	pBuffer[6] = 2;	break;
 	case ModelPlus2:	pBuffer[6] = 3;	break;
 	case ModelPlus2A:	pBuffer[6] = 4;	break;
 	case ModelPlus3:

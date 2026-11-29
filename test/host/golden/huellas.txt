@@ -38,3 +38,6 @@ tk95-50/bench 3a44afbcd8f0ac67
 +3/disco f78bc290c8137e49
 +3/disco-dsk 8046a4e7cf19d102
 48k/ulaplus 20d7e7c2409737a8
+128kes/arranque 53ba9fee8d6a5720
+128kes/teclas 18c1abc7a8b5a3a3
+128kes/bench 9bfbcd35ed1f0ab1

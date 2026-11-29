@@ -24,7 +24,7 @@ static CSpectrum *Prepare (TModel Model, u8 nI, u8 nR, bool bSnow)
 {
 	static u8 Rom[65536];		// ROMs de mentira: sin ellas, el +2/+2A/+3/TK pasa a 128K
 	CSpectrum *s = new CSpectrum (&K, &T);
-	for (TModel m : {ModelPlus2, ModelPlus2A, ModelPlus3, ModelTK90X})
+	for (TModel m : {ModelPlus2, ModelPlus2A, ModelPlus3, ModelTK90X, Model128KEs})
 	{
 		s->SetModelROM (m, Rom);
 	}
@@ -116,13 +116,15 @@ int main (void)
 
 	// 128K y +2: la línea empieza en 14361 y tiene 228 t-states
 	const int nLine128 = 14361;
-	for (TModel Model : {Model128K, ModelPlus2})
+	for (TModel Model : {Model128K, ModelPlus2, Model128KEs})
 	{
-		const char *pName = Model == Model128K ? "128K" : "+2";
+		const char *pName = Model == Model128K ? "128K" : (Model == ModelPlus2 ? "+2" : "128K ES");
 		char Text[80];
 
 		// I = 0x40: de la pantalla que se ve (banco 5)
 		s = Prepare (Model, 0x40, 5, true);
+		snprintf (Text, sizeof Text, "%s: es ese modelo (no el 128K de repuesto)", pName);
+		chk (Text, s->GetModel () == Model);
 		FetchAt (s, nLine128 + 3 * 228 + 2);
 		unsigned nAddr = s->m_ULA.m_StepAddr[3 * 32];
 		snprintf (Text, sizeof Text, "%s: nieve con I = 0x40", pName);

@@ -799,8 +799,9 @@ uint8_t CSpectrum::inPort (uint16_t port)
 
 	u8 nFloatBus = m_ULA.FloatingBus (m_nTstates);
 
-	// Solo en el 128K (no +2/+2A/+3): leer 0x7FFD escribe el valor leído en el puerto
-	if (   m_Model == Model128K
+	// Solo en el 128K de Sinclair, inglés o español (no +2/+2A/+3): leer
+	// 0x7FFD escribe el valor leído en el puerto
+	if (   (m_Model == Model128K || m_Model == Model128KEs)
 	    && (port & 0x8002) == 0
 	    && !m_Mem.IsPagingLocked ())
 	{

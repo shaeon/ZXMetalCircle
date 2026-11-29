@@ -365,6 +365,7 @@ cp -r "$ROOT/docs" "$ROOT/sdcard/docs"
 cp "$ROOT/boot/wpa_supplicant.conf.ejemplo" "$ROOT/boot/cmdline.hlp" "$ROOT/boot/cmdline-en.hlp" "$ROOT/boot/tnfs.txt" "$ROOT/boot/excluir.txt" "$ROOT/sdcard/"
 # ROMs que se cargan de la SD (solo las del 48K y el 128K van en el kernel)
 mkdir -p "$ROOT/sdcard/roms"
+cat "$ROOT/roms/128es-0.rom"  "$ROOT/roms/128es-1.rom"  > "$ROOT/sdcard/roms/128es.rom"
 cat "$ROOT/roms/plus2-0.rom"  "$ROOT/roms/plus2-1.rom"  > "$ROOT/sdcard/roms/plus2.rom"
 cat "$ROOT/roms/plus2a-"[0-3].rom > "$ROOT/sdcard/roms/plus2a.rom"
 cat "$ROOT/roms/plus3-"[0-3].rom  > "$ROOT/sdcard/roms/plus3.rom"

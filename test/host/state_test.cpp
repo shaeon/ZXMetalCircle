@@ -50,6 +50,11 @@ int main (void)
 	if (pPlus3 == 0) return 1;
 	S->SetModelROM (ModelPlus3, pPlus3);
 	T->SetModelROM (ModelPlus3, pPlus3);
+	const u8 *p128Es = LoadROM ("128es", 2);
+	chk ("ROM del 128K español", p128Es != 0);
+	if (p128Es == 0) return 1;
+	S->SetModelROM (Model128KEs, p128Es);
+	T->SetModelROM (Model128KEs, p128Es);
 
 	CMachine *pMachine = S;
 	chk ("tres formatos: z80, sna, szx", pMachine->GetStateFormats () == 3
@@ -58,7 +63,9 @@ int main (void)
 		&& strcmp (pMachine->GetStateExt (2), "szx") == 0);
 
 	static u8 Buffer[SNAPSHOT_MAX_SIZE];
-	for (TModel Model : {Model48K, Model128K, ModelPlus3})
+	// el 128K español se graba como 128K (ningún formato lo distingue): se
+	// carga en el español si es el que está puesto (y en el 128K si no)
+	for (TModel Model : {Model48K, Model128K, ModelPlus3, Model128KEs})
 	{
 		for (unsigned nFormat = 0; nFormat < pMachine->GetStateFormats (); nFormat++)
 		{
@@ -75,6 +82,13 @@ int main (void)
 			char File[16];
 			snprintf (File, sizeof File, "f.%s", pMachine->GetStateExt (nFormat));
 			CMachine *pOther = T;
+			if (Model == Model128KEs)
+			{
+				T->SetModel (Model48K);
+				pOther->LoadState (Buffer, nSize, File);
+				chk ((std::string (Name) + ": en otro modelo, en el 128K").c_str (), T->GetModel () == Model128K);
+				T->SetModel (Model128KEs);
+			}
 			const char *pError = nSize > 0 ? pOther->LoadState (Buffer, nSize, File) : "vacío";
 			chk ((std::string (Name) + ": se graba y se carga").c_str (), pError == 0);
 			chk ((std::string (Name) + ": el mismo modelo").c_str (), T->GetModel () == Model);

@@ -22,6 +22,10 @@ included with his permission.
 
  File            Size         What it is for       If it is missing...
  --------------  -----------  -------------------  ---------------------------
+ 128es.rom       32768 bytes  Spanish ZX          F7: "(ROM missing)".
+                              Spectrum 128K        model=128kes: the 48K.
+                                                   Snapshots: on the 128K.
+
  plus2.rom       32768 bytes  Grey ZX Spectrum +2  F7 skips the +2.
                                                    model=plus2 boots the 48K.
                                                    +2 snapshots: on the 128K.
