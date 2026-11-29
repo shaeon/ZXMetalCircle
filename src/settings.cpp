@@ -21,7 +21,7 @@ static const char *PageTitles[] =
 	N_("Joysticks y mandos"),
 	N_("Periféricos"),
 	N_("Red y hora"),
-	N_("ROMs y carpetas"),
+	N_("ROMs de periféricos"),
 	N_("Servidor web"),
 	N_("Actualización")
 };
@@ -32,8 +32,21 @@ static TSettingDef Settings[] =
 {
 	// 0 Máquina
 	{"lang",	N_("Idioma"),		0, "es", "Español",					"es",	TRUE},
+	{"_marca",	N_("Marca"),		0, "", "",					"",	TRUE},	// (la del modelo; ver Step y StepModel)
 	{"model",	N_("Modelo"),		0, "", "",	"128k",	TRUE},	// (del registro, ver CSettings)
 	{"_modelopts",	N_("Opciones del modelo"), 0, "*accion", "",				"",	TRUE},
+	// las opciones del modelo (SETTINGS_MODEL_PAGE) salen en el orden de esta
+	// tabla: primero su ROM
+	{"rom48",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("la incluida"),			"default", TRUE},
+	{"rom128",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("la incluida"),			"default", TRUE},
+	{"rom128es",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "128es.rom",				"default", TRUE},
+	{"romplus2",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "plus2.rom",				"default", TRUE},
+	{"romplus2a",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("según la versión"),			"default", TRUE},
+	{"romplus3",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("según la versión"),			"default", TRUE},
+	{"romplus3e",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("según el idioma"),			"default", TRUE},
+	{"rominves",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "inves.rom",				"default", TRUE},
+	{"plus2aver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "41", TRUE},
+	{"plus3ver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "40", TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
@@ -44,6 +57,7 @@ static TSettingDef Settings[] =
 	{"tklang",	N_("Idioma ROM del TK"),	SETTINGS_MODEL_PAGE, "auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl",
 					   N_("automático|español|inglés|portugués|catalán|checo|alemán|esperanto|euskera|gallego|italiano|neerlandés|noruego|polaco|rumano|ruso|sueco|valenciano"), "auto", TRUE},
 	{"hdd",		N_("Disco duro al inicio"), SETTINGS_MODEL_PAGE, "none", N_("ninguno"),			"none",	TRUE},
+	{"diskaccel",	N_("Acelerar disquetes"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),					"0",	TRUE},
 
 	// 1 Imagen y sonido
 	{"border",	N_("Borde"),		1, "none|standard|full|huge", N_("sin borde|estándar|completo|enorme"), "full", TRUE},
@@ -64,7 +78,6 @@ static TSettingDef Settings[] =
 	{"tape",	N_("Carga de cintas"),	2, "flash|fast|normal", N_("instantánea|rápida|real"), "flash", TRUE},
 	{"tapesound",	N_("Oír la carga"),	2, "1|0", N_("sí|no"),					"1",	TRUE},
 	{"tapeaccel",	N_("Acelerar cargadores"), 2, "1|0", N_("sí|no"),				"1",	TRUE},
-	{"diskaccel",	N_("Acelerar disquetes"),	2, "0|1", N_("no|sí"),					"0",	TRUE},
 	{"savetrap",	N_("SAVE a la SD"),	2, "1|0", N_("sí|no"),					"1",	TRUE},
 	{"savefmt",	N_("Formato de SAVE"),	2, "tap|tzx", "TAP|TZX",				"tap",	TRUE},
 	{"snapformat",	N_("Formato de F8"),	2, "z80|sna|szx", "Z80|SNA|SZX",			"z80",	TRUE},
@@ -117,20 +130,13 @@ static TSettingDef Settings[] =
 	{"dns",		N_("Servidor DNS"),	6, "*ip", N_("automático"),			"",	FALSE},
 	{"tlsverify",	N_("Comprobar HTTPS"),	6, "1|0", N_("sí|no"),					"1",	TRUE},
 
-	// 6 ROMs y carpetas (las listas se rellenan al arrancar con lo que hay
-	// en roms/ con el tamaño de cada una, y con las carpetas de la SD)
-	{"rom48",	N_("ROM 16K/48K"),	7, "default", N_("la incluida"),			"default", TRUE},
-	{"rom128",	N_("ROM 128K"),		7, "default", N_("la incluida"),			"default", TRUE},
-	{"rom128es",	N_("ROM 128K español"),	7, "default", "128es.rom",				"default", TRUE},
-	{"romplus2",	N_("ROM +2"),		7, "default", "plus2.rom",				"default", TRUE},
-	{"romplus2a",	N_("ROM +2A"),		7, "default", "plus2a.rom",				"default", TRUE},
-	{"romplus3",	N_("ROM +3"),		7, "default", "plus3.rom",				"default", TRUE},
-	{"romplus3e",	N_("ROM +3e"),		7, "default", N_("según el idioma"),			"default", TRUE},
-	{"rominves",	N_("ROM Inves"),	7, "default", "inves.rom",				"default", TRUE},
+	// 7 ROMs de periféricos (las listas de las ROMs, también las de los
+	// modelos, se rellenan al arrancar con lo que hay en roms/ con el tamaño de
+	// cada una)
 	{"romif1",	N_("ROM Interface 1"),	7, "default", "if1.rom",				"default", TRUE},
 	{"romesx",	N_("ROM de esxDOS"),	7, "default", "esxmmc.bin",				"default", TRUE},
 	{"romsnet",	N_("Flash Spectranet"),	7, "default", "spectranet.rom",				"default", FALSE},
-	{"filechanges",	N_("Cambios en el navegador"), 7, "1|0", N_("sí (F2)|no"),		"1",	TRUE},
+	{"filechanges",	N_("Cambios desde la Pi"), 7, "1|0", N_("sí (F2)|no"),		"1",	TRUE},
 	{"web",		N_("Página web"),	8, "1|ro|0", N_("sí|solo lectura|no"),			"1",	FALSE},
 	{"webpass",	N_("Contraseña de la web"),	8, "*pass", N_("sin contraseña"),			"",	FALSE},
 	{"webprotect",	N_("Ficheros del sistema"),	8, "1|0", N_("protegidos|sin proteger"),		"1",	TRUE},
@@ -338,9 +344,15 @@ const char *CSettings::GetValueName (unsigned nIndex) const
 		strcat (Missing, T (" (no conectado)"));
 		return Missing;
 	}
+	if (nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "_marca") == 0)
+	{
+		// la marca del modelo elegido (el ZX81 es de Sinclair)
+		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+		return pInfo != 0 ? ModelFamilyName[pInfo->Family] : ModelFamilyName[ModelFamilySinclair];
+	}
 	if (nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "_modelopts") == 0)
 	{
-		// «ENTER: 48K», o «sin opciones» (+2A, +3, ZX81)
+		// «ENTER: 48K», o «sin opciones» (el ZX81)
 		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
 		if (pInfo == 0 || !HasModelOptions ())
 		{
@@ -549,6 +561,14 @@ void CSettings::Step (unsigned nIndex, int nDirection)
 		m_bDirty = TRUE;
 		return;
 	}
+	// «Marca»: la siguiente (o la anterior), con su primer modelo; «Modelo»:
+	// solo entre los de su marca (el ZX81, al final de los de Sinclair)
+	const char *pStepKey = Settings[nIndex].pKey;
+	if (strcmp (pStepKey, "_marca") == 0 || strcmp (pStepKey, "model") == 0)
+	{
+		StepModel (strcmp (pStepKey, "_marca") == 0, nDirection);
+		return;
+	}
 	if (IsEditable (nIndex) || IsAction (nIndex))
 	{
 		return;				// se escriben (ver CMenu)
@@ -690,6 +710,55 @@ void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 	pOut[n] = '\0';
 }
 
+void CSettings::StepModel (boolean bBrand, int nDirection)
+{
+	int nModel = Find ("model");
+	const TModelInfo *pInfo = FindModel (m_Value[nModel]);
+	unsigned nFamily = pInfo != 0 ? (unsigned) pInfo->Family : (unsigned) ModelFamilySinclair;
+
+	if (bBrand)
+	{
+		nFamily = (nFamily + ModelFamilyCount + (nDirection < 0 ? -1 : 1)) % ModelFamilyCount;
+		for (unsigned i = 0; i < ModelCount; i++)
+		{
+			if ((unsigned) ModelList[i].Family == nFamily)
+			{
+				strcpy (m_Value[nModel], ModelList[i].pKey);
+				break;
+			}
+		}
+	}
+	else
+	{
+		// los de la marca, en el orden de F7 (y el ZX81 con los de Sinclair)
+		const char *Keys[ModelCount + 1];
+		unsigned nCount = 0;
+		int nCurrent = -1;
+		for (unsigned i = 0; i < ModelCount; i++)
+		{
+			if ((unsigned) ModelList[i].Family == nFamily)
+			{
+				if (pInfo == &ModelList[i])
+				{
+					nCurrent = (int) nCount;
+				}
+				Keys[nCount++] = ModelList[i].pKey;
+			}
+		}
+		if (nFamily == ModelFamilySinclair)
+		{
+			if (pInfo == 0)
+			{
+				nCurrent = (int) nCount;	// el ZX81
+			}
+			Keys[nCount++] = "zx81";
+		}
+		int n = nCurrent < 0 ? 0 : (nCurrent + (int) nCount + (nDirection < 0 ? -1 : 1)) % (int) nCount;
+		strcpy (m_Value[nModel], Keys[n]);
+	}
+	m_bDirty = TRUE;
+}
+
 boolean CSettings::HasModelOptions (void) const
 {
 	for (unsigned i = 0; i < NUM_SETTINGS; i++)
@@ -734,6 +803,19 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "invesbright") == 0)
 	{
 		return ModelIs (MODEL_INVES);
+	}
+	// la ROM de cada modelo, en sus opciones (el 16K usa la del 48K), y la
+	// versión de la ROM del +2A y el +3
+	for (unsigned i = 0; i < ModelCount; i++)
+	{
+		const char *pVersionKey = ModelROMVersionOption (ModelList[i].Model);
+		if (   (ModelList[i].pROMOption != 0 && strcmp (pKey, ModelList[i].pROMOption) == 0)
+		    || (pVersionKey != 0 && strcmp (pKey, pVersionKey) == 0))
+		{
+			const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+			TModel Model = pInfo == 0 ? ModelCount : pInfo->Model == Model16K ? Model48K : pInfo->Model;
+			return Model == ModelList[i].Model;
+		}
 	}
 	// «Opciones del modelo», si el modelo tiene alguna
 	if (strcmp (pKey, "_modelopts") == 0)
@@ -838,9 +920,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return ModelIs (MODEL_TK);
 	}
 
-	// "Acelerar disquetes" se puede cambiar siempre: al cargar un .DSK se pasa
-	// al +3, así que conviene poder dejarlo puesto antes (sin disquetera no
-	// hace nada)
+	// acelerar disquetes, en los modelos con disquetera (+3 y +3e)
+	if (strcmp (pKey, "diskaccel") == 0)
+	{
+		return ModelIs (MODEL_DISK);
+	}
 
 	// negro puro: solo cambia la paleta del 16K/48K (la de los demás ya lo es)
 	if (strcmp (pKey, "pureblack") == 0)

@@ -2090,10 +2090,11 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			m_bEditBad = FALSE;
 		}
 		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58) && bApplies
-			 && strcmp (m_pSettings->GetDef (Index[m_nSettingsRow]).pKey, "model") == 0)
+			 && (   strcmp (m_pSettings->GetDef (Index[m_nSettingsRow]).pKey, "model") == 0
+			     || strcmp (m_pSettings->GetDef (Index[m_nSettingsRow]).pKey, "_marca") == 0))
 		{
-			// el modelo: el mismo selector que F7 (familias y modelos)
-			unsigned nIndex = Index[m_nSettingsRow];
+			// la marca o el modelo: el mismo selector que F7 (marcas y modelos)
+			unsigned nIndex = (unsigned) m_pSettings->Find ("model");
 			const char *pValue = m_pSettings->GetValue (nIndex);
 			const TModelInfo *pInfo = FindModel (pValue);
 			unsigned nCurrent = pInfo != 0 ? ModelRow[pInfo->Model] : ModelCount;
@@ -2137,6 +2138,10 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		{
 			m_nChangedSetting = Index[m_nSettingsRow];
 			m_pSettings->Step (m_nChangedSetting, nKey == HID_KEY_LEFT ? -1 : 1);
+			if (strcmp (m_pSettings->GetDef (m_nChangedSetting).pKey, "_marca") == 0)
+			{
+				m_nChangedSetting = (unsigned) m_pSettings->Find ("model");	// cambia el modelo
+			}
 			Result = MenuResultSetting;
 		}
 		else if (nKey == 0x4E || nKey == HID_KEY_TAB)		// AvPág o Tab: página siguiente

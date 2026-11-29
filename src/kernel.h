@@ -170,6 +170,7 @@ private:
 	// ROMs que se cambian en marcha desde la configuración (sin reiniciar la Pi)
 	const u8 *LoadModelROM (unsigned nROM);		// devuelve la anterior
 	void ReloadModelROM (unsigned nROM);
+	boolean IsSettingsModel (TModel Model);
 	void ReloadPeripheralROM (const char *pKey);
 	void ShowROMChanged (const char *pKey, boolean bReset);
 #define ROM_LISTS 11

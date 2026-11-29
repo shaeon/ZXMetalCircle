@@ -19,7 +19,8 @@ Todas las opciones van en una sola línea:
 | `updconfig=` | Al actualizar, los ficheros de configuración: `keep` (se conservan; el nuevo queda como `.nuevo`) o `new` (se pone el nuevo; el tuyo queda como `.bak`) | `keep` |
 | `tape=` | `flash` (instantánea), `fast` (rápida), `normal` (real) | `flash` |
 | `tapeaccel=` | `1` (acelerar cargadores conocidos), `0` | `1` |
-| `diskaccel=` | `1` (+3/+3e: emulación acelerada mientras se usa la disquetera; las protecciones no cambian; en el menú, «Acelerar disquetes», se puede cambiar con cualquier modelo), `0` | `0` |
+| `diskaccel=` | `1` (+3/+3e: emulación acelerada mientras se usa la disquetera; las protecciones no cambian; en el menú, «Acelerar disquetes», en las opciones del +3 y del +3e), `0` | `0` |
+| `plus2aver=`, `plus3ver=` | versión de la ROM del +2A y del +3: `41` (4.1 inglés), `40` (4.0 inglés), `es` (española); se usa `roms/plus3-41.rom`, `plus3-40.rom` o `plus3-es.rom` | `41` en el +2A, `40` en el +3 |
 | `joystick=` | `none`, `kempston`, `fuller`, `sinclair1`, `sinclair2`, `cursor`, `qaop` | `kempston` |
 | `sounddev=` | `sndhdmi`, `sndpwm`, `sndusb` (Pi 4/400), `none` | `sndhdmi` |
 | `speaker=` | `auto`, `beeper`, `tv`, `off` (modelo del altavoz del beeper) | `auto` |
@@ -88,30 +89,34 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 
 | Página | Opciones |
 | --- | --- |
-| 1 Máquina | idioma, modelo, **opciones del modelo** (ver abajo), velocidad, ULAplus |
+| 1 Máquina | idioma, **marca**, modelo, **opciones del modelo** (ver abajo), velocidad, ULAplus |
 | 2 Imagen y sonido | borde, scanlines, indicadores de unidad, sonido AY, volumen, altavoz, quitar pitido 1 bit, salida de sonido*, sonido por GPIO12*, imagen en el núcleo 1* |
 | 3 Cintas y grabación | modo de carga, oír la carga, SAVE a la SD, formato de SAVE, formato de F8 |
 | 4 Teclado | F5 / Alt+F5, Recreated ZX, teclado por GPIO*, teclado del ZX81, sensibilidad del ratón (en gris si no hay ratón o el Kempston es del joystick) |
 | 5 Joysticks y mandos | joystick de los jugadores 1 y 2, mando de cada jugador, mandos de más, cursores del PC, disparo con el teclado, botones del mando (ver [04_usb_gamepads_es.md](04_usb_gamepads_es.md)) |
-| 6 Periféricos | Spectranet, divMMC con esxDOS, memoria LEC, Interface 1, Multiface, RS232*, ZX Net*, casete real*, invertir casete*, GPIO del casete* |
+| 6 Periféricos | Spectranet, divMMC con esxDOS, importar a esxDOS*, memoria LEC, Interface 1, Multiface, RS232*, ZX Net*, casete real*, invertir casete*, GPIO del casete* |
 | 7 Red y hora | red*, red WiFi y país WiFi (se guardan en `wpa_supplicant.conf` y se usan al reiniciar, ver [10_network_es.md](10_network_es.md)), zona horaria*, horario de verano*, IP fija*, máscara*, puerta de enlace*, DNS*, comprobar HTTPS*, registro WiFi* |
-| 8 ROMs y carpetas | ROM de cada máquina*, del Interface 1*, de esxDOS* y flash de la Spectranet* (las de la carpeta `roms` con el tamaño correcto), carpeta de esxDOS* |
+| 8 ROMs de periféricos | ROM del Interface 1*, de esxDOS* y flash de la Spectranet* (las de la carpeta `roms` con el tamaño correcto), cambios desde la Pi (F2 en el navegador de ficheros) |
 | 9 Servidor web | página web* (sí, solo lectura o no) y su contraseña* |
 | 10 Actualización | buscar e instalar, paquete guardado, buscar al arrancar, paquetes guardados, configuración al actualizar |
 
-- **Opciones del modelo** (página 1): ENTER abre una pantalla con las opciones que solo tiene el modelo elegido en «Modelo» (el título dice cuál), y ESC vuelve a la página 1. En la línea sale «ENTER: 48K», o «sin opciones» en gris si el modelo no tiene ninguna (+2A, +3, ZX81). RePág y AvPág no llegan a esta pantalla, que no es una página más; G y R funcionan igual. Las opciones de `cmdline.txt` no cambian de nombre:
-  - **16K y 48K**: teclado Issue 2/3, efecto nieve y negro puro;
-  - **128K, 128K español y +2**: efecto nieve;
+- **Marca y modelo** (página 1): «Marca» es la del modelo elegido (Sinclair, Amstrad, Microdigital, Investrónica; el ZX81 es de Sinclair). Con izquierda y derecha, en «Marca» se pasa a la siguiente marca con su primer modelo, y en «Modelo» se pasa de un modelo a otro de la misma marca. ENTER en cualquiera de las dos abre el mismo selector que F7, con las marcas y sus modelos.
+- **Opciones del modelo** (página 1): ENTER abre una pantalla con las opciones que solo tiene el modelo elegido en «Modelo» (el título dice cuál), y ESC vuelve a la página 1. En la línea sale «ENTER: 48K», o «sin opciones» en gris en el ZX81. RePág y AvPág no llegan a esta pantalla, que no es una página más; G y R funcionan igual. La primera línea es la **ROM** del modelo (las de la carpeta `roms` con el tamaño correcto). Las opciones de `cmdline.txt` no cambian de nombre:
+  - **16K y 48K**: ROM (la misma para los dos), teclado Issue 2/3, efecto nieve y negro puro;
+  - **128K, 128K español y +2**: ROM y efecto nieve;
+  - **+2A**: ROM y versión de la ROM (4.1 inglés, 4.0 inglés o española);
+  - **+3**: ROM, versión de la ROM y acelerar disquetes;
+  - **+3e**: ROM, idioma del +3e, disco duro al inicio y acelerar disquetes;
   - **TK90X y TK95**: ULA del TK, ROM del TK90X e idioma de su ROM;
-  - **+3e**: idioma del +3e y disco duro al inicio;
-  - **Inves**: error de brillo.
+  - **Inves**: ROM y error de brillo.
+- Si el modelo elegido no arrancó porque le faltaba la ROM, al elegirle una que sí está en sus opciones (o una versión que sí está) se pasa a él.
 - Cursores arriba y abajo para elegir; **izquierda y derecha** (o ENTER) para cambiar el valor; **RePág y AvPág** (o Tab) para cambiar de página.
 - También con los cursores: desde la primera opción, **arriba** sube al título; ahí **izquierda y derecha** cambian de página (la barra se queda en el título), **ENTER** abre la lista de las páginas para ir directamente a una y **abajo** vuelve a las opciones.
 - **En las opciones de más de dos valores** (idioma, modelo, borde, carga de cintas, joysticks, zona horaria...), **ENTER abre la lista entera**, con el valor puesto marcado: se elige con los cursores (o con la tecla que sale delante: 1-9, 0 para la décima y de la A a la Z para las siguientes, en las listas de hasta 36) y ENTER, y se vuelve a la configuración; ESC vuelve sin cambiarlo. Las flechas siguen pasando de uno en uno. En las de dos valores (sí/no), ENTER cambia al otro.
 - **Las direcciones IP se escriben**: ENTER en "IP fija", "Máscara de red", "Puerta de enlace" o "Servidor DNS" y se teclean los números y los puntos (también con el teclado numérico); Retroceso borra, SUPR la deja vacía (automática, con DHCP), ENTER acepta si es una IP válida y ESC la deja como estaba.
 - En las listas de ROMs y de discos duros solo salen los ficheros sin espacios en el nombre (`cmdline.txt` separa las opciones con espacios).
 - Los cambios se aplican **al momento**, salvo los marcados con `*`, que necesitan reiniciar la Pi.
-- **Las ROMs** (16K/48K, 128K, 128K español, +2, +2A, +3, +3e, Inves, Interface 1 y esxDOS) y el idioma del +3e también se aplican al momento: se carga la nueva y, si el Spectrum está usando esa (el modelo en marcha, o el Interface 1 o la divMMC conectados), se reinicia el Spectrum con ella; si no, se usará al cambiar a ese modelo o al conectar el periférico. Igual el disco duro al inicio (se monta ya), la zona horaria, el horario de verano, «Comprobar HTTPS» e «Invertir casete». La flash de la Spectranet sigue necesitando reiniciar la Pi: solo se usa la primera vez, y después la Spectranet usa su copia guardada (`spectranet.flash`).
+- **Las ROMs** (16K/48K, 128K, 128K español, +2, +2A, +3, +3e, Inves, Interface 1 y esxDOS), la versión de la ROM del +2A y del +3 y el idioma del +3e también se aplican al momento: se carga la nueva y, si el Spectrum está usando esa (el modelo en marcha, o el Interface 1 o la divMMC conectados), se reinicia el Spectrum con ella; si no, se usará al cambiar a ese modelo o al conectar el periférico. Igual el disco duro al inicio (se monta ya), la zona horaria, el horario de verano, «Comprobar HTTPS» e «Invertir casete». La flash de la Spectranet sigue necesitando reiniciar la Pi: solo se usa la primera vez, y después la Spectranet usa su copia guardada (`spectranet.flash`).
 - **G** guarda los valores en `cmdline.txt`. Conserva el resto de opciones del fichero (`hdd=`, `ip=`, `logdev=`…) y su orden, cambia las que ya estaban y añade las que no tienen su valor por defecto. Antes deja una copia en `cmdline.bak`.
 - **R** reinicia la Raspberry Pi. Pide confirmación ("No" es la opción marcada) y, si hay cambios sin guardar, ofrece guardarlos antes. Antes de reiniciar se guarda todo lo pendiente: discos del +3, cartuchos de microdrive, la flash de la Spectranet, lo grabado por esxDOS y la salida del RS232.
 - La configuración muestra lo que hay en `cmdline.txt` (se vuelve a leer al abrirla si no hay cambios pendientes, por si se ha cambiado desde la web), más lo que se cambie con las teclas: F4, F6, F7, F9, F10, Alt+B, Alt+S y los periféricos (Alt+T/X/L). Así G también sirve para guardar esos cambios. Lo que cambia solo, como el modelo al cargar un snapshot de 128K, no pasa a la configuración, para no guardarlo sin querer. Si hay algo sin guardar, se avisa en la pantalla.

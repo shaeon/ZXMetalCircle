@@ -56,8 +56,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | `128es.rom` | 32 KB | Spanish 128K |
 | `inves.rom` | 16 KB | Inves Spectrum+ |
 | `plus2.rom` | 32 KB | Grey +2 |
-| `plus2a.rom` | 64 KB | +2A |
-| `plus3.rom` | 64 KB | +3 (and .DSK disks) |
+| `plus3-41.rom`, `plus3-40.rom`, `plus3-es.rom` | 64 KB | +2A and +3 (and .DSK disks): the 4.1 English, 4.0 English and Spanish ROMs; chosen in each one's "ROM version" (`plus2aver=`, `plus3ver=`) |
 | `plus3e-es.rom` / `plus3e-en.rom` | 64 KB | +3e (and hard disk); chosen with `p3elang=` |
 | `if1.rom` | 8 KB | Interface 1 (microdrives, RS232, ZX Net, LEC's CP/M) |
 | `mf1.rom`, `mf128.rom`, `mfplus3.rom` | 8 KB | Multiface One, 128 and 3 (F5); without them, F5 does a plain NMI |
@@ -66,11 +65,11 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | `zx81.rom` | 16 KB | Paul Farrow's ZX81 emulator (F7 and .P programs) |
 
 **If one is missing** (or has the wrong size), whatever needs it becomes unavailable and the rest works:
-- F7 skips that machine;
+- F7 shows it with "(ROM missing)" in red and does not let you choose it;
 - `model=` boots on the 48K;
 - the browser and the web page warn when loading a `.DSK`, a hard disk image or a microdrive;
 - snapshots for that machine load on the 128K, with a warning.
 
 At boot, "Missing ROMs: …" appears. Everything is explained in `roms/README.txt`, in case someone deletes a ROM by mistake.
 
-**Your own ROMs**: `48.rom` and `128.rom` replace the ones built into the kernel, and `plus3e.rom` takes priority over the per-language +3e ones. With `rom48=`, `rom128=`, `rom128es=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=`, `rominves=` and `romif1=` you can name another file in the folder (for example `romplus3e=zxp3.rom`). The tape traps only work if the ROM has the standard routines in place.
+**Your own ROMs**: `48.rom` and `128.rom` replace the ones built into the kernel, and `plus3e.rom` takes priority over the per-language +3e ones. If the ROM of the default +2A or +3 version is missing, `plus2a.rom` or `plus3.rom` is used (the old names: 4.1 and 4.0). Each model's ROM can also be chosen in its options (F1, C, page 1, "Model options"). With `rom48=`, `rom128=`, `rom128es=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=`, `rominves=` and `romif1=` you can name another file in the folder (for example `romplus3e=zxp3.rom`). The tape traps only work if the ROM has the standard routines in place.

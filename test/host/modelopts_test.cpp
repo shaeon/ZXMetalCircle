@@ -1,0 +1,105 @@
+// «Marca», «Modelo» y «Opciones del modelo» de la configuración (CSettings):
+// la ROM de cada modelo, la versión de la ROM del +2A y el +3 y «Acelerar
+// disquetes» están en las opciones de su modelo; la marca sale del registro;
+// izquierda/derecha en «Marca» pasa a la siguiente con su primer modelo y en
+// «Modelo» se mueve solo entre los de la marca (el ZX81, con los de Sinclair).
+// La página 8 se queda con las ROMs de los periféricos.
+//
+//   g++ -O2 -std=c++17 -I. -I$S -o modelopts_test modelopts_test.cpp $S/settings.cpp t_stub.cpp
+#include "settings.h"
+#include <stdio.h>
+#include <string.h>
+
+static int fails = 0;
+static void chk (const char *pWhat, bool bOK)
+{
+	printf ("%s  %s\n", bOK ? "ok   " : "FALLO", pWhat);
+	if (!bOK) fails++;
+}
+
+static CSettings S;
+
+static void Model (const char *pKey)	{ S.SetValue ("model", pKey); }
+static bool Shows (const char *pKey)	{ int n = S.Find (pKey); return n >= 0 && S.IsApplicable (n); }
+static bool ModelIs (const char *pKey)	{ return strcmp (S.GetValue (S.Find ("model")), pKey) == 0; }
+static const char *Brand (void)		{ return S.GetValueName (S.Find ("_marca")); }
+
+int main (void)
+{
+	// En las opciones del modelo
+	const char *ModelKeys[] = {"rom48", "rom128", "rom128es", "romplus2", "romplus2a", "romplus3",
+				   "romplus3e", "rominves", "plus2aver", "plus3ver", "diskaccel"};
+	bool bPage = true;
+	for (const char *pKey : ModelKeys)
+	{
+		bPage = bPage && S.GetDef (S.Find (pKey)).nPage == SETTINGS_MODEL_PAGE;
+	}
+	chk ("las ROMs de los modelos, sus versiones y «Acelerar disquetes», en las opciones del modelo", bPage);
+
+	Model ("48k");
+	chk ("48K: su ROM, y no las de los demás", Shows ("rom48") && !Shows ("rom128") && !Shows ("romplus3"));
+	Model ("16k");
+	chk ("16K: la ROM del 48K", Shows ("rom48"));
+	Model ("plus2a");
+	chk ("+2A: su ROM y su versión, sin «Acelerar disquetes»",
+	     Shows ("romplus2a") && Shows ("plus2aver") && !Shows ("plus3ver") && !Shows ("diskaccel"));
+	Model ("plus3");
+	chk ("+3: su ROM, su versión y «Acelerar disquetes»",
+	     Shows ("romplus3") && Shows ("plus3ver") && !Shows ("plus2aver") && Shows ("diskaccel"));
+	chk ("versión por defecto: 4.1 en el +2A y 4.0 en el +3 (las de antes)",
+	     strcmp (S.GetValue (S.Find ("plus2aver")), "41") == 0 && strcmp (S.GetValue (S.Find ("plus3ver")), "40") == 0);
+	Model ("plus3e");
+	chk ("+3e: su ROM, idioma, disco duro y «Acelerar disquetes»",
+	     Shows ("romplus3e") && Shows ("p3elang") && Shows ("hdd") && Shows ("diskaccel") && !Shows ("plus3ver"));
+	Model ("inves");
+	chk ("Inves: su ROM y el error de brillo", Shows ("rominves") && Shows ("invesbright"));
+
+	const char *All[] = {"16k", "48k", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves"};
+	bool bAll = true;
+	for (const char *pKey : All)
+	{
+		Model (pKey);
+		bAll = bAll && S.HasModelOptions ();
+	}
+	chk ("todos los modelos del registro tienen opciones", bAll);
+	Model ("zx81");
+	chk ("el ZX81, «sin opciones»", !S.HasModelOptions ()
+	     && strcmp (S.GetValueName (S.Find ("_modelopts")), "sin opciones") == 0);
+
+	// Marca
+	Model ("tk95");
+	chk ("marca del TK95: Microdigital", strcmp (Brand (), "Microdigital") == 0);
+	Model ("zx81");
+	chk ("marca del ZX81: Sinclair", strcmp (Brand (), "Sinclair") == 0);
+	Model ("48k");
+	S.Step (S.Find ("_marca"), 1);
+	chk ("Marca ->: Amstrad, con su primer modelo (+2)", ModelIs ("plus2") && strcmp (Brand (), "Amstrad") == 0);
+	Model ("48k");
+	S.Step (S.Find ("_marca"), -1);
+	chk ("Marca <- desde Sinclair: Investrónica (Inves)", ModelIs ("inves"));
+
+	// Modelo, dentro de su marca
+	int nModel = S.Find ("model");
+	Model ("128kes");
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el 128K ES: el ZX81", ModelIs ("zx81"));
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el ZX81: el 16K (la vuelta, en Sinclair)", ModelIs ("16k"));
+	Model ("plus3e");
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el +3e: el +2 (la vuelta, en Amstrad)", ModelIs ("plus2"));
+	Model ("inves");
+	S.Step (nModel, 1);
+	chk ("Modelo -> en Investrónica: sigue el Inves", ModelIs ("inves"));
+
+	// Página 8
+	unsigned nPage8 = 0;
+	for (unsigned i = 0; i < S.GetCount (); i++)
+	{
+		nPage8 += S.GetDef (i).nPage == 7;
+	}
+	chk ("«ROMs de periféricos»: 4 opciones", nPage8 == 4 && strcmp (CSettings::GetPageTitle (7), "ROMs de periféricos") == 0);
+
+	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
+	return fails != 0;
+}
