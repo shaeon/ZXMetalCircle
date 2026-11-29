@@ -100,7 +100,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | 9 Web server | web page* (yes, read-only or no) and its password* |
 | 10 Update | check and install, saved package, check at boot, saved packages, settings on update |
 
-- **Brand and model** (page 1): "Brand" is that of the chosen model (Sinclair, Amstrad, Microdigital, Investrónica; the ZX81 is a Sinclair). With left and right, "Brand" moves to the next brand with its first model, and "Model" moves between the models of the same brand. ENTER on either opens the same chooser as F7, with the brands and their models.
+- **Brand and model** (page 1): "Brand" is that of the chosen model (Sinclair, Amstrad, Microdigital, Investrónica; the ZX81 is a Sinclair). With left and right, "Brand" moves to the next brand with its first model, and "Model" moves between the models of the same brand. ENTER on "Brand" opens the same chooser as F7, with the brands and their models; ENTER on "Model" goes straight to the models of its brand, where 0 takes you to the brands (ESC goes back to the settings).
 - **Model options** (page 1): ENTER opens a screen with the options that only the model chosen in "Model" has (the title says which), and ESC goes back to page 1. The line shows "ENTER: 48K", or "no options" in grey on the ZX81. PgUp and PgDn do not reach this screen, which is not one more page; G and R work the same. The first line is the model's **ROM** (those in the `roms` folder with the right size). The `cmdline.txt` options keep their names:
   - **16K and 48K**: ROM (the same for both), Issue 2/3 keyboard, snow effect and pure black;
   - **128K, Spanish 128K and +2**: ROM and snow effect;

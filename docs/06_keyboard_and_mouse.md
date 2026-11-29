@@ -18,7 +18,7 @@ The keys are in a single table (`KeyBindings` in `src/kernel.cpp`), with the gro
 | F5 | NMI: Multiface, esxDOS browser or Spectranet menu |
 | Alt+F5 | File browser (like F1 and ENTER). With `f5=files` they swap: F5 opens the files and Alt+F5 does the NMI. Inside, F2 copies, moves, renames, deletes or creates folders (see below). At the top, to the right of the folder, the date and time; at the bottom, the size and date of the selected file |
 | F6 | Loading speed: instant / fast / real |
-| F7 | Choose the model: first the family (Sinclair, Amstrad, Microdigital, Investrónica and the ZX81), with its models next to it, then the model (the current one highlighted; those without a ROM say so in red). With numbers it takes two presses: F7, 1, 2 is the 48K. ESC in the models goes back to the families. ENTER on **Model** in the settings opens the same |
+| F7 | Choose the model: first the brand (Sinclair, Amstrad, Microdigital, Investrónica), with its models next to it, then the model (the current one highlighted; those without a ROM say so in red). The ZX81 is the last of the Sinclair ones. With numbers it takes two presses: F7, 1, 2 is the 48K. In the models, 0 or ESC go back to the brands. ENTER on **Brand** in the settings opens the same, and on **Model**, straight to the models of its brand (0: the brands; ESC: back to the settings) |
 | Alt+F7 | Switch to the next model (16K, 48K, 128K, +2, +2A, +3, +3e) |
 | F8 | Save a snapshot to `snaps/` (.Z80, .SNA or .SZX according to `snapformat=`) |
 | F9 | AY stereo: ABC → ACB → BAC → mono |

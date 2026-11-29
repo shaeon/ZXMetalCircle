@@ -68,6 +68,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_bSettingsTitle = FALSE;
 	m_bModelChoice = FALSE;
 	m_nModelFamily = -1;
+	m_bModelDirect = FALSE;
 	m_nModelCurrent = 0;
 	m_nModelSetting = -1;
 	m_nModelAvailable = ~0U;
@@ -397,14 +398,44 @@ char CMenu::ChoiceKey (unsigned nItem) const
 // el nombre de la familia)
 #define MODEL_LINE_WIDTH	24
 
-void CMenu::OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSettingIndex)
+void CMenu::OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSettingIndex, boolean bModels)
 {
 	strncpy (m_ModelTitle, pTitle, sizeof m_ModelTitle - 1);
 	m_ModelTitle[sizeof m_ModelTitle - 1] = '\0';
 	m_nModelCurrent = nCurrent;
 	m_nModelSetting = nSettingIndex;
 	m_bModelChoice = TRUE;
-	ModelFamilies ();
+	m_bModelDirect = bModels;
+	if (bModels)
+	{
+		// «Modelo» en la configuración: directamente los de su marca (0: las
+		// marcas)
+		ModelFamily (nCurrent < ModelCount ? (unsigned) ModelList[nCurrent].Family
+						   : (unsigned) ModelFamilySinclair);
+	}
+	else
+	{
+		ModelFamilies ();
+	}
+}
+
+// Las filas del registro de los modelos de una marca, en el orden de F7; el
+// ZX81 (ModelCount) va al final de los de Sinclair
+unsigned CMenu::ModelFamilyRows (unsigned nFamily, unsigned *pRows)
+{
+	unsigned n = 0;
+	for (unsigned i = 0; i < ModelCount; i++)
+	{
+		if (ModelList[i].Family == (TModelFamily) nFamily)
+		{
+			pRows[n++] = i;
+		}
+	}
+	if (nFamily == ModelFamilySinclair)
+	{
+		pRows[n++] = ModelCount;
+	}
+	return n;
 }
 
 static const char *ModelName (unsigned nRow)
@@ -413,7 +444,7 @@ static const char *ModelName (unsigned nRow)
 				 : T ("ZX81 (emulador de Paul Farrow)");
 }
 
-// Las familias, con sus modelos en verde, y el ZX81
+// Las familias, con sus modelos en verde (el ZX81, con Sinclair)
 void CMenu::ModelFamilies (void)
 {
 	m_nModelFamily = -1;
@@ -427,11 +458,8 @@ void CMenu::ModelFamilies (void)
 	for (unsigned f = 0; f < ModelFamilyCount; f++)
 	{
 		// sus modelos: los que quepan y "+N" con los que faltan
-		unsigned nModels = 0;
-		for (unsigned i = 0; i < ModelCount; i++)
-		{
-			nModels += ModelList[i].Family == (TModelFamily) f;
-		}
+		unsigned Rows[ModelCount + 1];
+		unsigned nModels = ModelFamilyRows (f, Rows);
 		if (nModels == 0)
 		{
 			continue;
@@ -439,14 +467,11 @@ void CMenu::ModelFamilies (void)
 
 		CString List;
 		unsigned nShown = 0;
-		for (unsigned i = 0; i < ModelCount; i++)
+		for (unsigned j = 0; j < nModels; j++)
 		{
-			if (ModelList[i].Family != (TModelFamily) f)
-			{
-				continue;
-			}
+			const char *pLabel = Rows[j] < ModelCount ? ModelList[Rows[j]].pLabel : "ZX81";
 			unsigned nRest = nModels - nShown - 1;
-			unsigned nNeed =   List.GetLength () + (nShown > 0 ? 1 : 0) + strlen (ModelList[i].pLabel)
+			unsigned nNeed =   List.GetLength () + (nShown > 0 ? 1 : 0) + strlen (pLabel)
 					 + (nRest > 0 ? 3 + (nRest > 9) : 0);
 			if (nNeed > MODEL_LINE_WIDTH)
 			{
@@ -456,7 +481,7 @@ void CMenu::ModelFamilies (void)
 			{
 				List.Append (" ");
 			}
-			List.Append (ModelList[i].pLabel);
+			List.Append (pLabel);
 			nShown++;
 		}
 
@@ -470,8 +495,8 @@ void CMenu::ModelFamilies (void)
 			Item.Format ("%-13s |%s|", ModelFamilyName[f], (const char *) List);
 		}
 		m_ModelRow[nItem] = f;
-		if (   m_nModelCurrent < ModelCount
-		    && ModelList[m_nModelCurrent].Family == (TModelFamily) f)
+		if (   (m_nModelCurrent < ModelCount && ModelList[m_nModelCurrent].Family == (TModelFamily) f)
+		    || (m_nModelCurrent >= ModelCount && f == ModelFamilySinclair))
 		{
 			SetChoiceItem (nItem, Item);
 			SetChoiceSelected (nItem);
@@ -481,13 +506,6 @@ void CMenu::ModelFamilies (void)
 			SetChoiceItem (nItem, Item);
 		}
 		nItem++;
-	}
-
-	m_ModelRow[nItem] = ModelFamilyCount;			// el ZX81
-	SetChoiceItem (nItem, ModelName (ModelCount));
-	if (m_nModelCurrent >= ModelCount)
-	{
-		SetChoiceSelected (nItem);
 	}
 }
 
@@ -500,15 +518,13 @@ void CMenu::ModelFamily (unsigned nFamily)
 	OpenChoice (Title);
 	SetChoiceMarked ();
 
-	unsigned nItem = 0;
-	for (unsigned i = 0; i < ModelCount; i++)
+	unsigned Rows[ModelCount + 1];
+	unsigned nRows = ModelFamilyRows (nFamily, Rows);
+	for (unsigned nItem = 0; nItem < nRows; nItem++)
 	{
-		if (ModelList[i].Family != (TModelFamily) nFamily)
-		{
-			continue;
-		}
+		unsigned i = Rows[nItem];
 		const char *pName = ModelName (i);
-		if (!(m_nModelAvailable & (1U << i)))
+		if (i < ModelCount && !(m_nModelAvailable & (1U << i)))
 		{
 			// si no cabe con el aviso (38 letras tras el número), sin "ZX "
 			const char *pMissing = T ("(falta la ROM)");
@@ -528,11 +544,10 @@ void CMenu::ModelFamily (unsigned nFamily)
 			SetChoiceItem (nItem, pName);
 		}
 		m_ModelRow[nItem] = i;
-		if (i == m_nModelCurrent)
+		if (i == m_nModelCurrent || (i >= ModelCount && m_nModelCurrent >= ModelCount))
 		{
 			SetChoiceSelected (nItem);
 		}
-		nItem++;
 	}
 }
 
@@ -541,6 +556,7 @@ TMenuResult CMenu::ModelChosen (int nRow)
 {
 	m_bModelChoice = FALSE;
 	m_nModelFamily = -1;
+	m_bModelDirect = FALSE;
 
 	if (m_nModelSetting >= 0)			// desde la configuración
 	{
@@ -1827,6 +1843,12 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		{
 			SetChoiceSelected (m_nChoices - 1);
 		}
+		else if (m_bModelChoice && m_nModelFamily >= 0 && nKey == 0x27)
+		{
+			m_bModelDirect = FALSE;			// 0 en los modelos: las marcas
+			ModelFamilies ();
+			return MenuResultNone;
+		}
 		else if (   ((nKey >= 0x1E && nKey <= 0x27) || (nKey >= 0x04 && nKey <= 0x1D))
 			 && m_nChoices <= MENU_CHOICE_KEYS && (rEvent.nModifiers & (HID_MOD_LALT | HID_MOD_RALT)) == 0
 			 && (nKey >= 0x1E ? nKey - 0x1E : 10 + nKey - 0x04) < (int) m_nChoices)
@@ -1855,6 +1877,10 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			{
 				if (Result == MenuResultChoiceCancel)
 				{
+					if (m_bModelDirect)
+					{
+						return ModelChosen (-1);	// abierto aquí: ESC sale
+					}
 					ModelFamilies ();		// ESC: a las familias
 					return MenuResultNone;
 				}
@@ -1866,21 +1892,10 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 				return ModelChosen (-1);
 			}
 			unsigned nFamily = m_ModelRow[m_nChoiceSelected];
-			if (nFamily >= ModelFamilyCount)		// el ZX81
+			unsigned Rows[ModelCount + 1];
+			if (ModelFamilyRows (nFamily, Rows) == 1)
 			{
-				return ModelChosen (ModelCount);
-			}
-			unsigned nFirst = ModelCount, nModels = 0;
-			for (unsigned i = 0; i < ModelCount; i++)
-			{
-				if (ModelList[i].Family == (TModelFamily) nFamily)
-				{
-					nFirst = nModels++ == 0 ? i : nFirst;
-				}
-			}
-			if (nModels == 1)
-			{
-				return ModelChosen ((int) nFirst);	// un solo modelo: ya está
+				return ModelChosen ((int) Rows[0]);	// un solo modelo: ya está
 			}
 			ModelFamily (nFamily);
 			return MenuResultNone;
@@ -2093,12 +2108,14 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			 && (   strcmp (m_pSettings->GetDef (Index[m_nSettingsRow]).pKey, "model") == 0
 			     || strcmp (m_pSettings->GetDef (Index[m_nSettingsRow]).pKey, "_marca") == 0))
 		{
-			// la marca o el modelo: el mismo selector que F7 (marcas y modelos)
+			// la marca: el mismo selector que F7 (marcas y modelos); el
+			// modelo: directamente los de su marca (con 0, las marcas)
+			boolean bModels = strcmp (m_pSettings->GetDef (Index[m_nSettingsRow]).pKey, "model") == 0;
 			unsigned nIndex = (unsigned) m_pSettings->Find ("model");
 			const char *pValue = m_pSettings->GetValue (nIndex);
 			const TModelInfo *pInfo = FindModel (pValue);
 			unsigned nCurrent = pInfo != 0 ? ModelRow[pInfo->Model] : ModelCount;
-			OpenModelChoice (T (m_pSettings->GetDef (nIndex).pLabel), nCurrent, (int) nIndex);
+			OpenModelChoice (T (m_pSettings->GetDef (nIndex).pLabel), nCurrent, (int) nIndex, bModels);
 		}
 		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58) && bApplies
 			 && CSettings::GetValueCount (Index[m_nSettingsRow]) > SETTING_LIST_MIN)
@@ -2849,7 +2866,8 @@ void CMenu::Draw (TPixel *pScreen)
 		if (!m_bChoiceInfo)
 		{
 			m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2),
-					      m_nChoices > MENU_CHOICE_KEYS ? T ("ENTER: elegir  RePág/AvPág  ESC: seguir")
+					      m_bModelChoice && m_nModelFamily >= 0 ? T ("1-9: elegir  0: otra marca  ESC: volver")
+					    : m_nChoices > MENU_CHOICE_KEYS ? T ("ENTER: elegir  RePág/AvPág  ESC: seguir")
 					    : m_nChoices > ChoiceRows () ? T ("0-9 A-Z ENTER  RePág/AvPág  ESC: seguir")
 					    : m_nChoices > 10 ? T ("ENTER, 0-9, A-Z: elegir   ESC: seguir")
 					    : m_nChoices == 10 ? T ("ENTER o 0-9: elegir   ESC: seguir")
