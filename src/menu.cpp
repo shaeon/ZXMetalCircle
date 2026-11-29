@@ -2952,9 +2952,11 @@ void CMenu::Draw (TPixel *pScreen)
 			}
 		}
 
-		// Las líneas de estado, cada dos filas a partir de la segunda libre;
-		// en las páginas llenas, seguidas desde la primera libre, y las que no
-		// quepan encima del pie (o de la ayuda de lo que se escribe), fuera
+		// Las líneas de estado, cada una en su sitio (cada dos filas desde la
+		// segunda libre); si no caben así, solo las que salen, una tras otra
+		// (y si tampoco, desde la primera libre y, si hace falta, sin hueco);
+		// las que no quepan encima del pie (o de la ayuda de lo que se
+		// escribe), fuera
 		struct { boolean bShow; const char *pText; u32 nColor; } Status[] =
 		{
 			{bRestart,				T ("* se aplica al reiniciar la Pi"),	COLOR_UI_TEXT},
@@ -2962,16 +2964,22 @@ void CMenu::Draw (TPixel *pScreen)
 			{!bSelApplies && !m_bEditing,		T ("No se usa con lo elegido ahora"),	COLOR_UI_DIM}
 		};
 		const unsigned nStatus = sizeof Status / sizeof Status[0];
+		unsigned nShown = 0;
+		for (unsigned i = 0; i < nStatus; i++)
+		{
+			nShown += Status[i].bShow ? 1 : 0;
+		}
 		unsigned nLast = m_bEditing ? PANEL_ROWS - 8 : PANEL_ROWS - 5;
 		unsigned nRow = 4 + 2 * nRows, nStep = 2;
-		if (nRow + 2 * (nStatus - 1) > nLast)
+		boolean bFixed = nRow + 2 * (nStatus - 1) <= nLast;	// cada una en su sitio
+		if (!bFixed && nShown > 0 && nRow + 2 * (nShown - 1) > nLast)
 		{
 			nRow = 2 + 2 * nRows;
-			nStep = nRow + 2 * (nStatus - 1) > nLast ? 1 : 2;
+			nStep = nRow + 2 * (nShown - 1) > nLast ? 1 : 2;
 		}
 		for (unsigned i = 0; i < nStatus; i++)
 		{
-			if (nStep == 2 || Status[i].bShow)	// seguidas: sin huecos
+			if (bFixed || Status[i].bShow)		// si no, seguidas: sin huecos
 			{
 				if (Status[i].bShow && nRow <= nLast)
 				{
