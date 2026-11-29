@@ -8,7 +8,7 @@ Las teclas están en una sola tabla (`KeyBindings` en `src/kernel.cpp`), con el 
 
 | Tecla | Función |
 | --- | --- |
-| F1 | Ayuda y estado (con la fecha y la hora, si la Pi ya la tiene); desde ahí, ENTER abre el selector, C la configuración, U las unidades, P los pokes, T la lista de todas las teclas, S la pantalla Sistema y A los créditos |
+| F1 | Ayuda y estado: el modelo, los joysticks, la velocidad (y los cuadros por segundo) y la carga, la cinta, las unidades (disquetes, microdrives o casete real, si los hay), el sonido, los periféricos, la red y la fecha y la hora con los segundos, si la Pi ya la tiene; desde ahí, ENTER abre el selector, C la configuración, U las unidades, P los pokes, T la lista de todas las teclas, S la pantalla Sistema y A los créditos |
 | Alt+F1 | La configuración directamente (ESC vuelve al Spectrum) |
 | Alt+U | Unidades: ver, montar y vaciar cada unidad |
 | Alt+K | Ayuda de teclado |
@@ -54,8 +54,8 @@ Para cargar una cinta: pulsa F1 y luego ENTER, elige el `.TAP`, `.TZX`, `.PZX` o
 Lo que hay que mirar cuando algo falla, en una sola pantalla. Con el teclado GPIO, la S con la ayuda abierta.
 
 - **Raspberry Pi**: el modelo, la RAM (y la libre), la CPU (MHz y temperatura, en rojo desde 80 °C), los **avisos** del firmware (**bajo voltaje** en rojo: la fuente no da bastante, la causa típica de cuelgues y de aparatos USB que se pierden; **CPU frenada** en amarillo: por calor o por la tensión), la pantalla (resolución y frecuencia; si sale 60 Hz, el Spectrum no irá fino) y el sonido.
-- **Emulador**: la versión y cuándo se compiló, el kernel que ha arrancado (y si es de 32 o 64 bits), la versión de Circle y del compilador, y la tarjeta (su tamaño y lo libre; «SD (USB)» si es un pincho).
-- **Red y hora**: cable o WiFi y la IP; con WiFi, el nombre de la red y la **señal** (buena por encima de -60 dBm, regular hasta -70, mala por debajo); el nombre en la red (`zxmetalcircle.local`); la hora y la zona (`tz=`, `dst=`); y el tiempo que lleva encendida.
+- **Emulador**: la versión y cuándo se compiló, el kernel que ha arrancado (y si es de 32 o 64 bits), la versión de Circle y del compilador, la tarjeta (su tamaño y lo libre; «SD (USB)» si es un pincho) y el borde y las scanlines.
+- **Red y hora**: cable o WiFi y la IP; con WiFi, el nombre de la red y la **señal** (buena por encima de -60 dBm, regular hasta -70, mala por debajo); el nombre en la red (`zxmetalcircle.local`); la hora, con los segundos, y la zona (`tz=`, `dst=`); y el tiempo que lleva encendida.
 - **USB**: cuántos teclados, ratones y mandos ve el emulador, y si está el teclado GPIO.
 
 La primera vez que el firmware detecta bajo voltaje, además, sale un aviso abajo («Bajo voltaje: la fuente no da bastante»).

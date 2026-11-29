@@ -1578,11 +1578,7 @@ void CKernel::UpdateStatusLines (void)
 		}
 	}
 
-	MachineStatusLines ();		// líneas 0-6, lo de la máquina (kernelspectrum.cpp)
-
-	Line.Format (T ("Borde: |%s|, scanlines: |%s|"), T (CVideo::GetBorderName (m_BorderSize)),
-		     m_bScanlines ? T ("sí") : T ("no"));
-	m_Menu.SetStatusLine (7, Line);
+	MachineStatusLines ();		// líneas 0-7, lo de la máquina (kernelspectrum.cpp)
 
 	if (m_UpdateVersion[0] != '\0')
 	{

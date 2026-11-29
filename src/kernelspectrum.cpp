@@ -165,66 +165,65 @@ boolean CKernel::MachineStateLoaded (CString *pMessage)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// F1: las líneas 0-6 del estado (modelo, joystick, carga, cinta, sonido y
-// periféricos). Las de debajo (imagen, red y hora) son del kernel.
+// F1: las líneas 0-7 del estado (modelo, joystick, velocidad y carga, cinta,
+// unidades, sonido y periféricos). Las de debajo (red y hora) son del kernel;
+// el borde y las scanlines están en la pantalla Sistema.
 void CKernel::MachineStatusLines (void)
 {
 	CString Line;
 
-	// si no cabe en la ventana de la ayuda (40 letras), el nombre sin "ZX "
-	// ("ZX Spectrum 128K español", "ZX Spectrum 48K (Issue 2)")
-	const char *pName = m_pMachine->GetName ();
-	const char *pExtra =   (m_pSpectrum->IsIssue2 () && m_pSpectrum->GetTiming ()->CodeModel == CodeModel48K)
-			     ? (m_pSpectrum->IsLECConnected () ? " +LEC" : " (Issue 2)")
-			     : (m_pSpectrum->IsLECConnected () && m_pSpectrum->GetModel () == Model48K ? " +LEC" : "");
+	Line.Format (T ("Modelo: |%s%s|"), m_pMachine->GetName (),
+		     (m_pSpectrum->IsIssue2 () && m_pSpectrum->GetTiming ()->CodeModel == CodeModel48K)
+		     ? (m_pSpectrum->IsLECConnected () ? " +LEC" : " (Issue 2)")
+		     : (m_pSpectrum->IsLECConnected () && m_pSpectrum->GetModel () == Model48K ? " +LEC" : ""));
+	m_Menu.SetStatusLine (0, Line);
+
+	// con dos joysticks, si no caben (40 letras), los nombres cortos
+	static const char *ShortJoy[JoystickModeCount] =
+		{0, 0, 0, 0, 0, "Cursor", "QAOP"};
 	for (unsigned nTry = 0; nTry < 2; nTry++)
 	{
-		Line.Format (T ("Modelo: |%s%s|  Vel. |x%u|"), pName, pExtra, m_nSpeed);
-		unsigned nVisible = 0;
-		for (const char *p = Line; *p != '\0'; p++)
+		TJoystickMode Mode1 = m_Keyboard.GetJoystickMode (), Mode2 = m_Keyboard.GetJoystickMode2 ();
+		CString Joy (nTry > 0 && ShortJoy[Mode1] != 0 ? ShortJoy[Mode1] : T (JoystickNames[Mode1]));
+		if (Mode2 != JoystickNone)
 		{
-			nVisible += *p != '|' && (*p & 0xC0) != 0x80;	// sin las marcas de color ni la 2.ª parte de la ñ
+			Joy.Append (" + ");			// el del jugador 2
+			Joy.Append (nTry > 0 && ShortJoy[Mode2] != 0 ? ShortJoy[Mode2] : T (JoystickNames[Mode2]));
 		}
-		if (nVisible <= 40 || strncmp (pName, "ZX ", 3) != 0)
+		Line.Format (T ("Joystick: |%s%s|"), (const char *) Joy, m_Keyboard.IsMouseActive () ? T (" +ratón") : "");
+		if (UTF8Length (Line) <= 40 + 2)		// (las dos | no se ven)
 		{
 			break;
 		}
-		pName += 3;
 	}
-	m_Menu.SetStatusLine (0, Line);
-
-	CString Joy (T (JoystickNames[m_Keyboard.GetJoystickMode ()]));
-	if (m_Keyboard.GetJoystickMode2 () != JoystickNone)
-	{
-		Joy.Append (" + ");			// el del jugador 2
-		Joy.Append (T (JoystickNames[m_Keyboard.GetJoystickMode2 ()]));
-	}
-	Line.Format (T ("Joystick: |%s%s|  |%u.%02u c/s|"), (const char *) Joy,
-		     m_Keyboard.IsMouseActive () ? T (" +ratón") : "", m_nFPSx100 / 100, m_nFPSx100 % 100);
 	m_Menu.SetStatusLine (1, Line);
 
+	Line.Format (T ("Vel. |x%u|  |%u.%02u c/s|  Carga: |%s|"), m_nSpeed, m_nFPSx100 / 100, m_nFPSx100 % 100,
+		     T (TapeModeNames[m_pSpectrum->GetTapeMode ()]));
+	m_Menu.SetStatusLine (2, Line);
+
+	// las unidades, en su línea si las hay: microdrives, disquetes (y el disco
+	// duro del +3e) o el casete real
 	if (m_pSpectrum->IsIF1Connected ())
 	{
-		Line.Format (T ("Carga: |%s|  Microdrives: |%u|"), T (TapeModeNames[m_pSpectrum->GetTapeMode ()]),
-			     CountMicrodrives ());
+		Line.Format (T ("Microdrives: |%u|"), CountMicrodrives ());
 	}
 	else if (m_pSpectrum->HasDiskDrive ())
 	{
 		CPlus3Disk *pDisk = m_pSpectrum->GetDisk ();
-		Line.Format (T ("Carga: |%s|  Disq. A:|%s| B:|%s%s|"), T (TapeModeNames[m_pSpectrum->GetTapeMode ()]),
+		Line.Format (T ("Disquetes: A:|%s| B:|%s|%s"),
 			     pDisk->HasDisk (0) ? T ("sí") : "-", pDisk->HasDisk (1) ? T ("sí") : "-",
-			     m_pSpectrum->HasZXMMC () && m_HardDisk.IsOpen () ? T (" HD:sí") : "");
+			     m_pSpectrum->HasZXMMC () && m_HardDisk.IsOpen () ? T ("  Disco duro: |sí|") : "");
 	}
 	else if (m_pEarSource != 0)
 	{
-		Line.Format (T ("Carga: |%s|  Casete: |%s|"), T (TapeModeNames[m_pSpectrum->GetTapeMode ()]),
-			     m_pSpectrum->IsEarInputActive () ? T ("con señal") : T ("sin señal"));
+		Line.Format (T ("Casete: |%s|"), m_pSpectrum->IsEarInputActive () ? T ("con señal") : T ("sin señal"));
 	}
 	else
 	{
-		Line.Format (T ("Carga: |%s|"), T (TapeModeNames[m_pSpectrum->GetTapeMode ()]));
+		Line = "";
 	}
-	m_Menu.SetStatusLine (2, Line);
+	m_Menu.SetStatusLine (5, Line);
 
 	if (m_Tape.IsInserted ())
 	{
@@ -253,7 +252,7 @@ void CKernel::MachineStatusLines (void)
 	}
 	Line.Format (T ("Sonido: |%s|, AY |%s|, vol. |%s|"), T (m_pSoundName),
 		     AYStereoNames[m_pSpectrum->GetAY ()->GetStereoMode ()], (const char *) Volume);
-	m_Menu.SetStatusLine (5, Line);
+	m_Menu.SetStatusLine (6, Line);
 
 	if (m_pSpectrum->IsCartridgeInserted ())
 	{
@@ -276,7 +275,7 @@ void CKernel::MachineStatusLines (void)
 				     m_pSpectrum->IsULAplusActive () ? T ("activo") : T ("no"));
 		}
 	}
-	m_Menu.SetStatusLine (6, Line);
+	m_Menu.SetStatusLine (7, Line);
 }
 
 // Qué modelos tienen ROM, para el selector de modelo (F7 y la configuración):

@@ -25,6 +25,7 @@
 #define PANEL_X		1
 #define PANEL_Y		1
 #define PANEL_COLS	42
+#define NOW_COLS	19		// "dd/mm/aaaa hh:mm:ss" (FormatNow)
 #define PANEL_ROWS	35
 #define LIST_ROW	4
 #define LIST_LINES	26	// y una línea libre antes de las de abajo
@@ -174,8 +175,8 @@ boolean CMenu::FormatNow (char *pBuffer, unsigned nSize)
 		return FALSE;
 	}
 	CString Text;
-	Text.Format ("%02u/%02u/%04u %02u:%02u", Time.GetMonthDay (), Time.GetMonth (), Time.GetYear (),
-		     Time.GetHours (), Time.GetMinutes ());
+	Text.Format ("%02u/%02u/%04u %02u:%02u:%02u", Time.GetMonthDay (), Time.GetMonth (), Time.GetYear (),
+		     Time.GetHours (), Time.GetMinutes (), Time.GetSeconds ());
 	size_t nLen = strnlen (Text, nSize - 1);
 	memcpy (pBuffer, (const char *) Text, nLen);
 	pBuffer[nLen] = '\0';
@@ -405,17 +406,6 @@ void CMenu::OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSetting
 	ModelFamilies ();
 }
 
-// Letras de un texto en UTF-8 (la ñ son dos bytes)
-static unsigned Utf8Length (const char *p)
-{
-	unsigned n = 0;
-	for (; *p != '\0'; p++)
-	{
-		n += (*p & 0xC0) != 0x80;
-	}
-	return n;
-}
-
 static const char *ModelName (unsigned nRow)
 {
 	return nRow < ModelCount ? MachineTiming[ModelList[nRow].Model].pName
@@ -521,7 +511,7 @@ void CMenu::ModelFamily (unsigned nFamily)
 		{
 			// si no cabe con el aviso (38 letras tras el número), sin "ZX "
 			const char *pMissing = T ("(falta la ROM)");
-			if (   Utf8Length (pName) + 1 + Utf8Length (pMissing) > 38
+			if (   UTF8Length (pName) + 1 + UTF8Length (pMissing) > 38
 			    && strncmp (pName, "ZX ", 3) == 0)
 			{
 				pName += 3;
@@ -2507,8 +2497,8 @@ void CMenu::Draw (TPixel *pScreen)
 		char Now[20];
 		if (m_TapeMessage[0] == '\0' && FormatNow (Now, sizeof Now))	// fecha y hora a la derecha
 		{
-			m_pVideo->DrawText (pScreen, tx + (TEXT_COLS - 16) * 8, ROW_Y (2), Now,
-					    COLOR_UI_VALUE, COLOR_UI_PANEL, 16);
+			m_pVideo->DrawText (pScreen, tx + (TEXT_COLS - NOW_COLS) * 8, ROW_Y (2), Now,
+					    COLOR_UI_VALUE, COLOR_UI_PANEL, NOW_COLS);
 		}
 		if (m_TapeMessage[0] != '\0')
 		{
@@ -3066,9 +3056,9 @@ void CMenu::Draw (TPixel *pScreen)
 	unsigned nDirCols = TEXT_COLS;
 	if (m_Error[0] == '\0' && FormatNow (Now, sizeof Now))
 	{
-		nDirCols = TEXT_COLS - 17;
-		m_pVideo->DrawText (pScreen, tx + (TEXT_COLS - 16) * 8, ROW_Y (2), Now,
-				    COLOR_UI_VALUE, COLOR_UI_PANEL, 16);
+		nDirCols = TEXT_COLS - NOW_COLS - 1;
+		m_pVideo->DrawText (pScreen, tx + (TEXT_COLS - NOW_COLS) * 8, ROW_Y (2), Now,
+				    COLOR_UI_VALUE, COLOR_UI_PANEL, NOW_COLS);
 	}
 
 	// Ruta actual (se recorta por la izquierda si es larga)
