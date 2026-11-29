@@ -90,6 +90,7 @@ static TSettingDef Settings[] =
 	// 4 Periféricos (y el casete real)
 	{"spectranet",	N_("Spectranet"),	5, "0|1", N_("no|sí"),					"0",	TRUE},
 	{"divmmc",	N_("divMMC con esxDOS"), 5, "0|esxdos", N_("no|sí"),				"0",	TRUE},
+	{"esxdir",	N_("Importar a esxDOS"), 5, "esxdos_i|0", N_("esxdos_i|no"),		"esxdos_i", FALSE},
 	{"lec",		N_("Memoria LEC"),	5, "0|1", N_("no|sí"),					"0",	TRUE},
 	{"if1",		N_("Interface 1"),	5, "auto|0|1", N_("al usarlo|nunca|siempre"),		"auto",	TRUE},
 	{"multiface",	N_("Multiface"),	5, "1|0", N_("sí|no"),					"1",	TRUE},
@@ -129,7 +130,6 @@ static TSettingDef Settings[] =
 	{"romif1",	N_("ROM Interface 1"),	7, "default", "if1.rom",				"default", TRUE},
 	{"romesx",	N_("ROM de esxDOS"),	7, "default", "esxmmc.bin",				"default", TRUE},
 	{"romsnet",	N_("Flash Spectranet"),	7, "default", "spectranet.rom",				"default", FALSE},
-	{"esxdir",	N_("Importar a esxDOS desde"), 7, "esxdos_i|0", N_("esxdos_i|no"),		"esxdos_i", FALSE},
 	{"filechanges",	N_("Cambios en el navegador"), 7, "1|0", N_("sí (F2)|no"),		"1",	TRUE},
 	{"web",		N_("Página web"),	8, "1|ro|0", N_("sí|solo lectura|no"),			"1",	FALSE},
 	{"webpass",	N_("Contraseña de la web"),	8, "*pass", N_("sin contraseña"),			"",	FALSE},
