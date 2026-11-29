@@ -29,6 +29,10 @@ struct TSettingDef
 };
 
 #define SETTINGS_MAX		96
+// Página de las opciones propias del modelo elegido (Issue, nieve, ULA y ROM
+// del TK...): no es una página más (RePág/AvPág no llegan), se abre con ENTER
+// en «Opciones del modelo» de la página 1 y solo enseña las de ese modelo
+#define SETTINGS_MODEL_PAGE	100
 #define SETTING_NAME_LEN	32
 #define SETTING_VALUE_LEN	96	// (rutas de hdd=)
 #define SETTING_PAD_ID		16	// "045e:028e" o, el segundo igual, "045e:028e#2"
@@ -51,6 +55,11 @@ public:
 	// FALSE si la opción no se usa con lo elegido ahora (por ejemplo, el Issue 2/3
 	// en un +3): el menú la pinta en gris, pero se puede cambiar igual
 	boolean IsApplicable (unsigned nIndex) const;
+	// ¿Tiene el modelo elegido opciones propias? (si no, «Opciones del
+	// modelo» sale en gris con «sin opciones»)
+	boolean HasModelOptions (void) const;
+	// Nombre del modelo elegido (para el título de sus opciones)
+	const char *GetModelName (void) const;
 	void SetValue (unsigned nIndex, const char *pValue);
 	void SetValue (const char *pKey, const char *pValue);
 	void Step (unsigned nIndex, int nDirection);		// siguiente o anterior valor

@@ -88,8 +88,8 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 
 | Página | Opciones |
 | --- | --- |
-| 1 Máquina | idioma, modelo, teclado Issue 2/3, velocidad, ULAplus, idioma del +3e*, disco duro al inicio* |
-| 2 Imagen y sonido | borde, scanlines, sonido AY, volumen, altavoz, quitar pitido 1 bit, salida de sonido*, sonido por GPIO12*, imagen en el núcleo 1* |
+| 1 Máquina | idioma, modelo, **opciones del modelo** (ver abajo), velocidad, ULAplus |
+| 2 Imagen y sonido | borde, scanlines, indicadores de unidad, sonido AY, volumen, altavoz, quitar pitido 1 bit, salida de sonido*, sonido por GPIO12*, imagen en el núcleo 1* |
 | 3 Cintas y grabación | modo de carga, oír la carga, SAVE a la SD, formato de SAVE, formato de F8 |
 | 4 Teclado | F5 / Alt+F5, Recreated ZX, teclado por GPIO*, teclado del ZX81, sensibilidad del ratón (en gris si no hay ratón o el Kempston es del joystick) |
 | 5 Joysticks y mandos | joystick de los jugadores 1 y 2, mando de cada jugador, mandos de más, cursores del PC, disparo con el teclado, botones del mando (ver [04_usb_gamepads_es.md](04_usb_gamepads_es.md)) |
@@ -99,6 +99,11 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 | 9 Servidor web | página web* (sí, solo lectura o no) y su contraseña* |
 | 10 Actualización | buscar e instalar, paquete guardado, buscar al arrancar, paquetes guardados, configuración al actualizar |
 
+- **Opciones del modelo** (página 1): ENTER abre una pantalla con las opciones que solo tiene el modelo elegido en «Modelo» (el título dice cuál), y ESC vuelve a la página 1. En la línea sale «ENTER: 48K», o «sin opciones» en gris si el modelo no tiene ninguna (+2A, +3, ZX81). RePág y AvPág no llegan a esta pantalla, que no es una página más; G y R funcionan igual. Las opciones de `cmdline.txt` no cambian de nombre:
+  - **16K y 48K**: teclado Issue 2/3, efecto nieve y negro puro;
+  - **128K, 128K español y +2**: efecto nieve;
+  - **TK90X y TK95**: ULA del TK, ROM del TK90X e idioma de su ROM;
+  - **+3e**: idioma del +3e y disco duro al inicio.
 - Cursores arriba y abajo para elegir; **izquierda y derecha** (o ENTER) para cambiar el valor; **RePág y AvPág** (o Tab) para cambiar de página.
 - También con los cursores: desde la primera opción, **arriba** sube al título; ahí **izquierda y derecha** cambian de página (la barra se queda en el título), **ENTER** abre la lista de las páginas para ir directamente a una y **abajo** vuelve a las opciones.
 - **En las opciones de más de dos valores** (idioma, modelo, borde, carga de cintas, joysticks, zona horaria...), **ENTER abre la lista entera**, con el valor puesto marcado: se elige con los cursores (o con la tecla que sale delante: 1-9, 0 para la décima y de la A a la Z para las siguientes, en las listas de hasta 36) y ENTER, y se vuelve a la configuración; ESC vuelve sin cambiarlo. Las flechas siguen pasando de uno en uno. En las de dos valores (sí/no), ENTER cambia al otro.

@@ -292,6 +292,7 @@ private:
 	CSettings *m_pSettings;
 	unsigned m_nSettingsPage;
 	unsigned m_nSettingsRow;
+	unsigned m_nModelOptionsRow;	// la fila de «Opciones del modelo» (para volver a ella)
 	unsigned m_nChangedSetting;
 	char m_ChoiceTitle[48];
 	#define MENU_LIST_MAX	40
