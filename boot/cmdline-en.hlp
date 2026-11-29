@@ -32,6 +32,8 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                             ROMs and a hard disk on a ZXMMC card)
                     tk90x   Microdigital TK90X (Brazilian 48K clone)
                     tk95    Microdigital TK95
+                    inves   Inves Spectrum+ (Investronica, 1986; Spanish
+                            48K without contention)
                     zx81    ZX81 with Paul Farrow's emulator (on the 128K;
                             needs roms/zx81.rom)
 
@@ -66,21 +68,28 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                   hdd=none: none.
 
  rom48=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=  romplus3e=
- romif1=
-                  (default = the usual one; also in the settings, page 7
+ rominves=  romif1=
+                  (default = the usual one; also in the settings, page 8
                   "ROMs and folders")
                   Another file name (in the roms folder of the SD card) for
                   each machine's ROM or the Interface 1's. Without the
                   option, 48.rom, 128.rom, 128es.rom, plus2.rom, plus2a.rom,
-                  plus3.rom, plus3e.rom (or plus3e-es.rom / plus3e-en.rom)
-                  and if1.rom are used. Only the 48K and 128K have their ROM
-                  inside the emulator: if another machine's ROM is missing,
-                  that machine is not available (see roms/README.txt).
+                  plus3.rom, plus3e.rom (or plus3e-es.rom / plus3e-en.rom),
+                  inves.rom and if1.rom are used. Only the 48K and 128K have
+                  their ROM inside the emulator: if another machine's ROM is
+                  missing, that machine is not available (see
+                  roms/README.txt).
                   Example: romplus3e=zxp3.rom
 
  issue=3          16K/48K keyboard board (also in F1, C):
                     3   Issue 3 (default)
                     2   Issue 2 (some old programs need it)
+
+ invesbright=0    Inves bright error (also in F1, C, Model options): on the
+                  real machine, a cell with bright black to the right of one
+                  without bright starts with a blue pixel. Emulated
+                  approximately.
+                    0 = off (default),  1 = on
 
  speed=1          Emulation speed at boot (F10 changes it):
                     1, 2, 4 or 10 (x1 = real speed; faster ones are silent)

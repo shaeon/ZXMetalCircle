@@ -79,6 +79,22 @@ void CMemory::SetModel (TModel Model, const TMachineTiming *pTiming, const u8 *p
 
 void CMemory::Reset (void)
 {
+	if (ModelHas (m_Model, MODEL_INVES))
+	{
+		// Inves: al encender, la RAM (los TMS4464 de TI) tiene FF en las
+		// direcciones pares y 00 en las impares (imd.guru); también la de
+		// debajo de la ROM, que es m_ROMSink
+		for (unsigned i = 0; i < 0x4000; i += 2)
+		{
+			m_ROMSink[i] = 0xFF;
+			m_ROMSink[i + 1] = 0x00;
+		}
+		for (unsigned b = 0; b < 8; b++)
+		{
+			memcpy (m_RAM[b], m_ROMSink, 0x4000);
+		}
+	}
+	else
 	memset (m_RAM, 0, sizeof m_RAM);
 	m_nPort7FFD = 0;
 	m_nPort1FFD = 0;

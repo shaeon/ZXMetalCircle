@@ -2952,21 +2952,34 @@ void CMenu::Draw (TPixel *pScreen)
 			}
 		}
 
-		unsigned nRow = 4 + 2 * nRows;
-		if (bRestart)
+		// Las líneas de estado, cada dos filas a partir de la segunda libre;
+		// en las páginas llenas, seguidas desde la primera libre, y las que no
+		// quepan encima del pie (o de la ayuda de lo que se escribe), fuera
+		struct { boolean bShow; const char *pText; u32 nColor; } Status[] =
 		{
-			m_pVideo->DrawText (pScreen, tx, ROW_Y (nRow), T ("* se aplica al reiniciar la Pi"),
-					    COLOR_UI_TEXT, COLOR_UI_PANEL, TEXT_COLS);
+			{bRestart,				T ("* se aplica al reiniciar la Pi"),	COLOR_UI_TEXT},
+			{m_pSettings->IsDirty (),		T ("Hay cambios sin guardar (G)"),	COLOR_UI_HILITE},
+			{!bSelApplies && !m_bEditing,		T ("No se usa con lo elegido ahora"),	COLOR_UI_DIM}
+		};
+		const unsigned nStatus = sizeof Status / sizeof Status[0];
+		unsigned nLast = m_bEditing ? PANEL_ROWS - 8 : PANEL_ROWS - 5;
+		unsigned nRow = 4 + 2 * nRows, nStep = 2;
+		if (nRow + 2 * (nStatus - 1) > nLast)
+		{
+			nRow = 2 + 2 * nRows;
+			nStep = nRow + 2 * (nStatus - 1) > nLast ? 1 : 2;
 		}
-		if (m_pSettings->IsDirty ())
+		for (unsigned i = 0; i < nStatus; i++)
 		{
-			m_pVideo->DrawText (pScreen, tx, ROW_Y (nRow + 2), T ("Hay cambios sin guardar (G)"),
-					    COLOR_UI_HILITE, COLOR_UI_PANEL, TEXT_COLS);
-		}
-		if (!bSelApplies && !m_bEditing)
-		{
-			m_pVideo->DrawText (pScreen, tx, ROW_Y (nRow + 4), T ("No se usa con lo elegido ahora"),
-					    COLOR_UI_DIM, COLOR_UI_PANEL, TEXT_COLS);
+			if (nStep == 2 || Status[i].bShow)	// seguidas: sin huecos
+			{
+				if (Status[i].bShow && nRow <= nLast)
+				{
+					m_pVideo->DrawText (pScreen, tx, ROW_Y (nRow), Status[i].pText,
+							    Status[i].nColor, COLOR_UI_PANEL, TEXT_COLS);
+				}
+				nRow += nStep;
+			}
 		}
 
 		if (m_bEditing)

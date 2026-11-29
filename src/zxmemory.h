@@ -60,6 +60,9 @@ public:
 	u8 *Bank (unsigned nBank)			{ return m_RAM[nBank]; }
 	const u8 *Bank (unsigned nBank) const		{ return m_RAM[nBank]; }
 	u8 *GetROMSink (void)				{ return m_ROMSink; }
+	// Inves: lo escrito en 0000-3FFF va a la RAM de debajo de la ROM, que es
+	// m_ROMSink (en los demás modelos se pierde)
+	const u8 *GetLowRAM (void) const		{ return m_ROMSink; }
 	const u8 *GetBasicROM (void) const		{ return m_pBasicROM; }	// la de LD-BYTES
 	const u8 *GetScreenPage (void) const		{ return m_pScreenPage; }
 

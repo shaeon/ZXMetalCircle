@@ -32,8 +32,7 @@ static TSettingDef Settings[] =
 {
 	// 0 Máquina
 	{"lang",	N_("Idioma"),		0, "es", "Español",					"es",	TRUE},
-	{"model",	N_("Modelo"),		0, "16k|48k|128k|plus2|plus2a|plus3|plus3e|tk90x|tk95|zx81",
-					   "16K|48K|128K|+2|+2A|+3|+3e|TK90X|TK95|ZX81",		"128k",	TRUE},
+	{"model",	N_("Modelo"),		0, "", "",	"128k",	TRUE},	// (del registro, ver CSettings)
 	{"_modelopts",	N_("Opciones del modelo"), 0, "*accion", "",				"",	TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
@@ -50,6 +49,7 @@ static TSettingDef Settings[] =
 	{"border",	N_("Borde"),		1, "none|standard|full|huge", N_("sin borde|estándar|completo|enorme"), "full", TRUE},
 	{"scanlines",	N_("Scanlines"),	1, "0|1", N_("no|sí"),					"0",	TRUE},
 	{"pureblack",	N_("Negro puro (48K)"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"invesbright",	N_("Error de brillo"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (aproximado)"),		"0",	TRUE},
 	{"indicators",	N_("Indicadores de unidad"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"aystereo",	N_("Sonido AY"),	1, "abc|acb|bac|mono", "ABC|ACB|BAC|mono",		"abc",	TRUE},
 	{"volume",	N_("Volumen"),		1, "100|90|80|70|60|50|40|30|20|10|0",
@@ -125,6 +125,7 @@ static TSettingDef Settings[] =
 	{"romplus2a",	N_("ROM +2A"),		7, "default", "plus2a.rom",				"default", TRUE},
 	{"romplus3",	N_("ROM +3"),		7, "default", "plus3.rom",				"default", TRUE},
 	{"romplus3e",	N_("ROM +3e"),		7, "default", N_("según el idioma"),			"default", TRUE},
+	{"rominves",	N_("ROM Inves"),	7, "default", "inves.rom",				"default", TRUE},
 	{"romif1",	N_("ROM Interface 1"),	7, "default", "if1.rom",				"default", TRUE},
 	{"romesx",	N_("ROM de esxDOS"),	7, "default", "esxmmc.bin",				"default", TRUE},
 	{"romsnet",	N_("Flash Spectranet"),	7, "default", "spectranet.rom",				"default", FALSE},
@@ -193,6 +194,21 @@ CSettings::CSettings (void)
 	{
 		strcpy (m_Value[i], Settings[i].pDefault);
 	}
+
+	// Los valores de «Modelo», del registro de modelos (en el orden de F7)
+	// y el ZX81 al final
+	static char Values[ModelCount * 8 + 8], Names[ModelCount * 12 + 8];
+	Values[0] = Names[0] = '\0';
+	for (unsigned i = 0; i < ModelCount; i++)
+	{
+		strcat (Values, ModelList[i].pKey);
+		strcat (Values, "|");
+		strcat (Names, ModelList[i].pLabel);
+		strcat (Names, "|");
+	}
+	strcat (Values, "zx81");
+	strcat (Names, "ZX81");
+	SetValueList ("model", Values, Names);
 }
 
 unsigned CSettings::GetPageCount (void)
@@ -377,7 +393,7 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			// primera de la lista, "default"
 			static const char *Defaults[][2] =
 			{
-				{"rom128es", "128es.rom"},
+				{"rom128es", "128es.rom"}, {"rominves", "inves.rom"},
 				{"romplus2", "plus2.rom"}, {"romplus2a", "plus2a.rom"}, {"romplus3", "plus3.rom"},
 				{"romif1", "if1.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
 			};
@@ -714,6 +730,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return pInfo != 0 && (pInfo->nFlags & nFlag) != 0;
 	};
 
+	// el «Error de brillo», en el Inves
+	if (strcmp (pKey, "invesbright") == 0)
+	{
+		return ModelIs (MODEL_INVES);
+	}
 	// «Opciones del modelo», si el modelo tiene alguna
 	if (strcmp (pKey, "_modelopts") == 0)
 	{

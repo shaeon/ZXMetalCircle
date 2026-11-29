@@ -10,6 +10,22 @@ The first Spectrum 128 was made for Spain (Investrónica, 1985), a year before t
 - **TZX tapes**: if the hardware info block (0x33) says it does not run on the Spanish 128K, you are asked whether to switch model, as with the others.
 - The numeric keypad it came with is not emulated (nor the English one's). Paul Farrow's ZX81 switches to the English 128K.
 
+## Inves Spectrum+
+
+The Inves Spectrum+ (Investrónica, 1986) is a Spanish 48K built without Sinclair's ULA: instead it has its own Texas Instruments chip (TAHC10) that does the same job its own way. On the outside it is a Spectrum+ with the 48K ROM of the Spanish 128K ("< Sistema preparado >" instead of Sinclair's ©). Choose it with F7 (Investrónica family) or with `model=inves`; its ROM is `roms/inves.rom`.
+
+What is emulated, from imd.guru's logic analyser measurements and what ZEsarUX and pico-spec-inves do:
+
+- **No contention**: the CPU never waits for the picture, neither in memory nor on the ports. Programs that rely on contention for their border or multicolour effects look shifted, as on the real machine.
+- **Picture timings**: 3,546,900 Hz clock, 228 t-states per line and 311 lines (70,908 per frame, 50.02 per second). The interrupt comes 212 t-states before the first screen fetch and lasts 36. The 59 top border lines are those at the end of the previous frame: border effects in that area show one frame early.
+- **64 KB of RAM**: what is written to 0000-3FFF goes to a RAM under the ROM (reads see the ROM). The RAM starts with FF at even addresses and 00 at odd ones.
+- **OUT to port 254**: the value that arrives is the OUT value ANDed with the RAM byte at the port's address (below 0x4000, the RAM under the ROM). Some programs change the border colour this way by accident, as on the real machine.
+- **Speaker**: MIC and speaker combined with XOR (both at 1 sounds like neither).
+- **Reading port 254**: like an Issue 3, with bits 5 and 7 at 1. There is no floating bus: ports nobody answers give FF. The Kempston joystick answers on any port with A5 = 0.
+- **Interrupts**: on accepting each one, the chip writes FF at address I:R, with R already incremented (in IM 1 and IM 2). Programs that point I at the ROM do not notice (it goes to the RAM under it).
+- **Bright error** ("Bright error" option, in the model options, or `invesbright=1`; off by default): on the real machine, the first pixel of a cell with bright black ink or paper, to the right of a cell without bright, comes out blue. Only ZEsarUX versions up to 2022 had it, and it is emulated with their rule, which is approximate.
+- **Snapshots**: no format tells it apart; a 48K snapshot loads on the Inves if that is the current model, and otherwise on the 48K. They are saved as 48K. In TZX files, the 0x33 block recognises it (code 0x1E).
+
 ## Microdigital TK90X and TK95
 
 Microdigital's TK90X and TK95 (Brazil) were ZX Spectrum 48K clones. Choose them with F7 or with `model=tk90x` / `model=tk95`.
@@ -38,6 +54,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | File | Size | Machine or peripheral |
 | --- | --- | --- |
 | `128es.rom` | 32 KB | Spanish 128K |
+| `inves.rom` | 16 KB | Inves Spectrum+ |
 | `plus2.rom` | 32 KB | Grey +2 |
 | `plus2a.rom` | 64 KB | +2A |
 | `plus3.rom` | 64 KB | +3 (and .DSK disks) |
@@ -56,4 +73,4 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 
 At boot, "Missing ROMs: …" appears. Everything is explained in `roms/README.txt`, in case someone deletes a ROM by mistake.
 
-**Your own ROMs**: `48.rom` and `128.rom` replace the ones built into the kernel, and `plus3e.rom` takes priority over the per-language +3e ones. With `rom48=`, `rom128=`, `rom128es=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=` and `romif1=` you can name another file in the folder (for example `romplus3e=zxp3.rom`). The tape traps only work if the ROM has the standard routines in place.
+**Your own ROMs**: `48.rom` and `128.rom` replace the ones built into the kernel, and `plus3e.rom` takes priority over the per-language +3e ones. With `rom48=`, `rom128=`, `rom128es=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=`, `rominves=` and `romif1=` you can name another file in the folder (for example `romplus3e=zxp3.rom`). The tape traps only work if the ROM has the standard routines in place.

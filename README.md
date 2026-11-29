@@ -43,7 +43,7 @@ The licence and the credits can also be seen in the emulator itself: F1 and then
 - **MAME** (https://github.com/mamedev/mame): uPD765 controller and floppy PLL (BSD-3-Clause, Olivier Galibert); the .DSK reading and the MFM track generation follow its code. Licence text in `third_party/mame/LICENSE`.
 - **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, with a fix by its author (the Q register after the DD and FD prefixes).
 - **ULA, contention, floating bus, paging and AY-3-8912**: ported to C++ from José Luis Sánchez's [JSpeccy](https://github.com/jsanchezv/JSpeccy).
-- **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish 128K ones, ZEsarUX's (César Hernández). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
+- **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish 128K and Inves Spectrum+ ones, ZEsarUX's (César Hernández). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
 - **Circle**: Rene Stange (GPL 3).
 
 ## AI assistance and resources
@@ -71,6 +71,7 @@ ZX Spectrum and Sinclair are trademarks of their respective owners; Raspberry Pi
 Done:
 
 - 16K, 48K, 128K, Spanish 128K, +2 (grey), +2A, +3 and +3e models, with JSpeccy's timings.
+- Investrónica's Inves Spectrum+: no contention, its own frame timings (imd.guru's logic analyser measurements), RAM under the ROM, the OUT to port 254 ANDed with memory and the other quirks of its TAHC10 chip (see guide 12).
 - Memory and I/O contention, floating bus and 0x7FFD reads on the 128K (English and Spanish).
 - Full border and screen redrawn according to the t-state, so multicolour and border effects work.
 - ULAplus: 64-colour mode, including palette changes in mid-frame.
@@ -196,7 +197,7 @@ Everything about how to use the emulator is in the [`docs`](docs/README.md) fold
 | 09 | [Peripherals](docs/09_peripherals.md) | Spectranet, Interface 1 and Microdrives, LEC and CP/M, Multiface, ULAplus |
 | 10 | [Network](docs/10_network.md) | WiFi, web server and time, searching and downloading programs, TNFS |
 | 11 | [Picture and sound](docs/11_picture_and_sound.md) | border and scanlines, sound, Issue 2/3 and speed, several cores |
-| 12 | [Models and ROMs](docs/12_models_and_roms.md) | TK90X and TK95, ZX81, the ROMs |
+| 12 | [Models and ROMs](docs/12_models_and_roms.md) | Spanish 128K, Inves, TK90X and TK95, ZX81, the ROMs |
 | 13 | [Updating the emulator](docs/13_updating.md) | updating from GitHub (page 10 of the settings) |
 
 ## Structure

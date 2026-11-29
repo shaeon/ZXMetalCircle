@@ -8,6 +8,7 @@
 //
 #include "optcheck.h"
 #include "i18n.h"
+#include "machine.h"
 #include <circle/util.h>
 
 struct TOptionDef
@@ -19,7 +20,7 @@ struct TOptionDef
 // Opciones del emulador (cmdline.hlp) y de Circle
 static const TOptionDef Options[] =
 {
-	{"model",	"16k|48k|128k|plus2|+2|plus2a|+2a|plus3|+3|plus3e|+3e|tk90x|tk95|zx81"},
+	{"model",	0},		// los del registro de modelos (ver FindModel)
 	{"tape",	"flash|fast|normal"},
 	{"tapeaccel",	"0|1"},
 	{"diskaccel",	"0|1"},
@@ -42,6 +43,7 @@ static const TOptionDef Options[] =
 	{"snow",	"0|1"},
 	{"bench",	"0|1"},
 	{"pureblack",	"0|1"},
+	{"invesbright",	"0|1"},
 	{"aystereo",	"abc|acb|bac|mono"},
 	{"tapesound",	"0|1"},
 	{"volume",	"0|10|20|30|40|50|60|70|80|90|100"},
@@ -94,6 +96,7 @@ static const TOptionDef Options[] =
 	{"romplus2a",	0},
 	{"romplus3",	0},
 	{"romplus3e",	0},
+	{"rominves",	0},
 	{"romif1",	0},
 	{"romesx",	0},
 	{"sounddev",	"sndhdmi|sndpwm|sndusb|none"},
@@ -115,6 +118,20 @@ static const TOptionDef Options[] =
 	{"touchscreen",	0},
 	{"backlight",	0},
 };
+
+// model=: un nombre o un alias del registro de modelos, o zx81
+static boolean ModelAllowed (const char *pValue, unsigned nLen)
+{
+	char Name[16];
+	if (nLen >= sizeof Name)
+	{
+		return FALSE;
+	}
+	memcpy (Name, pValue, nLen);
+	Name[nLen] = '\0';
+
+	return FindModel (Name) != 0 || strcasecmp (Name, "zx81") == 0;
+}
 
 static boolean ValueAllowed (const char *pValues, const char *pValue, unsigned nLen)
 {
@@ -212,7 +229,8 @@ unsigned CheckOptions (const char *pCmdLine, char *pMessage, unsigned nSize, TOp
 			strcpy (Problem, T ("opción desconocida: "));
 			strncat (Problem, Token, sizeof Problem - strlen (Problem) - 1);
 		}
-		else if (pDef->pValues != 0 && !ValueAllowed (pDef->pValues, pValue, nValue))
+		else if (   (pDef->pValues != 0 && !ValueAllowed (pDef->pValues, pValue, nValue))
+			 || (strcmp (pDef->pName, "model") == 0 && !ModelAllowed (pValue, nValue)))
 		{
 			strcpy (Problem, Token);
 			strncat (Problem, T (" no válido"), sizeof Problem - strlen (Problem) - 1);

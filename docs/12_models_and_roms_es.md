@@ -10,6 +10,22 @@ El primer Spectrum 128 se hizo para España (Investrónica, 1985), un año antes
 - **Cintas TZX**: si el bloque de información de hardware (0x33) dice que no funciona en el 128K español, se pregunta si se cambia de modelo, como en los demás.
 - No se emula el teclado numérico que traía (tampoco el del inglés). El ZX81 de Paul Farrow pasa al 128K inglés.
 
+## Inves Spectrum+
+
+El Inves Spectrum+ (Investrónica, 1986) es un 48K español hecho sin la ULA de Sinclair: en su lugar lleva un chip propio de Texas Instruments (TAHC10) que hace lo mismo a su manera. Por fuera es un Spectrum+ con la ROM de 48K del 128K español («‹ Sistema preparado ›» en lugar del © de Sinclair). Se elige con F7 (familia Investrónica) o con `model=inves`; su ROM es `roms/inves.rom`.
+
+Lo que se emula, con las medidas con analizador lógico de imd.guru y lo que hacen ZEsarUX y pico-spec-inves:
+
+- **Sin contención**: la CPU nunca espera a la imagen, ni en la memoria ni en los puertos. Los programas que cuentan con la contención para sus efectos de borde o de multicolor se ven desplazados, como en la máquina real.
+- **Tiempos de la imagen**: reloj de 3 546 900 Hz, 228 t-states por línea y 311 líneas (70 908 por cuadro, 50,02 por segundo). La interrupción llega 212 t-states antes de la primera lectura de la pantalla y dura 36. Las 59 líneas del borde de arriba son las del final del cuadro anterior: los efectos de borde de esa zona se ven un cuadro antes.
+- **64 KB de RAM**: lo que se escribe en 0000-3FFF va a una RAM que hay debajo de la ROM (al leer se ve la ROM). La RAM arranca con FF en las direcciones pares y 00 en las impares.
+- **OUT al puerto 254**: el valor que llega es el del OUT con AND del byte de la RAM de la dirección del puerto (por debajo de 0x4000, el de la RAM de debajo de la ROM). Algunos programas cambian así de color el borde sin querer, como en la máquina real.
+- **Altavoz**: MIC y altavoz juntos con XOR (los dos a 1 suena como ninguno).
+- **Puerto 254 al leer**: como un Issue 3, con los bits 5 y 7 a 1. No hay bus flotante: los puertos que no son de nadie dan FF. El joystick Kempston responde en cualquier puerto con A5 = 0.
+- **Interrupciones**: al aceptar cada una, el chip escribe FF en la dirección I:R, con R ya incrementado (en IM 1 y en IM 2). Los programas que ponen I en la ROM no se enteran (va a la RAM de debajo).
+- **Error de brillo** (opción «Error de brillo», en las opciones del modelo, o `invesbright=1`; apagado por defecto): en la máquina real, el primer píxel de una celda con tinta o papel negro con brillo, a la derecha de una celda sin brillo, sale azul. Solo lo tenían las versiones de ZEsarUX hasta 2022, y se emula con su regla, que es aproximada.
+- **Snapshots**: los formatos no lo distinguen; un snapshot de 48K se carga en el Inves si es el modelo puesto, y si no, en el 48K. Se graban como 48K. En los TZX, el bloque 0x33 lo reconoce (código 0x1E).
+
 ## Microdigital TK90X y TK95
 
 Los TK90X y TK95 de Microdigital (Brasil) eran clones del ZX Spectrum 48K. Se eligen con F7 o con `model=tk90x` / `model=tk95`.
@@ -38,6 +54,7 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 | Fichero | Tamaño | Máquina o periférico |
 | --- | --- | --- |
 | `128es.rom` | 32 KB | 128K español |
+| `inves.rom` | 16 KB | Inves Spectrum+ |
 | `plus2.rom` | 32 KB | +2 gris |
 | `plus2a.rom` | 64 KB | +2A |
 | `plus3.rom` | 64 KB | +3 (y discos .DSK) |
@@ -56,4 +73,4 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 
 Al arrancar aparece "Faltan ROMs: …". Todo está explicado en `roms/LEEME.txt` (`roms/README.txt` en inglés), por si alguien borra una ROM sin querer.
 
-**ROMs propias**: `48.rom` y `128.rom` sustituyen a las incluidas en el kernel, y `plus3e.rom` tiene preferencia sobre las del +3e por idioma. Con `rom48=`, `rom128=`, `rom128es=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=` y `romif1=` se puede indicar otro fichero de la carpeta (por ejemplo `romplus3e=zxp3.rom`). Las trampas de cinta solo actúan si la ROM tiene las rutinas estándar en su sitio.
+**ROMs propias**: `48.rom` y `128.rom` sustituyen a las incluidas en el kernel, y `plus3e.rom` tiene preferencia sobre las del +3e por idioma. Con `rom48=`, `rom128=`, `rom128es=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=`, `rominves=` y `romif1=` se puede indicar otro fichero de la carpeta (por ejemplo `romplus3e=zxp3.rom`). Las trampas de cinta solo actúan si la ROM tiene las rutinas estándar en su sitio.

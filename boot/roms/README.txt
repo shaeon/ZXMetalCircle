@@ -56,6 +56,9 @@ included with his permission.
  tk95-es.rom     16384 bytes  Microdigital TK95    No TK95.
  tk95-br.rom
 
+ inves.rom       16384 bytes  Inves Spectrum+      F7: "(ROM missing)".
+                              (Investronica)       model=inves: the 48K.
+
  if1.rom          8192 bytes  Interface 1 (v2)     No Interface 1: no
                                                    microdrives (.mdr .mdv,
                                                    Alt+N), RS232, ZX Net or
@@ -105,7 +108,8 @@ of zxcircle-sd.zip).
 --------------
 
 In cmdline.txt you can name another file in this folder for each machine:
-rom48=  rom128=  romplus2=  romplus2a=  romplus3=  romplus3e=  romif1=
+rom48=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=  romplus3e=
+rominves=  romif1=
 For example, to use the same ROM as in the zxp3 core for MiST:
 
    romplus3e=zxp3.rom
@@ -115,3 +119,11 @@ the one ZXMetalCircle emulates.
 
 The tape loading and saving traps (instant loading, SAVE to the SD card)
 only work if the ROM has the standard routines in place.
+
+
+4) WHERE THEY COME FROM
+-----------------------
+
+ 128es.rom   Spanish 128K ROMs 0 and 1 (V:2) from ZEsarUX (128s.rom), by
+             Cesar Hernandez. CRC32: 453d86b2 (ROM 0), 6010e796 (ROM 1).
+ inves.rom   Inves Spectrum+ ROM from ZEsarUX (inves.rom). CRC32: 8ff7a4d1.

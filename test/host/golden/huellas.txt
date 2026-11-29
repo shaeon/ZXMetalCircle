@@ -41,3 +41,6 @@ tk95-50/bench 3a44afbcd8f0ac67
 128kes/arranque 53ba9fee8d6a5720
 128kes/teclas 18c1abc7a8b5a3a3
 128kes/bench 9bfbcd35ed1f0ab1
+inves/arranque 4cebe5147cbfbaae
+inves/teclas ac83312f24e58db8
+inves/bench 3ecbea0e983ffb24

@@ -193,6 +193,9 @@ public:
 	// negro puro (#000000) también en la paleta del 16K/48K (pureblack=1)
 	void SetPureBlack (boolean bPureBlack)	{ m_ULA.SetPureBlack (bPureBlack); }
 	boolean IsPureBlack (void) const	{ return m_ULA.IsPureBlack (); }
+	// «Error de brillo» del Inves (aproximado; solo se ve en el Inves)
+	void SetInvesBrightError (boolean bOn)	{ m_bInvesBright = bOn; m_ULA.SetBrightError (bOn && m_bInves); }
+	boolean IsInvesBrightError (void) const	{ return m_bInvesBright; }
 	TPixel GetStdColor (unsigned nIndex) const	{ return m_ULA.GetStdColor (nIndex); }
 	boolean IsULAplusActive (void) const		{ return m_ULA.IsULAplusActive (); }
 	// el programa usa la ULAplus desde el último reset: modo de 64 colores
@@ -327,6 +330,8 @@ private:
 	boolean m_bTKDiode;
 	TTKULA m_nTKULA;
 	boolean m_bTKMicro;		// TK con ULA de Microdigital (tiempos propios)
+	boolean m_bInves;		// Inves Spectrum+ (TAHC10, ver MODEL_INVES)
+	boolean m_bInvesBright;		// su «Error de brillo» (invesbright=)
 };
 
 #endif

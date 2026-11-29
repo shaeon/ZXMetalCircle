@@ -203,6 +203,7 @@ static const TModelDef Models[] =
 static const TModelDef NewModels[] =
 {
 	{"128kes",	Model128KEs,	"128es",	2, -1},
+	{"inves",	ModelInves,	"inves",	1, -1},
 };
 
 static bool SetUp (const TModelDef &M)
