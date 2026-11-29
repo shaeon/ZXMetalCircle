@@ -88,8 +88,8 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 
 | Page | Options |
 | --- | --- |
-| 1 Machine | language, model, Issue 2/3 keyboard, speed, ULAplus, +3e language*, boot hard disk* |
-| 2 Video and sound | border, scanlines, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12*, video on core 1* |
+| 1 Machine | language, model, **model options** (see below), speed, ULAplus |
+| 2 Video and sound | border, scanlines, drive indicators, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12*, video on core 1* |
 | 3 Tapes and saving | loading mode, hear loading, SAVE to the SD card, SAVE format, F8 format |
 | 4 Keyboard | F5 / Alt+F5, Recreated ZX, GPIO keyboard*, ZX81 keyboard, mouse sensitivity (greyed out with no mouse or when the Kempston is the joystick's) |
 | 5 Joysticks and pads | players 1 and 2 joysticks, each player's gamepad, extra gamepads, PC cursor keys, keyboard fire, gamepad buttons (see [04_usb_gamepads.md](04_usb_gamepads.md)) |
@@ -99,6 +99,11 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | 9 Web server | web page* (yes, read-only or no) and its password* |
 | 10 Update | check and install, saved package, check at boot, saved packages, settings on update |
 
+- **Model options** (page 1): ENTER opens a screen with the options that only the model chosen in "Model" has (the title says which), and ESC goes back to page 1. The line shows "ENTER: 48K", or "no options" in grey if the model has none (+2A, +3, ZX81). PgUp and PgDn do not reach this screen, which is not one more page; G and R work the same. The `cmdline.txt` options keep their names:
+  - **16K and 48K**: Issue 2/3 keyboard, snow effect and pure black;
+  - **128K, Spanish 128K and +2**: snow effect;
+  - **TK90X and TK95**: TK ULA, TK90X ROM and its ROM language;
+  - **+3e**: +3e language and boot hard disk.
 - Up and down to choose; **left and right** (or ENTER) to change the value; **PgUp and PgDn** (or Tab) to change page.
 - Also with the cursor keys: from the first option, **up** moves to the title; there **left and right** change page (the bar stays on the title), **ENTER** opens the list of pages to go straight to one, and **down** goes back to the options.
 - **For options with more than two values** (language, model, border, tape loading, joysticks, time zone...), **ENTER opens the whole list**, with the current value highlighted: choose with the cursor keys (or the key shown in front: 1-9, 0 for the tenth and A to Z for the next ones, in lists of up to 36) and ENTER to go back to the settings; ESC goes back without changing it. The arrows still go one by one. In two-value options (yes/no), ENTER switches to the other one.

@@ -10,6 +10,7 @@
 #include "i18n.h"
 #include "machine.h"
 #include <circle/util.h>
+#include <stdio.h>
 
 static const char *PageTitles[] =
 {
@@ -33,21 +34,22 @@ static TSettingDef Settings[] =
 	{"lang",	N_("Idioma"),		0, "es", "Español",					"es",	TRUE},
 	{"model",	N_("Modelo"),		0, "16k|48k|128k|plus2|plus2a|plus3|plus3e|tk90x|tk95|zx81",
 					   "16K|48K|128K|+2|+2A|+3|+3e|TK90X|TK95|ZX81",		"128k",	TRUE},
-	{"issue",	N_("Teclado"),		0, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
+	{"_modelopts",	N_("Opciones del modelo"), 0, "*accion", "",				"",	TRUE},
+	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
-	{"snow",	N_("Efecto nieve"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
-	{"p3elang",	N_("Idioma del +3e"),	0, "es|en", N_("español|inglés"),		"es",	TRUE},
-	{"tkula",	N_("ULA del TK"),		0, "50|60|ferranti", N_("Microdigital 50Hz|Microdigital 60Hz|Ferranti"), "50", TRUE},
-	{"tkrom",	N_("ROM del TK90X"),	0, "v3|v1|v2", N_("Rodolfo Guerra v3|original v1|original v2"), "v3", TRUE},
-	{"tklang",	N_("Idioma ROM del TK"),	0, "auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl",
+	{"snow",	N_("Efecto nieve"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
+	{"p3elang",	N_("Idioma del +3e"),	SETTINGS_MODEL_PAGE, "es|en", N_("español|inglés"),		"es",	TRUE},
+	{"tkula",	N_("ULA del TK"),		SETTINGS_MODEL_PAGE, "50|60|ferranti", N_("Microdigital 50Hz|Microdigital 60Hz|Ferranti"), "50", TRUE},
+	{"tkrom",	N_("ROM del TK90X"),	SETTINGS_MODEL_PAGE, "v3|v1|v2", N_("Rodolfo Guerra v3|original v1|original v2"), "v3", TRUE},
+	{"tklang",	N_("Idioma ROM del TK"),	SETTINGS_MODEL_PAGE, "auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl",
 					   N_("automático|español|inglés|portugués|catalán|checo|alemán|esperanto|euskera|gallego|italiano|neerlandés|noruego|polaco|rumano|ruso|sueco|valenciano"), "auto", TRUE},
-	{"hdd",		N_("Disco duro al inicio"), 0, "none", N_("ninguno"),			"none",	TRUE},
+	{"hdd",		N_("Disco duro al inicio"), SETTINGS_MODEL_PAGE, "none", N_("ninguno"),			"none",	TRUE},
 
 	// 1 Imagen y sonido
 	{"border",	N_("Borde"),		1, "none|standard|full|huge", N_("sin borde|estándar|completo|enorme"), "full", TRUE},
 	{"scanlines",	N_("Scanlines"),	1, "0|1", N_("no|sí"),					"0",	TRUE},
-	{"pureblack",	N_("Negro puro (48K)"), 1, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"pureblack",	N_("Negro puro (48K)"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"indicators",	N_("Indicadores de unidad"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"aystereo",	N_("Sonido AY"),	1, "abc|acb|bac|mono", "ABC|ACB|BAC|mono",		"abc",	TRUE},
 	{"volume",	N_("Volumen"),		1, "100|90|80|70|60|50|40|30|20|10|0",
@@ -319,6 +321,17 @@ const char *CSettings::GetValueName (unsigned nIndex) const
 		strcpy (Missing, m_Value[nIndex]);
 		strcat (Missing, T (" (no conectado)"));
 		return Missing;
+	}
+	if (nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "_modelopts") == 0)
+	{
+		// «ENTER: 48K», o «sin opciones» (+2A, +3, ZX81)
+		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+		if (pInfo == 0 || !HasModelOptions ())
+		{
+			return T ("sin opciones");
+		}
+		snprintf (Name, sizeof Name, T ("ENTER: %s"), pInfo->pLabel);
+		return Name;
 	}
 	if (IsEditable (nIndex) || IsAction (nIndex))
 	{
@@ -661,6 +674,24 @@ void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 	pOut[n] = '\0';
 }
 
+boolean CSettings::HasModelOptions (void) const
+{
+	for (unsigned i = 0; i < NUM_SETTINGS; i++)
+	{
+		if (Settings[i].nPage == SETTINGS_MODEL_PAGE && IsApplicable (i))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+const char *CSettings::GetModelName (void) const
+{
+	const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+	return pInfo != 0 ? MachineTiming[pInfo->Model].pName : "";
+}
+
 // Reglas de las opciones que solo se usan con un modelo o con otra opción.
 // Se mira lo elegido en la propia configuración (aunque no esté guardado).
 boolean CSettings::IsApplicable (unsigned nIndex) const
@@ -683,6 +714,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return pInfo != 0 && (pInfo->nFlags & nFlag) != 0;
 	};
 
+	// «Opciones del modelo», si el modelo tiene alguna
+	if (strcmp (pKey, "_modelopts") == 0)
+	{
+		return HasModelOptions ();
+	}
 	// la sensibilidad del ratón, con un ratón USB que se use como Kempston
 	// Mouse (no si el Kempston es el de un joystick)
 	if (strcmp (pKey, "mousesens") == 0)

@@ -53,6 +53,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_pSettings = 0;
 	m_nSettingsPage = 0;
 	m_nSettingsRow = 0;
+	m_nModelOptionsRow = 0;
 	m_nChangedSetting = 0;
 	m_nChoices = 0;
 	m_nChoiceTop = 0;
@@ -763,6 +764,11 @@ void CMenu::OpenSettings (void)
 {
 	m_bEditing = FALSE;
 	m_bSettingsTitle = FALSE;
+	if (m_nSettingsPage == SETTINGS_MODEL_PAGE)
+	{
+		m_nSettingsPage = 0;		// se cerró en las opciones del modelo
+		m_nSettingsRow = m_nModelOptionsRow;
+	}
 	if (m_pSettings != 0)
 	{
 		m_Mode = ModeSettings;
@@ -808,9 +814,10 @@ unsigned CMenu::SettingsOnPage (unsigned *pIndex, unsigned nMax) const
 	unsigned n = 0;
 	for (unsigned i = 0; i < m_pSettings->GetCount () && n < nMax; i++)
 	{
-		if (m_pSettings->GetDef (i).nPage == m_nSettingsPage)
+		if (   m_pSettings->GetDef (i).nPage == m_nSettingsPage
+		    && (m_nSettingsPage != SETTINGS_MODEL_PAGE || m_pSettings->IsApplicable (i)))
 		{
-			pIndex[n++] = i;
+			pIndex[n++] = i;	// (en la del modelo, solo las del modelo elegido)
 		}
 	}
 	return n;
@@ -2024,7 +2031,7 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 					break;
 				}
 			}
-			if (!bMoved)
+			if (!bMoved && m_nSettingsPage != SETTINGS_MODEL_PAGE)
 			{
 				m_bSettingsTitle = TRUE;	// desde la primera opción, al título
 			}
@@ -2039,6 +2046,27 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 					break;
 				}
 			}
+		}
+		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58) && m_nSettingsRow < nRows
+			 && strcmp (m_pSettings->GetDef (Index[m_nSettingsRow]).pKey, "_modelopts") == 0)
+		{
+			// las opciones propias del modelo elegido, en su pantalla
+			if (bApplies)
+			{
+				m_nModelOptionsRow = m_nSettingsRow;
+				m_nSettingsPage = SETTINGS_MODEL_PAGE;
+				m_nSettingsRow = 0;
+			}
+		}
+		else if (m_nSettingsPage == SETTINGS_MODEL_PAGE && (nKey == HID_KEY_ESC || nKey == HID_KEY_BACKSPACE))
+		{
+			m_nSettingsPage = 0;		// de vuelta a «Máquina», en su fila
+			m_nSettingsRow = m_nModelOptionsRow;
+		}
+		else if (   m_nSettingsPage == SETTINGS_MODEL_PAGE
+			 && (nKey == 0x4E || nKey == HID_KEY_TAB || nKey == 0x4B))
+		{
+			// RePág/AvPág: no es una página más
 		}
 		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58)
 			 && CSettings::IsAction (Index[m_nSettingsRow]))
@@ -2829,8 +2857,15 @@ void CMenu::Draw (TPixel *pScreen)
 	if (m_Mode == ModeSettings)
 	{
 		CString Title;
-		Title.Format (T ("Configuración %u/%u: %s"), m_nSettingsPage + 1, CSettings::GetPageCount (),
-			      CSettings::GetPageTitle (m_nSettingsPage));
+		if (m_nSettingsPage == SETTINGS_MODEL_PAGE)
+		{
+			Title.Format (T ("Opciones del %s"), m_pSettings->GetModelName ());
+		}
+		else
+		{
+			Title.Format (T ("Configuración %u/%u: %s"), m_nSettingsPage + 1, CSettings::GetPageCount (),
+				      CSettings::GetPageTitle (m_nSettingsPage));
+		}
 		if (m_bSettingsTitle && !m_bEditing)
 		{
 			// la barra en el título, de borde a borde, con < y > en los
@@ -2948,6 +2983,7 @@ void CMenu::Draw (TPixel *pScreen)
 		else
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 4),
 				    m_bSettingsTitle ? T ("<- -> página   ENTER lista de páginas")
+				    : m_nSettingsPage == SETTINGS_MODEL_PAGE ? T ("<- -> cambiar   ESC volver a Máquina")
 						     : T ("<- -> cambiar   RePág/AvPág página"),
 				    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2), T ("G guardar  R reiniciar la Pi  ESC volver"),

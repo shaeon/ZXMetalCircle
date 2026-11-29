@@ -18,7 +18,7 @@ A screen with what is inserted in each drive: **tape**, the +3 **disk A:** and *
 
 - **ENTER** opens the file browser with only the files for that drive (tapes, `.dsk`, hard disk images, `.rom`, `.mdr`/`.mdv`), and what you choose goes into that drive. So a disk can be inserted into drive **B:** or a cartridge into a given microdrive. After choosing, you go back to the drives screen; ESC in the browser also goes back.
 - **DEL** (or Backspace) empties the drive, saving whatever is pending first (disks, cartridges, what esxDOS wrote).
-- What is mounted here is **for this session only**. The hard disk the Pi boots with is chosen in the settings ("Boot hard disk", page 1), from the images in the `hdd` folder (those without spaces in their name: `cmdline.txt` separates options with spaces).
+- What is mounted here is **for this session only**. The hard disk the Pi boots with is chosen in the settings ("Boot hard disk", in the +3e options: page 1, "Model options"), from the images in the `hdd` folder (those without spaces in their name: `cmdline.txt` separates options with spaces).
 
 ## Interface 2 cartridges
 
