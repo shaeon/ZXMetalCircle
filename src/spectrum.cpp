@@ -83,6 +83,8 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bTimexDock (FALSE),
 	m_bPeripherals (TRUE),
 	m_bSnetWanted (FALSE),
+	m_bSpectrumCart (FALSE),
+	m_bBuiltInDock (FALSE),
 	m_nTrapLoadStart (0x0556),
 	m_nTrapLoad (0x0562),
 	m_nTrapSave (0x04D0),
@@ -135,6 +137,15 @@ void CSpectrum::SetModelROM (TModel Model, const u8 *pROM)
 	{
 		m_pModelROM[Model16K] = pROM;
 	}
+	// otra ROM del TC2048: el «Cartucho Spectrum» la lleva
+	if (Model == ModelTC2048 && m_bBuiltInDock)
+	{
+		m_Dock.Eject ();
+		m_bBuiltInDock = FALSE;
+		InsertBuiltInDock ();
+		DockChanged ();
+		Reset ();
+	}
 }
 
 void CSpectrum::SetModel (TModel Model)
@@ -157,13 +168,6 @@ void CSpectrum::SetModel (TModel Model)
 	m_nScreenEnd = m_bTimex ? 0x3B00 : 0x1B00;
 	m_bTimexDock = ModelHas (Model, MODEL_DOCK);
 
-	// Las trampas de cinta: LD-BYTES de la ROM de BASIC (0x0556), su IN de
-	// la carga (0x0562) y el EX AF,AF' de SA-BYTES (0x04D0); en el TC2068 y
-	// el TS2068, las mismas rutinas en la EXROM (0x00FC, 0x0108 y 0x0076, la
-	// misma secuencia de instrucciones; Fuse pone las suyas en 0x0112 y 0x0077)
-	m_nTrapLoadStart = m_bTimexDock ? 0x00FC : 0x0556;
-	m_nTrapLoad      = m_bTimexDock ? 0x0108 : 0x0562;
-	m_nTrapSave      = m_bTimexDock ? 0x0076 : 0x04D0;
 	m_ULA.SetBrightError (m_bInvesBright && m_bInves);
 	if (m_bTKMicro)
 	{
@@ -174,14 +178,13 @@ void CSpectrum::SetModel (TModel Model)
 	if (!m_bTimexDock)
 	{
 		m_Dock.Eject ();		// el .DCK solo cabe en el TC2068/TS2068
+		m_bBuiltInDock = FALSE;
 	}
-	m_bPeripherals = !m_bTimexDock;
-	if (m_Snet.IsEnabled () != (m_bSnetWanted && m_bPeripherals))
+	else if (!m_Dock.IsInserted ())
 	{
-		m_Snet.SetEnabled (m_bSnetWanted && m_bPeripherals);
+		InsertBuiltInDock ();
 	}
-
-	UpdateDivActive ();
+	DockChanged ();
 
 	m_ULA.SetTiming (m_pTiming);
 
@@ -323,6 +326,8 @@ const char *CSpectrum::InsertDock (const u8 *pData, unsigned nSize)
 	const char *pError = m_Dock.Load (pData, nSize);
 	if (pError == 0)
 	{
+		m_bBuiltInDock = FALSE;
+		DockChanged ();
 		Reset ();
 	}
 	return pError;
@@ -330,11 +335,100 @@ const char *CSpectrum::InsertDock (const u8 *pData, unsigned nSize)
 
 void CSpectrum::EjectDock (void)
 {
-	if (m_Dock.IsInserted ())
+	if (IsDockInserted ())
 	{
 		m_Dock.Eject ();
+		InsertBuiltInDock ();		// (si está elegido, vuelve)
+		DockChanged ();
 		Reset ();
 	}
+}
+
+void CSpectrum::SetSpectrumCartridge (boolean bOn)
+{
+	if (bOn == m_bSpectrumCart)
+	{
+		return;
+	}
+	m_bSpectrumCart = bOn;
+	if (!m_bTimexDock || IsDockInserted ())
+	{
+		return;				// (otro cartucho puesto: luego, al quitarlo)
+	}
+	m_Dock.Eject ();
+	m_bBuiltInDock = FALSE;
+	InsertBuiltInDock ();
+	DockChanged ();
+	Reset ();
+}
+
+// El «Cartucho Spectrum» en la ranura vacía, si está elegido y está la ROM
+// del TC2048 (sus 16 KB en los trozos 0 y 1 de HOME, como el de TMX)
+void CSpectrum::InsertBuiltInDock (void)
+{
+	const u8 *pROM = m_pModelROM[ModelTC2048];
+	if (!m_bTimexDock || !m_bSpectrumCart || m_Dock.IsInserted () || pROM == 0)
+	{
+		return;
+	}
+	m_Dock.SetChunk (DockBankHome, 0, pROM, FALSE);
+	m_Dock.SetChunk (DockBankHome, 1, pROM + DOCK_CHUNK_SIZE, FALSE);
+	m_bBuiltInDock = TRUE;
+}
+
+// Ha cambiado el cartucho del TC2068/TS2068 (o el modelo). Con un cartucho
+// HOME con la ROM del Spectrum (el «Cartucho Spectrum», el de TMX u otro
+// .DCK casi igual a la del 48K) la máquina es un Spectrum: vuelven los
+// periféricos y las trampas de cinta son las de la ROM del 48K, en él
+void CSpectrum::DockChanged (void)
+{
+	const u8 *pHome0 = m_Dock.GetChunk (DockBankHome, 0);
+	const u8 *pHome1 = m_Dock.GetChunk (DockBankHome, 1);
+	boolean bSpectrumROM = FALSE;
+	if (   m_bTimexDock && pHome0 != 0 && pHome1 != 0
+	    && !m_Dock.IsRAM (DockBankHome, 0) && !m_Dock.IsRAM (DockBankHome, 1))
+	{
+		unsigned nDiff = 0;
+		for (unsigned i = 0; i < DOCK_CHUNK_SIZE; i++)
+		{
+			nDiff += (pHome0[i] != rom_48[i]) + (pHome1[i] != rom_48[DOCK_CHUNK_SIZE + i]);
+		}
+		bSpectrumROM = nDiff < 64;	// (la del TC2048 cambia 7 bytes)
+	}
+
+	// un snapshot con el «Cartucho Spectrum» y nada más, con él elegido: es él
+	if (bSpectrumROM && m_bSpectrumCart && !m_bBuiltInDock && m_pModelROM[ModelTC2048] != 0)
+	{
+		boolean bOnly = memcmp (pHome0, m_pModelROM[ModelTC2048], DOCK_CHUNK_SIZE) == 0
+			     && memcmp (pHome1, m_pModelROM[ModelTC2048] + DOCK_CHUNK_SIZE, DOCK_CHUNK_SIZE) == 0;
+		for (unsigned b = 0; b < DockBankCount && bOnly; b++)
+		{
+			for (unsigned c = 0; c < 8 && bOnly; c++)
+			{
+				bOnly = m_Dock.GetChunk (b, c) == 0 || (b == DockBankHome && c < 2);
+			}
+		}
+		m_bBuiltInDock = bOnly;
+	}
+
+	// Las trampas de cinta: LD-BYTES de la ROM de BASIC (0x0556), su IN de
+	// la carga (0x0562) y el EX AF,AF' de SA-BYTES (0x04D0); en el TC2068 y
+	// el TS2068, las mismas rutinas en la EXROM (0x00FC, 0x0108 y 0x0076, la
+	// misma secuencia de instrucciones; Fuse pone las suyas en 0x0112 y 0x0077)
+	boolean bEXROM = m_bTimexDock && !bSpectrumROM;
+	m_nTrapLoadStart = bEXROM ? 0x00FC : 0x0556;
+	m_nTrapLoad      = bEXROM ? 0x0108 : 0x0562;
+	m_nTrapSave      = bEXROM ? 0x0076 : 0x04D0;
+	m_Mem.SetTapeROM (bSpectrumROM ? pHome0 : 0);
+
+	// con la ROM del 2068 no hay divMMC, Interface 1, Multiface, LEC ni
+	// Spectranet (siguen elegidos)
+	m_bPeripherals = !m_bTimexDock || bSpectrumROM;
+	if (m_Snet.IsEnabled () != (m_bSnetWanted && m_bPeripherals))
+	{
+		m_Snet.SetEnabled (m_bSnetWanted && m_bPeripherals);
+	}
+	UpdateDivActive ();
 }
 
 boolean CSpectrum::InsertCartridge (const u8 *pROM, unsigned nSize)

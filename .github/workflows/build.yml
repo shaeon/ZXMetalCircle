@@ -83,6 +83,8 @@ jobs:
           ./timex_dock_test
           g++ $FLAGS -o timex2068_state_test timex2068_state_test.cpp $CORE roms_host.S
           ./timex2068_state_test
+          g++ $FLAGS -o timex_spectrumcart_test timex_spectrumcart_test.cpp $CORE roms_host.S
+          ./timex_spectrumcart_test
           g++ $FLAGS -o tape_stop_test tape_stop_test.cpp $CORE roms_host.S
           ./tape_stop_test
           g++ $FLAGS -o tape_edit_test tape_edit_test.cpp $CORE roms_host.S

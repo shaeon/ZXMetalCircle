@@ -50,6 +50,7 @@ private:
 
 	static void SetModel (CSpectrum *pSpectrum, TModel Model);
 	static void Finish (CSpectrum *pSpectrum);
+	static void ClearBuiltInDock (CSpectrum *pSpectrum);
 };
 
 #endif

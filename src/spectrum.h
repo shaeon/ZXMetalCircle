@@ -119,12 +119,22 @@ public:
 	boolean InsertCartridge (const u8 *pROM, unsigned nSize);
 	void EjectCartridge (void);
 	// un cartucho: el del Interface 2 o un .DCK (EjectCartridge quita el que haya)
-	boolean IsCartridgeInserted (void) const	{ return m_IF2.IsInserted () || m_Dock.IsInserted (); }
+	// (el «Cartucho Spectrum» integrado no cuenta: no se quita con F11)
+	boolean IsCartridgeInserted (void) const	{ return m_IF2.IsInserted () || IsDockInserted (); }
 	boolean IsIF2CartridgeInserted (void) const	{ return m_IF2.IsInserted (); }
 	// TC2068/TS2068: cartucho .DCK (ver timexdock.h)
 	const char *InsertDock (const u8 *pData, unsigned nSize);
 	void EjectDock (void);
-	boolean IsDockInserted (void) const		{ return m_Dock.IsInserted (); }
+	boolean IsDockInserted (void) const		{ return m_Dock.IsInserted () && !m_bBuiltInDock; }
+	// ¿Hay algo en la ranura (también el «Cartucho Spectrum»)? (F8: SZX)
+	boolean HasDockContents (void) const		{ return m_Dock.IsInserted (); }
+
+	// «Cartucho Spectrum» del TC2068/TS2068 (spectrumcart=): el de TMX, la
+	// ROM del TC2048 como cartucho HOME. Está puesto siempre que no haya otro
+	// cartucho (al quitar el otro con F11, vuelve); al cambiarlo, reset
+	void SetSpectrumCartridge (boolean bOn);
+	boolean IsSpectrumCartridge (void) const	{ return m_bSpectrumCart; }
+	boolean IsSpectrumCartridgeIn (void) const	{ return m_bBuiltInDock; }
 	// ¿Se pueden usar los periféricos del Spectrum? (no con la ROM del 2068)
 	boolean ArePeripheralsAllowed (void) const	{ return m_bPeripherals; }
 
@@ -271,6 +281,8 @@ public:
 
 private:
 	void UpdatePaging (void);
+	void InsertBuiltInDock (void);
+	void DockChanged (void);
 	void UpdateTimexPaging (void);
 	u8 TimexAYRead (u16 port);
 	void Snow (const u8 *pPage)	// en cada M1, si I apunta a memoria lenta
@@ -374,6 +386,8 @@ private:
 	// la máquina no los usa
 	boolean m_bPeripherals;
 	boolean m_bSnetWanted;		// la Spectranet elegida (m_Snet, solo si m_bPeripherals)
+	boolean m_bSpectrumCart;	// spectrumcart=1
+	boolean m_bBuiltInDock;		// lo que hay en m_Dock es el «Cartucho Spectrum»
 	u16 m_nTrapLoadStart;		// las trampas de cinta (ver SetModel)
 	u16 m_nTrapLoad;
 	u16 m_nTrapSave;
