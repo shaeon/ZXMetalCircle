@@ -65,6 +65,9 @@ included with his permission.
  tc2048.rom      16384 bytes  Timex TC2048         F7: "(ROM missing)".
                                                    model=tc2048: the 48K.
 
+ ts2068.rom      24576 bytes  Timex TC2068         F7: "(ROM missing)".
+                              (HOME + EXROM)       model=tc2068: the 48K.
+
  if1.rom          8192 bytes  Interface 1 (v2)     No Interface 1: no
                                                    microdrives (.mdr .mdv,
                                                    Alt+N), RS232, ZX Net or
@@ -137,3 +140,6 @@ only work if the ROM has the standard routines in place.
              Cesar Hernandez. CRC32: 453d86b2 (ROM 0), 6010e796 (ROM 1).
  inves.rom   Inves Spectrum+ ROM from ZEsarUX (inves.rom). CRC32: 8ff7a4d1.
  tc2048.rom  Timex TC2048 ROM from Fuse (tc2048.rom). CRC32: f1b5fa67.
+ ts2068.rom  TS2068 ROM from Fuse: tc2068-0.rom (HOME, CRC32 bf44ec3f) and
+             tc2068-1.rom (EXROM, CRC32 ae16233a) one after the other. The
+             same in MAME, ZEsarUX and Kyp's core. CRC32: 48004230.

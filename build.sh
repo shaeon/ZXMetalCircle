@@ -378,6 +378,7 @@ cat "$ROOT/roms/plus3e-en-"[0-3].rom > "$ROOT/sdcard/roms/plus3e-en.rom"
 cp "$ROOT/roms/if1-2.rom" "$ROOT/sdcard/roms/if1.rom"
 cp "$ROOT/roms/inves.rom" "$ROOT/sdcard/roms/inves.rom"
 cp "$ROOT/roms/tc2048.rom" "$ROOT/sdcard/roms/tc2048.rom"	# de Fuse (CRC32 f1b5fa67)
+cp "$ROOT/roms/ts2068.rom" "$ROOT/sdcard/roms/ts2068.rom"	# de Fuse: tc2068-0.rom + tc2068-1.rom
 # TK90X y TK95 (Microdigital): las originales y las v3 de Rodolfo Guerra
 cp "$ROOT/roms/"tk*.rom "$ROOT/sdcard/roms/"
 # ROMs del Multiface (© Romantic Robot)

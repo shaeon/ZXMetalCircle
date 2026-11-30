@@ -54,7 +54,7 @@ int main (void)
 	Model ("inves");
 	chk ("Inves: su ROM y el error de brillo", Shows ("rominves") && Shows ("invesbright"));
 
-	const char *All[] = {"16k", "48k", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048"};
+	const char *All[] = {"16k", "48k", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048", "tc2068"};
 	bool bAll = true;
 	for (const char *pKey : All)
 	{
@@ -76,7 +76,7 @@ int main (void)
 	chk ("Marca ->: Amstrad, con su primer modelo (+2)", ModelIs ("plus2") && strcmp (Brand (), "Amstrad") == 0);
 	Model ("48k");
 	S.Step (S.Find ("_marca"), -1);
-	chk ("Marca <- desde Sinclair: Timex (TC2048, la última)", ModelIs ("tc2048"));
+	chk ("Marca <- desde Sinclair: Timex, con su primer modelo (TC2048)", ModelIs ("tc2048"));
 	S.Step (S.Find ("_marca"), -1);
 	chk ("Marca <- desde Timex: Investrónica (Inves)", ModelIs ("inves"));
 
@@ -93,6 +93,10 @@ int main (void)
 	Model ("inves");
 	S.Step (nModel, 1);
 	chk ("Modelo -> en Investrónica: sigue el Inves", ModelIs ("inves"));
+	Model ("tc2048");
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el TC2048: el TC2068", ModelIs ("tc2068"));
+	chk ("TC2068: su ROM (ts2068.rom)", Shows ("romts2068") && !Shows ("romtc2048"));
 
 	// Página 8
 	unsigned nPage8 = 0;

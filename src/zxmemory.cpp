@@ -20,9 +20,13 @@ CMemory::CMemory (void)
 :	m_Model (Model48K),
 	m_pTiming (&MachineTiming[Model48K]),
 	m_pBasicROM (rom_48),
+	m_pTapeROM (rom_48),
+	m_pEXROM (0),
 	m_pScreenPage (0),
 	m_nPort7FFD (0),
-	m_nPort1FFD (0)
+	m_nPort1FFD (0),
+	m_nHSR (0),
+	m_bEXROM (FALSE)
 {
 	memset (m_RAM, 0, sizeof m_RAM);
 	memset (m_ROMSink, 0, sizeof m_ROMSink);
@@ -42,6 +46,7 @@ void CMemory::SetModel (TModel Model, const TMachineTiming *pTiming, const u8 *p
 {
 	m_Model = Model;
 	m_pTiming = pTiming;
+	m_pEXROM = 0;
 
 	switch (m_pTiming->CodeModel)
 	{
@@ -52,6 +57,10 @@ void CMemory::SetModel (TModel Model, const TMachineTiming *pTiming, const u8 *p
 		}
 		m_ROM[0] = m_ROM[1] = m_ROM[2] = m_ROM[3] = pROM;
 		m_pBasicROM = pROM;
+		if (ModelHas (Model, MODEL_DOCK))
+		{
+			m_pEXROM = pROM + 0x4000;	// TC2068/TS2068: HOME (16 KB) + EXROM (8 KB)
+		}
 		break;
 
 	case CodeModel128K:
@@ -76,6 +85,7 @@ void CMemory::SetModel (TModel Model, const TMachineTiming *pTiming, const u8 *p
 		m_pBasicROM = m_ROM[3];
 		break;
 	}
+	m_pTapeROM = m_pEXROM != 0 ? m_pEXROM : m_pBasicROM;
 }
 
 void CMemory::Reset (void)
@@ -99,6 +109,8 @@ void CMemory::Reset (void)
 	memset (m_RAM, 0, sizeof m_RAM);
 	m_nPort7FFD = 0;
 	m_nPort1FFD = 0;
+	m_nHSR = 0;
+	m_bEXROM = FALSE;
 }
 
 unsigned CMemory::GetROMNumber (void) const
@@ -200,5 +212,19 @@ void CMemory::UpdatePaging (void)
 		}
 
 		SyncChunks (nSlot);
+	}
+
+	// TC2068/TS2068: los trozos de 8 KB que el HSR cambia por DOCK o EXROM
+	// (la contención y la pantalla siguen siendo las de HOME)
+	if (m_pEXROM != 0 && m_nHSR != 0)
+	{
+		for (unsigned nChunk = 0; nChunk < 8; nChunk++)
+		{
+			if (m_nHSR & (1 << nChunk))
+			{
+				m_pReadChunk[nChunk] = m_bEXROM ? m_pEXROM : m_NoRAM;	// DOCK vacío: FF
+				m_pWriteChunk[nChunk] = m_ROMSink + (nChunk & 1) * 0x2000;
+			}
+		}
 	}
 }

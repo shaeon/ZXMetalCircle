@@ -165,9 +165,10 @@ static bool LoadParts (const char *pPrefix, unsigned nParts, u8 *pROM)
 		else			snprintf (Name, sizeof Name, ROMDIR "%s-%u.rom", pPrefix, i);
 		FILE *f = fopen (Name, "rb");
 		if (f == 0) { printf ("falta %s\n", Name); return false; }
-		size_t n = fread (pROM + i * 0x4000, 1, 0x4000, f);
+		// (un solo fichero puede ser mayor: el ts2068.rom, de 24 KB)
+		size_t n = fread (pROM + i * 0x4000, 1, nParts == 1 ? 0x10000 : 0x4000, f);
 		fclose (f);
-		if (n != 0x4000) { printf ("%s incompleta\n", Name); return false; }
+		if (n < 0x4000 || (nParts > 1 && n != 0x4000)) { printf ("%s incompleta\n", Name); return false; }
 	}
 	return true;
 }
@@ -205,6 +206,7 @@ static const TModelDef NewModels[] =
 	{"128kes",	Model128KEs,	"128es",	2, -1},
 	{"inves",	ModelInves,	"inves",	1, -1},
 	{"tc2048",	ModelTC2048,	"tc2048",	1, -1},
+	{"tc2068",	ModelTC2068,	"ts2068",	1, -1},
 };
 
 static bool SetUp (const TModelDef &M)
