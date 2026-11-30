@@ -113,6 +113,7 @@ private:
 	boolean SaveSnapshot (int nFormat = -1);
 	boolean SnapMenuResult (TMenuResult Result);
 	boolean LoadCartridge (const char *pPath);
+	boolean LoadDock (const char *pPath);
 	// ZX81 con el emulador de Paul Farrow (kernelzx81.cpp)
 	boolean StartZX81 (const char *pProgram);	// 0: solo arrancarlo; si no, un .P
 	void ZX81Frame (void);				// tras cada cuadro: la carga del .P

@@ -118,7 +118,13 @@ public:
 	// (16K/48K, 128K y +2; el +2A no lo admite). Incluye reset.
 	boolean InsertCartridge (const u8 *pROM, unsigned nSize);
 	void EjectCartridge (void);
-	boolean IsCartridgeInserted (void) const	{ return m_IF2.IsInserted (); }
+	// un cartucho: el del Interface 2 o un .DCK (EjectCartridge quita el que haya)
+	boolean IsCartridgeInserted (void) const	{ return m_IF2.IsInserted () || m_Dock.IsInserted (); }
+	boolean IsIF2CartridgeInserted (void) const	{ return m_IF2.IsInserted (); }
+	// TC2068/TS2068: cartucho .DCK (ver timexdock.h)
+	const char *InsertDock (const u8 *pData, unsigned nSize);
+	void EjectDock (void);
+	boolean IsDockInserted (void) const		{ return m_Dock.IsInserted (); }
 
 	// Disquetera del +3 (solo con el modelo +3)
 	CPlus3Disk *GetDisk (void)		{ return m_pDisk; }
@@ -296,6 +302,7 @@ private:
 	CAY8912 m_AY;
 	CAudioMixer m_Audio;
 	CULA m_ULA;			// imagen, borde, colores y contención
+	CTimexDock m_Dock;		// TC2068/TS2068: el cartucho .DCK (antes de m_Mem)
 	CMemory m_Mem;			// RAM, ROMs y paginación
 	CInterface2 m_IF2;		// periféricos que tapan la memoria (después de m_Mem)
 	CLEC m_LEC;

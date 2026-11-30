@@ -11,6 +11,7 @@
 // (at your option) any later version.
 //
 #include "spectrum.h"
+#include "i18n.h"
 #include <circle/util.h>
 
 // ROMs embebidas (roms.S)
@@ -34,6 +35,7 @@ static const TFileType SpectrumFileTypes[] =
 	{".szx", FileSnapshot},
 	{".sp",  FileSnapshot},		// snapshots de Pedro Gimeno
 	{".rom", FileCartridge},	// Interface 2
+	{".dck", FileCartridge},	// TC2068/TS2068 (timexdock.h)
 	{".mdr", FileMicrodrive},
 	{".mdv", FileMicrodrive},
 	{".dsk", FileDisk},		// +3
@@ -87,6 +89,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_nResetCount = 0;
 	m_bIssue2 = FALSE;
 	m_pDisk = new CPlus3Disk;
+	m_Mem.SetTimexDock (&m_Dock);
 	m_bNMIPending = FALSE;
 	m_FallbackFrom = ModelCount;
 	for (unsigned i = 0; i < ModelCount; i++)
@@ -166,6 +169,10 @@ void CSpectrum::SetModel (TModel Model)
 	}
 
 	m_Mem.SetModel (Model, m_pTiming, m_pModelROM[Model]);
+	if (!m_bTimexDock)
+	{
+		m_Dock.Eject ();		// el .DCK solo cabe en el TC2068/TS2068
+	}
 
 	UpdateDivActive ();
 
@@ -184,6 +191,22 @@ void CSpectrum::Reset (void)
 {
 	m_Mem.Reset ();
 	m_nResetCount++;
+
+	// .DCK: su RAM, como en el fichero; la de HOME de 0x4000 en adelante va
+	// a la RAM de la máquina (2-3 en el banco 5, 4-5 en el 2, 6-7 en el 0)
+	if (m_Dock.IsInserted ())
+	{
+		m_Dock.Restore ();
+		static const unsigned HomeBank[8] = {0, 0, 5, 5, 2, 2, 0, 0};
+		for (unsigned c = 2; c < 8; c++)
+		{
+			const u8 *pChunk = m_Dock.GetChunk (DockBankHome, c);
+			if (pChunk != 0 && m_Dock.IsRAM (DockBankHome, c))
+			{
+				memcpy (m_Mem.Bank (HomeBank[c]) + (c & 1) * DOCK_CHUNK_SIZE, pChunk, DOCK_CHUNK_SIZE);
+			}
+		}
+	}
 
 	m_nPortFE = 0;
 	m_nSCLD = 0;
@@ -283,6 +306,30 @@ boolean CSpectrum::IsMultifaceAvailable (void) const
 	return m_MF.IsReady () && !m_Div.IsActive () && !m_Snet.IsEnabled ();
 }
 
+// TC2068/TS2068: un .DCK (0 si va bien, o el error); se hace reset
+const char *CSpectrum::InsertDock (const u8 *pData, unsigned nSize)
+{
+	if (!m_bTimexDock)
+	{
+		return N_("Este modelo no tiene ranura para cartuchos .DCK");
+	}
+	const char *pError = m_Dock.Load (pData, nSize);
+	if (pError == 0)
+	{
+		Reset ();
+	}
+	return pError;
+}
+
+void CSpectrum::EjectDock (void)
+{
+	if (m_Dock.IsInserted ())
+	{
+		m_Dock.Eject ();
+		Reset ();
+	}
+}
+
 boolean CSpectrum::InsertCartridge (const u8 *pROM, unsigned nSize)
 {
 	if (!m_IF2.Insert (pROM, nSize, m_pTiming->CodeModel))
@@ -296,6 +343,7 @@ boolean CSpectrum::InsertCartridge (const u8 *pROM, unsigned nSize)
 
 void CSpectrum::EjectCartridge (void)
 {
+	EjectDock ();
 	if (m_IF2.Eject ())
 	{
 		Reset ();

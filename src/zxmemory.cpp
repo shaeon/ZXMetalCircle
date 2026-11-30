@@ -26,7 +26,8 @@ CMemory::CMemory (void)
 	m_nPort7FFD (0),
 	m_nPort1FFD (0),
 	m_nHSR (0),
-	m_bEXROM (FALSE)
+	m_bEXROM (FALSE),
+	m_pDock (0)
 {
 	memset (m_RAM, 0, sizeof m_RAM);
 	memset (m_ROMSink, 0, sizeof m_ROMSink);
@@ -214,17 +215,44 @@ void CMemory::UpdatePaging (void)
 		SyncChunks (nSlot);
 	}
 
-	// TC2068/TS2068: los trozos de 8 KB que el HSR cambia por DOCK o EXROM
-	// (la contención y la pantalla siguen siendo las de HOME)
-	if (m_pEXROM != 0 && m_nHSR != 0)
+	// TC2068/TS2068: los trozos de 8 KB que el HSR cambia por DOCK o EXROM,
+	// y lo que el cartucho ponga en HOME (la contención y la pantalla siguen
+	// siendo las de HOME)
+	if (m_pEXROM == 0)
 	{
-		for (unsigned nChunk = 0; nChunk < 8; nChunk++)
+		return;
+	}
+	boolean bDock = m_pDock != 0 && m_pDock->IsInserted ();
+	if (m_nHSR == 0 && !bDock)
+	{
+		return;
+	}
+	for (unsigned nChunk = 0; nChunk < 8; nChunk++)
+	{
+		u8 *pCart = 0;
+		unsigned nBank;
+		if (m_nHSR & (1 << nChunk))
 		{
-			if (m_nHSR & (1 << nChunk))
+			nBank = m_bEXROM ? DockBankEXROM : DockBankDock;
+			pCart = bDock ? m_pDock->GetChunk (nBank, nChunk) : 0;
+			if (pCart == 0)
 			{
-				m_pReadChunk[nChunk] = m_bEXROM ? m_pEXROM : m_NoRAM;	// DOCK vacío: FF
+				// sin cartucho: la EXROM de la máquina o DOCK vacío (FF)
+				m_pReadChunk[nChunk] = m_bEXROM ? m_pEXROM : m_NoRAM;
 				m_pWriteChunk[nChunk] = m_ROMSink + (nChunk & 1) * 0x2000;
+				continue;
 			}
 		}
+		else
+		{
+			nBank = DockBankHome;
+			pCart = bDock ? m_pDock->GetChunk (nBank, nChunk) : 0;
+			if (pCart == 0 || (nChunk >= 2 && m_pDock->IsRAM (nBank, nChunk)))
+			{
+				continue;		// HOME de siempre
+			}
+		}
+		m_pReadChunk[nChunk] = pCart;
+		m_pWriteChunk[nChunk] = m_pDock->IsRAM (nBank, nChunk) ? pCart : m_ROMSink + (nChunk & 1) * 0x2000;
 	}
 }
