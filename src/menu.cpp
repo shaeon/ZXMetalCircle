@@ -485,15 +485,23 @@ void CMenu::ModelFamilies (void)
 			nShown++;
 		}
 
-		CString Item;
+		// el nombre a 13 caracteres, no bytes («Investrónica» lleva una ó de
+		// dos; el Format de Circle no tiene %*s)
+		CString Item (ModelFamilyName[f]);
+		for (unsigned n = UTF8Length (ModelFamilyName[f]); n < 13; n++)
+		{
+			Item.Append (" ");
+		}
+		CString Models;
 		if (nShown < nModels)
 		{
-			Item.Format ("%-13s |%s| ~+%u~", ModelFamilyName[f], (const char *) List, nModels - nShown);
+			Models.Format (" |%s| ~+%u~", (const char *) List, nModels - nShown);
 		}
 		else
 		{
-			Item.Format ("%-13s |%s|", ModelFamilyName[f], (const char *) List);
+			Models.Format (" |%s|", (const char *) List);
 		}
+		Item.Append (Models);
 		m_ModelRow[nItem] = f;
 		if (   (m_nModelCurrent < ModelCount && ModelList[m_nModelCurrent].Family == (TModelFamily) f)
 		    || (m_nModelCurrent >= ModelCount && f == ModelFamilySinclair))
