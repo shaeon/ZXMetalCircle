@@ -47,3 +47,6 @@ inves/bench 3ecbea0e983ffb24
 tc2048/arranque dc164c4a7ab6acdd
 tc2048/teclas c9bf062d6f6f3688
 tc2048/bench 209f3d904c15b857
+tc2068/arranque e23aa13f39c602c9
+tc2068/teclas 89e7063ece915f98
+tc2068/bench d89a286b2be16d0c

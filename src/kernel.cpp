@@ -3891,6 +3891,7 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 //   128es.rom   32 KB  128K español
 //   inves.rom   16 KB  Inves Spectrum+
 //   tc2048.rom  16 KB  Timex TC2048
+//   ts2068.rom  24 KB  Timex TC2068 (y TS2068): HOME (16 KB) + EXROM (8 KB)
 //   plus2.rom   32 KB  +2 gris
 //   plus3-41.rom / plus3-40.rom / plus3-es.rom  64 KB  +2A y +3 (y discos
 //               .DSK), según su «Versión de la ROM» (plus2aver=, plus3ver=). Si
@@ -3900,7 +3901,7 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 //               Si existe plus3e.rom, tiene preferencia.
 //   if1.rom      8 KB  Interface 1 (microdrives y CP/M de LEC)
 // Con rom48=, rom128=, rom128es=, romplus2=, romplus2a=, romplus3=, romplus3e=,
-// rominves=, romtc2048= y romif1=
+// rominves=, romtc2048=, romts2068= y romif1=
 // se puede indicar otro fichero de la carpeta roms.
 const u8 *CKernel::LoadROMFile (const char *pName, unsigned nSize)
 {
@@ -5146,6 +5147,7 @@ static const struct { TModel Model; u8 nId; } TZXMachines[] =
 	{Model128KEs,	0x0E},		// 128K español
 	{ModelInves,	0x1E},		// Inves Spectrum+
 	{ModelTC2048,	0x06},		// Timex TC2048
+	{ModelTC2068,	0x07},		// Timex TS2068 (el TC2068 no tiene código propio)
 	{ModelPlus2,	0x04},
 	{ModelPlus3,	0x05},		// +2A/+3
 	{ModelPlus2A,	0x05},

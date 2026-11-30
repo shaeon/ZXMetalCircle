@@ -20,6 +20,13 @@
 // 8 KB (MapChunk). En los Spectrum, cada página de 16 KB son dos trozos
 // seguidos.
 //
+// TC2068/TS2068 (MODEL_DOCK): la ROM es de 24 KB, 16 de HOME y 8 de EXROM. El
+// puerto F4 (HSR) cambia cada trozo de 8 KB de HOME por el mismo trozo de
+// DOCK (el cartucho; sin cartucho, FF) o de la EXROM (repetida en los ocho),
+// según el bit 7 del puerto FF. Las escrituras en ROM o en DOCK vacío se
+// pierden; la contención es la de HOME (0x4000-0x7FFF, también con DOCK o
+// EXROM encima) y la pantalla siempre es la de HOME.
+//
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
 // the Free Software Foundation, either version 3 of the License, or
@@ -86,6 +93,17 @@ public:
 	const u8 *GetBasicROM (void) const		{ return m_pBasicROM; }	// la de LD-BYTES
 	const u8 *GetScreenPage (void) const		{ return m_pScreenPage; }
 
+	// TC2068/TS2068: puerto F4 (HSR) y bit 7 del FF (EXROM en lugar de DOCK);
+	// después, UpdatePaging
+	void SetTimexPaging (u8 nHSR, boolean bEXROM)	{ m_nHSR = nHSR; m_bEXROM = bEXROM; }
+	const u8 *GetEXROM (void) const			{ return m_pEXROM; }
+	const u8 *ReadChunk (unsigned nChunk) const	{ return m_pReadChunk[nChunk]; }
+
+	// La ROM de las rutinas de cinta (LD-BYTES, SA-BYTES) está en 0x0000:
+	// la de BASIC en los Spectrum (la 1 en el 128K, la 3 en el +2A/+3) y la
+	// EXROM en el TC2068/TS2068
+	boolean IsTapeROM (void) const			{ return m_pReadChunk[0] == m_pTapeROM; }
+
 	// Puertos de paginación (después de cambiarlos, UpdatePaging)
 	u8 GetPort7FFD (void) const			{ return m_nPort7FFD; }
 	void SetPort7FFD (u8 nValue)			{ m_nPort7FFD = nValue; }
@@ -122,7 +140,9 @@ private:
 	u8 m_ROMSink[0x4000];		// destino de las escrituras en ROM
 	u8 m_NoRAM[0x4000];		// memoria inexistente (16K): se lee 0xFF
 	const u8 *m_ROM[4];
-	const u8 *m_pBasicROM;		// ROM donde vive LD-BYTES (para el trap de carga)
+	const u8 *m_pBasicROM;		// ROM de BASIC (la de abajo al grabar un 48K)
+	const u8 *m_pTapeROM;		// la de LD-BYTES y SA-BYTES (las trampas de cinta)
+	const u8 *m_pEXROM;		// TC2068/TS2068: los 8 KB de la EXROM (si no, 0)
 
 	const u8 *m_pReadPage[4];
 	u8 *m_pWritePage[4];
@@ -136,6 +156,8 @@ private:
 
 	u8 m_nPort7FFD;
 	u8 m_nPort1FFD;
+	u8 m_nHSR;			// TC2068/TS2068
+	boolean m_bEXROM;
 };
 
 #endif

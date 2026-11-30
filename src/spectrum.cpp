@@ -78,6 +78,10 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bULAplusWanted (TRUE),
 	m_nSCLD (0),
 	m_nScreenEnd (0x1B00),
+	m_bTimexDock (FALSE),
+	m_nTrapLoadStart (0x0556),
+	m_nTrapLoad (0x0562),
+	m_nTrapSave (0x04D0),
 	m_nHSR (0)
 {
 	m_nResetCount = 0;
@@ -146,6 +150,15 @@ void CSpectrum::SetModel (TModel Model)
 	m_bTimex = ModelHas (Model, MODEL_TIMEX);
 	m_ULA.SetULAplusEnabled (m_bULAplusWanted && !m_bTimex);
 	m_nScreenEnd = m_bTimex ? 0x3B00 : 0x1B00;
+	m_bTimexDock = ModelHas (Model, MODEL_DOCK);
+
+	// Las trampas de cinta: LD-BYTES de la ROM de BASIC (0x0556), su IN de
+	// la carga (0x0562) y el EX AF,AF' de SA-BYTES (0x04D0); en el TC2068 y
+	// el TS2068, las mismas rutinas en la EXROM (0x00FC, 0x0108 y 0x0076, la
+	// misma secuencia de instrucciones; Fuse pone las suyas en 0x0112 y 0x0077)
+	m_nTrapLoadStart = m_bTimexDock ? 0x00FC : 0x0556;
+	m_nTrapLoad      = m_bTimexDock ? 0x0108 : 0x0562;
+	m_nTrapSave      = m_bTimexDock ? 0x0076 : 0x04D0;
 	m_ULA.SetBrightError (m_bInvesBright && m_bInves);
 	if (m_bTKMicro)
 	{
@@ -197,6 +210,13 @@ void CSpectrum::Reset (void)
 
 ////////////////////////////////////////////////////////////////////////////////
 // Memoria
+
+// TC2068/TS2068: el puerto F4 o el bit 7 del FF han cambiado
+void CSpectrum::UpdateTimexPaging (void)
+{
+	m_Mem.SetTimexPaging (m_nHSR, (m_nSCLD & 0x80) != 0);
+	UpdatePaging ();
+}
 
 void CSpectrum::UpdatePaging (void)
 {
@@ -740,8 +760,11 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		{
 			return m_nHSR;
 		}
-		// (con otro joystick y el ratón Kempston, el ratón: más abajo)
-		if (   (port & 0x0021) == 0x0001
+		// TC2048: su Kempston de serie (con otro joystick y el ratón
+		// Kempston, el ratón: más abajo). El TC2068 no lo tiene: sus
+		// joysticks van por el AY
+		if (   !m_bTimexDock
+		    && (port & 0x0021) == 0x0001
 		    && (m_pKeyboard->GetJoystickMode () == JoystickKempston || !m_pKeyboard->IsMouseActive ()))
 		{
 			return m_pKeyboard->GetJoystickMode () == JoystickKempston ? m_pKeyboard->ReadKempston () : 0x00;
@@ -963,12 +986,21 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 			// borde (que en el modo de 512 es del color del papel)
 			m_ULA.UpdateScreen (m_nTstates);
 			m_ULA.UpdateBorder (m_nTstates, m_nPortFE);
+			u8 nOld = m_nSCLD;
 			m_nSCLD = value;
 			m_ULA.SetTimexMode (value);
+			if (m_bTimexDock && ((nOld ^ value) & 0x80))
+			{
+				UpdateTimexPaging ();		// DOCK o EXROM
+			}
 		}
 		else if ((port & 0xFF) == 0xF4)
 		{
 			m_nHSR = value;
+			if (m_bTimexDock)
+			{
+				UpdateTimexPaging ();
+			}
 		}
 	}
 
@@ -1168,8 +1200,8 @@ uint8_t CSpectrum::breakpoint (uint16_t address, uint8_t opcode)
 	// SA-BYTES de la ROM de BASIC (en 0x04D0: el +3 no entra por 0x04C2).
 	// En ese punto A = flag, IX = dirección, DE = longitud, y en la pila está
 	// la dirección de SA/LD-RET, así que basta con un RET.
-	if (   address == 0x04D0
-	    && m_Mem.ReadPage (0) == m_Mem.GetBasicROM ()
+	if (   address == m_nTrapSave
+	    && m_Mem.IsTapeROM ()
 	    && m_Deck.SaveTrap ())
 	{
 		return 0xC9;	// RET
@@ -1180,8 +1212,8 @@ uint8_t CSpectrum::breakpoint (uint16_t address, uint8_t opcode)
 	// hecho DI, ha puesto el borde y ha apilado la vuelta por SA/LD-RET.
 	// También coge a los cargadores que llaman directamente a 0x0562 para
 	// usar otro flag con la rutina de la ROM (Cabal, de Ocean).
-	if (   address == 0x0562
-	    && m_Mem.ReadPage (0) == m_Mem.GetBasicROM ()
+	if (   address == m_nTrapLoad
+	    && m_Mem.IsTapeROM ()
 	    && m_Deck.LoadTrap ())
 	{
 		// La divMMC pagina su memoria al leer la instrucción de 0x0562 (esxDOS
@@ -1194,8 +1226,8 @@ uint8_t CSpectrum::breakpoint (uint16_t address, uint8_t opcode)
 	m_Div.ClearLoadAutomap ();
 
 	// LD-BYTES de la ROM de BASIC: arranca la cinta si hace falta
-	if (   address == 0x0556
-	    && m_Mem.ReadPage (0) == m_Mem.GetBasicROM ())
+	if (   address == m_nTrapLoadStart
+	    && m_Mem.IsTapeROM ())
 	{
 		m_Deck.LoadBytes (GetAbsoluteTstates ());
 	}

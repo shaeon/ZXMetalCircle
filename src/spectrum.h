@@ -200,6 +200,10 @@ public:
 			m_nSCLD = nFF;
 			m_nHSR = nF4;
 			m_ULA.SetTimexMode (nFF);
+			if (m_bTimexDock)
+			{
+				UpdateTimexPaging ();
+			}
 		}
 	}
 	u8 GetSCLDPortF4 (void) const		{ return m_nHSR; }
@@ -259,6 +263,7 @@ public:
 
 private:
 	void UpdatePaging (void);
+	void UpdateTimexPaging (void);
 	void Snow (const u8 *pPage)	// en cada M1, si I apunta a memoria lenta
 		{ m_ULA.Snow (pPage, m_nTstates, m_CPU.getRegR ()); }
 	void UpdateSnow (void)
@@ -353,6 +358,10 @@ private:
 	boolean m_bULAplusWanted;	// ulaplus= (los Timex no la tienen)
 	u8 m_nSCLD;			// Timex: último OUT al puerto FF
 	u16 m_nScreenEnd;		// lo que se ve de la página de la pantalla (IsScreenWrite)
+	boolean m_bTimexDock;		// TC2068/TS2068: paginación con F4 y el bit 7 del FF
+	u16 m_nTrapLoadStart;		// las trampas de cinta (ver SetModel)
+	u16 m_nTrapLoad;
+	u16 m_nTrapSave;
 	u8 m_nHSR;			// Timex: último OUT al puerto F4
 };
 

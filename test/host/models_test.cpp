@@ -27,6 +27,7 @@ static const struct { const char *pOption, *pDefault; unsigned nSize; TModel Mod
 	{"romplus3e", 0,            0x10000, ModelPlus3E, "+3e"},
 	{"rominves",  "inves.rom",  0x4000,  ModelInves,  "Inves"},		// nueva (fase 4)
 	{"romtc2048", "tc2048.rom", 0x4000,  ModelTC2048, "TC2048"},		// nueva (fase 4, Timex)
+	{"romts2068", "ts2068.rom", 0x6000,  ModelTC2068, "TS2068"},		// nueva (fase 4, Timex)
 };
 
 int main ()
@@ -71,8 +72,13 @@ int main ()
 	     && MachineTiming[ModelTC2048].nClockFreq == 3500000 && MachineTiming[ModelTC2048].nTstatesFrame == 69888
 	     && MachineTiming[ModelTC2048].nFirstScrByte == 14321 && MachineTiming[ModelTC2048].nLengthINT == 32
 	     && MachineTiming[ModelTC2048].nPaperCol == -15 && !MachineTiming[ModelTC2048].bHasAY);
+	chk ("TC2068: Timex con DOCK/EXROM, los tiempos del TC2048, su ROM de 24 KB",
+	     GetModelInfo (ModelTC2068).Family == ModelFamilyTimex && ModelHas (ModelTC2068, MODEL_TIMEX | MODEL_DOCK)
+	     && ModelHas (ModelTC2068, MODEL_DOCK) && !ModelHas (ModelTC2048, MODEL_DOCK)
+	     && FindModel ("tc2068")->Model == ModelTC2068 && GetModelInfo (ModelTC2068).nROMSize == 0x6000
+	     && MachineTiming[ModelTC2068].nFirstScrByte == 14321 && MachineTiming[ModelTC2068].nPaperCol == -15);
 	chk ("Timex, la última familia (F7 no cambia los números de las demás)",
-	     ModelFamilyTimex == ModelFamilyCount - 1 && ModelList[ModelCount - 1].Model == ModelTC2048);
+	     ModelFamilyTimex == ModelFamilyCount - 1 && ModelList[ModelCount - 1].Model == ModelTC2068);
 	chk ("ModelHas: disco del +3 y +3e", ModelHas (ModelPlus3, MODEL_DISK) && ModelHas (ModelPlus3E, MODEL_DISK)
 					&& !ModelHas (ModelPlus2A, MODEL_DISK));
 	chk ("F7: cada modelo con nombre corto y una familia con nombre",

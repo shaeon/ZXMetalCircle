@@ -30,6 +30,10 @@ What is emulated, from imd.guru's logic analyser measurements and what ZEsarUX a
 
 The Timex Computer 2048 (Timex of Portugal, 1984) is a 48K with Timex's SCLD chip instead of the ULA and the 48K ROM. Choose it with F7 (Timex family) or with `model=tc2048`; its ROM is `roms/tc2048.rom`. It is a 48K with what makes it different: port 254 fully decoded, no floating bus (free ports read 255), the built-in Kempston joystick (A5 = 0), the SCLD's timing (the screen starts 15 t-states earlier) and port 255: bit 6 turns the interrupt off and bits 0-5 choose the video mode. The modes are the second screen (at 0x6000), extended colour (one attribute per 8 × 1 pixels, at 0x6000) and **512 × 192 for 64-column text**, in two colours chosen with bits 3-5, with the border in the paper colour; programs that change mode halfway down the screen show both. The 512-pixel lines are shown at full resolution (with a Timex the picture is prepared for them), and under the menus they are seen at half width. ULAplus is not used on it. Snapshots: .Z80 and .SZX save the model and the video mode (as Fuse does: hardware 14 in .Z80, machine 8 and the SCLD block in .SZX); .SNA cannot, so a program in another mode comes back in the normal one. 48K snapshots load on it when it is the chosen model, and a TC2048 snapshot without `tc2048.rom` loads on the 48K. The peripherals of the 48K work on it as on the 48K (divMMC, Interface 1, Multiface, LEC, Spectranet, Interface 2 cartridges); the Kempston mouse works when the joystick is not the Kempston, whose port is the built-in joystick's. The Multiface and esxDOS draw their screens in the normal mode, so over a 64-column program they look scrambled, as on the real machine.
 
+## Timex TC2068 (in progress)
+
+The Timex Computer 2068 (Timex of Portugal, 1985) has the same SCLD as the TC2048 (with its video modes) and a 24 KB ROM: 16 KB HOME, with a different BASIC, and 8 KB EXROM, with the tape routines. Choose it with F7 (Timex family) or with `model=tc2068`; its ROM is `roms/ts2068.rom`, the TS2068's (no dump of a Portuguese TC2068 ROM is known: Fuse, MAME, ZEsarUX and Kyp's core all use this one). Port 244 swaps each 8 KB block of memory for the cartridge (DOCK) or the EXROM, according to bit 7 of port 255. Instant and fast tape loading and instant saving work with its ROM (the traps are in the EXROM). It is still being built: the AY sound and the Timex joysticks, .DCK cartridges, its snapshots and the «Spectrum cartridge» are coming in the next steps; for now its snapshots are saved as 48K and many Spectrum games do not load with its ROM, as on the real machine.
+
 ## Microdigital TK90X and TK95
 
 Microdigital's TK90X and TK95 (Brazil) were ZX Spectrum 48K clones. Choose them with F7 or with `model=tk90x` / `model=tk95`.
@@ -60,6 +64,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | `128es.rom` | 32 KB | Spanish 128K |
 | `inves.rom` | 16 KB | Inves Spectrum+ |
 | `tc2048.rom` | 16 KB | Timex TC2048 |
+| `ts2068.rom` | 24 KB | Timex TC2068 (HOME + EXROM) |
 | `plus2.rom` | 32 KB | Grey +2 |
 | `plus3-41.rom`, `plus3-40.rom`, `plus3-es.rom` | 64 KB | +2A and +3 (and .DSK disks): the 4.1 English, 4.0 English and Spanish ROMs; chosen in each one's "ROM version" (`plus2aver=`, `plus3ver=`) |
 | `plus3e-es.rom` / `plus3e-en.rom` | 64 KB | +3e (and hard disk); chosen with `p3elang=` |
