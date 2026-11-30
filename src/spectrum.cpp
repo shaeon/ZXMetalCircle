@@ -337,7 +337,7 @@ inline boolean CSpectrum::IsScreenWrite (uint16_t nAddress) const
 
 inline void CSpectrum::WriteByte (uint16_t nAddress, uint8_t nValue)
 {
-	if (m_bPlus3Bus && (nAddress & 0xE000) == 0x4000)
+	if (m_bPlus3Bus && m_Mem.IsContendedAddr (nAddress))
 	{
 		NoteBus (nValue);
 	}
@@ -391,6 +391,10 @@ uint8_t CSpectrum::fetchOpcode (uint16_t address)
 			Snow (m_Mem.Bank ((m_Mem.GetPort7FFD () & 0x04) | ((m_Mem.GetPort7FFD () & 0x08) ? 2 : 0) | 1));
 		}
 	}
+	if (m_bPlus3Bus && m_Mem.IsContendedAddr (address))
+	{
+		NoteBus (m_Mem.Read (address));		// +2A/+3: el código también pasa por el bus
+	}
 	if (m_Div.IsActive ())
 	{
 		return m_Div.Fetch (address, m_Mem);
@@ -416,7 +420,7 @@ void CSpectrum::SetSpectranetEnabled (boolean bOn)
 uint8_t CSpectrum::peek8 (uint16_t address)
 {
 	Contend (address, 3);
-	if (m_bPlus3Bus && (address & 0xE000) == 0x4000)
+	if (m_bPlus3Bus && m_Mem.IsContendedAddr (address))
 	{
 		NoteBus (m_Mem.Read (address));
 	}
@@ -452,8 +456,8 @@ uint16_t CSpectrum::peek16 (uint16_t address)
 
 	if (m_bPlus3Bus)
 	{
-		if (((address - 1) & 0xE000) == 0x4000) NoteBus (nLSB);
-		if ((address & 0xE000) == 0x4000) NoteBus (nMSB);
+		if (m_Mem.IsContendedAddr (address - 1)) NoteBus (nLSB);
+		if (m_Mem.IsContendedAddr (address)) NoteBus (nMSB);
 	}
 
 	return (nMSB << 8) | nLSB;
@@ -626,16 +630,31 @@ unsigned CSpectrum::TKIOContention (u16 nPort) const
 
 // +2A/+3: el último valor que pasó por el bus de datos. Lo dejan la Gate Array
 // al leer la memoria de vídeo (bitmap y atributo, cuatro lecturas de cada
-// ocho T-states en la zona de pantalla) y la CPU al leer o escribir entre
-// 0x4000 y 0x5FFF; se queda con el más reciente. Fuera de esos momentos el
+// ocho T-states en la zona de pantalla) y la CPU al leer, escribir o leer
+// código en la memoria lenta (los bancos 4-7, los que comparten el bus con la
+// Gate Array, en cualquier parte del mapa; como ESPectrum y CLK); se queda con
+// el más reciente. Fuera de esos momentos el
 // valor se mantiene (no vuelve a 0xFF como en el 48K/128K).
 u8 CSpectrum::Plus3FloatingBus (void)
 {
 	const TMachineTiming *T = m_pTiming;
 	int nLine = (int) T->nTstatesLine;
-	int nRow = (int) (m_nTstates / T->nTstatesLine) - (int) T->nUpBorderWidth;
-	int nCol = (int) (m_nTstates % T->nTstatesLine) - (int) T->nOutOffset;
+
+	// Lo que se ve va 3 t-states por detrás de nuestra cuenta: en un +2A
+	// real, el «+2A/+3 Floating Bus Test» de Hikaru ve el primer byte de la
+	// pantalla al leer en 14368 (la Gate Array lo lee en 14367, y el IN mira
+	// el bus antes del final de su ciclo, que es cuando nos llama a inPort);
+	// sin esto, salía en 14365
+	const int nDelay = 3;
+	int nNow = (int) m_nTstates - nDelay;
 	s64 nFrame = (s64) m_nFrameStart;
+	if (nNow < 0)
+	{
+		nNow += (int) T->nTstatesFrame;
+		nFrame -= (s64) T->nTstatesFrame;
+	}
+	int nRow = nNow / nLine - (int) T->nUpBorderWidth;
+	int nCol = nNow % nLine - (int) T->nOutOffset;
 
 	// última lectura de la Gate Array antes de ahora: fila y columna (0-123)
 	if (nRow > 191 || (nRow == 191 && nCol > 123))
@@ -660,7 +679,7 @@ u8 CSpectrum::Plus3FloatingBus (void)
 		nCol = nCol - nCol % 8 + 3;
 	}
 
-	s64 nGA = nFrame + (s64) (nRow + (int) T->nUpBorderWidth) * nLine + (int) T->nOutOffset + nCol;
+	s64 nGA = nFrame + (s64) (nRow + (int) T->nUpBorderWidth) * nLine + (int) T->nOutOffset + nCol + nDelay;
 	if (m_bBusValid && (s64) m_nBusTstates >= nGA)
 	{
 		return m_nBusValue;			// la CPU tocó el bus después
