@@ -73,7 +73,11 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_nTKULA (TKULA50Hz),
 	m_bTKMicro (FALSE),
 	m_bInves (FALSE),
-	m_bInvesBright (FALSE)
+	m_bInvesBright (FALSE),
+	m_bTimex (FALSE),
+	m_bULAplusWanted (TRUE),
+	m_nSCLD (0),
+	m_nHSR (0)
 {
 	m_nResetCount = 0;
 	m_bIssue2 = FALSE;
@@ -138,6 +142,8 @@ void CSpectrum::SetModel (TModel Model)
 	// TK90X/TK95 con la ULA de Microdigital (50 o 60 Hz): sus propios tiempos
 	m_bTKMicro = ModelHas (Model, MODEL_TK) && m_nTKULA != TKULAFerranti;
 	m_bInves = ModelHas (Model, MODEL_INVES);
+	m_bTimex = ModelHas (Model, MODEL_TIMEX);
+	m_ULA.SetULAplusEnabled (m_bULAplusWanted && !m_bTimex);
 	m_ULA.SetBrightError (m_bInvesBright && m_bInves);
 	if (m_bTKMicro)
 	{
@@ -165,6 +171,8 @@ void CSpectrum::Reset (void)
 	m_nResetCount++;
 
 	m_nPortFE = 0;
+	m_nSCLD = 0;
+	m_nHSR = 0;
 	m_bEarOut = FALSE;
 	m_MF.Reset ();
 	m_ULA.Reset ();
@@ -484,6 +492,11 @@ void CSpectrum::interruptHandlingTime (int32_t wstates)
 
 bool CSpectrum::isActiveINT (void)
 {
+	if (m_bTimex && (m_nSCLD & 0x40))
+	{
+		return false;		// Timex: el bit 6 del puerto FF anula la INT
+	}
+
 	int nTstates = m_nTstates;
 	if (nTstates >= m_pTiming->nTstatesFrame)
 	{
@@ -712,6 +725,24 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		}
 	}
 
+	// Timex: el SCLD devuelve lo último escrito en FF y F4; el TC2048 lleva
+	// un Kempston (A5 = 0) aunque no se haya elegido ese joystick
+	if (m_bTimex)
+	{
+		if ((port & 0xFF) == 0xFF)
+		{
+			return m_nSCLD;
+		}
+		if ((port & 0xFF) == 0xF4)
+		{
+			return m_nHSR;
+		}
+		if ((port & 0x0021) == 0x0001)
+		{
+			return m_pKeyboard->GetJoystickMode () == JoystickKempston ? m_pKeyboard->ReadKempston () : 0x00;
+		}
+	}
+
 	// Kempston: decodificado solo por A5 = 0, como el interfaz original, el
 	// core zxp3 de Kyp y lo que propone José Luis Sánchez. Hay juegos españoles
 	// que no leen el 0x1F: Las Tres Luces de Glaurung lee el 0xDF y Silent
@@ -749,8 +780,8 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		return m_pKeyboard->ReadFuller ();
 	}
 
-	// ULA: teclado y EAR
-	if ((port & 0x0001) == 0)
+	// ULA: teclado y EAR (en los Timex, solo el 0xFE)
+	if ((port & 0x0001) == 0 && (!m_bTimex || (port & 0xFF) == 0xFE))
 	{
 		m_Deck.CountLoaderRead (port);
 
@@ -786,6 +817,11 @@ uint8_t CSpectrum::inPort (uint16_t port)
 			{
 				nValue &= 0x7F;
 			}
+		}
+
+		if (m_bTimex)
+		{
+			nValue &= 0x5F;		// TC2048: bits 5 y 7 a 0 (notas de Fuse)
 		}
 
 		return nValue;
@@ -824,9 +860,9 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		return 0xFF;
 	}
 
-	if (m_bInves)
+	if (m_bInves || m_bTimex)
 	{
-		return 0xFF;		// Inves: sin bus flotante, los puertos libres dan FF
+		return 0xFF;		// Inves y Timex: sin bus flotante, los puertos libres dan FF
 	}
 
 	u8 nFloatBus = m_ULA.FloatingBus (m_nTstates);
@@ -911,7 +947,23 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 		}
 	}
 
-	if ((port & 0x0001) == 0)
+	// Timex: el SCLD decodifica los 8 bits bajos. FF: modo de vídeo (bits
+	// 0-5), INT anulada (6) y DOCK/EXROM (7); F4: qué trozos de 8 KB van al
+	// DOCK o la EXROM (de momento solo se guarda). El FE, solo con 0xFE.
+	if (m_bTimex)
+	{
+		if ((port & 0xFF) == 0xFF)
+		{
+			m_ULA.UpdateScreen (m_nTstates);	// el modo cambia desde aquí
+			m_nSCLD = value;
+		}
+		else if ((port & 0xFF) == 0xF4)
+		{
+			m_nHSR = value;
+		}
+	}
+
+	if ((port & 0x0001) == 0 && (!m_bTimex || (port & 0xFF) == 0xFE))
 	{
 		if (m_bInves)
 		{
@@ -945,7 +997,7 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 		{
 			// Issue 3: solo el bit EAR (4); Issue 2 (solo 16K/48K): EAR o MIC (3)
 			// (el Inves siempre como el Issue 3: su puerto FE lo lee un 74LS244)
-			u8 nIssueMask = (m_bIssue2 && m_pTiming->CodeModel == CodeModel48K && !m_bInves) ? 0x18 : 0x10;
+			u8 nIssueMask = (m_bIssue2 && m_pTiming->CodeModel == CodeModel48K && !m_bInves && !m_bTimex) ? 0x18 : 0x10;
 			m_bEarOut = (value & nIssueMask) != 0;
 		}
 

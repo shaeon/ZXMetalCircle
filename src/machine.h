@@ -36,6 +36,7 @@ enum TModel
 	ModelTK95,		// Microdigital TK95 (sucesor del TK90X)
 	Model128KEs,		// 128K español (Investrónica, 1985): el 128K con sus ROMs
 	ModelInves,		// Inves Spectrum+ (Investrónica, 1986): un 48K con el TAHC10 de TI
+	ModelTC2048,		// Timex Computer 2048 (Portugal, 1984): un 48K con el SCLD
 	ModelCount
 };
 
@@ -57,11 +58,12 @@ enum TModelFamily
 	ModelFamilyAmstrad,		// +2, +2A, +3 (y el +3e, que usa su hardware)
 	ModelFamilyMicrodigital,	// TK90X, TK95
 	ModelFamilyInvestronica,	// Inves Spectrum+
+	ModelFamilyTimex,		// TC2048 (y más adelante TC2068, TS2068)
 	ModelFamilyCount
 };
 
 // Nombre de cada familia en F7 (nombres propios: no se traducen)
-static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica"};
+static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica", "Timex"};
 
 #define MODEL_DISK	(1 << 0)	// disquetera del +3
 #define MODEL_ZXMMC	(1 << 1)	// ZXMMC (+3e): su disco duro, sin la DivMMC
@@ -70,6 +72,8 @@ static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "A
 #define MODEL_SNOW	(1 << 4)	// ULA de Sinclair: el efecto nieve (no el +2A/+3 ni los TK)
 #define MODEL_INVES	(1 << 5)	// TAHC10 del Inves: OUT al FE con AND de la RAM, RAM bajo
 					// la ROM, FF en I:R en cada INT, sin bus flotante
+#define MODEL_TIMEX	(1 << 6)	// SCLD de los Timex: puertos FF y F4, FE decodificado
+					// entero, sin bus flotante, sin ULAplus (guia-timex.md)
 
 // «Versión de la ROM» del +2A y el +3 (plus2aver=, plus3ver=): 41 (4.1 inglés),
 // 40 (4.0 inglés) o es (española), de roms/plus3-41.rom, plus3-40.rom o
@@ -129,7 +133,9 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	{ModelTK95,   "tk95",   0,     ModelFamilyMicrodigital, MODEL_TK, "TK95",
 	 0,           0,            0,       0},
 	{ModelInves,  "inves",  0,     ModelFamilyInvestronica, MODEL_INVES, "Inves",
-	 "rominves",  "inves.rom",  0x4000,  "Inves"}
+	 "rominves",  "inves.rom",  0x4000,  "Inves"},
+	{ModelTC2048, "tc2048", 0,     ModelFamilyTimex, MODEL_TIMEX, "TC2048",
+	 "romtc2048", "tc2048.rom", 0x4000,  "TC2048"}
 };
 
 // Fila de ModelList de cada TModel (el valor de TModel no es el orden de F7),
@@ -146,7 +152,8 @@ static constexpr unsigned char ModelRow[ModelCount] =
 	8,	// ModelTK90X
 	9,	// ModelTK95
 	3,	// Model128KEs
-	10	// ModelInves
+	10,	// ModelInves
+	11	// ModelTC2048
 };
 
 static constexpr bool ModelRowsMatch (unsigned i = 0)
@@ -265,7 +272,13 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	// líneas del borde de arriba son las últimas del cuadro. Pulso de INT de
 	// 36 T, como pico-spec-inves (nadie lo ha medido).
 	{"Inves Spectrum+", "Inves", CodeModel48K, 3546900, 70908, 228, 0, 311,
-	 212, 212 + 191 * 228 + 126, 1, 2, 36, false, 212, true, 59}
+	 212, 212 + 191 * 228 + 126, 1, 2, 36, false, 212, true, 59},
+	// Timex Computer 2048: los tiempos del 48K, pero el SCLD empieza a leer
+	// la pantalla 15 t-states antes (Fuse/libspectrum: primer píxel en
+	// 14321, contención desde 14320); INT de 32 T. El papel empieza en la
+	// columna -15 de cada línea (14321 = 64 x 224 - 15)
+	{"Timex Computer 2048", "TC2048", CodeModel48K, 3500000, 69888, 224, 64, 312,
+	 14321, 57246 - 15, 3, 0, 32, false, -15}
 };
 // TK90X y TK95 con la ULA de Microdigital (la que hicieron clonando la de
 // Ferranti; funciona a 50 y a 60 Hz). Tiempos de ESPectrum: 228 T-states por

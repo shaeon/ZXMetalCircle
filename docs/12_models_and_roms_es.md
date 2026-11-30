@@ -26,6 +26,10 @@ Lo que se emula, con las medidas con analizador lógico de imd.guru y lo que hac
 - **Error de brillo** (opción «Error de brillo», en las opciones del modelo, o `invesbright=1`; apagado por defecto): en la máquina real, el primer píxel de una celda con tinta o papel negro con brillo, a la derecha de una celda sin brillo, sale azul. Solo lo tenían las versiones de ZEsarUX hasta 2022, y se emula con su regla, que es aproximada.
 - **Snapshots**: los formatos no lo distinguen; un snapshot de 48K se carga en el Inves si es el modelo puesto, y si no, en el 48K. Se graban como 48K. En los TZX, el bloque 0x33 lo reconoce (código 0x1E).
 
+## Timex TC2048
+
+El Timex Computer 2048 (Timex de Portugal, 1984) es un 48K con el chip SCLD de Timex en lugar de la ULA y la ROM del 48K. Se elige con F7 (familia Timex) o con `model=tc2048`; su ROM es `roms/tc2048.rom`. De momento funciona como un 48K con lo que lo distingue: el puerto 254 decodificado entero, sin bus flotante (los puertos libres dan 255), el joystick Kempston de serie (A5 = 0), el puerto 255 (el bit 6 apaga la interrupción) y los tiempos del SCLD (la pantalla empieza 15 t-states antes). No usa ULAplus. Sus modos de vídeo (64 columnas, alta resolución de color, segunda pantalla) llegan en una versión siguiente. Los snapshots de 48K se cargan en él si es el modelo puesto; de momento se graban como 48K.
+
 ## Microdigital TK90X y TK95
 
 Los TK90X y TK95 de Microdigital (Brasil) eran clones del ZX Spectrum 48K. Se eligen con F7 o con `model=tk90x` / `model=tk95`.
@@ -55,6 +59,7 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 | --- | --- | --- |
 | `128es.rom` | 32 KB | 128K español |
 | `inves.rom` | 16 KB | Inves Spectrum+ |
+| `tc2048.rom` | 16 KB | Timex TC2048 |
 | `plus2.rom` | 32 KB | +2 gris |
 | `plus3-41.rom`, `plus3-40.rom`, `plus3-es.rom` | 64 KB | +2A y +3 (y discos .DSK): las ROMs 4.1 inglés, 4.0 inglés y española; se elige en «Versión de la ROM» de cada uno (`plus2aver=`, `plus3ver=`) |
 | `plus3e-es.rom` / `plus3e-en.rom` | 64 KB | +3e (y disco duro); se elige con `p3elang=` |

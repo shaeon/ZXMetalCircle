@@ -54,7 +54,7 @@ int main (void)
 	Model ("inves");
 	chk ("Inves: su ROM y el error de brillo", Shows ("rominves") && Shows ("invesbright"));
 
-	const char *All[] = {"16k", "48k", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves"};
+	const char *All[] = {"16k", "48k", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048"};
 	bool bAll = true;
 	for (const char *pKey : All)
 	{
@@ -76,7 +76,9 @@ int main (void)
 	chk ("Marca ->: Amstrad, con su primer modelo (+2)", ModelIs ("plus2") && strcmp (Brand (), "Amstrad") == 0);
 	Model ("48k");
 	S.Step (S.Find ("_marca"), -1);
-	chk ("Marca <- desde Sinclair: Investrónica (Inves)", ModelIs ("inves"));
+	chk ("Marca <- desde Sinclair: Timex (TC2048, la última)", ModelIs ("tc2048"));
+	S.Step (S.Find ("_marca"), -1);
+	chk ("Marca <- desde Timex: Investrónica (Inves)", ModelIs ("inves"));
 
 	// Modelo, dentro de su marca
 	int nModel = S.Find ("model");

@@ -100,6 +100,7 @@ static const TOptionDef Options[] =
 	{"romplus3",	0},
 	{"romplus3e",	0},
 	{"rominves",	0},
+	{"romtc2048",	0},
 	{"romif1",	0},
 	{"romesx",	0},
 	{"sounddev",	"sndhdmi|sndpwm|sndusb|none"},

@@ -63,6 +63,9 @@ incluye con su permiso.
  inves.rom       16384 bytes  Inves Spectrum+      En F7, "(falta la ROM)".
                               (Investronica)       model=inves: en 48K.
 
+ tc2048.rom      16384 bytes  Timex TC2048         En F7, "(falta la ROM)".
+                                                   model=tc2048: en 48K.
+
  if1.rom          8192 bytes  Interface 1 (v2)     No hay Interface 1: ni
                                                    microdrives (.mdr .mdv,
                                                    Alt+N), ni RS232, ni
@@ -135,3 +138,4 @@ solo funcionan si la ROM tiene las rutinas estandar en su sitio.
  128es.rom   ROMs 0 y 1 del 128K espanol (V:2) de ZEsarUX (128s.rom),
              de Cesar Hernandez. CRC32: 453d86b2 (ROM 0), 6010e796 (ROM 1).
  inves.rom   ROM del Inves Spectrum+ de ZEsarUX (inves.rom). CRC32: 8ff7a4d1.
+ tc2048.rom  ROM del Timex TC2048 de Fuse (tc2048.rom). CRC32: f1b5fa67.
