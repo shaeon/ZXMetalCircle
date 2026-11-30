@@ -121,6 +121,7 @@ private:
 	void MachineFrame (void);			// tras emular cada cuadro
 	void MachineHousekeeping (void);		// una vez por vuelta del bucle
 	boolean MachineAskStateFormat (unsigned nFormat);	// F8: TRUE si pregunta antes
+	unsigned MachineStateFormat (unsigned nFormat);		// F8: el que se usa con el elegido
 	boolean MachineStateLoaded (CString *pMessage);	// TRUE si da otro mensaje
 	void MachineStatusLines (void);			// F1: las líneas 0-6 del estado
 	void UpdateModelAvailable (void);		// para el selector de modelo

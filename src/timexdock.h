@@ -57,6 +57,9 @@ public:
 	// La RAM del cartucho, otra vez como en el fichero (al hacer reset)
 	void Restore (void);
 
+	// Un trozo suelto (snapshots .SZX: bloques DOCK y ROM); lo pone puesto
+	void SetChunk (unsigned nBank, unsigned nChunk, const u8 *pData, boolean bRAM);
+
 	// El trozo nChunk del banco (0 si no está) y si se puede escribir
 	u8 *GetChunk (unsigned nBank, unsigned nChunk) const	{ return m_pChunk[nBank][nChunk]; }
 	boolean IsRAM (unsigned nBank, unsigned nChunk) const

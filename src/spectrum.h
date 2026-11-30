@@ -125,6 +125,8 @@ public:
 	const char *InsertDock (const u8 *pData, unsigned nSize);
 	void EjectDock (void);
 	boolean IsDockInserted (void) const		{ return m_Dock.IsInserted (); }
+	// ¿Se pueden usar los periféricos del Spectrum? (no con la ROM del 2068)
+	boolean ArePeripheralsAllowed (void) const	{ return m_bPeripherals; }
 
 	// Disquetera del +3 (solo con el modelo +3)
 	CPlus3Disk *GetDisk (void)		{ return m_pDisk; }
@@ -137,7 +139,7 @@ public:
 	void SetDivMMCEnabled (boolean bOn)	{ m_Div.SetEnabled (bOn); UpdateDivActive (); }
 	boolean IsDivMMCActive (void) const	{ return m_Div.IsEnabled () && m_Div.HasROM () && !HasZXMMC (); }
 	boolean IsDivMMCEnabled (void) const	{ return m_Div.IsEnabled (); }	// (en el +3e no se usa)
-	boolean HasDivMMCPorts (void) const	{ return IsDivMMCActive () || HasZXMMC (); }
+	boolean HasDivMMCPorts (void) const	{ return (IsDivMMCActive () && m_bPeripherals) || HasZXMMC (); }
 
 	// Reloj para esxDOS (RTC.SYS de ZXMetalCircle): ver divmmc.h
 	void SetRTC (u16 nDate, u16 nTime)	{ m_Div.SetRTC (nDate, nTime); }
@@ -145,7 +147,7 @@ public:
 	// Spectranet (tarjeta de red): ver spectranet.h
 	CSpectranet *GetSpectranet (void)	{ return &m_Snet; }
 	void SetSpectranetEnabled (boolean bOn);
-	boolean IsSpectranetEnabled (void) const	{ return m_Snet.IsEnabled (); }
+	boolean IsSpectranetEnabled (void) const	{ return m_bSnetWanted; }	// (lo elegido)
 
 	// ZXMMC (tarjeta SD del +3e): puertos 0x1F (CS) y 0x3F (datos SPI)
 	CSDCard *GetSDCard (void)		{ return &m_SDCard; }
@@ -331,7 +333,7 @@ private:
 	// Disquetera del +3
 	CPlus3Disk *m_pDisk;
 
-	void UpdateDivActive (void)	{ m_Div.SetActive (IsDivMMCActive ()); }
+	void UpdateDivActive (void)	{ m_Div.SetActive (IsDivMMCActive () && m_bPeripherals); }
 
 	boolean m_bNMIPending;
 
@@ -351,7 +353,7 @@ private:
 
 	// Interface 1
 	boolean IF1Active (void) const
-		{ return m_IF1ROM.IsConnected () && m_pTiming->CodeModel != CodeModelPlus3; }
+		{ return m_IF1ROM.IsConnected () && m_pTiming->CodeModel != CodeModelPlus3 && m_bPeripherals; }
 	CInterface1 m_IF1;		// microdrives, red y RS232
 	CInterface1ROM m_IF1ROM;	// su ROM y cuándo se ve (pagers.h)
 
@@ -367,6 +369,11 @@ private:
 	u8 m_nSCLD;			// Timex: último OUT al puerto FF
 	u16 m_nScreenEnd;		// lo que se ve de la página de la pantalla (IsScreenWrite)
 	boolean m_bTimexDock;		// TC2068/TS2068: paginación con F4 y el bit 7 del FF
+	// Con la ROM del 2068 no hay divMMC, Interface 1, Multiface, LEC ni
+	// Spectranet (dependen de la ROM del Spectrum): siguen elegidos, pero
+	// la máquina no los usa
+	boolean m_bPeripherals;
+	boolean m_bSnetWanted;		// la Spectranet elegida (m_Snet, solo si m_bPeripherals)
 	u16 m_nTrapLoadStart;		// las trampas de cinta (ver SetModel)
 	u16 m_nTrapLoad;
 	u16 m_nTrapSave;

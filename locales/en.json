@@ -67,6 +67,7 @@
 	"Disquete +3: expulsar": "+3 floppy: eject",
 	"Microdrive: cartucho nuevo": "Microdrive: new cartridge",
 	"Microdrives: grabar y sacar": "Microdrives: save and eject",
+	"Periféricos: |no con la ROM del 2068|": "Peripherals: |not with the 2068 ROM|",
 	"Quitar cartucho (IF2/DCK)": "Remove cartridge (IF2/DCK)",
 	"El TC2068 usa cartuchos .DCK": "The TC2068 uses .DCK cartridges",
 	"Los .DCK necesitan el TC2068: falta roms/ts2068.rom": ".DCK files need the TC2068: roms/ts2068.rom is missing",
