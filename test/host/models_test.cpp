@@ -77,8 +77,14 @@ int main ()
 	     && ModelHas (ModelTC2068, MODEL_DOCK) && !ModelHas (ModelTC2048, MODEL_DOCK)
 	     && FindModel ("tc2068")->Model == ModelTC2068 && GetModelInfo (ModelTC2068).nROMSize == 0x6000
 	     && MachineTiming[ModelTC2068].nFirstScrByte == 14321 && MachineTiming[ModelTC2068].nPaperCol == -15);
+	chk ("TS2068: el TC2068 a 60 Hz (3,528 MHz, 224 x 262, papel en 9169), con su ROM",
+	     GetModelInfo (ModelTS2068).Family == ModelFamilyTimex && ModelHas (ModelTS2068, MODEL_TIMEX | MODEL_DOCK)
+	     && FindModel ("ts2068")->Model == ModelTS2068 && GetModelInfo (ModelTS2068).pROMOption == 0
+	     && MachineTiming[ModelTS2068].nClockFreq == 3528000 && MachineTiming[ModelTS2068].nTstatesFrame == 224 * 262
+	     && MachineTiming[ModelTS2068].nScanLines == 262 && MachineTiming[ModelTS2068].nFirstScrByte == 9169
+	     && MachineTiming[ModelTS2068].nUpBorderWidth * 224 - 15 == 9169 && MachineTiming[ModelTS2068].bHasAY);
 	chk ("Timex, la última familia (F7 no cambia los números de las demás)",
-	     ModelFamilyTimex == ModelFamilyCount - 1 && ModelList[ModelCount - 1].Model == ModelTC2068);
+	     ModelFamilyTimex == ModelFamilyCount - 1 && ModelList[ModelCount - 1].Model == ModelTS2068);
 	chk ("ModelHas: disco del +3 y +3e", ModelHas (ModelPlus3, MODEL_DISK) && ModelHas (ModelPlus3E, MODEL_DISK)
 					&& !ModelHas (ModelPlus2A, MODEL_DISK));
 	chk ("F7: cada modelo con nombre corto y una familia con nombre",

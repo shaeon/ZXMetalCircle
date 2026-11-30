@@ -65,7 +65,7 @@ included with his permission.
  tc2048.rom      16384 bytes  Timex TC2048         F7: "(ROM missing)".
                                                    model=tc2048: the 48K.
 
- ts2068.rom      24576 bytes  Timex TC2068         F7: "(ROM missing)".
+ ts2068.rom      24576 bytes  TC2068 and TS2068    F7: "(ROM missing)".
                               (HOME + EXROM)       model=tc2068: the 48K.
 
  if1.rom          8192 bytes  Interface 1 (v2)     No Interface 1: no

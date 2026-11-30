@@ -34,6 +34,10 @@ The Timex Computer 2048 (Timex of Portugal, 1984) is a 48K with Timex's SCLD chi
 
 The Timex Computer 2068 (Timex of Portugal, 1985) has the same SCLD as the TC2048 (with its video modes) and a 24 KB ROM: 16 KB HOME, with a different BASIC, and 8 KB EXROM, with the tape routines. Choose it with F7 (Timex family) or with `model=tc2068`; its ROM is `roms/ts2068.rom`, the TS2068's (no dump of a Portuguese TC2068 ROM is known: Fuse, MAME, ZEsarUX and Kyp's core all use this one). Port 244 swaps each 8 KB block of memory for the cartridge (DOCK) or the EXROM, according to bit 7 of port 255. Instant and fast tape loading and instant saving work with its ROM (the traps are in the EXROM). It has an AY sound chip on ports 245 and 246 (at 1.75 MHz) and two joysticks read through it: choose «Timex» as the joystick (for one or both players). **.DCK cartridges** load from the file browser, the web or a ZIP like any other file (with another model, it switches to the TC2068): the machine resets and starts what the cartridge brings, whether it replaces the ROM (Time Word, the Spectrum emulator cartridge) or goes in the DOCK bank (Crazy Bugs). F11 removes it, and F1 shows its name. Snapshots are saved like Fuse's: .Z80 as hardware 15 (with ports 244 and 255) and .SZX as machine 9, with the cartridge inside; with a cartridge inserted, F8 always saves SZX, since the other formats cannot hold it. divMMC, Interface 1, Multiface, LEC and Spectranet depend on the Spectrum ROM, so they do not work with the 2068 ROM: they stay chosen (greyed out in the settings) and come back when you switch to another model. With its own ROM many Spectrum games do not load, as on the real machine; owners used a cartridge with the Spectrum ROM. **«Spectrum cartridge»** in its model options (`spectrumcart=1`) is that cartridge, the one TMX Portugal sold (dumped by José Luis Sánchez: it is exactly the TC2048 ROM, so it needs `roms/tc2048.rom`): the machine resets and starts as a Spectrum 48K, with fast and instant tape loading and divMMC, Interface 1, Multiface, LEC and Spectranet available again. It stays in the slot while there is no other cartridge: a .DCK replaces it, and when you remove that one with F11, it comes back. A .DCK with the Spectrum ROM (like TMX's) also brings the peripherals back.
 
+## Timex Sinclair 2068
+
+The Timex Sinclair 2068 (Timex, United States, 1983) is the TC2068 for American TVs: the same machine, the same ROM (`roms/ts2068.rom`) and everything described above for the TC2068 (DOCK/EXROM, AY, Timex joysticks, .DCK cartridges, snapshots and the «Spectrum cartridge»), but at 60 Hz, with Fuse's timings: 3.528 MHz clock, 262 lines of 224 t-states (60.1 frames per second) and only 24 lines of border above the paper and 25 below; the lines the picture has and the machine does not are painted with the border colour, as on the TK at 60 Hz. The AY runs at 1.764 MHz. Choose it with F7 (Timex family) or with `model=ts2068`. Snapshots: .Z80 as hardware 128 and .SZX as machine 12, like Fuse. On a 50 Hz screen it judders now and then, like the TK at 60 Hz.
+
 ## Microdigital TK90X and TK95
 
 Microdigital's TK90X and TK95 (Brazil) were ZX Spectrum 48K clones. Choose them with F7 or with `model=tk90x` / `model=tk95`.
@@ -64,7 +68,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | `128es.rom` | 32 KB | Spanish 128K |
 | `inves.rom` | 16 KB | Inves Spectrum+ |
 | `tc2048.rom` | 16 KB | Timex TC2048 |
-| `ts2068.rom` | 24 KB | Timex TC2068 (HOME + EXROM) |
+| `ts2068.rom` | 24 KB | Timex TC2068 and TS2068 (HOME + EXROM) |
 | `plus2.rom` | 32 KB | Grey +2 |
 | `plus3-41.rom`, `plus3-40.rom`, `plus3-es.rom` | 64 KB | +2A and +3 (and .DSK disks): the 4.1 English, 4.0 English and Spanish ROMs; chosen in each one's "ROM version" (`plus2aver=`, `plus3ver=`) |
 | `plus3e-es.rom` / `plus3e-en.rom` | 64 KB | +3e (and hard disk); chosen with `p3elang=` |

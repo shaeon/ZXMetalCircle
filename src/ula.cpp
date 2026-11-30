@@ -22,6 +22,7 @@ CULA::CULA (void)
 	m_nFirstBorderUpdate (0),
 	m_nLastBorderUpdate (0),
 	m_nLastChgBorder (0),
+	m_nTopGapEnd (0),
 	m_bFlash (FALSE),
 	m_nFrames (0),
 	m_nLastByte (0),
@@ -437,7 +438,11 @@ void CULA::BuildTables (void)
 				      + T->nPaperCol;
 		if (m_nFirstBorderUpdate < 0)
 		{
-			m_nFirstBorderUpdate = 0;	// TK a 60 Hz: menos líneas por encima del papel
+			// TK a 60 Hz y TS2068: menos líneas por encima del papel. Se
+			// empieza en el primer t-state del cuadro con la misma fase (de 4
+			// en 4: con el papel 15 T antes, la de 0 descuadraba el borde 6
+			// píxeles con el papel)
+			m_nFirstBorderUpdate = ((m_nFirstBorderUpdate % 4) + 4) % 4;
 		}
 		if (m_nLastBorderUpdate > MAX_TSTATES_FRAME)
 		{
@@ -466,8 +471,34 @@ void CULA::BuildTables (void)
 			// borde de esa zona salen un cuadro antes)
 			nPix = TstatesToBorderPix (t - T->nTstatesFrame);
 		}
+		// los 8 píxeles, dentro de la imagen: con el papel desplazado (los
+		// Timex) el último paso de la última línea se salía por el final
+		if (nPix != ULA_NO_PIXEL && nPix > SCREEN_WIDTH * SCREEN_HEIGHT - 8)
+		{
+			nPix = SCREEN_WIDTH * SCREEN_HEIGHT - 8;
+		}
 		m_States2Border[t] = m_States2Border[t + 1] =
 		m_States2Border[t + 2] = m_States2Border[t + 3] = nPix;
+	}
+
+	// Con menos líneas de borde arriba de las que tiene la imagen y el papel
+	// antes del principio de la línea (TS2068), el borde izquierdo de la
+	// primera línea es del final del cuadro anterior: EndFrame lo pinta
+	m_nTopGapEnd = 0;
+	int nTop = BORDER_TOP - (T->nUpBorderWidth + T->nTopBorderEnd);
+	if (nTop > 0)
+	{
+		for (int t = m_nFirstBorderUpdate; t < m_nLastBorderUpdate; t++)
+		{
+			if (m_States2Border[t] != ULA_NO_PIXEL)
+			{
+				if (m_States2Border[t] / SCREEN_WIDTH == nTop)
+				{
+					m_nTopGapEnd = m_States2Border[t];
+				}
+				break;
+			}
+		}
 	}
 
 	// Contención
@@ -630,6 +661,10 @@ void CULA::EndFrame (unsigned nBorder)
 					pRow[x] = nColor;
 				}
 			}
+		}
+		for (int i = nTop * SCREEN_WIDTH; i < m_nTopGapEnd; i++)
+		{
+			m_Screen[i] = nColor;
 		}
 	}
 
