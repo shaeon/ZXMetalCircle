@@ -47,7 +47,7 @@ jobs:
           sed 's#"roms/#"../../roms/#' ../../src/roms.S > roms_host.S
           echo '.section .note.GNU-stack,"",@progbits' >> roms_host.S
           S=../../src; M=../../third_party/mame
-          CORE="$S/spectrum.cpp $S/ula.cpp $S/zxmemory.cpp $S/pagers.cpp $S/divmmc.cpp $S/tapedeck.cpp $S/snapshot.cpp $S/ay8912.cpp $S/audiomixer.cpp $S/tape.cpp $S/hostinput.cpp $S/zxkeyboard.cpp \
+          CORE="$S/spectrum.cpp $S/ula.cpp $S/zxmemory.cpp $S/pagers.cpp $S/timexdock.cpp $S/divmmc.cpp $S/tapedeck.cpp $S/snapshot.cpp $S/ay8912.cpp $S/audiomixer.cpp $S/tape.cpp $S/hostinput.cpp $S/zxkeyboard.cpp \
                 $S/interface1.cpp $S/plus3disk.cpp $S/sdcard.cpp $S/spectranet.cpp $S/earinput.cpp \
                 $S/zxnet.cpp $M/*.cpp $M/compat/*.cpp $S/inflate.cpp ../../third_party/z80cpp/z80.cpp"
           FLAGS="-O2 -std=c++17 -DWITH_BREAKPOINT_SUPPORT -I. -I$S -I../../third_party/z80cpp -I$M/compat -I$M"
@@ -79,6 +79,8 @@ jobs:
           ./plus3bus_test
           g++ $FLAGS -o timex_ay_test timex_ay_test.cpp $CORE roms_host.S
           ./timex_ay_test
+          g++ $FLAGS -o timex_dock_test timex_dock_test.cpp $CORE roms_host.S
+          ./timex_dock_test
           g++ $FLAGS -o tape_stop_test tape_stop_test.cpp $CORE roms_host.S
           ./tape_stop_test
           g++ $FLAGS -o tape_edit_test tape_edit_test.cpp $CORE roms_host.S

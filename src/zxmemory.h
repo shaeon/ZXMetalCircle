@@ -35,6 +35,7 @@
 #ifndef _zx_zxmemory_h
 #define _zx_zxmemory_h
 
+#include "timexdock.h"
 #include "machine.h"
 #include <circle/types.h>
 
@@ -96,6 +97,10 @@ public:
 	// TC2068/TS2068: puerto F4 (HSR) y bit 7 del FF (EXROM en lugar de DOCK);
 	// después, UpdatePaging
 	void SetTimexPaging (u8 nHSR, boolean bEXROM)	{ m_nHSR = nHSR; m_bEXROM = bEXROM; }
+	// El cartucho .DCK (de CSpectrum): DOCK y EXROM con el F4, y lo de HOME
+	// tapa la ROM (y los trozos de ROM, la RAM; los de RAM de HOME de
+	// 0x4000 en adelante se copian a la RAM al hacer reset, como Fuse)
+	void SetTimexDock (const CTimexDock *pDock)	{ m_pDock = pDock; }
 	const u8 *GetEXROM (void) const			{ return m_pEXROM; }
 	const u8 *ReadChunk (unsigned nChunk) const	{ return m_pReadChunk[nChunk]; }
 
@@ -158,6 +163,7 @@ private:
 	u8 m_nPort1FFD;
 	u8 m_nHSR;			// TC2068/TS2068
 	boolean m_bEXROM;
+	const CTimexDock *m_pDock;	// el cartucho (0 en los demás)
 };
 
 #endif

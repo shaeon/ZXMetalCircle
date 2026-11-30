@@ -178,7 +178,7 @@ static const TKeyBinding KeyBindings[] =
 	{0x08,           TRUE,  ActionEjectDisks,   "Alt+E",     GroupUnits, N_("Disquete +3: expulsar")},
 	{0x11,           TRUE,  ActionBlankMicrodrive, "Alt+N",  GroupUnits, N_("Microdrive: cartucho nuevo")},
 	{0x10,           TRUE,  ActionEjectMicrodrives, "Alt+M", GroupUnits, N_("Microdrives: grabar y sacar")},
-	{HID_KEY_F1 + 10, FALSE, ActionEjectCartridge, "F11",    GroupUnits, N_("Quitar cartucho (IF2)")},
+	{HID_KEY_F1 + 10, FALSE, ActionEjectCartridge, "F11",    GroupUnits, N_("Quitar cartucho (IF2/DCK)")},
 	{HID_KEY_F1 + 7, FALSE, ActionSaveSnapshot, "F8",        GroupUnits, N_("Grabar snapshot")},
 	// Máquina
 	{HID_KEY_F1 + 6, FALSE, ActionModel,        "F7",        GroupMachine, N_("Lista de modelos (y ZX81)")},
@@ -235,7 +235,7 @@ static const struct { const char *pKey; const char *pDescription; } ShortHelp[] 
 	{"F8",      N_("Grabar snapshot")},
 	{"F9",      N_("Sonido AY: ABC/ACB/BAC/mono")},
 	{"F10",     N_("Velocidad x1/x2/x4/x10")},
-	{"F11",     N_("Quitar cartucho (IF2)")},
+	{"F11",     N_("Quitar cartucho (IF2/DCK)")},
 	{"F12",     N_("Reset")},
 	{N_("Pausa"), N_("Pausa")},
 };
@@ -4847,6 +4847,17 @@ boolean CKernel::LoadCartridge (const char *pPath)
 {
 	static u8 Buffer[0x4000];
 
+	unsigned nLen = strlen (pPath);
+	if (nLen >= 4 && strcasecmp (pPath + nLen - 4, ".dck") == 0)
+	{
+		return LoadDock (pPath);
+	}
+	if (ModelHas (m_pSpectrum->GetModel (), MODEL_DOCK))
+	{
+		ShowMessage (T ("El TC2068 usa cartuchos .DCK"));
+		return FALSE;
+	}
+
 	if (m_pSpectrum->GetTiming ()->CodeModel == CodeModelPlus3)
 	{
 		ShowMessage (T ("El +2A no admite cartuchos"));
@@ -4884,6 +4895,62 @@ boolean CKernel::LoadCartridge (const char *pPath)
 	m_CartridgeName[sizeof m_CartridgeName - 1] = '\0';
 	PokeSetGame (pPath, PokeGameCartridge);
 
+	m_nNextFrameTime = 0;
+
+	CString Message;
+	Message.Format (T ("Cartucho: %s"), pName);
+	ShowMessage (Message);
+
+	return TRUE;
+}
+
+// Cartucho .DCK del TC2068/TS2068 (timexdock.h). Con otro modelo, se pasa al
+// TC2068 si está su ROM. Se hace reset y arranca lo que traiga.
+boolean CKernel::LoadDock (const char *pPath)
+{
+	int nSourceSize = SourceSize (pPath);
+	if (nSourceSize < 0)
+	{
+		ShowMessage (T ("No se puede abrir el fichero"));
+		return FALSE;
+	}
+	unsigned nSize = (unsigned) nSourceSize;
+	if (nSize == 0 || nSize > DOCK_MAX_FILE || !ReadSource (pPath, m_pWork, nSize))
+	{
+		ShowMessage (T ("Cartucho .DCK no válido"));
+		return FALSE;
+	}
+
+	if (!ModelHas (m_pSpectrum->GetModel (), MODEL_DOCK))
+	{
+		if (!m_pSpectrum->IsModelAvailable (ModelTC2068))
+		{
+			ShowMessage (T ("Los .DCK necesitan el TC2068: falta roms/ts2068.rom"));
+			return FALSE;
+		}
+		SetModel (ModelTC2068);
+		SyncSetting ("model");
+	}
+
+	const char *pError = m_pSpectrum->InsertDock (m_pWork, nSize);
+	if (pError != 0)
+	{
+		ShowMessage (T (pError));
+		return FALSE;
+	}
+	StopZX81 ();
+
+	const char *pName = pPath;
+	for (const char *p = pPath; *p != '\0'; p++)
+	{
+		if (*p == '/')
+		{
+			pName = p + 1;
+		}
+	}
+	strncpy (m_CartridgeName, pName, sizeof m_CartridgeName - 1);
+	m_CartridgeName[sizeof m_CartridgeName - 1] = '\0';
+	PokeSetGame (pPath, PokeGameCartridge);
 	m_nNextFrameTime = 0;
 
 	CString Message;

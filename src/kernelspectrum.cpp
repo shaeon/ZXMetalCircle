@@ -146,13 +146,13 @@ boolean CKernel::SnapMenuResult (TMenuResult Result)
 // mensaje que lo dice
 boolean CKernel::MachineStateLoaded (CString *pMessage)
 {
-	if (m_pSpectrum->IsCartridgeInserted ())
+	if (m_pSpectrum->IsIF2CartridgeInserted ())
 	{
 		strcpy (m_CartridgeName, ".SP (ROM)");
 	}
-	else
+	else if (!m_pSpectrum->IsDockInserted ())
 	{
-		m_CartridgeName[0] = '\0';
+		m_CartridgeName[0] = '\0';	// (el .DCK sigue puesto con su nombre)
 	}
 
 	TModel Missing = m_pSpectrum->TakeFallback ();

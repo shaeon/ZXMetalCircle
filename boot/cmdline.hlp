@@ -39,7 +39,7 @@ defecto.
                     tc2048  Timex TC2048 (48K con los modos de video del
                             SCLD: 64 columnas, color extendido...)
                     tc2068  Timex TC2068 (en construccion: ROM de 24 KB,
-                            DOCK/EXROM, AY; sin cartuchos todavia)
+                            DOCK/EXROM, AY y cartuchos .DCK)
                     zx81    ZX81 con el emulador de Paul Farrow (en el 128K;
                             hace falta roms/zx81.rom)
 
