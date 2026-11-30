@@ -85,10 +85,11 @@ void CKernel::MachineHousekeeping (void)
 ////////////////////////////////////////////////////////////////////////////////
 // Snapshots
 
-// F8 con un cartucho .DCK puesto: solo el SZX lo guarda (bloques DOCK y ROM)
+// F8 con un cartucho .DCK puesto (también el «Cartucho Spectrum»): solo el
+// SZX lo guarda (bloques DOCK y ROM)
 unsigned CKernel::MachineStateFormat (unsigned nFormat)
 {
-	return m_pSpectrum->IsDockInserted () ? 2 : nFormat;
+	return m_pSpectrum->HasDockContents () ? 2 : nFormat;
 }
 
 // F8 con el formato de snapformat: Z80 y SNA no guardan la paleta de la

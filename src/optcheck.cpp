@@ -45,6 +45,7 @@ static const TOptionDef Options[] =
 	{"test512",	"0|1"},
 	{"pureblack",	"0|1"},
 	{"invesbright",	"0|1"},
+	{"spectrumcart", "0|1"},
 	{"aystereo",	"abc|acb|bac|mono"},
 	{"tapesound",	"0|1"},
 	{"volume",	"0|10|20|30|40|50|60|70|80|90|100"},

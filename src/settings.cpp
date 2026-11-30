@@ -47,6 +47,7 @@ static TSettingDef Settings[] =
 	{"rominves",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "inves.rom",				"default", TRUE},
 	{"romtc2048",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "tc2048.rom",				"default", TRUE},
 	{"romts2068",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "ts2068.rom",				"default", TRUE},
+	{"spectrumcart", N_("Cartucho Spectrum"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"plus2aver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "41", TRUE},
 	{"plus3ver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "40", TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
@@ -814,7 +815,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (   strcmp (pKey, "spectranet") == 0 || strcmp (pKey, "divmmc") == 0 || strcmp (pKey, "esxdir") == 0
 	    || strcmp (pKey, "lec") == 0 || strcmp (pKey, "if1") == 0 || strcmp (pKey, "multiface") == 0)
 	{
-		return !ModelIs (MODEL_DOCK);
+		return !ModelIs (MODEL_DOCK) || Is ("spectrumcart", "1");
+	}
+	if (strcmp (pKey, "spectrumcart") == 0)
+	{
+		return ModelIs (MODEL_DOCK);
 	}
 	// la ROM de cada modelo, en sus opciones (el 16K usa la del 48K), y la
 	// versión de la ROM del +2A y el +3

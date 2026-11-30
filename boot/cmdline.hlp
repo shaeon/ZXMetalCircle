@@ -38,8 +38,8 @@ defecto.
                             espanol sin contencion)
                     tc2048  Timex TC2048 (48K con los modos de video del
                             SCLD: 64 columnas, color extendido...)
-                    tc2068  Timex TC2068 (en construccion: ROM de 24 KB,
-                            DOCK/EXROM, AY y cartuchos .DCK)
+                    tc2068  Timex TC2068 (ROM de 24 KB, DOCK/EXROM, AY,
+                            cartuchos .DCK y Cartucho Spectrum)
                     zx81    ZX81 con el emulador de Paul Farrow (en el 128K;
                             hace falta roms/zx81.rom)
 
@@ -96,6 +96,14 @@ defecto.
                   modelo): en la maquina real, una celda con negro brillante
                   a la derecha de una sin brillo empieza con un pixel azul.
                   Emulado de forma aproximada.
+                    0 = no (por defecto),  1 = si
+
+ spectrumcart=0   Cartucho Spectrum del TC2068 (tambien en F1, C, Opciones
+                  del modelo): el de TMX, la ROM del TC2048 como cartucho;
+                  arranca como un Spectrum 48K, con divMMC, Interface 1,
+                  Multiface, LEC y Spectranet. Hace falta roms/tc2048.rom.
+                  Otro cartucho .DCK lo sustituye; al quitarlo con F11,
+                  vuelve.
                     0 = no (por defecto),  1 = si
 
  speed=1          Velocidad de emulacion al arrancar (F10 la cambia):

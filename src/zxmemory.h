@@ -108,6 +108,12 @@ public:
 	// la de BASIC en los Spectrum (la 1 en el 128K, la 3 en el +2A/+3) y la
 	// EXROM en el TC2068/TS2068
 	boolean IsTapeROM (void) const			{ return m_pReadChunk[0] == m_pTapeROM; }
+	// TC2068/TS2068 con un cartucho con la ROM del Spectrum: sus trampas van
+	// en él (0: las de la ROM de la máquina)
+	void SetTapeROM (const u8 *pROM)
+	{
+		m_pTapeROM = pROM != 0 ? pROM : (m_pEXROM != 0 ? m_pEXROM : m_pBasicROM);
+	}
 
 	// Puertos de paginación (después de cambiarlos, UpdatePaging)
 	u8 GetPort7FFD (void) const			{ return m_nPort7FFD; }

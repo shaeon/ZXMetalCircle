@@ -65,7 +65,8 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 
 	pSpectrum->m_IF2.m_bInserted = FALSE;	// el snapshot trae su propia memoria
 	pSpectrum->m_Dock.Eject ();		// (y el .SZX, su .DCK si lo tenía)
-	pSpectrum->SetModel (Model);		// incluye reset
+	pSpectrum->m_bBuiltInDock = FALSE;
+	pSpectrum->SetModel (Model);		// incluye reset (y pone el «Cartucho Spectrum», si está elegido)
 	pSpectrum->UnpageMultiface ();
 
 	// El reset deja paginada la Spectranet para que arranque su firmware; el
@@ -74,10 +75,21 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	pSpectrum->m_Snet.Unpage ();
 }
 
+// .SZX con su cartucho: el «Cartucho Spectrum» que puso SetModel, fuera
+void CSnapshot::ClearBuiltInDock (CSpectrum *pSpectrum)
+{
+	if (pSpectrum->m_bBuiltInDock)
+	{
+		pSpectrum->m_Dock.Eject ();
+		pSpectrum->m_bBuiltInDock = FALSE;
+	}
+}
+
 void CSnapshot::Finish (CSpectrum *pSpectrum)
 {
 	u8 nIssueMask = (pSpectrum->m_bIssue2 && pSpectrum->m_pTiming->CodeModel == CodeModel48K) ? 0x18 : 0x10;
 	pSpectrum->m_bEarOut = (pSpectrum->m_nPortFE & nIssueMask) != 0;
+	pSpectrum->DockChanged ();		// (el cartucho del .SZX)
 	pSpectrum->UpdatePaging ();
 	pSpectrum->m_Audio.Reset ();
 	pSpectrum->m_CPU.setHalted (false);
@@ -894,6 +906,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			{
 				return N_("Fichero .SZX truncado");
 			}
+			ClearBuiltInDock (p);
 			p->m_Dock.SetChunk ((nFlags & 0x04) ? DockBankDock : DockBankEXROM, nChunk, pChunk, (nFlags & 0x02) != 0);
 		}
 		else if (memcmp (pID, "ROM\0", 4) == 0 && nLen >= 6 && p->m_bTimexDock)
@@ -922,6 +935,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			const u8 *pMachineROM = p->m_pModelROM[Model];
 			if (pMachineROM == 0 || memcmp (pROM, pMachineROM, 0x4000) != 0)
 			{
+				ClearBuiltInDock (p);
 				p->m_Dock.SetChunk (DockBankHome, 0, pROM, FALSE);
 				p->m_Dock.SetChunk (DockBankHome, 1, pROM + DOCK_CHUNK_SIZE, FALSE);
 			}
