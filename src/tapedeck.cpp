@@ -381,7 +381,7 @@ boolean CTapeDeck::FlashSave (void)
 	Block[0] = nParity;
 	for (unsigned i = 0; i < nBytes; i++, nAddr++)
 	{
-		u8 nByte = m_rMem.ReadPage (nAddr >> 14)[nAddr & 0x3FFF];
+		u8 nByte = m_rMem.Read (nAddr);
 		Block[i + 1] = nByte;
 		nParity ^= nByte;
 	}
@@ -642,7 +642,7 @@ u8 CTapeDeck::PeekLoader (u16 nAddress) const
 	{
 		return m_rDiv.Read (nAddress);
 	}
-	return m_rMem.ReadPage (nAddress >> 14)[nAddress & 0x3FFF];
+	return m_rMem.Read (nAddress);
 }
 
 boolean CTapeDeck::LoaderPatternMatches (u16 nAddress, const TLoaderPatternByte *pPattern,

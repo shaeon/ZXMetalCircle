@@ -86,7 +86,7 @@ u8 CSpectranet::Fetch (u16 nAddress, const CMemory &rMem, boolean *pbNMI)
 	}
 
 	u8 nOpcode = (nAddress < 0x4000 && m_bPaged) ? Read (nAddress)
-						     : rMem.ReadPage (nAddress >> 14)[nAddress & 0x3FFF];
+						     : rMem.Read (nAddress);
 
 	// RETN (ED 45, 55, 5D, 65, 6D, 75, 7D; ED 4D es RETI) borra el biestable de la NMI
 	if (m_bPrevED && (nOpcode & 0xC7) == 0x45 && nOpcode != 0x4D)

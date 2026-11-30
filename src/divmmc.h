@@ -96,7 +96,7 @@ public:
 		}
 
 		u8 nOpcode = (nAddress < 0x4000 && IsPaged ()) ? Read (nAddress)
-							       : rMem.ReadPage (nAddress >> 14)[nAddress & 0x3FFF];
+							       : rMem.Read (nAddress);
 
 		// los demás puntos de entrada paginan después de leer la instrucción,
 		// y 0x1FF8-0x1FFF despagina también después

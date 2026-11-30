@@ -160,9 +160,9 @@ public:
 	boolean IsIF1Connected (void) const	{ return m_IF1ROM.IsConnected (); }
 	CInterface1 *GetInterface1 (void)	{ return &m_IF1; }
 	// Lectura de la memoria tal como la ve ahora la CPU (sin contención; pruebas)
-	u8 ReadMemory (u16 nAddress) const override	{ return m_Mem.ReadPage (nAddress >> 14)[nAddress & 0x3FFF]; }
+	u8 ReadMemory (u16 nAddress) const override	{ return m_Mem.Read (nAddress); }
 	// Escritura en la memoria tal como la ve ahora la CPU (la ROM no se escribe)
-	void WriteMemory (u16 nAddress, u8 nValue) override	{ m_Mem.WritePage (nAddress >> 14)[nAddress & 0x3FFF] = nValue; }
+	void WriteMemory (u16 nAddress, u8 nValue) override	{ m_Mem.Write (nAddress, nValue); }
 	// Una página de RAM (0-7) directamente, esté paginada o no (pokes del 128K)
 	u8 ReadRAM (unsigned nBank, u16 nOffset) const	{ return m_Mem.Bank (nBank & 7)[nOffset & 0x3FFF]; }
 	void WriteRAM (unsigned nBank, u16 nOffset, u8 nValue)	{ m_Mem.Bank (nBank & 7)[nOffset & 0x3FFF] = nValue; }

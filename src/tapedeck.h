@@ -113,7 +113,7 @@ public:
 	void FreeRecording (void);
 
 private:
-	u8 ReadByte (u16 nAddress) const	{ return m_rMem.ReadPage (nAddress >> 14)[nAddress & 0x3FFF]; }
+	u8 ReadByte (u16 nAddress) const	{ return m_rMem.Read (nAddress); }
 	boolean FlashLoad (void);		// carga instantánea en 0x0562 (como Fuse)
 	boolean FlashSave (void);
 	void RecordEdge (u64 nTime);

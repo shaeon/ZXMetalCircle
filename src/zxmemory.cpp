@@ -34,6 +34,7 @@ CMemory::CMemory (void)
 		m_pWritePage[i] = m_ROMSink;
 		m_bContendedRAM[i] = FALSE;
 		m_bContendedIO[i] = FALSE;
+		SyncChunks (i);
 	}
 }
 
@@ -197,5 +198,7 @@ void CMemory::UpdatePaging (void)
 			m_bContendedIO[nSlot] = FALSE;
 			break;
 		}
+
+		SyncChunks (nSlot);
 	}
 }
