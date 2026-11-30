@@ -25,7 +25,9 @@
 
 #include "machine.h"
 #include "palette.h"
+#include "widelines.h"
 #include <circle/types.h>
+#include <circle/util.h>
 
 #define ULA_NO_PIXEL	(-1)
 
@@ -55,6 +57,12 @@ public:
 	// queda para el resto del cuadro
 	void StartFrame (void)
 	{
+		if (m_bWideUsed)
+		{
+			// Timex: las líneas de 512 se vuelven a marcar al pintarlas
+			memset (m_Wide.Wide, 0, sizeof m_Wide.Wide);
+			m_bWideUsed = FALSE;
+		}
 		m_nStep = 0;
 		m_nLastChgBorder = m_nFirstBorderUpdate;
 	}
@@ -64,6 +72,11 @@ public:
 	// se ve: escribir en la pantalla, cambiar la página o los colores)
 	void UpdateScreen (int nTstates)
 	{
+		if (m_nTimexMode != 0 || m_bWideUsed)
+		{
+			UpdateScreenTimex (nTstates);	// otro modo del SCLD, o una línea de 512
+			return;
+		}
 		while (m_nStep < m_nSteps && m_StepStates[m_nStep] <= nTstates)
 		{
 			unsigned nAddr = m_StepAddr[m_nStep++];
@@ -90,6 +103,18 @@ public:
 	// brillo, el primer píxel sale azul (rayas verticales de 8 píxeles)
 	void SetBrightError (boolean bOn)	{ m_bBrightError = bOn; }
 	boolean IsBrightError (void) const	{ return m_bBrightError; }
+
+	// Timex: el modo de vídeo del SCLD (bits 0-5 del puerto FF; antes hay que
+	// pintar hasta ahora la pantalla y el borde con el modo de antes)
+	//   0: normal; 1: segunda pantalla (0x6000); 2: color extendido (atributos
+	//   de 8 x 1 en 0x6000 + la dirección del píxel); 3: lo mismo, todo de
+	//   0x6000; 6: 512 x 192, las columnas pares de 0x4000 y las impares de
+	//   0x6000, tinta de los bits 3-5 y papel el contrario, con brillo (el borde,
+	//   del color del papel); 4, 5 y 7: los raros de 512 (los de Fuse)
+	void SetTimexMode (u8 nMode)		{ m_nTimexMode = nMode & 0x3F; }
+	u8 GetTimexMode (void) const		{ return m_nTimexMode; }
+	// Las líneas de 512 del cuadro (marcadas las que tienen alguna celda de 512)
+	TWideLines *GetWideLines (void)		{ return &m_Wide; }
 
 	// Colores
 	void SetPureBlack (boolean bPureBlack)	{ m_bPureBlack = bPureBlack; UpdatePalette (); }
@@ -118,6 +143,10 @@ private:
 	void SetULAplusColor (unsigned nIndex, u8 nColor);
 	TPixel BorderColor (unsigned nBorder) const
 	{
+		if (m_nTimexMode & 0x04)
+		{
+			return m_StdColor[8 | (7 - (m_nTimexMode >> 3))];	// Timex a 512: el papel
+		}
 		// con ULAplus, el borde usa los colores de papel de la subpaleta 0
 		return m_bULAplusActive ? m_ULAplusColor[8 + (nBorder & 0x07)] : m_StdColor[nBorder & 0x07];
 	}
@@ -158,6 +187,11 @@ private:
 	}
 	void BrightError (unsigned nAddr, u8 nByte, u8 nAttr);
 
+	// Timex (ula.cpp)
+	void UpdateScreenTimex (int nTstates);
+	void DrawTimexCell (unsigned nAddr);
+	void MarkWide (unsigned nLine);
+
 private:
 	const TMachineTiming *m_pTiming;
 	const u8 *m_pScreenPage;
@@ -188,6 +222,11 @@ private:
 	u8 m_nULAplusRegister;		// 0-63 = entrada de la paleta, 0x40 = modo
 	u8 m_ULAplusPalette[64];	// GGGRRRBB
 	TPixel m_ULAplusColor[64];
+
+	// Timex
+	u8 m_nTimexMode;		// bits 0-5 del puerto FF
+	boolean m_bWideUsed;		// alguna línea de m_Wide marcada en este cuadro
+	TWideLines m_Wide;
 };
 
 #endif
