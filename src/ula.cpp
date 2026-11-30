@@ -135,16 +135,16 @@ void CULA::UpdateScreenTimex (int nTstates)
 	}
 }
 
-// La línea nLine (0-191) pasa a ser de 512: lo que ya tiene, a doble anchura
-// (lo de la izquierda es de este cuadro y lo de la derecha, del anterior,
-// que se pintará encima)
-void CULA::MarkWide (unsigned nLine)
+// La línea nLine (0-191) pasa a ser de 512 en la columna nCol (0-31): las
+// celdas de antes, ya pintadas en este cuadro con otro modo, a doble anchura
+// (las de después se pintarán encima; en el modo de 512 desde arriba, nada)
+void CULA::MarkWide (unsigned nLine, unsigned nCol)
 {
 	m_Wide.Wide[BORDER_TOP + nLine] = 1;
 	m_bWideUsed = TRUE;
 	const TPixel *pIn = &m_Screen[(BORDER_TOP + nLine) * SCREEN_WIDTH + BORDER_LEFT];
 	TPixel *pOut = m_Wide.Pixels[nLine];
-	for (unsigned x = 0; x < 256; x++)
+	for (unsigned x = 0; x < nCol * 8; x++)
 	{
 		pOut[2 * x] = pOut[2 * x + 1] = pIn[x];
 	}
@@ -177,22 +177,22 @@ void CULA::DrawTimexCell (unsigned nAddr)
 		{
 			m_nLastByte = nLeft;
 			unsigned nInk = m_nTimexMode >> 3;
-			TPixel nInkColor = m_StdColor[8 | nInk];
-			TPixel nPaperColor = m_StdColor[8 | (7 - nInk)];
+			const TPixel Color[2] = {m_StdColor[8 | (7 - nInk)], m_StdColor[8 | nInk]};	// papel, tinta
 			if (!m_Wide.Wide[BORDER_TOP + nLine])
 			{
-				MarkWide (nLine);
+				MarkWide (nLine, nAddr & 0x1F);
 			}
 			unsigned nBits = (nLeft << 8) | nRight;
 			TPixel *pPixel = &m_Screen[m_BufAddr[nAddr]];
 			for (unsigned i = 0; i < 8; i++, nBits <<= 2)
 			{
-				// la imagen normal (debajo de los menús, F8...): cada par
-				// de píxeles en uno, con tinta si alguno la tiene
-				pWide[0] = (nBits & 0x8000) ? nInkColor : nPaperColor;
-				pWide[1] = (nBits & 0x4000) ? nInkColor : nPaperColor;
+				unsigned nA = (nBits >> 15) & 1, nB = (nBits >> 14) & 1;
+				pWide[0] = Color[nA];
+				pWide[1] = Color[nB];
 				pWide += 2;
-				*pPixel++ = (nBits & 0xC000) ? nInkColor : nPaperColor;
+				// la imagen normal (debajo de los menús, F8...): cada par de
+				// píxeles en uno, con tinta si alguno la tiene
+				*pPixel++ = Color[nA | nB];
 			}
 		}
 		return;
