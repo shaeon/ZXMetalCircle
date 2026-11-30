@@ -59,7 +59,9 @@ int main ()
 		}
 		else if (nAction < 73)	in.ForgetKeyboard (Rand (2));
 		else if (nAction < 78)	in.SetCaptured (Rand (2) == 0);
-		else if (nAction < 81)	kb.SetJoystickMode ((TJoystickMode) Rand (JoystickModeCount));
+		// (los tipos de antes de la fase 3d: el «Timex», añadido después, no
+		// cambia la huella; se prueba en timex_ay_test)
+		else if (nAction < 81)	kb.SetJoystickMode ((TJoystickMode) Rand (JoystickTimex));
 		else if (nAction < 83)	kb.SetCursorMode ((TCursorMode) Rand (3));
 		else if (nAction < 85)	kb.SetKbdFire ((TKbdFire) Rand (3));
 		else if (nAction < 90)	kb.SetGamePadState (Rand (2), (u8) Rand (64));
