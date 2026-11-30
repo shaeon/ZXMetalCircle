@@ -1,7 +1,9 @@
-// Bus flotante del +2A/+3 (como el core zxp3 de Kyp): solo en la familia del
-// 0x0FFD (A15-A12 = 0, A1 = 0) y sin bloqueo de paginación; devuelve el último
-// valor del bus (lectura de vídeo de la Gate Array o acceso de la CPU a
-// 0x4000-0x5FFF) con el bit 0 a 1. Los demás puertos sin dueño dan 0xFF.
+// Bus flotante del +2A/+3: solo en la familia del 0x0FFD (A15-A12 = 0,
+// A1 = 0) y sin bloqueo de paginación; devuelve el último valor del bus
+// (lectura de vídeo de la Gate Array o acceso de la CPU a los bancos 4-7) con
+// el bit 0 a 1. Los demás puertos sin dueño dan 0xFF. Lo que lee la Gate
+// Array se ve 3 t-states después (D: el «+2A/+3 Floating Bus Test» de Hikaru
+// en un +2A real; ver plus3bus_test.cpp).
 //
 //   (se compila como kempston_ports_test.cpp, más -DROMDIR si hace falta)
 #define private public
@@ -36,7 +38,7 @@ int main ()
 	SetPlus3ROM (s);
 	s->SetModel (ModelPlus3);
 	const TMachineTiming *T = s->m_pTiming;
-	int L = T->nTstatesLine, up = T->nUpBorderWidth, off = T->nOutOffset;
+	int L = T->nTstatesLine, up = T->nUpBorderWidth, off = T->nOutOffset + 3;	// + D
 
 	// pantalla con valores reconocibles: bitmap y atributo distintos
 	for (int i = 0; i < 0x1800; i++) ((u8 *) s->m_ULA.m_pScreenPage)[i] = 0x10 | (i & 0x0E);
@@ -52,7 +54,7 @@ int main ()
 	chk ("fila 0, col 1: su atributo", s->Plus3FloatingBus () == ((u8 *) s->m_ULA.m_pScreenPage)[s->m_ULA.m_Scr2Attr[a0]]);
 	s->m_nTstates = up * L + off + 6;
 	chk ("fila 0, col 6 (sin lectura): se mantiene la de la col 3", s->Plus3FloatingBus () == ((u8 *) s->m_ULA.m_pScreenPage)[s->m_ULA.m_Scr2Attr[a0 + 1]]);
-	s->m_nTstates = 10;
+	s->m_nTstates = 10 + 3;
 	unsigned a191 = s->m_ULA.m_ScrAddr[191] + 123 / 4 + 1;
 	chk ("borde superior: la última lectura del cuadro anterior", s->Plus3FloatingBus () == ((u8 *) s->m_ULA.m_pScreenPage)[s->m_ULA.m_Scr2Attr[a191]]);
 	s->m_nTstates = (up + 5) * L + off + 200;

@@ -75,6 +75,8 @@ jobs:
           ./timex_state_test
           g++ $FLAGS -o tc2068_test tc2068_test.cpp $CORE roms_host.S
           ./tc2068_test
+          g++ $FLAGS -o plus3bus_test plus3bus_test.cpp $CORE roms_host.S
+          ./plus3bus_test
           g++ $FLAGS -o tape_stop_test tape_stop_test.cpp $CORE roms_host.S
           ./tape_stop_test
           g++ $FLAGS -o tape_edit_test tape_edit_test.cpp $CORE roms_host.S
