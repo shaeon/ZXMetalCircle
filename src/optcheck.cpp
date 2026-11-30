@@ -42,6 +42,7 @@ static const TOptionDef Options[] =
 	{"ulaplus",	"0|1"},
 	{"snow",	"0|1"},
 	{"bench",	"0|1"},
+	{"test512",	"0|1"},
 	{"pureblack",	"0|1"},
 	{"invesbright",	"0|1"},
 	{"aystereo",	"abc|acb|bac|mono"},

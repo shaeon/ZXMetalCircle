@@ -19,6 +19,8 @@ CVideoCore::CVideoCore (CVideo *pVideo)
 :	CMultiCoreSupport (CMemorySystem::Get ()),
 	m_pVideo (pVideo),
 	m_pBuffer (new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT]),
+	m_pWide (new TWideLines),
+	m_bWide (FALSE),
 	m_bPending (FALSE),
 	m_bFlipPending (FALSE),
 	m_bPauseRequest (FALSE),
@@ -30,6 +32,7 @@ CVideoCore::CVideoCore (CVideo *pVideo)
 CVideoCore::~CVideoCore (void)
 {
 	delete [] m_pBuffer;
+	delete m_pWide;
 }
 
 boolean CVideoCore::Start (void)
@@ -56,7 +59,7 @@ void CVideoCore::Poll (void)
 	}
 }
 
-boolean CVideoCore::Submit (const TPixel *pScreen)
+boolean CVideoCore::Submit (const TPixel *pScreen, const TWideLines *pWide)
 {
 	Poll ();
 
@@ -66,6 +69,19 @@ boolean CVideoCore::Submit (const TPixel *pScreen)
 	}
 
 	memcpy (m_pBuffer, pScreen, SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+	m_bWide = pWide != 0;
+	if (pWide != 0)
+	{
+		// solo las líneas marcadas
+		memcpy (m_pWide->Wide, pWide->Wide, sizeof m_pWide->Wide);
+		for (unsigned n = 0; n < WIDE_LINES; n++)
+		{
+			if (pWide->Wide[BORDER_TOP + n])
+			{
+				memcpy (m_pWide->Pixels[n], pWide->Pixels[n], sizeof m_pWide->Pixels[n]);
+			}
+		}
+	}
 	DataMemBarrier ();
 	m_bPending = TRUE;
 	Wake ();
@@ -146,7 +162,7 @@ void CVideoCore::Run (unsigned nCore)
 
 		DataMemBarrier ();
 		unsigned nStart = CTimer::GetClockTicks ();
-		m_pVideo->Render (m_pBuffer);
+		m_pVideo->Render (m_pBuffer, m_bWide ? m_pWide : 0);
 		m_nRenderTime = CTimer::GetClockTicks () - nStart;
 
 		DataSyncBarrier ();

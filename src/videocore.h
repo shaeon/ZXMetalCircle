@@ -38,7 +38,9 @@ public:
 	boolean Start (void);
 
 	// Núcleo 0
-	boolean Submit (const TPixel *pScreen);	// FALSE: núcleo 1 ocupado, no se muestra
+	// FALSE: núcleo 1 ocupado, no se muestra. pWide: las líneas de 512 (se
+	// copian las marcadas), o 0
+	boolean Submit (const TPixel *pScreen, const TWideLines *pWide = 0);
 	// Como Submit, pero espera a que el cuadro esté en pantalla (como mucho
 	// nTimeoutMs). Para avisos mientras la emulación está parada.
 	void SubmitAndWait (const TPixel *pScreen, unsigned nTimeoutMs);
@@ -56,6 +58,8 @@ private:
 
 	CVideo *m_pVideo;
 	TPixel *m_pBuffer;
+	TWideLines *m_pWide;			// copia de las líneas de 512
+	volatile boolean m_bWide;		// el cuadro pendiente las tiene
 
 	volatile boolean m_bPending;		// hay un cuadro para ampliar
 	volatile boolean m_bFlipPending;	// ampliado: falta cambiar de página

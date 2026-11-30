@@ -436,6 +436,7 @@ CKernel::CKernel (void)
 
 	m_pFrozen = new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT];
 	m_pOverlay = new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT];
+	m_pTestWide = 0;
 	m_pWork = new u8[WORK_BUFFER_SIZE];
 
 	m_Message[0] = '\0';
@@ -4463,16 +4464,16 @@ void CKernel::YieldDelay (unsigned nMilliseconds)
 }
 
 // Muestra un cuadro: en la Pi 2-4 lo amplía el núcleo 1; si no, aquí mismo
-void CKernel::ShowFrame (const TPixel *pScreen)
+void CKernel::ShowFrame (const TPixel *pScreen, const TWideLines *pWide)
 {
 #ifdef ARM_ALLOW_MULTI_CORE
 	if (m_pVideoCore != 0)
 	{
-		m_pVideoCore->Submit (pScreen);
+		m_pVideoCore->Submit (pScreen, pWide);
 		return;
 	}
 #endif
-	m_Video.Present (pScreen);
+	m_Video.Present (pScreen, pWide);
 }
 
 void CKernel::PollVideo (void)
@@ -4498,6 +4499,20 @@ void CKernel::SetVideoMode (TBorderSize Border, boolean bScanlines)
 	}
 #endif
 	m_Video.SetMode (Border, bScanlines);
+}
+
+void CKernel::SetWideMode (boolean bWide)
+{
+#ifdef ARM_ALLOW_MULTI_CORE
+	if (m_pVideoCore != 0)
+	{
+		m_pVideoCore->Pause ();
+		m_Video.SetWideMode (bWide);
+		m_pVideoCore->Resume ();
+		return;
+	}
+#endif
+	m_Video.SetWideMode (bWide);
 }
 
 boolean CKernel::WriteFile (const char *pPath, const u8 *pData, unsigned nSize, boolean bAppend)
@@ -6471,6 +6486,18 @@ TShutdownMode CKernel::Run (void)
 	}
 	}
 
+	// test512=1: líneas de 512 de prueba en la mitad de arriba del papel
+	// (para ver y medir el camino de las líneas de 512 sin los Timex)
+	if (m_Options.GetAppOptionDecimal ("test512", 0) != 0)
+	{
+		m_pTestWide = new TWideLines;
+		if (m_pTestWide != 0)
+		{
+			FillWideTest (m_pTestWide);
+			SetWideMode (TRUE);
+		}
+	}
+
 	// bench=1: medir la velocidad de la emulación (con la red aún parada,
 	// para que no moleste)
 	if (m_Options.GetAppOptionDecimal ("bench", 0) != 0)
@@ -6731,7 +6758,22 @@ TShutdownMode CKernel::Run (void)
 			{
 				DrawKeyDebug (pScreen);
 			}
-			ShowFrame (pScreen);
+			// Las líneas de 512: las de los avisos se ven de la imagen normal
+			TWideLines *pWide = m_pTestWide != 0 ? m_pTestWide : m_pMachine->GetWideLines ();
+			u8 SavedWide[SCREEN_HEIGHT];
+			if (pWide != 0)
+			{
+				memcpy (SavedWide, pWide->Wide, sizeof SavedWide);
+				for (unsigned i = 0; i < nBands; i++)
+				{
+					memset (pWide->Wide + Band[i][0], 0, Band[i][1] - Band[i][0]);
+				}
+			}
+			ShowFrame (pScreen, pWide);
+			if (pWide != 0)
+			{
+				memcpy (pWide->Wide, SavedWide, sizeof SavedWide);
+			}
 			pSave = m_pOverlay;			// en el mismo orden en que se guardaron
 			for (unsigned i = 0; i < nBands; i++)
 			{
