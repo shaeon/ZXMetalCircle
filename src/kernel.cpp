@@ -5024,7 +5024,7 @@ boolean CKernel::SaveSnapshot (int nFormat)
 
 	if (nFormat < 0)
 	{
-		nFormat = m_nSnapFormat;
+		nFormat = MachineStateFormat (m_nSnapFormat);
 		// el formato elegido pierde algo: se pregunta (kernelspectrum.cpp)
 		if (MachineAskStateFormat ((unsigned) nFormat))
 		{

@@ -159,6 +159,7 @@ defecto.
 ------------------------------------------------------------------------------
  snapformat=z80   Formato al grabar con F8 (carpeta snaps):
                     z80  (por defecto),  sna  o  szx
+                  (con un cartucho .DCK puesto, siempre szx)
 
 ------------------------------------------------------------------------------
  TECLADO, JOYSTICK Y RATON

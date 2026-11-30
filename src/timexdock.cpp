@@ -127,6 +127,27 @@ const char *CTimexDock::Load (const u8 *pData, unsigned nSize)
 	return 0;
 }
 
+void CTimexDock::SetChunk (unsigned nBank, unsigned nChunk, const u8 *pData, boolean bRAM)
+{
+	if (nBank >= DockBankCount || nChunk >= 8)
+	{
+		return;
+	}
+	delete [] m_pChunk[nBank][nChunk];
+	delete [] m_pOriginal[nBank][nChunk];
+	m_pOriginal[nBank][nChunk] = 0;
+	m_pChunk[nBank][nChunk] = new u8[DOCK_CHUNK_SIZE];
+	memcpy (m_pChunk[nBank][nChunk], pData, DOCK_CHUNK_SIZE);
+	m_Type[nBank][nChunk] = bRAM ? DockChunkRAM : DockChunkROM;
+	if (bRAM)
+	{
+		// (al hacer reset vuelve a como estaba al grabar el snapshot)
+		m_pOriginal[nBank][nChunk] = new u8[DOCK_CHUNK_SIZE];
+		memcpy (m_pOriginal[nBank][nChunk], pData, DOCK_CHUNK_SIZE);
+	}
+	m_bInserted = TRUE;
+}
+
 void CTimexDock::Restore (void)
 {
 	for (unsigned b = 0; b < DockBankCount; b++)

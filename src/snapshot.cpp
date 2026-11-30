@@ -64,6 +64,7 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	}
 
 	pSpectrum->m_IF2.m_bInserted = FALSE;	// el snapshot trae su propia memoria
+	pSpectrum->m_Dock.Eject ();		// (y el .SZX, su .DCK si lo tenía)
 	pSpectrum->SetModel (Model);		// incluye reset
 	pSpectrum->UnpageMultiface ();
 
@@ -383,7 +384,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 	TModel Model = Model48K;
 	unsigned nHeaderLen = 30;
-	u8 n7FFD = 0, n1FFD = 0, nSCLD = 0;
+	u8 n7FFD = 0, n1FFD = 0, nSCLD = 0, nHSR = 0;
 	unsigned nTstates = 0;
 	boolean bHasTstates = FALSE;
 	boolean bAY = FALSE;
@@ -423,6 +424,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 			case 7: case 8:			Model = ModelPlus3;	break;
 			case 13:			Model = ModelPlus2A;	break;
 			case 14:			Model = ModelTC2048;	break;
+			case 15:			Model = ModelTC2068;	break;
 			default: return N_("Hardware del .Z80 no soportado");
 			}
 		}
@@ -436,10 +438,14 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 		n7FFD = pData[35];
 		bAY = !Is48 (Model);
-		if (!bV2 && nHardware == 14)
+		if (!bV2 && (nHardware == 14 || nHardware == 15))
 		{
-			nSCLD = pData[36];	// TC2048: el último OUT al puerto FF (en
+			nSCLD = pData[36];	// Timex: el último OUT al puerto FF (en
 		}				// los demás, 0xFF es el Interface 1 paginado)
+		if (!bV2 && nHardware == 15)
+		{
+			nHSR = pData[35];	// TC2068: el F4 (en los demás, el 7FFD)
+		}
 
 		if (!bV2)
 		{
@@ -583,7 +589,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 		}
 	}
 
-	p->SetSCLD (nSCLD, 0);		// (solo en los Timex; el TC2048 no tiene F4)
+	p->SetSCLD (nSCLD, nHSR);	// (solo en los Timex; el F4, en el TC2068)
 	p->m_nTstates = bHasTstates ? nTstates : 0;
 	Finish (p);
 
@@ -640,9 +646,10 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case ModelPlus3:
 	case ModelPlus3E:	pBuffer[34] = 7;	break;
 	case ModelTC2048:	pBuffer[34] = 14;	break;
+	case ModelTC2068:	pBuffer[34] = 15;	break;	// (el .DCK no cabe: F8 graba en SZX)
 	default:					break;
 	}
-	pBuffer[35] = Is48 (p->m_Model) ? 0 : p->m_Mem.m_nPort7FFD;
+	pBuffer[35] = Is48 (p->m_Model) ? (p->m_bTimexDock ? p->m_nHSR : 0) : p->m_Mem.m_nPort7FFD;
 	pBuffer[36] = p->m_bTimex ? p->m_nSCLD : 0;	// Timex: el último OUT al puerto FF
 	pBuffer[37] = 0x03 | (p->m_pTiming->bHasAY ? 0x04 : 0)
 		      | (p->m_Model == Model16K ? 0x80 : 0);	// 16K: 48K con hardware modificado
@@ -738,6 +745,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 	case 5:			Model = ModelPlus3;	break;
 	case 7:			Model = Model128K;	break;	// Pentagon: lo más parecido
 	case 8:			Model = ModelTC2048;	break;
+	case 9:			Model = ModelTC2068;	break;
 	default:		return N_("Modelo del .SZX no soportado");
 	}
 
@@ -866,6 +874,58 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 		{
 			p->SetSCLD (pBlock[1], pBlock[0]);	// Timex: puertos FF y F4
 		}
+		else if (memcmp (pID, "DOCK", 4) == 0 && nLen >= 3 && p->m_bTimexDock)
+		{
+			// TC2068: un trozo de 8 KB del cartucho. Flags: bit 0 comprimido,
+			// bit 1 RAM, bit 2 DOCK (si no, EXROM)
+			static u8 ChunkBuffer[DOCK_CHUNK_SIZE];
+			u16 nFlags = Word (pBlock);
+			u8 nChunk = pBlock[2];
+			const u8 *pChunk = pBlock + 3;
+			if (nFlags & 0x01)
+			{
+				if (ZlibInflate (pBlock + 3, nLen - 3, ChunkBuffer, sizeof ChunkBuffer) != DOCK_CHUNK_SIZE)
+				{
+					return N_("Datos del .SZX corruptos");
+				}
+				pChunk = ChunkBuffer;
+			}
+			else if (nLen - 3 < DOCK_CHUNK_SIZE)
+			{
+				return N_("Fichero .SZX truncado");
+			}
+			p->m_Dock.SetChunk ((nFlags & 0x04) ? DockBankDock : DockBankEXROM, nChunk, pChunk, (nFlags & 0x02) != 0);
+		}
+		else if (memcmp (pID, "ROM\0", 4) == 0 && nLen >= 6 && p->m_bTimexDock)
+		{
+			// TC2068: una ROM distinta de la de la máquina es un cartucho de
+			// HOME (Time Word, el emulador del Spectrum...): sus 16 KB de HOME
+			static u8 ROMBuffer[0x6000];
+			u32 nROMSize = DWord (pBlock + 2);
+			const u8 *pROM = pBlock + 6;
+			if (nROMSize < 0x4000 || nROMSize > sizeof ROMBuffer)
+			{
+				return N_("Datos del .SZX corruptos");
+			}
+			if (Word (pBlock) & 0x01)
+			{
+				if (ZlibInflate (pBlock + 6, nLen - 6, ROMBuffer, nROMSize) != (int) nROMSize)
+				{
+					return N_("Datos del .SZX corruptos");
+				}
+				pROM = ROMBuffer;
+			}
+			else if (nLen - 6 < nROMSize)
+			{
+				return N_("Fichero .SZX truncado");
+			}
+			const u8 *pMachineROM = p->m_pModelROM[Model];
+			if (pMachineROM == 0 || memcmp (pROM, pMachineROM, 0x4000) != 0)
+			{
+				p->m_Dock.SetChunk (DockBankHome, 0, pROM, FALSE);
+				p->m_Dock.SetChunk (DockBankHome, 1, pROM + DOCK_CHUNK_SIZE, FALSE);
+			}
+		}
 		// el resto de bloques (teclado, joystick, etc.) se ignoran
 
 		nPos += nLen;
@@ -993,6 +1053,7 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case ModelPlus3:
 	case ModelPlus3E:	pBuffer[6] = 5;	break;
 	case ModelTC2048:	pBuffer[6] = 8;	break;
+	case ModelTC2068:	pBuffer[6] = 9;	break;
 	default:		pBuffer[6] = 1;	break;
 	}
 	pBuffer[7] = 0;
@@ -1055,6 +1116,47 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 		pBuffer[nPos + 8] = p->m_nHSR;
 		pBuffer[nPos + 9] = p->m_nSCLD;
 		nPos += 8 + 2;
+	}
+
+	// TC2068: el cartucho. DOCK y EXROM, trozo a trozo (bloques DOCK, como
+	// Fuse); lo de HOME, como una ROM distinta (bloque ROM: HOME + EXROM)
+	if (p->m_Dock.IsInserted ())
+	{
+		for (unsigned nBank = DockBankDock; nBank <= DockBankEXROM; nBank++)
+		{
+			for (unsigned c = 0; c < 8; c++)
+			{
+				const u8 *pChunk = p->m_Dock.GetChunk (nBank, c);
+				if (pChunk == 0)
+				{
+					continue;
+				}
+				NEED (8 + 3 + DOCK_CHUNK_SIZE);
+				memcpy (pBuffer + nPos, "DOCK", 4);
+				PutDWord (pBuffer + nPos + 4, 3 + DOCK_CHUNK_SIZE);
+				q = pBuffer + nPos + 8;
+				PutWord (q, (p->m_Dock.IsRAM (nBank, c) ? 0x02 : 0) | (nBank == DockBankDock ? 0x04 : 0));
+				q[2] = c;
+				memcpy (q + 3, pChunk, DOCK_CHUNK_SIZE);
+				nPos += 8 + 3 + DOCK_CHUNK_SIZE;
+			}
+		}
+		const u8 *pHome0 = p->m_Dock.GetChunk (DockBankHome, 0);
+		const u8 *pHome1 = p->m_Dock.GetChunk (DockBankHome, 1);
+		const u8 *pMachineROM = p->m_pModelROM[p->m_Model];
+		if ((pHome0 != 0 || pHome1 != 0) && pMachineROM != 0)
+		{
+			NEED (8 + 6 + 0x6000);
+			memcpy (pBuffer + nPos, "ROM\0", 4);
+			PutDWord (pBuffer + nPos + 4, 6 + 0x6000);
+			q = pBuffer + nPos + 8;
+			PutWord (q, 0);			// sin comprimir
+			PutDWord (q + 2, 0x6000);
+			memcpy (q + 6, pHome0 != 0 ? pHome0 : pMachineROM, DOCK_CHUNK_SIZE);
+			memcpy (q + 6 + DOCK_CHUNK_SIZE, pHome1 != 0 ? pHome1 : pMachineROM + DOCK_CHUNK_SIZE, DOCK_CHUNK_SIZE);
+			memcpy (q + 6 + 0x4000, pMachineROM + 0x4000, 0x2000);	// la EXROM
+			nPos += 8 + 6 + 0x6000;
+		}
 	}
 
 	// AY

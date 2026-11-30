@@ -810,6 +810,12 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	{
 		return ModelIs (MODEL_INVES);
 	}
+	// los periféricos que dependen de la ROM del Spectrum, no con la del 2068
+	if (   strcmp (pKey, "spectranet") == 0 || strcmp (pKey, "divmmc") == 0 || strcmp (pKey, "esxdir") == 0
+	    || strcmp (pKey, "lec") == 0 || strcmp (pKey, "if1") == 0 || strcmp (pKey, "multiface") == 0)
+	{
+		return !ModelIs (MODEL_DOCK);
+	}
 	// la ROM de cada modelo, en sus opciones (el 16K usa la del 48K), y la
 	// versión de la ROM del +2A y el +3
 	for (unsigned i = 0; i < ModelCount; i++)

@@ -81,6 +81,8 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_nSCLD (0),
 	m_nScreenEnd (0x1B00),
 	m_bTimexDock (FALSE),
+	m_bPeripherals (TRUE),
+	m_bSnetWanted (FALSE),
 	m_nTrapLoadStart (0x0556),
 	m_nTrapLoad (0x0562),
 	m_nTrapSave (0x04D0),
@@ -172,6 +174,11 @@ void CSpectrum::SetModel (TModel Model)
 	if (!m_bTimexDock)
 	{
 		m_Dock.Eject ();		// el .DCK solo cabe en el TC2068/TS2068
+	}
+	m_bPeripherals = !m_bTimexDock;
+	if (m_Snet.IsEnabled () != (m_bSnetWanted && m_bPeripherals))
+	{
+		m_Snet.SetEnabled (m_bSnetWanted && m_bPeripherals);
 	}
 
 	UpdateDivActive ();
@@ -273,7 +280,7 @@ void CSpectrum::UpdatePaging (void)
 	m_ULA.SetScreenPage (m_Mem.GetScreenPage ());
 
 	// LEC paginada: no hay ROM ni periféricos que se superpongan
-	if (m_LEC.Map (m_Mem))
+	if (m_bPeripherals && m_LEC.Map (m_Mem))
 	{
 		return;
 	}
@@ -303,7 +310,7 @@ void CSpectrum::UpdatePaging (void)
 boolean CSpectrum::IsMultifaceAvailable (void) const
 {
 	// con la divMMC, la NMI es suya (el navegador de esxDOS)
-	return m_MF.IsReady () && !m_Div.IsActive () && !m_Snet.IsEnabled ();
+	return m_MF.IsReady () && !m_Div.IsActive () && !m_Snet.IsEnabled () && m_bPeripherals;
 }
 
 // TC2068/TS2068: un .DCK (0 si va bien, o el error); se hace reset
@@ -488,7 +495,8 @@ uint8_t CSpectrum::fetchOpcode (uint16_t address)
 
 void CSpectrum::SetSpectranetEnabled (boolean bOn)
 {
-	m_Snet.SetEnabled (bOn);
+	m_bSnetWanted = bOn;
+	m_Snet.SetEnabled (bOn && m_bPeripherals);
 }
 
 uint8_t CSpectrum::peek8 (uint16_t address)
@@ -1015,7 +1023,7 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 
 	// LEC: en el 48K, cualquier puerto con A1 = 0 (tiene preferencia, como en
 	// JSpeccy); en los 128K, solo el OUT (0xFD),A del CP/M (ver CLEC::IsPort)
-	if (m_LEC.IsActive () && m_LEC.IsPort (port, value))
+	if (m_bPeripherals && m_LEC.IsActive () && m_LEC.IsPort (port, value))
 	{
 		m_LEC.Write (value);
 		UpdatePaging ();
