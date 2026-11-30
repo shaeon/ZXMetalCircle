@@ -21,7 +21,7 @@ All the options go on a single line:
 | `tapeaccel=` | `1` (accelerate known loaders), `0` | `1` |
 | `diskaccel=` | `1` (+3/+3e: accelerated emulation while the disk drive is in use; copy protections are not affected; in the menu, "Accelerate floppies", in the +3 and +3e options), `0` | `0` |
 | `plus2aver=`, `plus3ver=` | ROM version of the +2A and +3: `41` (4.1 English), `40` (4.0 English), `es` (Spanish); `roms/plus3-41.rom`, `plus3-40.rom` or `plus3-es.rom` is used | `41` on the +2A, `40` on the +3 |
-| `joystick=` | `none`, `kempston`, `fuller`, `sinclair1`, `sinclair2`, `cursor`, `qaop` | `kempston` |
+| `joystick=` | `none`, `kempston`, `fuller`, `sinclair1`, `sinclair2`, `cursor`, `qaop`, `timex` | `kempston` |
 | `sounddev=` | `sndhdmi`, `sndpwm`, `sndusb` (Pi 4/400), `none` | `sndhdmi` |
 | `speaker=` | `auto`, `beeper`, `tv`, `off` (beeper speaker model) | `auto` |
 | `beeperfilter=` | `1` (removes the 1-bit whine), `0` | `1` |

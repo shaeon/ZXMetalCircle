@@ -285,10 +285,10 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	// columna -15 de cada línea (14321 = 64 x 224 - 15)
 	{"Timex Computer 2048", "TC2048", CodeModel48K, 3500000, 69888, 224, 64, 312,
 	 14321, 57246 - 15, 3, 0, 32, false, -15},
-	// Timex Computer 2068: los mismos tiempos que el TC2048 (Fuse/libspectrum);
-	// el AY (puertos F5 y F6, a 1,75 MHz) llega en el paso T2b
+	// Timex Computer 2068: los mismos tiempos que el TC2048 (Fuse/libspectrum),
+	// con el AY en los puertos F5 y F6 (a la mitad del reloj: 1,75 MHz)
 	{"Timex Computer 2068", "TC2068", CodeModel48K, 3500000, 69888, 224, 64, 312,
-	 14321, 57246 - 15, 3, 0, 32, false, -15}
+	 14321, 57246 - 15, 3, 0, 32, true, -15}
 };
 // TK90X y TK95 con la ULA de Microdigital (la que hicieron clonando la de
 // Ferranti; funciona a 50 y a 60 Hz). Tiempos de ESPectrum: 228 T-states por

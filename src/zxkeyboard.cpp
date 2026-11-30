@@ -189,6 +189,11 @@ void CZXKeyboard::SetJoystickMode2 (TJoystickMode Mode)
 	ReleaseAll ();
 }
 
+const char *const JoystickKeys[JoystickModeCount] =
+{
+	"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop", "timex"
+};
+
 boolean CZXKeyboard::CanCombine (TJoystickMode Mode1, TJoystickMode Mode2)
 {
 	if (Mode1 == JoystickNone || Mode2 == JoystickNone)
@@ -197,7 +202,7 @@ boolean CZXKeyboard::CanCombine (TJoystickMode Mode1, TJoystickMode Mode2)
 	}
 	if (Mode1 == Mode2)
 	{
-		return FALSE;
+		return Mode1 == JoystickTimex;		// el Timex tiene dos puertos
 	}
 	// Cursor (5-8, 0) y Sinclair 1 (6-9, 0) comparten las teclas 6, 7, 8 y 0
 	if (   (Mode1 == JoystickCursor && Mode2 == JoystickSinclair1)
@@ -489,6 +494,33 @@ u8 CZXKeyboard::ReadFuller (void) const
 	return nValue;
 }
 
+u8 CZXKeyboard::ReadTimex (unsigned nPort) const
+{
+	boolean b1 = m_JoystickMode == JoystickTimex, b2 = m_JoystickMode2 == JoystickTimex;
+	int nPlayer = -1;
+	if (nPort == 0)
+	{
+		nPlayer = b1 ? 0 : (b2 ? 1 : -1);
+	}
+	else if (b1 && b2)
+	{
+		nPlayer = 1;
+	}
+	if (nPlayer < 0)
+	{
+		return 0;
+	}
+
+	u8 nJoy = GetJoystickState (nPlayer);
+	u8 nValue = 0;
+	if (nJoy & JOY_UP)			nValue |= 0x01;
+	if (nJoy & JOY_DOWN)			nValue |= 0x02;
+	if (nJoy & JOY_LEFT)			nValue |= 0x04;
+	if (nJoy & JOY_RIGHT)			nValue |= 0x08;
+	if (nJoy & (JOY_FIRE | JOY_FIRE2))	nValue |= 0x80;
+	return nValue;
+}
+
 u8 CZXKeyboard::ReadPort (u8 nHighByte) const
 {
 	u8 Matrix[8];
@@ -532,6 +564,7 @@ u8 CZXKeyboard::ReadPort (u8 nHighByte) const
 			{K(3,1), K(3,0), K(3,2), K(3,3), K(3,4), ZX_Z},	// Sinclair 2, Z
 			{ZX_8, ZX_5, ZX_6, ZX_7, ZX_0, ZX_9},		// Cursor, 9
 			{ZX_P, ZX_O, K(1,0), K(2,0), ZX_SPACE, ZX_M},	// QAOP, SPACE, M
+			{NK, NK, NK, NK, NK, NK},				// Timex (AY)
 		};
 
 		const u8 *pKeys = JoyKeys[nPlayer == 0 ? m_JoystickMode : m_JoystickMode2];

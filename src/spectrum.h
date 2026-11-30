@@ -264,6 +264,7 @@ public:
 private:
 	void UpdatePaging (void);
 	void UpdateTimexPaging (void);
+	u8 TimexAYRead (u16 port);
 	void Snow (const u8 *pPage)	// en cada M1, si I apunta a memoria lenta
 		{ m_ULA.Snow (pPage, m_nTstates, m_CPU.getRegR ()); }
 	void UpdateSnow (void)

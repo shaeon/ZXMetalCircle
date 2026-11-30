@@ -22,8 +22,12 @@ enum TJoystickMode
 	JoystickSinclair2,	// 1-5, disparo 2 = Z
 	JoystickCursor,		// 5-8 + 0 (Cursor/AGF/Protek), disparo 2 = 9
 	JoystickQAOP,		// Q A O P, disparo SPACE, disparo 2 = M
+	JoystickTimex,		// TC2068/TS2068: registro 14 del AY (puertos 1 y 2, A8 y A9)
 	JoystickModeCount
 };
+
+// Los valores de joystick= y joystick2= (y de las carpetas de los perfiles)
+extern const char *const JoystickKeys[JoystickModeCount];
 
 #define PAD_MENU_ONLY	0xFF	// SetPadPlayer: el mando solo sirve en los menús
 
@@ -71,6 +75,10 @@ public:
 	u8 ReadPort (u8 nHighByte) const;
 	u8 ReadKempston (void) const;
 	u8 ReadFuller (void) const;
+	// Timex: el joystick del puerto nPort (0 = A8, 1 = A9), activo a nivel
+	// alto (arriba 0, abajo 1, izquierda 2, derecha 3, disparo 7). Con los
+	// dos jugadores en Timex, el 1 va al puerto 1 y el 2 al 2; con uno, al 1
+	u8 ReadTimex (unsigned nPort) const;
 
 	// Estado de un mando USB (bits JOY_*); se combina con los cursores del teclado
 	void SetGamePadState (unsigned nIndex, u8 nState);

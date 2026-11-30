@@ -47,7 +47,7 @@ static const char FromKernel[] = "zxcircle";
 
 const char *JoystickNames[JoystickModeCount] =
 {
-	N_("ninguno"), "Kempston", "Fuller", "Sinclair 1", "Sinclair 2", "Cursor/AGF/Protek", "QAOPSpaceM"
+	N_("ninguno"), "Kempston", "Fuller", "Sinclair 1", "Sinclair 2", "Cursor/AGF/Protek", "QAOPSpaceM", "Timex"
 };
 
 // Pseudotecla generada por el botón Select/Share/View/Capture de los mandos
@@ -716,10 +716,7 @@ void CKernel::ParseOptions (void)
 		m_pSpectrum->SetTapeMode (TapeModeFast);
 	}
 
-	static const char *JoyOptions[JoystickModeCount] =
-	{
-		"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"
-	};
+	const char *const *JoyOptions = JoystickKeys;
 	// Sonido: reparto estéreo del AY y sonido de la carga
 	static const char *StereoOptions[AYStereoModeCount] = {"abc", "acb", "bac", "mono"};
 	const char *pStereo = m_Options.GetAppOptionString ("aystereo", "abc");
@@ -1304,8 +1301,7 @@ void CKernel::LoadPadProfile (unsigned nPad, TJoystickMode Mode)
 
 	CString Dir;
 	Dir.Format ("SD:/joysticks/%04x-%04x", m_PadVID[nPad], m_PadPID[nPad]);
-	static const char *Types[JoystickModeCount] =		// como joystick=
-		{"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"};
+	const char *const *Types = JoystickKeys;		// como joystick=
 	const char *pType = Types[Mode % JoystickModeCount];
 
 	// el perfil activo de este tipo (activo.txt)
@@ -2714,12 +2710,12 @@ void CKernel::SyncSetting (const char *pKey)
 	}
 	else if (strcmp (pKey, "joystick") == 0)
 	{
-		static const char *Joy[] = {"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"};
+		const char *const *Joy = JoystickKeys;
 		pValue = Joy[m_Keyboard.GetJoystickMode () % JoystickModeCount];
 	}
 	else if (strcmp (pKey, "joystick2") == 0)
 	{
-		static const char *Joy[] = {"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"};
+		const char *const *Joy = JoystickKeys;
 		pValue = Joy[m_Keyboard.GetJoystickMode2 () % JoystickModeCount];
 	}
 	else if (strcmp (pKey, "spectranet") == 0)	pValue = m_pSpectrum->IsSpectranetEnabled () ? "1" : "0";
@@ -2923,7 +2919,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	}
 	else if (strcmp (pKey, "joystick") == 0)
 	{
-		static const char *Joy[] = {"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"};
+		const char *const *Joy = JoystickKeys;
 		for (unsigned i = 0; i < JoystickModeCount; i++)
 		{
 			if (strcmp (pValue, Joy[i]) == 0)
@@ -2936,7 +2932,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	}
 	else if (strcmp (pKey, "joystick2") == 0)
 	{
-		static const char *Joy[] = {"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"};
+		const char *const *Joy = JoystickKeys;
 		for (unsigned i = 0; i < JoystickModeCount; i++)
 		{
 			if (strcmp (pValue, Joy[i]) == 0)

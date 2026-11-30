@@ -85,10 +85,10 @@ static TSettingDef Settings[] =
 	{"snapformat",	N_("Formato de F8"),	2, "z80|sna|szx", "Z80|SNA|SZX",			"z80",	TRUE},
 
 	// 3 Teclado y mandos
-	{"joystick",	N_("Joystick jugador 1"),	4, "none|kempston|fuller|sinclair1|sinclair2|cursor|qaop",
-				   N_("ninguno|Kempston|Fuller|Sinclair 1|Sinclair 2|cursor|QAOP"), "kempston", TRUE},
-	{"joystick2",	N_("Joystick jugador 2"),	4, "none|kempston|fuller|sinclair1|sinclair2|cursor|qaop",
-				   N_("ninguno|Kempston|Fuller|Sinclair 1|Sinclair 2|cursor|QAOP"), "none", TRUE},
+	{"joystick",	N_("Joystick jugador 1"),	4, "none|kempston|fuller|sinclair1|sinclair2|cursor|qaop|timex",
+				   N_("ninguno|Kempston|Fuller|Sinclair 1|Sinclair 2|cursor|QAOP|Timex"), "kempston", TRUE},
+	{"joystick2",	N_("Joystick jugador 2"),	4, "none|kempston|fuller|sinclair1|sinclair2|cursor|qaop|timex",
+				   N_("ninguno|Kempston|Fuller|Sinclair 1|Sinclair 2|cursor|QAOP|Timex"), "none", TRUE},
 	{"pad1",	N_("Mando del jugador 1"),	4, "*pad", N_("automático"),			"auto",	TRUE},
 	{"pad2",	N_("Mando del jugador 2"),	4, "*pad", N_("automático"),			"auto",	TRUE},
 	{"padextra",	N_("Mandos de más"),		4, "menu|p1|p2", N_("solo menús|jugador 1|jugador 2"), "p1", TRUE},
