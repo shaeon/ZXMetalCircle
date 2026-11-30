@@ -69,6 +69,8 @@ jobs:
           ./memchunk_test
           g++ $FLAGS -o tc2048_test tc2048_test.cpp $CORE roms_host.S
           ./tc2048_test
+          g++ $FLAGS -o timex_video_test timex_video_test.cpp $CORE roms_host.S
+          ./timex_video_test
           g++ $FLAGS -o tape_stop_test tape_stop_test.cpp $CORE roms_host.S
           ./tape_stop_test
           g++ $FLAGS -o tape_edit_test tape_edit_test.cpp $CORE roms_host.S

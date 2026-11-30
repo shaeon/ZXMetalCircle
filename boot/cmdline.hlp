@@ -36,8 +36,8 @@ defecto.
                     tk95    Microdigital TK95
                     inves   Inves Spectrum+ (Investronica, 1986; 48K
                             espanol sin contencion)
-                    tc2048  Timex TC2048 (de momento, como un 48K con el
-                            puerto 255 y el Kempston de serie)
+                    tc2048  Timex TC2048 (48K con los modos de video del
+                            SCLD: 64 columnas, color extendido...)
                     zx81    ZX81 con el emulador de Paul Farrow (en el 128K;
                             hace falta roms/zx81.rom)
 

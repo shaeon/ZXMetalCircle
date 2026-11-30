@@ -6762,6 +6762,11 @@ TShutdownMode CKernel::Run (void)
 			}
 			// Las líneas de 512: las de los avisos se ven de la imagen normal
 			TWideLines *pWide = m_pTestWide != 0 ? m_pTestWide : m_pMachine->GetWideLines ();
+			if ((pWide != 0) != (m_Video.IsWideMode () != 0))
+			{
+				// la imagen, preparada para ellas solo con un Timex (o test512)
+				SetWideMode (pWide != 0);
+			}
 			u8 SavedWide[SCREEN_HEIGHT];
 			if (pWide != 0)
 			{

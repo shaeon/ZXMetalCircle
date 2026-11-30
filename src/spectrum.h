@@ -78,6 +78,8 @@ public:
 
 	// Imagen: SCREEN_WIDTH x SCREEN_HEIGHT píxeles RGB565
 	TPixel *GetScreenBuffer (void) override	{ return m_ULA.GetScreen (); }
+	// Timex: las líneas de 512 (la imagen se prepara para ellas con el modelo)
+	TWideLines *GetWideLines (void) override	{ return m_bTimex ? m_ULA.GetWideLines () : 0; }
 	CAudioMixer *GetAudio (void) override	{ return &m_Audio; }
 	CAY8912 *GetAY (void)			{ return &m_AY; }
 
@@ -340,6 +342,7 @@ private:
 	boolean m_bTimex;		// SCLD de los Timex (ver MODEL_TIMEX)
 	boolean m_bULAplusWanted;	// ulaplus= (los Timex no la tienen)
 	u8 m_nSCLD;			// Timex: último OUT al puerto FF
+	u16 m_nScreenEnd;		// lo que se ve de la página de la pantalla (IsScreenWrite)
 	u8 m_nHSR;			// Timex: último OUT al puerto F4
 };
 

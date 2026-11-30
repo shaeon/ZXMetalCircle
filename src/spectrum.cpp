@@ -77,6 +77,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bTimex (FALSE),
 	m_bULAplusWanted (TRUE),
 	m_nSCLD (0),
+	m_nScreenEnd (0x1B00),
 	m_nHSR (0)
 {
 	m_nResetCount = 0;
@@ -144,6 +145,7 @@ void CSpectrum::SetModel (TModel Model)
 	m_bInves = ModelHas (Model, MODEL_INVES);
 	m_bTimex = ModelHas (Model, MODEL_TIMEX);
 	m_ULA.SetULAplusEnabled (m_bULAplusWanted && !m_bTimex);
+	m_nScreenEnd = m_bTimex ? 0x3B00 : 0x1B00;
 	m_ULA.SetBrightError (m_bInvesBright && m_bInves);
 	if (m_bTKMicro)
 	{
@@ -308,8 +310,9 @@ inline void CSpectrum::Contend (uint16_t nAddress, int nTstates)
 
 inline boolean CSpectrum::IsScreenWrite (uint16_t nAddress) const
 {
+	// en los Timex, también la segunda pantalla (hasta 0x7AFF)
 	return    m_Mem.WritePage (nAddress >> 14) == m_ULA.GetScreenPage ()
-	       && (nAddress & 0x3FFF) < 0x1B00;
+	       && (nAddress & 0x3FFF) < m_nScreenEnd;
 }
 
 inline void CSpectrum::WriteByte (uint16_t nAddress, uint8_t nValue)
@@ -954,8 +957,12 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 	{
 		if ((port & 0xFF) == 0xFF)
 		{
-			m_ULA.UpdateScreen (m_nTstates);	// el modo cambia desde aquí
+			// el modo de vídeo cambia desde aquí: antes, la pantalla y el
+			// borde (que en el modo de 512 es del color del papel)
+			m_ULA.UpdateScreen (m_nTstates);
+			m_ULA.UpdateBorder (m_nTstates, m_nPortFE);
 			m_nSCLD = value;
+			m_ULA.SetTimexMode (value);
 		}
 		else if ((port & 0xFF) == 0xF4)
 		{

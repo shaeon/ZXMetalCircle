@@ -29,7 +29,9 @@ CULA::CULA (void)
 	m_bULAplusEnabled (TRUE),
 	m_bULAplusActive (FALSE),
 	m_bULAplusUsed (FALSE),
-	m_nULAplusRegister (0)
+	m_nULAplusRegister (0),
+	m_nTimexMode (0),
+	m_bWideUsed (FALSE)
 {
 	UpdatePalette ();
 	for (unsigned i = 0; i < 64; i++)
@@ -60,6 +62,7 @@ CULA::CULA (void)
 	}
 
 	memset (m_Screen, 0, sizeof m_Screen);
+	memset (&m_Wide, 0, sizeof m_Wide);
 }
 
 void CULA::SetTiming (const TMachineTiming *pTiming)
@@ -73,6 +76,7 @@ void CULA::Reset (void)
 	m_bULAplusActive = FALSE;
 	m_bULAplusUsed = FALSE;
 	m_nULAplusRegister = 0;
+	m_nTimexMode = 0;
 }
 
 // Paleta según el modelo, como JSpeccy: la del 48K (medida) en el 16K y el
@@ -115,6 +119,94 @@ void CULA::BrightError (unsigned nAddr, u8 nByte, u8 nAttr)
 		return;				// la celda de la izquierda ya tenía brillo
 	}
 	m_Screen[m_BufAddr[nAddr]] = m_StdColor[1];	// azul
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Timex: los modos de vídeo del SCLD (como Fuse, display.c). La pantalla es la
+// página de 16 KB de 0x4000, así que la segunda (0x6000) es nAddr + 0x2000.
+
+#define ALTDFILE	0x2000
+
+void CULA::UpdateScreenTimex (int nTstates)
+{
+	while (m_nStep < m_nSteps && m_StepStates[m_nStep] <= nTstates)
+	{
+		DrawTimexCell (m_StepAddr[m_nStep++]);
+	}
+}
+
+// La línea nLine (0-191) pasa a ser de 512: lo que ya tiene, a doble anchura
+// (lo de la izquierda es de este cuadro y lo de la derecha, del anterior,
+// que se pintará encima)
+void CULA::MarkWide (unsigned nLine)
+{
+	m_Wide.Wide[BORDER_TOP + nLine] = 1;
+	m_bWideUsed = TRUE;
+	const TPixel *pIn = &m_Screen[(BORDER_TOP + nLine) * SCREEN_WIDTH + BORDER_LEFT];
+	TPixel *pOut = m_Wide.Pixels[nLine];
+	for (unsigned x = 0; x < 256; x++)
+	{
+		pOut[2 * x] = pOut[2 * x + 1] = pIn[x];
+	}
+}
+
+void CULA::DrawTimexCell (unsigned nAddr)
+{
+	const u8 *pPage = m_pScreenPage;
+	unsigned nAttrAddr = m_Scr2Attr[nAddr];
+	unsigned nLine = ((nAddr & 0x1800) >> 5) | ((nAddr & 0xE0) >> 2) | ((nAddr >> 8) & 0x07);
+	TPixel *pWide = &m_Wide.Pixels[nLine][(nAddr & 0x1F) * 16];
+
+	u8 nLeft, nRight;
+	switch (m_nTimexMode & 0x07)
+	{
+	case 0:	DrawCell (nAddr, pPage[nAddr], pPage[nAttrAddr]);			break;
+	case 1:	DrawCell (nAddr, pPage[nAddr + ALTDFILE], pPage[nAttrAddr + ALTDFILE]);	break;
+	case 2:	DrawCell (nAddr, pPage[nAddr], pPage[nAddr + ALTDFILE]);			break;
+	case 3:	DrawCell (nAddr, pPage[nAddr + ALTDFILE], pPage[nAddr + ALTDFILE]);	break;
+
+	default:
+		// 512: 16 píxeles, el primer byte a la izquierda
+		switch (m_nTimexMode & 0x07)
+		{
+		case 4:	nLeft = pPage[nAddr];		 nRight = pPage[nAttrAddr];		break;
+		case 5:	nLeft = pPage[nAddr + ALTDFILE]; nRight = pPage[nAttrAddr + ALTDFILE];	break;
+		case 6:	nLeft = pPage[nAddr];		 nRight = pPage[nAddr + ALTDFILE];	break;
+		default: nLeft = nRight = pPage[nAddr + ALTDFILE];				break;
+		}
+		{
+			m_nLastByte = nLeft;
+			unsigned nInk = m_nTimexMode >> 3;
+			TPixel nInkColor = m_StdColor[8 | nInk];
+			TPixel nPaperColor = m_StdColor[8 | (7 - nInk)];
+			if (!m_Wide.Wide[BORDER_TOP + nLine])
+			{
+				MarkWide (nLine);
+			}
+			unsigned nBits = (nLeft << 8) | nRight;
+			TPixel *pPixel = &m_Screen[m_BufAddr[nAddr]];
+			for (unsigned i = 0; i < 8; i++, nBits <<= 2)
+			{
+				// la imagen normal (debajo de los menús, F8...): cada par
+				// de píxeles en uno, con tinta si alguno la tiene
+				pWide[0] = (nBits & 0x8000) ? nInkColor : nPaperColor;
+				pWide[1] = (nBits & 0x4000) ? nInkColor : nPaperColor;
+				pWide += 2;
+				*pPixel++ = (nBits & 0xC000) ? nInkColor : nPaperColor;
+			}
+		}
+		return;
+	}
+
+	// una celda normal en una línea de 512 (el modo ha cambiado a mitad de línea)
+	if (m_Wide.Wide[BORDER_TOP + nLine])
+	{
+		const TPixel *pPixel = &m_Screen[m_BufAddr[nAddr]];
+		for (unsigned i = 0; i < 8; i++)
+		{
+			pWide[2 * i] = pWide[2 * i + 1] = pPixel[i];
+		}
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////
