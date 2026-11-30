@@ -185,8 +185,10 @@ private:
 	void UpdateUnitLines (void);
 	void MountUnit (unsigned nUnit, const char *pPath);
 	void EjectUnit (unsigned nUnit);
-	void ShowFrame (const TPixel *pScreen);
+	void ShowFrame (const TPixel *pScreen, const TWideLines *pWide = 0);
 	void SetVideoMode (TBorderSize Border, boolean bScanlines);
+	void SetWideMode (boolean bWide);	// imagen preparada para las líneas de 512
+	static void FillWideTest (TWideLines *pWide);	// test512=1 (kernelbench.cpp)
 	void PollVideo (void);
 	void CheckTapeModel (void);
 	void OpenTapeSelect (void);
@@ -283,6 +285,7 @@ private:
 	enum TWiFiStep { WiFiStepNone, WiFiStepList, WiFiStepSaved, WiFiStepName, WiFiStepPassword,
 			 WiFiStepReboot, WiFiStepCountry };
 	void RunBenchmark (void);		// bench=1 (kernelbench.cpp)
+	void RunRenderBenchmark (CString *pReport);
 
 	void WiFiRows (void);
 	boolean WiFiLoad (void);
@@ -443,6 +446,7 @@ private:
 	// pasar de 2 MB en Circle, y CKernel tampoco debe vivir en la pila
 	TPixel			*m_pFrozen;		// imagen bajo el menú
 	TPixel			*m_pOverlay;
+	TWideLines		*m_pTestWide;		// test512=1: líneas de 512 de prueba
 	u8			*m_pWork;		// ficheros: snapshots, microdrives
 #define WORK_BUFFER_SIZE	(2 * 1024 * 1024)
 	boolean			m_bPaused;

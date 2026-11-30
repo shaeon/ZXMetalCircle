@@ -384,6 +384,11 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                   128K and the +3 (about 35 s); the result is shown at the
                   bottom and appended to medida.txt. To compare versions;
                   remove it afterwards. Best with force_turbo=1 in config.txt.
+                  It also measures drawing the picture on the screen, normal
+                  and with the Timex 512-pixel lines.
+ test512=1        512-pixel test stripes in the top half of the paper (the
+                  Timex 64-column mode), to see how they look on the screen.
+                  Only for testing.
 
 ==============================================================================
  The WiFi settings go separately, in wpa_supplicant.conf: chosen from the

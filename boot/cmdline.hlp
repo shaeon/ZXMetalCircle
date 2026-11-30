@@ -380,7 +380,12 @@ defecto.
  bench=1          Medir la velocidad al arrancar: un programa de prueba en el
                   48K, el 128K y el +3 (unos 35 s); el resultado sale abajo y
                   se anade a medida.txt. Para comparar versiones; quitarlo
-                  despues. Mejor con force_turbo=1 en config.txt.
+                  despues. Mejor con force_turbo=1 en config.txt. Mide
+                  tambien el paso de la imagen a la pantalla, normal y con
+                  las lineas de 512 de los Timex.
+ test512=1        Rayas de prueba de 512 pixeles en la mitad de arriba del
+                  papel (el modo de 64 columnas de los Timex), para ver como
+                  quedan en la pantalla. Solo para pruebas.
 
 ==============================================================================
  La configuracion de la WiFi va aparte, en wpa_supplicant.conf: se elige

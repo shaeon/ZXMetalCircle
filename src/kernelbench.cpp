@@ -219,6 +219,8 @@ void CKernel::RunBenchmark (void)
 	}
 	delete [] pSnapshot;
 
+	RunRenderBenchmark (&Report);
+
 	Report.Append ("\r\n");
 	WriteFile ("SD:/medida.txt", (const u8 *) (const char *) Report, Report.GetLength (), TRUE);
 
@@ -229,4 +231,99 @@ void CKernel::RunBenchmark (void)
 	ShowMessage (m_OptionWarning);
 	m_nWarningFrames = 1500;			// unos 30 s (también en medida.txt)
 	m_nMessageFrames = m_nWarningFrames;
+}
+
+// test512=1: líneas de 512 de prueba en la mitad de arriba del papel (las de
+// abajo, las normales). Cuatro bandas de 24 líneas: rayas de 1 píxel, rayas de
+// 2, damero de 1 y un degradado de los 16 colores, cada uno de 32 píxeles
+void CKernel::FillWideTest (TWideLines *pWide)
+{
+	static const TPixel Black = 0x0000, White = 0xFFFF;
+	memset (pWide->Wide, 0, sizeof pWide->Wide);
+	for (unsigned n = 0; n < WIDE_LINES; n++)
+	{
+		pWide->Wide[BORDER_TOP + n] = n < 96;
+		for (unsigned x = 0; x < WIDE_WIDTH; x++)
+		{
+			TPixel nPixel;
+			switch (n / 24)
+			{
+			case 0:	nPixel = (x & 1) ? White : Black;		break;
+			case 1:	nPixel = (x & 2) ? White : Black;		break;
+			case 2:	nPixel = ((x ^ n) & 1) ? White : Black;		break;
+			default: nPixel = (TPixel) (((x / 32) * 0x1111) | 0x0821);	break;
+			}
+			pWide->Pixels[n][x] = nPixel;
+		}
+	}
+}
+
+// Medida del paso de la imagen a la pantalla (CVideo::Render, en este núcleo,
+// con el núcleo 1 parado): normal, y preparada para las líneas de 512 sin
+// ninguna, con la mitad y con todas
+void CKernel::RunRenderBenchmark (CString *pReport)
+{
+	static const unsigned Frames = 100;
+	TWideLines *pWide = new TWideLines;
+	if (pWide == 0)
+	{
+		return;
+	}
+	FillWideTest (pWide);
+
+#ifdef ARM_ALLOW_MULTI_CORE
+	if (m_pVideoCore != 0)
+	{
+		m_pVideoCore->Pause ();
+	}
+#endif
+	boolean bWasWide = m_Video.IsWideMode ();
+	const TPixel *pScreen = m_pMachine->GetScreenBuffer ();
+
+	static const struct { boolean bWide; unsigned nLines; const char *pName; } Tests[] =
+	{
+		{FALSE, 0,   "normal"},
+		{TRUE,  0,   "preparada, sin 512"},
+		{TRUE,  96,  "96 lineas de 512"},
+		{TRUE,  192, "192 lineas de 512"}
+	};
+	for (unsigned t = 0; t < sizeof Tests / sizeof Tests[0]; t++)
+	{
+		m_Video.SetWideMode (Tests[t].bWide);
+		for (unsigned n = 0; n < WIDE_LINES; n++)
+		{
+			pWide->Wide[BORDER_TOP + n] = n < Tests[t].nLines;
+		}
+
+		unsigned nStart = CTimer::GetClockTicks ();
+		for (unsigned i = 0; i < Frames; i++)
+		{
+			m_Video.Render (pScreen, pWide);
+		}
+		unsigned nUs = (CTimer::GetClockTicks () - nStart) / Frames;
+
+		CString Scale;
+		if (m_Video.GetRepeat () == 0)
+		{
+			Scale = "fraccionario";
+		}
+		else
+		{
+			Scale.Format ("x%u", m_Video.GetRepeat ());
+		}
+		CString Line;
+		Line.Format ("Imagen %-18s %5u us  (framebuffer %ux%u, %s)\r\n", Tests[t].pName, nUs,
+			     m_Video.GetFBWidth (), m_Video.GetFBHeight (), (const char *) Scale);
+		pReport->Append (Line);
+		m_Logger.Write (FromBench, LogNotice, "%s", (const char *) Line);
+	}
+
+	m_Video.SetWideMode (bWasWide);
+#ifdef ARM_ALLOW_MULTI_CORE
+	if (m_pVideoCore != 0)
+	{
+		m_pVideoCore->Resume ();
+	}
+#endif
+	delete pWide;
 }

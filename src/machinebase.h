@@ -23,6 +23,7 @@
 #include "palette.h"
 #include "filetypes.h"
 #include "hostinput.h"
+#include "widelines.h"
 #include <circle/types.h>
 
 class CAudioMixer;
@@ -82,6 +83,8 @@ public:
 	// La imagen del último cuadro (SCREEN_WIDTH x SCREEN_HEIGHT, con el borde)
 	// y el sonido
 	virtual TPixel *GetScreenBuffer (void) = 0;
+	// Las líneas de 512 de la imagen (los Timex; ver widelines.h), o 0
+	virtual TWideLines *GetWideLines (void)		{ return 0; }
 	virtual CAudioMixer *GetAudio (void) = 0;
 
 	// La memoria tal como la ve el procesador ahora (pokes, trucos)
