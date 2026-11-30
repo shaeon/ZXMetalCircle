@@ -3,7 +3,8 @@
 //
 // Con bench=1 en cmdline.txt, al arrancar se ejecuta siempre el mismo
 // programa (el de abajo, hecho para esto: no depende de ningún fichero) en
-// el 48K, el 128K y el +3, 50 cuadros para empezar y 500 medidos. Se mide
+// el 48K, el 128K, el +3 y el TC2048 (en el modo de 512, el que más cuesta
+// dibujar; si está su ROM), 50 cuadros para empezar y 500 medidos. Se mide
 // solo lo que tarda en emularse cada cuadro (RunFrame): ni la espera al
 // refresco, ni el sonido, ni el escalado. Los cuadros van a su velocidad
 // normal (50 por segundo) y se ven en pantalla. El resultado sale abajo y se
@@ -66,7 +67,9 @@
 //	806D 10 EF       DJNZ x1
 //	806F C3 04 80    JP loop
 //
-// En el 48K, los OUT al AY y a 7FFDh no hacen nada (no se decodifican).
+// En el 48K y el TC2048, los OUT al AY y a 7FFDh no hacen nada (no se
+// decodifican). En el TC2048, la ROM copiada a 0x4000 se ve a 512 con lo
+// que haya en 0x6000.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -88,7 +91,8 @@ static const char FromBench[] = "bench";
 
 
 // Un .Z80 v3 con el programa en 8000h (el resto de la memoria, como quede
-// tras el reset). Hardware: 0 = 48K, 4 = 128K, 7 = +3.
+// tras el reset). Hardware: 0 = 48K, 4 = 128K, 7 = +3, 14 = TC2048 (con el
+// modo de 512 puesto: el byte 36 es el puerto FF).
 static unsigned MakeSnapshot (u8 *pBuffer, u8 nHardware)
 {
 	const unsigned nHeader = 32 + 54;
@@ -101,12 +105,13 @@ static unsigned MakeSnapshot (u8 *pBuffer, u8 nHardware)
 	pBuffer[32] = BENCH_ORG & 0xFF;		// PC
 	pBuffer[33] = BENCH_ORG >> 8;
 	pBuffer[34] = nHardware;
+	pBuffer[36] = nHardware == 14 ? 0x06 : 0x00;
 
 	// un bloque sin comprimir: el de 8000h (48K: página 4; 128K y +3: banco 2)
 	u8 *pBlock = pBuffer + nHeader;
 	pBlock[0] = 0xFF;
 	pBlock[1] = 0xFF;
-	pBlock[2] = nHardware == 0 ? 4 : 3 + 2;
+	pBlock[2] = nHardware == 0 || nHardware == 14 ? 4 : 3 + 2;
 	memcpy (pBlock + 3, BenchProgram, sizeof BenchProgram);
 
 	return nHeader + 3 + 0x4000;
@@ -124,7 +129,8 @@ void CKernel::RunBenchmark (void)
 	{
 		{Model48K,   0, "48K"},
 		{Model128K,  4, "128K"},
-		{ModelPlus3, 7, "+3"}
+		{ModelPlus3, 7, "+3"},
+		{ModelTC2048, 14, "TC2048"}
 	};
 
 	TModel SavedModel = m_pSpectrum->GetModel ();
@@ -156,7 +162,7 @@ void CKernel::RunBenchmark (void)
 		if (!m_pSpectrum->IsModelAvailable (Tests[t].Model))
 		{
 			CString Line;
-			Line.Format ("%-5s sin sus ROMs: no se mide\r\n", Tests[t].pName);
+			Line.Format ("%-6s sin sus ROMs: no se mide\r\n", Tests[t].pName);
 			Report.Append (Line);
 			continue;
 		}
@@ -207,15 +213,20 @@ void CKernel::RunBenchmark (void)
 		unsigned nAvg = (unsigned) (nSum / BENCH_FRAMES);
 		unsigned nPercent10 = nAvg * 1000 / nFrameUs;
 		CString Line;
-		Line.Format ("%-5s media %5u us  min %5u  max %5u  (%u,%u %% de %u us)\r\n",
+		Line.Format ("%-6s media %5u us  min %5u  max %5u  (%u,%u %% de %u us)\r\n",
 			     Tests[t].pName, nAvg, nMin, nMax, nPercent10 / 10, nPercent10 % 10, nFrameUs);
 		Report.Append (Line);
 		m_Logger.Write (FromBench, LogNotice, "%s", (const char *) Line);
 
 		CString Part;
-		Part.Format ("%s%s %u,%u ms", Summary.GetLength () > 0 ? "  " : "",
+		// (con los cuatro, «ms» una sola vez al final, para que quepa)
+		Part.Format ("%s%s %u,%u", Summary.GetLength () > 0 ? "  " : "",
 			     Tests[t].pName, nAvg / 1000, nAvg % 1000 / 100);
 		Summary.Append (Part);
+	}
+	if (Summary.GetLength () > 0)
+	{
+		Summary.Append (" ms");
 	}
 	delete [] pSnapshot;
 

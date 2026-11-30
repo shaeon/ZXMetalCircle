@@ -74,7 +74,12 @@ public:
 	{
 		if (m_nTimexMode != 0 || m_bWideUsed)
 		{
-			UpdateScreenTimex (nTstates);	// otro modo del SCLD, o una línea de 512
+			// otro modo del SCLD, o una línea de 512 (fuera de línea, y solo
+			// si hay algo que pintar: casi siempre no, en cada escritura)
+			if (m_nStep < m_nSteps && m_StepStates[m_nStep] <= nTstates)
+			{
+				UpdateScreenTimex (nTstates);
+			}
 			return;
 		}
 		while (m_nStep < m_nSteps && m_StepStates[m_nStep] <= nTstates)
@@ -190,7 +195,7 @@ private:
 	// Timex (ula.cpp)
 	void UpdateScreenTimex (int nTstates);
 	void DrawTimexCell (unsigned nAddr);
-	void MarkWide (unsigned nLine);
+	void MarkWide (unsigned nLine, unsigned nCol);
 
 private:
 	const TMachineTiming *m_pTiming;
