@@ -740,7 +740,9 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		{
 			return m_nHSR;
 		}
-		if ((port & 0x0021) == 0x0001)
+		// (con otro joystick y el ratón Kempston, el ratón: más abajo)
+		if (   (port & 0x0021) == 0x0001
+		    && (m_pKeyboard->GetJoystickMode () == JoystickKempston || !m_pKeyboard->IsMouseActive ()))
 		{
 			return m_pKeyboard->GetJoystickMode () == JoystickKempston ? m_pKeyboard->ReadKempston () : 0x00;
 		}
