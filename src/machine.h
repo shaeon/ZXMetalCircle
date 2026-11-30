@@ -38,6 +38,7 @@ enum TModel
 	ModelInves,		// Inves Spectrum+ (Investrónica, 1986): un 48K con el TAHC10 de TI
 	ModelTC2048,		// Timex Computer 2048 (Portugal, 1984): un 48K con el SCLD
 	ModelTC2068,		// Timex Computer 2068 (Portugal, 1985): SCLD, ROM de 24K, DOCK/EXROM
+	ModelTS2068,		// Timex Sinclair 2068 (EE. UU., 1983): el TC2068 a 60 Hz
 	ModelCount
 };
 
@@ -59,7 +60,7 @@ enum TModelFamily
 	ModelFamilyAmstrad,		// +2, +2A, +3 (y el +3e, que usa su hardware)
 	ModelFamilyMicrodigital,	// TK90X, TK95
 	ModelFamilyInvestronica,	// Inves Spectrum+
-	ModelFamilyTimex,		// TC2048, TC2068 (y más adelante TS2068)
+	ModelFamilyTimex,		// TC2048, TC2068, TS2068
 	ModelFamilyCount
 };
 
@@ -140,7 +141,10 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	{ModelTC2048, "tc2048", 0,     ModelFamilyTimex, MODEL_TIMEX, "TC2048",
 	 "romtc2048", "tc2048.rom", 0x4000,  "TC2048"},
 	{ModelTC2068, "tc2068", 0,     ModelFamilyTimex, MODEL_TIMEX | MODEL_DOCK, "TC2068",
-	 "romts2068", "ts2068.rom", 0x6000,  "TS2068"}
+	 "romts2068", "ts2068.rom", 0x6000,  "TS2068"},
+	// (la misma ROM que el TC2068, como el 16K con la del 48K)
+	{ModelTS2068, "ts2068", 0,     ModelFamilyTimex, MODEL_TIMEX | MODEL_DOCK, "TS2068",
+	 0,           0,            0,       0}
 };
 
 // Fila de ModelList de cada TModel (el valor de TModel no es el orden de F7),
@@ -159,7 +163,8 @@ static constexpr unsigned char ModelRow[ModelCount] =
 	3,	// Model128KEs
 	10,	// ModelInves
 	11,	// ModelTC2048
-	12	// ModelTC2068
+	12,	// ModelTC2068
+	13	// ModelTS2068
 };
 
 static constexpr bool ModelRowsMatch (unsigned i = 0)
@@ -288,7 +293,13 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	// Timex Computer 2068: los mismos tiempos que el TC2048 (Fuse/libspectrum),
 	// con el AY en los puertos F5 y F6 (a la mitad del reloj: 1,75 MHz)
 	{"Timex Computer 2068", "TC2068", CodeModel48K, 3500000, 69888, 224, 64, 312,
-	 14321, 57246 - 15, 3, 0, 32, true, -15}
+	 14321, 57246 - 15, 3, 0, 32, true, -15},
+	// Timex Sinclair 2068: el SCLD a 60 Hz (Fuse/libspectrum): reloj de
+	// 3,528 MHz, 224 T por línea y 262 líneas (24 de borde arriba, 192 de
+	// papel, 25 abajo y 21 de retrazado), primer píxel en 9169 (= 41 x 224
+	// - 15) e INT de 32 T. El AY, a la mitad: 1,764 MHz
+	{"Timex Sinclair 2068", "TS2068", CodeModel48K, 3528000, 58688, 224, 41, 262,
+	 9169, 9169 + 191 * 224 + 126, 3, 0, 32, true, -15}
 };
 // TK90X y TK95 con la ULA de Microdigital (la que hicieron clonando la de
 // Ferranti; funciona a 50 y a 60 Hz). Tiempos de ESPectrum: 228 T-states por

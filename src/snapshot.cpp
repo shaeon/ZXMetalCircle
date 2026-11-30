@@ -437,6 +437,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 			case 13:			Model = ModelPlus2A;	break;
 			case 14:			Model = ModelTC2048;	break;
 			case 15:			Model = ModelTC2068;	break;
+			case 128:			Model = ModelTS2068;	break;
 			default: return N_("Hardware del .Z80 no soportado");
 			}
 		}
@@ -450,11 +451,11 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 		n7FFD = pData[35];
 		bAY = !Is48 (Model);
-		if (!bV2 && (nHardware == 14 || nHardware == 15))
+		if (!bV2 && (nHardware == 14 || nHardware == 15 || nHardware == 128))
 		{
 			nSCLD = pData[36];	// Timex: el último OUT al puerto FF (en
 		}				// los demás, 0xFF es el Interface 1 paginado)
-		if (!bV2 && nHardware == 15)
+		if (!bV2 && (nHardware == 15 || nHardware == 128))
 		{
 			nHSR = pData[35];	// TC2068: el F4 (en los demás, el 7FFD)
 		}
@@ -659,6 +660,7 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case ModelPlus3E:	pBuffer[34] = 7;	break;
 	case ModelTC2048:	pBuffer[34] = 14;	break;
 	case ModelTC2068:	pBuffer[34] = 15;	break;	// (el .DCK no cabe: F8 graba en SZX)
+	case ModelTS2068:	pBuffer[34] = 128;	break;
 	default:					break;
 	}
 	pBuffer[35] = Is48 (p->m_Model) ? (p->m_bTimexDock ? p->m_nHSR : 0) : p->m_Mem.m_nPort7FFD;
@@ -758,6 +760,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 	case 7:			Model = Model128K;	break;	// Pentagon: lo más parecido
 	case 8:			Model = ModelTC2048;	break;
 	case 9:			Model = ModelTC2068;	break;
+	case 12:		Model = ModelTS2068;	break;
 	default:		return N_("Modelo del .SZX no soportado");
 	}
 
@@ -1068,6 +1071,7 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case ModelPlus3E:	pBuffer[6] = 5;	break;
 	case ModelTC2048:	pBuffer[6] = 8;	break;
 	case ModelTC2068:	pBuffer[6] = 9;	break;
+	case ModelTS2068:	pBuffer[6] = 12;	break;
 	default:		pBuffer[6] = 1;	break;
 	}
 	pBuffer[7] = 0;

@@ -212,6 +212,8 @@ private:
 	u16 m_StepAddr[6144];
 	unsigned m_nSteps, m_nStep;
 	int m_nFirstBorderUpdate, m_nLastBorderUpdate, m_nLastChgBorder;
+	int m_nTopGapEnd;		// TS2068: el principio de la primera línea (su borde
+					// izquierdo es del cuadro anterior); 0 si no hay
 	u16 m_ScrAddr[192];		// offset (0-0x17FF) del primer byte de cada línea
 	u16 m_Scr2Attr[6144];
 	u32 m_BufAddr[6144];

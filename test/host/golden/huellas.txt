@@ -50,3 +50,6 @@ tc2048/bench 209f3d904c15b857
 tc2068/arranque e23aa13f39c602c9
 tc2068/teclas 89e7063ece915f98
 tc2068/bench d89a286b2be16d0c
+ts2068/arranque 6afc6789c4b77c1d
+ts2068/teclas 328b62a75941c9e1
+ts2068/bench e2d64ee73355e8ea
