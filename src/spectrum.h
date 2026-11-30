@@ -192,6 +192,16 @@ public:
 		{ m_bULAplusWanted = bEnabled; m_ULA.SetULAplusEnabled (bEnabled && !m_bTimex); }
 	// SCLD de los Timex: puerto FF (modo de vídeo, INT, DOCK/EXROM) y F4 (HSR)
 	u8 GetSCLDPortFF (void) const		{ return m_nSCLD; }
+	// Timex: los puertos FF y F4 del SCLD (snapshots; nada en los demás)
+	void SetSCLD (u8 nFF, u8 nF4)
+	{
+		if (m_bTimex)
+		{
+			m_nSCLD = nFF;
+			m_nHSR = nF4;
+			m_ULA.SetTimexMode (nFF);
+		}
+	}
 	u8 GetSCLDPortF4 (void) const		{ return m_nHSR; }
 	// Efecto nieve del 16K, 48K, 128K y +2 (snow=1): si I apunta a memoria
 	// lenta, el refresco de la memoria choca con la lectura de la pantalla de

@@ -57,6 +57,11 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	{
 		Model = pSpectrum->m_Model;
 	}
+	// uno del TC2048 sin su ROM, en el 48K (sus modos de vídeo se pierden)
+	if (Model == ModelTC2048 && !pSpectrum->IsModelAvailable (ModelTC2048))
+	{
+		Model = Model48K;
+	}
 
 	pSpectrum->m_IF2.m_bInserted = FALSE;	// el snapshot trae su propia memoria
 	pSpectrum->SetModel (Model);		// incluye reset
@@ -378,7 +383,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 	TModel Model = Model48K;
 	unsigned nHeaderLen = 30;
-	u8 n7FFD = 0, n1FFD = 0;
+	u8 n7FFD = 0, n1FFD = 0, nSCLD = 0;
 	unsigned nTstates = 0;
 	boolean bHasTstates = FALSE;
 	boolean bAY = FALSE;
@@ -417,6 +422,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 			case 12:			Model = ModelPlus2;	break;
 			case 7: case 8:			Model = ModelPlus3;	break;
 			case 13:			Model = ModelPlus2A;	break;
+			case 14:			Model = ModelTC2048;	break;
 			default: return N_("Hardware del .Z80 no soportado");
 			}
 		}
@@ -430,6 +436,10 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 		n7FFD = pData[35];
 		bAY = !Is48 (Model);
+		if (!bV2 && nHardware == 14)
+		{
+			nSCLD = pData[36];	// TC2048: el último OUT al puerto FF (en
+		}				// los demás, 0xFF es el Interface 1 paginado)
 
 		if (!bV2)
 		{
@@ -573,6 +583,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 		}
 	}
 
+	p->SetSCLD (nSCLD, 0);		// (solo en los Timex; el TC2048 no tiene F4)
 	p->m_nTstates = bHasTstates ? nTstates : 0;
 	Finish (p);
 
@@ -619,7 +630,6 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	{
 	case Model48K:
 	case ModelInves:
-	case ModelTC2048:	// (de momento como 48K; su código 14, más adelante)
 	case ModelTK90X:
 	case ModelTK95:
 	case Model16K:		pBuffer[34] = 0;	break;
@@ -629,9 +639,11 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case ModelPlus2A:	pBuffer[34] = 13;	break;
 	case ModelPlus3:
 	case ModelPlus3E:	pBuffer[34] = 7;	break;
+	case ModelTC2048:	pBuffer[34] = 14;	break;
 	default:					break;
 	}
 	pBuffer[35] = Is48 (p->m_Model) ? 0 : p->m_Mem.m_nPort7FFD;
+	pBuffer[36] = p->m_bTimex ? p->m_nSCLD : 0;	// Timex: el último OUT al puerto FF
 	pBuffer[37] = 0x03 | (p->m_pTiming->bHasAY ? 0x04 : 0)
 		      | (p->m_Model == Model16K ? 0x80 : 0);	// 16K: 48K con hardware modificado
 	pBuffer[38] = p->m_AY.GetAddressLatch ();
@@ -725,6 +737,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 	case 4:			Model = ModelPlus2A;	break;
 	case 5:			Model = ModelPlus3;	break;
 	case 7:			Model = Model128K;	break;	// Pentagon: lo más parecido
+	case 8:			Model = ModelTC2048;	break;
 	default:		return N_("Modelo del .SZX no soportado");
 	}
 
@@ -848,6 +861,10 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 				memcpy (p->m_IF2.m_ROM, CartBuffer, 0x4000);
 				p->m_IF2.m_bInserted = MachineTiming[Model].CodeModel != CodeModelPlus3;
 			}
+		}
+		else if (memcmp (pID, "SCLD", 4) == 0 && nLen >= 2)
+		{
+			p->SetSCLD (pBlock[1], pBlock[0]);	// Timex: puertos FF y F4
 		}
 		// el resto de bloques (teclado, joystick, etc.) se ignoran
 
@@ -975,6 +992,7 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case ModelPlus2A:	pBuffer[6] = 4;	break;
 	case ModelPlus3:
 	case ModelPlus3E:	pBuffer[6] = 5;	break;
+	case ModelTC2048:	pBuffer[6] = 8;	break;
 	default:		pBuffer[6] = 1;	break;
 	}
 	pBuffer[7] = 0;
@@ -1027,6 +1045,17 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	q[2] = MachineTiming[p->m_Model].CodeModel == CodeModelPlus3 ? p->m_Mem.m_nPort1FFD : 0;
 	q[3] = p->m_nPortFE;
 	nPos += 8 + 8;
+
+	// Timex: puertos F4 (HSR) y FF (modo de vídeo)
+	if (p->m_bTimex)
+	{
+		NEED (8 + 2);
+		memcpy (pBuffer + nPos, "SCLD", 4);
+		PutDWord (pBuffer + nPos + 4, 2);
+		pBuffer[nPos + 8] = p->m_nHSR;
+		pBuffer[nPos + 9] = p->m_nSCLD;
+		nPos += 8 + 2;
+	}
 
 	// AY
 	if (p->m_pTiming->bHasAY)
