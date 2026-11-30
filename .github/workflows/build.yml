@@ -65,6 +65,8 @@ jobs:
           ./snow_test
           g++ $FLAGS -o inves_test inves_test.cpp $CORE roms_host.S
           ./inves_test
+          g++ $FLAGS -o memchunk_test memchunk_test.cpp $CORE roms_host.S
+          ./memchunk_test
           g++ $FLAGS -o tape_stop_test tape_stop_test.cpp $CORE roms_host.S
           ./tape_stop_test
           g++ $FLAGS -o tape_edit_test tape_edit_test.cpp $CORE roms_host.S

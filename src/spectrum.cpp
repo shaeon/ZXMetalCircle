@@ -291,7 +291,7 @@ void CSpectrum::UnpageMultiface (void)
 
 inline void CSpectrum::Contend (uint16_t nAddress, int nTstates)
 {
-	if (m_Mem.IsContended (nAddress >> 14))
+	if (m_Mem.IsContendedAddr (nAddress))
 	{
 		m_nTstates += m_ULA.Delay (m_nTstates);
 	}
@@ -332,7 +332,7 @@ inline void CSpectrum::WriteByte (uint16_t nAddress, uint8_t nValue)
 		m_ULA.UpdateScreen (m_nTstates);
 	}
 
-	m_Mem.WritePage (nAddress >> 14)[nAddress & 0x3FFF] = nValue;
+	m_Mem.Write (nAddress, nValue);
 }
 
 // La carga instantánea escribe como el Z80 (la imagen, la divMMC...)
@@ -374,7 +374,7 @@ uint8_t CSpectrum::fetchOpcode (uint16_t address)
 		}
 		return nOpcode;
 	}
-	return m_Mem.ReadPage (address >> 14)[address & 0x3FFF];
+	return m_Mem.Read (address);
 }
 
 void CSpectrum::SetSpectranetEnabled (boolean bOn)
@@ -387,7 +387,7 @@ uint8_t CSpectrum::peek8 (uint16_t address)
 	Contend (address, 3);
 	if (m_bPlus3Bus && (address & 0xE000) == 0x4000)
 	{
-		NoteBus (m_Mem.ReadPage (1)[address & 0x3FFF]);
+		NoteBus (m_Mem.Read (address));
 	}
 	if (address < 0x4000 && m_Div.IsPaged ())
 	{
@@ -397,7 +397,7 @@ uint8_t CSpectrum::peek8 (uint16_t address)
 	{
 		return m_Snet.Read (address);
 	}
-	return m_Mem.ReadPage (address >> 14)[address & 0x3FFF];
+	return m_Mem.Read (address);
 }
 
 void CSpectrum::poke8 (uint16_t address, uint8_t value)
@@ -411,13 +411,13 @@ uint16_t CSpectrum::peek16 (uint16_t address)
 	Contend (address, 3);
 	uint8_t nLSB = (address < 0x4000 && m_Div.IsPaged ()) ? m_Div.Read (address)
 		     : (address < 0x4000 && m_Snet.IsEnabled () && m_Snet.IsPaged ()) ? m_Snet.Read (address)
-							: m_Mem.ReadPage (address >> 14)[address & 0x3FFF];
+							: m_Mem.Read (address);
 
 	address++;
 	Contend (address, 3);
 	uint8_t nMSB = (address < 0x4000 && m_Div.IsPaged ()) ? m_Div.Read (address)
 		     : (address < 0x4000 && m_Snet.IsEnabled () && m_Snet.IsPaged ()) ? m_Snet.Read (address)
-							: m_Mem.ReadPage (address >> 14)[address & 0x3FFF];
+							: m_Mem.Read (address);
 
 	if (m_bPlus3Bus)
 	{
@@ -440,7 +440,7 @@ void CSpectrum::poke16 (uint16_t address, RegisterPair word)
 
 void CSpectrum::addressOnBus (uint16_t address, int32_t wstates)
 {
-	if (   m_Mem.IsContended (address >> 14)
+	if (   m_Mem.IsContendedAddr (address)
 	    && m_pTiming->CodeModel != CodeModelPlus3)
 	{
 		for (int32_t i = 0; i < wstates; i++)
@@ -477,7 +477,7 @@ void CSpectrum::interruptHandlingTime (int32_t wstates)
 			{
 				m_ULA.UpdateScreen (m_nTstates);
 			}
-			m_Mem.WritePage (nAddress >> 14)[nAddress & 0x3FFF] = 0xFF;
+			m_Mem.Write (nAddress, 0xFF);
 		}
 	}
 }
@@ -505,7 +505,7 @@ bool CSpectrum::isActiveINT (void)
 // Los de ULAplus, como los de la ULA (bit 0 = 0) aunque sean impares.
 void CSpectrum::PreIO (uint16_t nPort)
 {
-	if (m_Mem.IsContendedIO (nPort >> 14))
+	if (m_Mem.IsContendedPort (nPort))
 	{
 		m_nTstates += m_ULA.Delay (m_nTstates);
 	}
@@ -532,7 +532,7 @@ void CSpectrum::PostIO (uint16_t nPort)
 
 	if (!bULAPort)
 	{
-		if (m_Mem.IsContendedIO (nPort >> 14))
+		if (m_Mem.IsContendedPort (nPort))
 		{
 			for (unsigned i = 0; i < 3; i++)
 			{
@@ -919,7 +919,7 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 			// y el TAHC10 recibe el AND de los dos (imd.guru): un POKE en la
 			// ROM en xxFE cambia el borde y el sonido
 			value &= port < 0x4000 ? m_Mem.GetLowRAM ()[port]
-					       : m_Mem.ReadPage (port >> 14)[port & 0x3FFF];
+					       : m_Mem.Read (port);
 		}
 
 		if ((m_nPortFE ^ value) & 0x07)

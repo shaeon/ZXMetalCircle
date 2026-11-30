@@ -10,9 +10,15 @@
 // Los periféricos que tapan un trozo (Multiface, Interface 1 y 2, LEC...)
 // lo hacen después con MapSlot; de momento siguen en CSpectrum.
 //
-// Lo que se usa en cada acceso del Z80 (ReadPage, WritePage, IsContended)
-// es inline: CMemory va dentro de CSpectrum y el compilador lo deja como
-// estaba, un puntero por trozo.
+// Lo que se usa en cada acceso del Z80 (Read, Write, IsContendedAddr...) es
+// inline: CMemory va dentro de CSpectrum y el compilador lo deja como estaba,
+// un puntero por trozo.
+//
+// Trozos de 8 KB: la paginación se calcula por páginas de 16 KB (las de los
+// puertos 0x7FFD y 0x1FFD y las de los periféricos, MapSlot), pero cada acceso
+// va por uno de los ocho trozos de 8 KB, porque los Timex paginan de 8 KB en
+// 8 KB (MapChunk). En los Spectrum, cada página de 16 KB son dos trozos
+// seguidos.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -49,13 +55,27 @@ public:
 		m_pWritePage[nSlot] = pWrite;
 		m_bContendedRAM[nSlot] = FALSE;
 		m_bContendedIO[nSlot] = FALSE;
+		SyncChunks (nSlot);
+	}
+	// Un trozo de 8 KB (0-7): pRead/pWrite apuntan al principio del trozo
+	void MapChunk (unsigned nChunk, const u8 *pRead, u8 *pWrite, boolean bContended)
+	{
+		m_pReadChunk[nChunk] = pRead;
+		m_pWriteChunk[nChunk] = pWrite;
+		m_bContendedChunk[nChunk] = bContended;
+		m_bContendedIOChunk[nChunk] = bContended;
 	}
 
 	// Cada acceso del Z80
+	u8 Read (u16 nAddress) const		{ return m_pReadChunk[nAddress >> 13][nAddress & 0x1FFF]; }
+	void Write (u16 nAddress, u8 nValue)	{ m_pWriteChunk[nAddress >> 13][nAddress & 0x1FFF] = nValue; }
+	boolean IsContendedAddr (u16 nAddress) const	{ return m_bContendedChunk[nAddress >> 13]; }
+	boolean IsContendedPort (u16 nPort) const	{ return m_bContendedIOChunk[nPort >> 13]; }
+
+	// La página de 16 KB de cada cuarto (para comparar con la pantalla, la
+	// ROM de LD-BYTES...; los accesos van por Read y Write)
 	const u8 *ReadPage (unsigned nSlot) const	{ return m_pReadPage[nSlot]; }
 	u8 *WritePage (unsigned nSlot) const		{ return m_pWritePage[nSlot]; }
-	boolean IsContended (unsigned nSlot) const	{ return m_bContendedRAM[nSlot]; }
-	boolean IsContendedIO (unsigned nSlot) const	{ return m_bContendedIO[nSlot]; }
 
 	u8 *Bank (unsigned nBank)			{ return m_RAM[nBank]; }
 	const u8 *Bank (unsigned nBank) const		{ return m_RAM[nBank]; }
@@ -82,6 +102,19 @@ public:
 	unsigned GetROMNumber (void) const;
 
 private:
+	// Los dos trozos de 8 KB de la página de 16 KB nSlot
+	void SyncChunks (unsigned nSlot)
+	{
+		for (unsigned i = 0; i < 2; i++)
+		{
+			m_pReadChunk[nSlot * 2 + i] = m_pReadPage[nSlot] + i * 0x2000;
+			m_pWriteChunk[nSlot * 2 + i] = m_pWritePage[nSlot] + i * 0x2000;
+			m_bContendedChunk[nSlot * 2 + i] = m_bContendedRAM[nSlot];
+			m_bContendedIOChunk[nSlot * 2 + i] = m_bContendedIO[nSlot];
+		}
+	}
+
+private:
 	TModel m_Model;
 	const TMachineTiming *m_pTiming;
 
@@ -95,6 +128,10 @@ private:
 	u8 *m_pWritePage[4];
 	boolean m_bContendedRAM[4];
 	boolean m_bContendedIO[4];
+	const u8 *m_pReadChunk[8];	// lo que se usa en cada acceso
+	u8 *m_pWriteChunk[8];
+	boolean m_bContendedChunk[8];
+	boolean m_bContendedIOChunk[8];
 	const u8 *m_pScreenPage;
 
 	u8 m_nPort7FFD;
