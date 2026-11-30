@@ -16,7 +16,7 @@ Each player has their own **emulated joystick**:
 
 | Row on page 5 | Option | What it is |
 | --- | --- | --- |
-| Player 1 joystick | `joystick=` | none, Kempston (default), Fuller, Sinclair 1, Sinclair 2, Cursor or QAOP. F4 changes it on the fly |
+| Player 1 joystick | `joystick=` | none, Kempston (default), Fuller, Sinclair 1, Sinclair 2, Cursor, QAOP or Timex (the TC2068's, through its AY). F4 changes it on the fly |
 | Player 2 joystick | `joystick2=` | the same, or none (default: no player 2) |
 
 The Spectrum can only read two joysticks at once if they do not overlap, so **the same one cannot be chosen for both, nor Cursor with Sinclair 1** (they share keys 6, 7, 8 and 0). Combinations that do not work are skipped when choosing. The most common ones:
@@ -24,6 +24,7 @@ The Spectrum can only read two joysticks at once if they do not overlap, so **th
 | Player 1 | Player 2 |
 | --- | --- |
 | Kempston | Sinclair 1, Sinclair 2, Cursor, Fuller or QAOP |
+| Timex | Timex too: player 1 goes to the TC2068's joystick 1 and player 2 to its joystick 2 (with only one player on Timex, it is joystick 1) |
 | Sinclair 1 | Sinclair 2 (the classic for 128K two-player games) |
 
 ## Which gamepad belongs to each player
@@ -96,7 +97,7 @@ joysticks/045e-028e/              Xbox 360 controller
     activo.txt                    kempston = SHOOTER
 ```
 
-- **`<type>.txt`** is the default profile for that joystick type (`none`, `kempston`, `fuller`, `sinclair1`, `sinclair2`, `cursor` or `qaop`). If it does not exist, the gamepad does what the table above says.
+- **`<type>.txt`** is the default profile for that joystick type (`none`, `kempston`, `fuller`, `sinclair1`, `sinclair2`, `cursor`, `qaop` or `timex`). If it does not exist, the gamepad does what the table above says.
 - **`<type>-<name>.txt`** is a named profile, and **`activo.txt`** says which one is used for each type.
 
 They are text files that can be written by hand or copied to another card. One line per button; whatever is not mentioned stays as by default. The file format uses Spanish words, and also accepts English ones:

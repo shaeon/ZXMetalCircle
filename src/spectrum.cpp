@@ -211,6 +211,32 @@ void CSpectrum::Reset (void)
 ////////////////////////////////////////////////////////////////////////////////
 // Memoria
 
+// TC2068/TS2068: leer el AY (como Fuse). F5 da el registro elegido, salvo
+// el 14, que da FF; F6, también, salvo el 14: el puerto de E/S del AY (FF si
+// es de entrada) con los joysticks Timex que pida la dirección (A8 el 1, A9
+// el 2) a nivel bajo
+u8 CSpectrum::TimexAYRead (u16 port)
+{
+	if (m_AY.GetAddressLatch () != 14)
+	{
+		return m_AY.ReadRegister ();
+	}
+	if ((port & 0xFF) == 0xF5)
+	{
+		return 0xFF;
+	}
+	u8 nValue = (m_AY.GetRegister (7) & 0x40) ? m_AY.GetRegister (14) : 0xFF;
+	if (port & 0x0100)
+	{
+		nValue &= ~m_pKeyboard->ReadTimex (0);
+	}
+	if (port & 0x0200)
+	{
+		nValue &= ~m_pKeyboard->ReadTimex (1);
+	}
+	return nValue;
+}
+
 // TC2068/TS2068: el puerto F4 o el bit 7 del FF han cambiado
 void CSpectrum::UpdateTimexPaging (void)
 {
@@ -779,6 +805,10 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		{
 			return m_nHSR;
 		}
+		if (m_bTimexDock && ((port & 0xFF) == 0xF5 || (port & 0xFF) == 0xF6))
+		{
+			return TimexAYRead (port);	// F5 y F6: el AY y los joysticks
+		}
 		// TC2048: su Kempston de serie (con otro joystick y el ratón
 		// Kempston, el ratón: más abajo). El TC2068 no lo tiene: sus
 		// joysticks van por el AY
@@ -879,7 +909,7 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		return m_ULA.ULAplusRead ();
 	}
 
-	if (m_pTiming->bHasAY)
+	if (m_pTiming->bHasAY && !m_bTimexDock)		// (el del TC2068, en F5 y F6)
 	{
 		if ((port & 0xC002) == 0xC000)
 		{
@@ -1021,6 +1051,15 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 				UpdateTimexPaging ();
 			}
 		}
+		else if (m_bTimexDock && (port & 0xFF) == 0xF5)
+		{
+			m_AY.SetAddressLatch (value);		// TC2068: el AY
+		}
+		else if (m_bTimexDock && (port & 0xFF) == 0xF6)
+		{
+			m_Audio.AdvanceTo (m_nTstates);
+			m_AY.WriteRegister (value);
+		}
 	}
 
 	if ((port & 0x0001) == 0 && (!m_bTimex || (port & 0xFF) == 0xFE))
@@ -1078,7 +1117,7 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 		m_ULA.ULAplusWrite (port, value, m_nTstates, m_nPortFE);
 	}
 
-	if (m_pTiming->bHasAY && (port & 0x8002) == 0x8000)
+	if (m_pTiming->bHasAY && !m_bTimexDock && (port & 0x8002) == 0x8000)
 	{
 		if (port & 0x4000)
 		{

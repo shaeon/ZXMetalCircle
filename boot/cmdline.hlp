@@ -39,7 +39,7 @@ defecto.
                     tc2048  Timex TC2048 (48K con los modos de video del
                             SCLD: 64 columnas, color extendido...)
                     tc2068  Timex TC2068 (en construccion: ROM de 24 KB,
-                            DOCK/EXROM; sin AY ni cartuchos todavia)
+                            DOCK/EXROM, AY; sin cartuchos todavia)
                     zx81    ZX81 con el emulador de Paul Farrow (en el 128K;
                             hace falta roms/zx81.rom)
 
@@ -171,8 +171,11 @@ defecto.
                     sinclair2  Sinclair 2 (Interface 2, teclas 1-5)
                     cursor     Cursor / AGF / Protek (teclas 5-8 y 0)
                     qaop       Q A O P y espacio
+                    timex      Timex (TC2068: por el AY; con los dos
+                               jugadores en timex, el 1 y el 2)
  joystick2=none     Joystick del jugador 2, con los mismos valores. No puede
-                    ser el del jugador 1, ni Cursor con Sinclair 1
+                    ser el del jugador 1 (salvo timex), ni Cursor con
+                    Sinclair 1
  pad1=auto          Mando del jugador 1: auto (por orden de conexion) o un
                     mando concreto (fabricante:modelo, p. ej. 045e:028e)
  pad2=auto          Mando del jugador 2, igual

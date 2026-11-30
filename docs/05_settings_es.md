@@ -21,7 +21,7 @@ Todas las opciones van en una sola línea:
 | `tapeaccel=` | `1` (acelerar cargadores conocidos), `0` | `1` |
 | `diskaccel=` | `1` (+3/+3e: emulación acelerada mientras se usa la disquetera; las protecciones no cambian; en el menú, «Acelerar disquetes», en las opciones del +3 y del +3e), `0` | `0` |
 | `plus2aver=`, `plus3ver=` | versión de la ROM del +2A y del +3: `41` (4.1 inglés), `40` (4.0 inglés), `es` (española); se usa `roms/plus3-41.rom`, `plus3-40.rom` o `plus3-es.rom` | `41` en el +2A, `40` en el +3 |
-| `joystick=` | `none`, `kempston`, `fuller`, `sinclair1`, `sinclair2`, `cursor`, `qaop` | `kempston` |
+| `joystick=` | `none`, `kempston`, `fuller`, `sinclair1`, `sinclair2`, `cursor`, `qaop`, `timex` | `kempston` |
 | `sounddev=` | `sndhdmi`, `sndpwm`, `sndusb` (Pi 4/400), `none` | `sndhdmi` |
 | `speaker=` | `auto`, `beeper`, `tv`, `off` (modelo del altavoz del beeper) | `auto` |
 | `beeperfilter=` | `1` (quita el pitido de 1 bit), `0` | `1` |
