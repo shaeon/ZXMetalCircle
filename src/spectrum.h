@@ -185,7 +185,12 @@ public:
 	boolean IsIssue2 (void) const		{ return m_bIssue2; }
 
 	// ULAplus (64 colores, puertos 0xBF3B/0xFF3B)
-	void SetULAplusEnabled (boolean bEnabled)	{ m_ULA.SetULAplusEnabled (bEnabled); }
+	// ULAplus (ulaplus=): no en los Timex, que llevan otro chip
+	void SetULAplusEnabled (boolean bEnabled)
+		{ m_bULAplusWanted = bEnabled; m_ULA.SetULAplusEnabled (bEnabled && !m_bTimex); }
+	// SCLD de los Timex: puerto FF (modo de vídeo, INT, DOCK/EXROM) y F4 (HSR)
+	u8 GetSCLDPortFF (void) const		{ return m_nSCLD; }
+	u8 GetSCLDPortF4 (void) const		{ return m_nHSR; }
 	// Efecto nieve del 16K, 48K, 128K y +2 (snow=1): si I apunta a memoria
 	// lenta, el refresco de la memoria choca con la lectura de la pantalla de
 	// la ULA
@@ -332,6 +337,10 @@ private:
 	boolean m_bTKMicro;		// TK con ULA de Microdigital (tiempos propios)
 	boolean m_bInves;		// Inves Spectrum+ (TAHC10, ver MODEL_INVES)
 	boolean m_bInvesBright;		// su «Error de brillo» (invesbright=)
+	boolean m_bTimex;		// SCLD de los Timex (ver MODEL_TIMEX)
+	boolean m_bULAplusWanted;	// ulaplus= (los Timex no la tienen)
+	u8 m_nSCLD;			// Timex: último OUT al puerto FF
+	u8 m_nHSR;			// Timex: último OUT al puerto F4
 };
 
 #endif

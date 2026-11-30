@@ -26,6 +26,10 @@ What is emulated, from imd.guru's logic analyser measurements and what ZEsarUX a
 - **Bright error** ("Bright error" option, in the model options, or `invesbright=1`; off by default): on the real machine, the first pixel of a cell with bright black ink or paper, to the right of a cell without bright, comes out blue. Only ZEsarUX versions up to 2022 had it, and it is emulated with their rule, which is approximate.
 - **Snapshots**: no format tells it apart; a 48K snapshot loads on the Inves if that is the current model, and otherwise on the 48K. They are saved as 48K. In TZX files, the 0x33 block recognises it (code 0x1E).
 
+## Timex TC2048
+
+The Timex Computer 2048 (Timex of Portugal, 1984) is a 48K with Timex's SCLD chip instead of the ULA and the 48K ROM. Choose it with F7 (Timex family) or with `model=tc2048`; its ROM is `roms/tc2048.rom`. For now it behaves as a 48K with what makes it different: port 254 fully decoded, no floating bus (free ports read 255), the built-in Kempston joystick (A5 = 0), port 255 (bit 6 turns the interrupt off) and the SCLD's timing (the screen starts 15 t-states earlier). ULAplus is not used on it. Its extra video modes (64 columns, high colour, second screen) come in a later version. 48K snapshots load on it when it is the chosen model; they are saved as 48K for now.
+
 ## Microdigital TK90X and TK95
 
 Microdigital's TK90X and TK95 (Brazil) were ZX Spectrum 48K clones. Choose them with F7 or with `model=tk90x` / `model=tk95`.
@@ -55,6 +59,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | --- | --- | --- |
 | `128es.rom` | 32 KB | Spanish 128K |
 | `inves.rom` | 16 KB | Inves Spectrum+ |
+| `tc2048.rom` | 16 KB | Timex TC2048 |
 | `plus2.rom` | 32 KB | Grey +2 |
 | `plus3-41.rom`, `plus3-40.rom`, `plus3-es.rom` | 64 KB | +2A and +3 (and .DSK disks): the 4.1 English, 4.0 English and Spanish ROMs; chosen in each one's "ROM version" (`plus2aver=`, `plus3ver=`) |
 | `plus3e-es.rom` / `plus3e-en.rom` | 64 KB | +3e (and hard disk); chosen with `p3elang=` |

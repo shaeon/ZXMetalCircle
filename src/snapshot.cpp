@@ -52,10 +52,10 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	{
 		Model = Model128KEs;
 	}
-	// y uno de 48K en el Inves, en el Inves (es lo que se quiere probar en él)
-	if (Model == Model48K && pSpectrum->m_Model == ModelInves)
+	// y uno de 48K en el Inves o el TC2048, en él (es lo que se quiere probar)
+	if (Model == Model48K && (pSpectrum->m_Model == ModelInves || pSpectrum->m_Model == ModelTC2048))
 	{
-		Model = ModelInves;
+		Model = pSpectrum->m_Model;
 	}
 
 	pSpectrum->m_IF2.m_bInserted = FALSE;	// el snapshot trae su propia memoria
@@ -619,6 +619,7 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	{
 	case Model48K:
 	case ModelInves:
+	case ModelTC2048:	// (de momento como 48K; su código 14, más adelante)
 	case ModelTK90X:
 	case ModelTK95:
 	case Model16K:		pBuffer[34] = 0;	break;

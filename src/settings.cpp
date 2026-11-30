@@ -45,6 +45,7 @@ static TSettingDef Settings[] =
 	{"romplus3",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("según la versión"),			"default", TRUE},
 	{"romplus3e",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("según el idioma"),			"default", TRUE},
 	{"rominves",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "inves.rom",				"default", TRUE},
+	{"romtc2048",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "tc2048.rom",				"default", TRUE},
 	{"plus2aver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "41", TRUE},
 	{"plus3ver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "40", TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
@@ -405,7 +406,7 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			// primera de la lista, "default"
 			static const char *Defaults[][2] =
 			{
-				{"rom128es", "128es.rom"}, {"rominves", "inves.rom"},
+				{"rom128es", "128es.rom"}, {"rominves", "inves.rom"}, {"romtc2048", "tc2048.rom"},
 				{"romplus2", "plus2.rom"}, {"romplus2a", "plus2a.rom"}, {"romplus3", "plus3.rom"},
 				{"romif1", "if1.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
 			};
@@ -800,6 +801,10 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	};
 
 	// el «Error de brillo», en el Inves
+	if (strcmp (pKey, "ulaplus") == 0)
+	{
+		return !ModelIs (MODEL_TIMEX);		// los Timex llevan otro chip
+	}
 	if (strcmp (pKey, "invesbright") == 0)
 	{
 		return ModelIs (MODEL_INVES);
