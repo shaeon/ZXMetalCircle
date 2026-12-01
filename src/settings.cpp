@@ -63,6 +63,7 @@ static TSettingDef Settings[] =
 	{"zx81sound",	N_("Sonido"),		SETTINGS_MODEL_PAGE, "none|zonx|qs", N_("ninguno|ZON X-81|Quicksilva"), "none", TRUE},
 	{"zx81tv",	N_("Sonido del televisor"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"zx81printer",	N_("Impresora ZX Printer"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"zx81chroma",	N_("Color (Chroma)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
@@ -832,13 +833,14 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	{
 		return bZX81 && !Is ("model", "zx80");	// (el ZX80 de 4K, la suya)
 	}
-	if (strcmp (pKey, "zx81lowram") == 0)
+	if (strcmp (pKey, "zx81lowram") == 0 || strcmp (pKey, "zx81ram") == 0)	// (el Chroma lleva su memoria)
 	{
-		return bZX81 && !Is ("zx81chr", "chr128");	// (el CHR$128 ya la lleva)
+		return bZX81 && !Is ("zx81chroma", "1") && (strcmp (pKey, "zx81ram") == 0 || !Is ("zx81chr", "chr128"));
 	}
 	if (strcmp (pKey, "zx81m1not") == 0)		// con 32K o 48K, sin el QS UDG
 	{
-		return bZX81 && (Is ("zx81ram", "32") || Is ("zx81ram", "48")) && !Is ("zx81chr", "qsudg");
+		return    bZX81 && (Is ("zx81ram", "32") || Is ("zx81ram", "48") || Is ("zx81chroma", "1"))
+		       && !Is ("zx81chr", "qsudg");
 	}
 	if (strcmp (pKey, "zx81wrx") == 0)
 	{
