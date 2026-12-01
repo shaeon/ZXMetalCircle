@@ -95,6 +95,13 @@ int main (void)
 		&& S->peek8 (0x0000) == TC[0] && TextPixels (S, 23) > 20 && TextPixels (S, 22) == 0);
 	S->SetSpectrumCartridge (FALSE);
 
+	// la carga no se oye (el SCLD no mezcla la cinta con el altavoz)
+	chk ("los Timex cargan en silencio; el 48K, no",
+	     !S->GetAudio ()->IsTapeSoundModel () && S->GetAudio ()->GetTapeSound ()
+	     && (S->SetModel (ModelTC2048), !S->GetAudio ()->IsTapeSoundModel ())
+	     && (S->SetModel (Model48K), S->GetAudio ()->IsTapeSoundModel ()));
+	S->SetModel (ModelTS2068);
+
 	// snapshots
 	S->outPort (0x00FF, 0x06 | (3 << 3));
 	S->outPort (0x00F4, 0x80);

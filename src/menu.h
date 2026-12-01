@@ -89,7 +89,9 @@ public:
 	void OpenProgress (const char *pTitle, const char *pLine1, const char *pLine2);
 	void SetProgress (u64 nDone, u64 nTotal);
 	void OpenHelp (void);			// ayuda general (F1); ENTER abre el selector
-	void OpenKeyHelp (boolean bZX81 = FALSE);	// ayuda del teclado (Alt+K); del ZX81 si está puesto
+	// ayuda del teclado (Alt+K); del ZX81 si está puesto, con las palabras del
+	// 2068 con su ROM
+	void OpenKeyHelp (boolean bZX81 = FALSE, boolean b2068 = FALSE);
 	void SetSettings (CSettings *pSettings)	{ m_pSettings = pSettings; }
 	void OpenSettings (void);		// configuración (C desde la ayuda)
 	unsigned GetChangedSetting (void) const	{ return m_nChangedSetting; }
@@ -232,6 +234,7 @@ private:
 	void FixSettingsRow (void);
 	TMode m_Mode;
 	boolean m_bKeyHelpZX81;		// Alt+K con el ZX81 puesto
+	boolean m_bKeyHelp2068;		// Alt+K con la ROM del TC2068/TS2068
 
 	struct TEntry
 	{

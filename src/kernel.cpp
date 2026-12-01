@@ -5703,7 +5703,9 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	case ActionKeyHelp:
 		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 		OpenMenu ();
-		m_Menu.OpenKeyHelp (IsZX81Active ());
+		// (con la ROM del 2068: sin ella, los periféricos del Spectrum)
+		m_Menu.OpenKeyHelp (IsZX81Active (),
+				    ModelHas (m_pSpectrum->GetModel (), MODEL_DOCK) && !m_pSpectrum->ArePeripheralsAllowed ());
 		m_Input.SetCaptured (TRUE);
 		break;
 

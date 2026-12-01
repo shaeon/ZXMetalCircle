@@ -17,6 +17,7 @@ CAudioMixer::CAudioMixer (void)
 	m_pTape (0),
 	m_pEarInput (0),
 	m_bTapeSound (TRUE),
+	m_bTapeSoundModel (TRUE),
 	m_nFrameStart (0),
 	m_bBeeperFilter (TRUE),
 	m_Speaker (SpeakerBeeper)
@@ -77,12 +78,13 @@ void CAudioMixer::AdvanceTo (int nTstates)
 		m_nLastTstate += AY_STEP_TSTATES;
 
 		int nBeeper = m_nBeeper;
-		if (m_bTapeSound && m_pTape != 0 && m_pTape->IsPlaying ()
+		boolean bTapeSound = m_bTapeSound && m_bTapeSoundModel;
+		if (bTapeSound && m_pTape != 0 && m_pTape->IsPlaying ()
 		    && m_pTape->GetEarBit (m_nFrameStart + m_nLastTstate))
 		{
 			nBeeper += TAPE_LEVEL;
 		}
-		else if (   m_bTapeSound && m_pEarInput != 0 && m_pEarInput->IsEnabled ()
+		else if (   bTapeSound && m_pEarInput != 0 && m_pEarInput->IsEnabled ()
 			 && m_pEarInput->IsActive () && m_pEarInput->GetLevel (m_nLastTstate))
 		{
 			nBeeper += TAPE_LEVEL;	// se oye el casete real
