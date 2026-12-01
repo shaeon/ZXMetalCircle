@@ -379,6 +379,7 @@ cp "$ROOT/roms/if1-2.rom" "$ROOT/sdcard/roms/if1.rom"
 cp "$ROOT/roms/inves.rom" "$ROOT/sdcard/roms/inves.rom"
 cp "$ROOT/roms/tc2048.rom" "$ROOT/sdcard/roms/tc2048.rom"	# de Fuse (CRC32 f1b5fa67)
 cp "$ROOT/roms/ts2068.rom" "$ROOT/sdcard/roms/ts2068.rom"	# de Fuse: tc2068-0.rom + tc2068-1.rom
+cp "$ROOT/roms/uk2086.rom" "$ROOT/sdcard/roms/uk2086.rom"	# de MAME: uk2086_h.rom + ts2068_x.rom
 # TK90X y TK95 (Microdigital): las originales y las v3 de Rodolfo Guerra
 cp "$ROOT/roms/"tk*.rom "$ROOT/sdcard/roms/"
 # ROMs del Multiface (© Romantic Robot)

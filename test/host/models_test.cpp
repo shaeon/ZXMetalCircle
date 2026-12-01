@@ -86,10 +86,10 @@ int main ()
 	     && MachineTiming[ModelTS2068].nUpBorderWidth * 224 - 15 == 9169 && MachineTiming[ModelTS2068].bHasAY);
 	chk ("Timex, la última familia (F7 no cambia los números de las demás)",
 	     ModelFamilyTimex == ModelFamilyCount - 1 && ModelList[ModelCount - 1].Model == ModelUK2086);
-	chk ("UK2086: Timex, el TC2068 con su ROM (que no viene: no se avisa), un solo joystick",
+	chk ("UK2086: Timex, el TC2068 con su ROM, un solo joystick",
 	     GetModelInfo (ModelUK2086).Family == ModelFamilyTimex && FindModel ("uk2086")->Model == ModelUK2086
-	     && ModelHas (ModelUK2086, MODEL_TIMEX | MODEL_DOCK | MODEL_OPTROM | MODEL_ONEJOY)
-	     && !ModelHas (ModelTC2068, MODEL_OPTROM) && !ModelHas (ModelTC2068, MODEL_ONEJOY)
+	     && ModelHas (ModelUK2086, MODEL_TIMEX | MODEL_DOCK | MODEL_ONEJOY)
+	     && !ModelHas (ModelTC2068, MODEL_ONEJOY)
 	     && MachineTiming[ModelUK2086].nTstatesFrame == MachineTiming[ModelTC2068].nTstatesFrame
 	     && MachineTiming[ModelUK2086].nClockFreq == 3500000 && MachineTiming[ModelUK2086].bHasAY);
 	chk ("ModelHas: disco del +3 y +3e", ModelHas (ModelPlus3, MODEL_DISK) && ModelHas (ModelPlus3E, MODEL_DISK)

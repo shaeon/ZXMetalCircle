@@ -68,8 +68,8 @@ included with his permission.
  ts2068.rom      24576 bytes  TC2068 and TS2068    F7: "(ROM missing)".
                               (HOME + EXROM)       model=tc2068: the 48K.
 
- uk2086.rom      16384 or     Unipolbrit           F7: "(ROM missing)".
- (not included)  24576 bytes  Komputer 2086        No warning at startup.
+ uk2086.rom      24576 bytes  Unipolbrit           F7: "(ROM missing)".
+                              Komputer 2086        model=uk2086: the 48K.
 
  if1.rom          8192 bytes  Interface 1 (v2)     No Interface 1: no
                                                    microdrives (.mdr .mdv,
@@ -146,6 +146,8 @@ only work if the ROM has the standard routines in place.
  ts2068.rom  TS2068 ROM from Fuse: tc2068-0.rom (HOME, CRC32 bf44ec3f) and
              tc2068-1.rom (EXROM, CRC32 ae16233a) one after the other. The
              same in MAME, ZEsarUX and Kyp's core. CRC32: 48004230.
- uk2086.rom  Not included: MAME's uk2086_h.rom (HOME, CRC32 5ddc0ca2),
-             with this name. The EXROM is the TS2068's (taken from
-             ts2068.rom); it also works with it behind (24 KB).
+ uk2086.rom  Unipolbrit Komputer 2086 ROM from MAME: uk2086_h.rom (HOME,
+             CRC32 5ddc0ca2, "wersja 1.2") and ts2068_x.rom (the TS2068
+             EXROM, CRC32 ae16233a) one after the other. CRC32: 74cc2d78.
+             The HOME alone (16 KB) also works: the EXROM is taken from
+             ts2068.rom.
