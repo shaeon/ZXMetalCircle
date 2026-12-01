@@ -1,7 +1,7 @@
 // Unipolbrit Komputer 2086 (paso T4, ver guia-timex.md): el TC2068 polaco,
 // con su ROM (la de Timex con otro mensaje al arrancar) y un solo puerto de
-// joystick (en el sitio del 2 lleva el de impresora). Su ROM no viene con el
-// emulador: la prueba usa la del TS2068 con otro mensaje.
+// joystick (en el sitio del 2 lleva el de impresora). Su ROM, la de MAME
+// (uk2086_h.rom) con la EXROM del TS2068 detrás.
 //
 //  - Mismos tiempos que el TC2068 (PAL, 3,5 MHz) y todo lo suyo.
 //  - El joystick Timex 2 (A9) no está.
@@ -20,19 +20,16 @@ int main (void)
 {
 	std::vector<u8> TS = ReadFile (ROMDIR "ts2068.rom");
 	if (TS.size () != 0x6000) { chk ("ts2068.rom", false); return 1; }
-	std::vector<u8> UK = TS;
-	const char *pMsg = "UNIPOLBRIT";		// (otro mensaje: en el © de Timex)
-	unsigned nCopy = 0;
-	for (unsigned i = 0; i + 5 < 0x4000; i++)
+	std::vector<u8> UK = ReadFile (ROMDIR "uk2086.rom");
+	if (UK.size () != 0x6000) { chk ("uk2086.rom", false); return 1; }
+	unsigned nCopy = 0;		// su mensaje: «Unipolbrit 2086 - model 1986»
+	for (unsigned i = 0; i + 10 < 0x4000 && nCopy == 0; i++)
 	{
-		if (memcmp (&UK[i], "Time", 4) == 0)
-		{
-			memcpy (&UK[i], pMsg, 4);
-			nCopy = i;
-			break;
-		}
+		if (memcmp (&UK[i], "Unipolbrit", 10) == 0) nCopy = i;
 	}
 	if (nCopy == 0) { chk ("el mensaje en la ROM", false); return 1; }
+	chk ("su ROM: la HOME polaca y la EXROM del TS2068", memcmp (&UK[0x4000], &TS[0x4000], 0x2000) == 0
+							   && memcmp (&UK[0], &TS[0], 0x4000) != 0);
 
 	S = new CSpectrum (&kb, &tape);
 	S->SetModelROM (ModelTC2068, TS.data ());
@@ -42,7 +39,18 @@ int main (void)
 	chk ("con su ROM, sí: UK2086 a 3,5 MHz, 50 Hz",
 	     S->GetModel () == ModelUK2086 && S->GetClockFreq () == 3500000 && S->peek8 (nCopy) == 'U');
 	run (180);
-	chk ("arranca (en su ROM)", S->m_CPU.getRegPC () < 0x4000);
+	int nPixels = 0;
+	for (unsigned nRow = 16; nRow < 24; nRow++)	// su mensaje, abajo
+	{
+		for (unsigned nLine = 0; nLine < 8; nLine++)
+		{
+			for (unsigned x = 0; x < 32; x++)
+			{
+				nPixels += S->peek8 (0x4000 + (nRow & 0x18) * 256 + nLine * 256 + (nRow & 7) * 32 + x) != 0;
+			}
+		}
+	}
+	chk ("arranca con su mensaje (abajo)", S->m_CPU.getRegPC () < 0x4000 && nPixels > 20);
 	chk ("sin sonido de carga, como los Timex", !S->GetAudio ()->IsTapeSoundModel ());
 
 	// un joystick

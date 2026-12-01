@@ -4038,8 +4038,7 @@ void CKernel::LoadROMs (void)
 	for (unsigned i = 0; i < ModelROMCount; i++)
 	{
 		LoadModelROM (i);
-		if (   m_pModelROMFile[i] == 0 && GetModelROMInfo (i).pROMShort != 0
-		    && !ModelHas (GetModelROMInfo (i).Model, MODEL_OPTROM))	// (no viene: no se avisa)
+		if (m_pModelROMFile[i] == 0 && GetModelROMInfo (i).pROMShort != 0)
 		{
 			m_MissingROMs.Append (m_MissingROMs.GetLength () > 0 ? " " : "");
 			m_MissingROMs.Append (GetModelROMInfo (i).pROMShort);

@@ -46,7 +46,7 @@ The Timex Sinclair 2068 (Timex, United States, 1983) is the TC2068 for American 
 
 ## Unipolbrit Komputer 2086
 
-The Komputer 2086 (Unipolbrit, Poland, 1986) is the TC2068 made in Poland: PAL at 3.5 MHz, the same SCLD, AY, DOCK/EXROM, .DCK cartridges and «Spectrum cartridge» (it came with a Spectrum emulator cartridge). Its ROM is Timex's with another welcome message («Unipolbrit 2086 - model 1986», «wersja 1.2»), and it has a single Timex joystick port: in place of the second one it has a printer port (not emulated), so the second joystick does not exist. Choose it with F7 (Timex family) or with `model=uk2086`. **Its ROM does not come with the emulator**: put MAME's (`uk2086_h.rom`, 16 KB, CRC32 5ddc0ca2) in the `roms` folder as `uk2086.rom` (or another name with `romuk2086=`); it also accepts the 24 KB version with the EXROM behind it. Without it, F7 says «(ROM missing)», and nothing is said at startup. Snapshots are saved as TC2068 (no format has a UK2086); in .SZX always with its ROM, and loaded on the UK2086 they stay on it.
+The Komputer 2086 (Unipolbrit, Poland, 1986) is the TC2068 made in Poland: PAL at 3.5 MHz, the same SCLD, AY, DOCK/EXROM, .DCK cartridges and «Spectrum cartridge» (it came with a Spectrum emulator cartridge). Its ROM is Timex's with another welcome message («Unipolbrit 2086 - model 1986», «wersja 1.2»), and it has a single Timex joystick port: in place of the second one it has a printer port (not emulated), so the second joystick does not exist. Choose it with F7 (Timex family) or with `model=uk2086`. Its ROM is `roms/uk2086.rom`, MAME's (`uk2086_h.rom`, CRC32 5ddc0ca2) with the TS2068 EXROM behind it; the 16 KB HOME alone also works (the EXROM is then taken from `ts2068.rom`). Snapshots are saved as TC2068 (no format has a UK2086); in .SZX always with its ROM, and loaded on the UK2086 they stay on it.
 
 ## Microdigital TK90X and TK95
 
@@ -79,7 +79,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | `inves.rom` | 16 KB | Inves Spectrum+ |
 | `tc2048.rom` | 16 KB | Timex TC2048 |
 | `ts2068.rom` | 24 KB | Timex TC2068 and TS2068 (HOME + EXROM) |
-| `uk2086.rom` (not included) | 16 or 24 KB | Unipolbrit Komputer 2086 (MAME's `uk2086_h.rom`) |
+| `uk2086.rom` | 24 KB | Unipolbrit Komputer 2086 (HOME + EXROM) |
 | `plus2.rom` | 32 KB | Grey +2 |
 | `plus3-41.rom`, `plus3-40.rom`, `plus3-es.rom` | 64 KB | +2A and +3 (and .DSK disks): the 4.1 English, 4.0 English and Spanish ROMs; chosen in each one's "ROM version" (`plus2aver=`, `plus3ver=`) |
 | `plus3e-es.rom` / `plus3e-en.rom` | 64 KB | +3e (and hard disk); chosen with `p3elang=` |

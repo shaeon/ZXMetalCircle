@@ -208,6 +208,7 @@ static const TModelDef NewModels[] =
 	{"tc2048",	ModelTC2048,	"tc2048",	1, -1},
 	{"tc2068",	ModelTC2068,	"ts2068",	1, -1},
 	{"ts2068",	ModelTS2068,	"ts2068",	1, -1},
+	{"uk2086",	ModelUK2086,	"uk2086",	1, -1},
 };
 
 static bool SetUp (const TModelDef &M)

@@ -79,9 +79,7 @@ static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "A
 					// entero, sin bus flotante, sin ULAplus (guia-timex.md)
 #define MODEL_DOCK	(1 << 7)	// TC2068/TS2068: ROM de 24K (HOME + EXROM), paginación
 					// de 8 KB con el puerto F4 y el bit 7 del FF (DOCK/EXROM)
-#define MODEL_OPTROM	(1 << 8)	// su ROM no viene con el emulador: si falta, no se avisa
-					// al arrancar (solo «(falta la ROM)» en F7)
-#define MODEL_ONEJOY	(1 << 9)	// UK2086: un solo puerto de joystick Timex (en el sitio
+#define MODEL_ONEJOY	(1 << 8)	// UK2086: un solo puerto de joystick Timex (en el sitio
 					// del otro lleva el de impresora)
 
 // «Versión de la ROM» del +2A y el +3 (plus2aver=, plus3ver=): 41 (4.1 inglés),
@@ -150,9 +148,9 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	// (la misma ROM que el TC2068, como el 16K con la del 48K)
 	{ModelTS2068, "ts2068", 0,     ModelFamilyTimex, MODEL_TIMEX | MODEL_DOCK, "TS2068",
 	 0,           0,            0,       0},
-	// su ROM no se distribuye (la de MAME, uk2086_h.rom: 16 KB de HOME; la
-	// EXROM es la del TS2068). Vale con 16 KB o con los 24 KB juntos
-	{ModelUK2086, "uk2086", 0,     ModelFamilyTimex, MODEL_TIMEX | MODEL_DOCK | MODEL_OPTROM | MODEL_ONEJOY, "UK2086",
+	// su ROM: la de MAME (uk2086_h.rom, 16 KB de HOME) con la EXROM del
+	// TS2068 detrás; también vale solo con los 16 KB
+	{ModelUK2086, "uk2086", 0,     ModelFamilyTimex, MODEL_TIMEX | MODEL_DOCK | MODEL_ONEJOY, "UK2086",
 	 "romuk2086", "uk2086.rom", 0x6000,  "UK2086"}
 };
 
