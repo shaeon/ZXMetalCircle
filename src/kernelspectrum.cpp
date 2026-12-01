@@ -23,6 +23,11 @@
 // Tras emular cada cuadro (también a velocidad xN)
 void CKernel::MachineFrame (void)
 {
+	if (!IsSpectrumActive ())
+	{
+		return;				// (el ZX81 no tiene nada de esto)
+	}
+
 	ZX81Frame ();				// la carga de un .P, si hay una en marcha
 
 	// Reloj para esxDOS (RTC.SYS): la hora de la Pi, si ya la tiene (NTP)
@@ -89,6 +94,10 @@ void CKernel::MachineHousekeeping (void)
 // SZX lo guarda (bloques DOCK y ROM)
 unsigned CKernel::MachineStateFormat (unsigned nFormat)
 {
+	if (!IsSpectrumActive ())
+	{
+		return 0;
+	}
 	return m_pSpectrum->HasDockContents () ? 2 : nFormat;
 }
 
@@ -98,7 +107,7 @@ unsigned CKernel::MachineStateFormat (unsigned nFormat)
 // a SnapMenuResult.
 boolean CKernel::MachineAskStateFormat (unsigned nFormat)
 {
-	if (nFormat == 2 || !m_pSpectrum->IsULAplusInUse ())
+	if (nFormat == 2 || !IsSpectrumActive () || !m_pSpectrum->IsULAplusInUse ())
 	{
 		return FALSE;
 	}
@@ -178,6 +187,12 @@ boolean CKernel::MachineStateLoaded (CString *pMessage)
 void CKernel::MachineStatusLines (void)
 {
 	CString Line;
+
+	if (IsRealZX81Active ())
+	{
+		ZX81StatusLines ();
+		return;
+	}
 
 	Line.Format (T ("Modelo: |%s%s|"), m_pMachine->GetName (),
 		     (   m_pSpectrum->IsIssue2 () && m_pSpectrum->GetTiming ()->CodeModel == CodeModel48K
@@ -290,8 +305,22 @@ void CKernel::MachineStatusLines (void)
 	m_Menu.SetStatusLine (7, Line);
 }
 
+// Las líneas del estado de F1 con el ZX81 (fase Z1: lo que tiene de momento)
+void CKernel::ZX81StatusLines (void)
+{
+	CString Line;
+	Line.Format (T ("Modelo: |%s| (|%uK|)"), m_pMachine->GetName (), m_pZX81Machine->GetRAMSize ());
+	m_Menu.SetStatusLine (0, Line);
+	Line.Format (T ("Vel. |x%u|  |%u.%02u c/s|"), m_nSpeed, m_nFPSx100 / 100, m_nFPSx100 % 100);
+	m_Menu.SetStatusLine (1, Line);
+	for (unsigned i = 2; i < 8; i++)
+	{
+		m_Menu.SetStatusLine (i, "");
+	}
+}
+
 // Qué modelos tienen ROM, para el selector de modelo (F7 y la configuración):
-// bit i, la fila i del registro; bit ModelCount, el ZX81
+// bit i, la fila i del registro; ModelCount + n, los otros (OtherModelList)
 void CKernel::UpdateModelAvailable (void)
 {
 	u32 nMask = 0;
@@ -302,9 +331,13 @@ void CKernel::UpdateModelAvailable (void)
 			nMask |= 1U << i;
 		}
 	}
+	if (IsRealZX81ROMPresent ())
+	{
+		nMask |= 1U << (ModelCount + OtherZX81);
+	}
 	if (IsZX81ROMPresent ())
 	{
-		nMask |= 1U << ModelCount;
+		nMask |= 1U << (ModelCount + OtherZX81Plus);
 	}
 	m_Menu.SetModelAvailable (nMask);
 }

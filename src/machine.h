@@ -14,6 +14,10 @@
 
 #include <circle/util.h>
 
+#ifndef N_
+#define N_(text)	(text)		// (como en i18n.h: se traduce donde se use, con T)
+#endif
+
 enum TCodeModel
 {
 	CodeModel48K,
@@ -62,11 +66,12 @@ enum TModelFamily
 	ModelFamilyMicrodigital,	// TK90X, TK95
 	ModelFamilyInvestronica,	// Inves Spectrum+
 	ModelFamilyTimex,		// TC2048, TC2068, TS2068
+	ModelFamilyZX8x,		// ZX81 y la ZX81+ (no están en ModelList: ver OtherModelList)
 	ModelFamilyCount
 };
 
 // Nombre de cada familia en F7 (nombres propios: no se traducen)
-static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica", "Timex"};
+static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica", "Timex", "ZX80/ZX81"};
 
 #define MODEL_DISK	(1 << 0)	// disquetera del +3
 #define MODEL_ZXMMC	(1 << 1)	// ZXMMC (+3e): su disco duro, sin la DivMMC
@@ -225,6 +230,44 @@ static inline const TModelInfo *FindModel (const char *pName)
 		}
 	}
 	return 0;
+}
+
+// Los modelos que no son un Spectrum (fase Z1, ver guia-zx81.md): la marca
+// ZX80/ZX81 de F7. En F7 y en la configuración van detrás de los del
+// registro: su fila es ModelCount + n. La ZX81+ de Paul Farrow es un
+// cartucho del 128K (kernelzx81.cpp); el ZX81, su propia máquina
+// (zx81machine.h)
+enum TOtherModel
+{
+	OtherZX81,
+	OtherZX81Plus,
+	OtherModelCount
+};
+
+struct TOtherModelInfo
+{
+	const char *pKey;		// en cmdline.txt (model=) y en la configuración
+	const char *pLabel;		// corto, para la línea de su marca en F7
+	const char *pName;		// en F7 (se traduce con T)
+};
+
+static constexpr TOtherModelInfo OtherModelList[OtherModelCount] =
+{
+	{"zx81",     "ZX81",  "Sinclair ZX81"},
+	{"zx81plus", "ZX81+", N_("ZX81+ en el 128K (Paul Farrow)")},
+};
+
+// El modelo de los otros (OtherZX81...) por su nombre, o OtherModelCount
+static inline unsigned FindOtherModel (const char *pName)
+{
+	for (unsigned i = 0; i < OtherModelCount; i++)
+	{
+		if (strcasecmp (pName, OtherModelList[i].pKey) == 0)
+		{
+			return i;
+		}
+	}
+	return OtherModelCount;
 }
 
 struct TMachineTiming

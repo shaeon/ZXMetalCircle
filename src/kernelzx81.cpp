@@ -1,11 +1,18 @@
 //
 // kernelzx81.cpp
 //
-// El ZX81 con el emulador ZX81+ de Paul Farrow (ver zx81.h): la ROM se carga
-// de roms/zx81.rom, se pone como cartucho del Interface 2 en el 128K y se
-// arranca; al salir (F11, o elegir un modelo con F7) se quita el cartucho.
-// La distribución del teclado se pone según la opción zx81kbd, sin tocar el
-// fichero. Los .P se cargan con CZX81Loader.
+// La marca ZX80/ZX81 de F7 (OtherModelList, machine.h):
+//
+//  - La ZX81+ de Paul Farrow (ver zx81.h): la ROM se carga de roms/zx81.rom,
+//    se pone como cartucho del Interface 2 en el 128K y se arranca; al salir
+//    (F11, o elegir un modelo con F7) se quita el cartucho. La distribución
+//    del teclado se pone según la opción zx81kbd, sin tocar el fichero. Los
+//    .P se cargan con CZX81Loader.
+//  - El ZX81 de verdad (fase Z1, ver guia-zx81.md): otra máquina,
+//    CZX81Machine (zx81machine.h), con la ROM de la 3.ª edición
+//    (roms/zx81-ed3.rom). El kernel pasa a emularla en vez del Spectrum
+//    (SetMachine); el Spectrum se queda como estaba, sin emularse, hasta que
+//    se vuelva a él con F7.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -31,6 +38,82 @@ boolean CKernel::IsZX81ROMPresent (void)
 	       && Info.fsize == ZX81_ROM_SIZE;
 }
 
+// La ROM del ZX81 de verdad: 8K, la de la 3.ª edición
+#define ZX81_REAL_ROM_NAME	"zx81-ed3.rom"
+
+boolean CKernel::IsRealZX81ROMPresent (void)
+{
+	if (m_pZX81RealROM != 0)
+	{
+		return TRUE;
+	}
+
+	FILINFO Info;
+	return    m_bSDMounted
+	       && f_stat ("SD:/roms/" ZX81_REAL_ROM_NAME, &Info) == FR_OK
+	       && Info.fsize == ZX81_ROM_SIZE_8K;
+}
+
+// El kernel pasa a emular otra máquina: sus ficheros, su teclado y su ritmo
+void CKernel::SetMachine (CMachine *pMachine)
+{
+	if (m_pMachine == pMachine)
+	{
+		return;
+	}
+	m_pMachine = pMachine;
+	SetFileTypes (m_pMachine->GetFileTypes ());
+	m_Input.SetMachineInput (m_pMachine->GetInput ());
+	m_Keyboard.ReleaseAll ();
+	m_nNextFrameTime = 0;
+}
+
+boolean CKernel::StartRealZX81 (void)
+{
+	if (m_pZX81RealROM == 0)
+	{
+		m_pZX81RealROM = LoadROMFile (ZX81_REAL_ROM_NAME, ZX81_ROM_SIZE_8K);
+		if (m_pZX81RealROM == 0)
+		{
+			ShowMessage (T ("Falta roms/zx81-ed3.rom (ver LEEME)"));
+			return FALSE;
+		}
+	}
+	if (m_pZX81Machine == 0)
+	{
+		m_pZX81Machine = new CZX81Machine (&m_Keyboard);
+		m_pZX81Machine->SetROM (m_pZX81RealROM);
+	}
+
+	StopZX81 ();				// (la ZX81+, si estaba)
+	EsxFolderToImage (TRUE);
+	m_pZX81Machine->Reset ();		// como al encenderlo
+	SetMachine (m_pZX81Machine);
+
+	CString Message;
+	Message.Format (T ("Modelo: %s"), m_pMachine->GetName ());
+	ShowMessage (Message);
+	return TRUE;
+}
+
+void CKernel::StopRealZX81 (void)
+{
+	SetMachine (m_pSpectrum);
+}
+
+// Lo que solo es del Spectrum: con otra máquina, se avisa y no se hace
+boolean CKernel::SpectrumOnly (void)
+{
+	if (IsSpectrumActive ())
+	{
+		return TRUE;
+	}
+	CString Message;
+	Message.Format (T ("No con el %s"), m_pMachine->GetShortName ());
+	ShowMessage (Message);
+	return FALSE;
+}
+
 boolean CKernel::IsZX81Active (void) const
 {
 	return m_bZX81 && m_pSpectrum->IsCartridgeInserted ();
@@ -47,6 +130,8 @@ boolean CKernel::StartZX81 (const char *pProgram)
 			return FALSE;
 		}
 	}
+
+	StopRealZX81 ();			// la ZX81+ va en el Spectrum
 
 	// El programa se lee ya: la entrada de un ZIP solo vale ahora
 	static u8 Program[ZX81_PROG_MAX];
@@ -116,7 +201,7 @@ boolean CKernel::StartZX81 (const char *pProgram)
 	}
 	else
 	{
-		ShowMessage (T ("ZX81 (emulador de Paul Farrow)"));
+		ShowMessage (T ("ZX81+ en el 128K (Paul Farrow)"));
 	}
 
 	return TRUE;

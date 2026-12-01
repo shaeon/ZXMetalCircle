@@ -10,7 +10,7 @@ Todas las opciones van en una sola línea:
 
 | Opción | Valores | Por defecto |
 | --- | --- | --- |
-| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx81` (el ZX81 con el emulador de Paul Farrow, en el 128K) | `128k` |
+| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx81` (Sinclair ZX81), `zx81plus` (la ZX81+ de Paul Farrow, en el 128K) | `128k` |
 | `tkula=` | ULA del TK90X y el TK95: `50` (Microdigital a 50 Hz: Uruguay), `60` (Microdigital a 60 Hz: Brasil) o `ferranti` (los primeros de exportación; los tiempos del 48K) | `50` |
 | `tkrom=` | ROM del TK90X: `v3` (la de Rodolfo Guerra, la más compatible), `v1` (original, la más difundida) o `v2` (original; el TK95 siempre la lleva). Se aplica al momento: con un TK, se reinicia con la ROM nueva | `v3` |
 | `tklang=` | Idioma de la ROM del TK90X y del TK95: `auto` (el del menú), `es`, `en`, `pt`, `ca`, `cs`, `de`, `eo`, `eu`, `gl`, `it`, `nl`, `no`, `pl`, `ro`, `ru`, `sv`, `vl`. Las originales solo tienen español y portugués (los demás idiomas usan el español): la v1 elige con el diodo de los TK90X brasileños (el bit 7 del puerto 254 a 0 da el portugués) y la v2 y el TK95 con su ROM española o brasileña. La v3 tiene los 17. Se aplica al momento | `auto` |
@@ -100,7 +100,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 | 9 Servidor web | página web* (sí, solo lectura o no) y su contraseña* |
 | 10 Actualización | buscar e instalar, paquete guardado, buscar al arrancar, paquetes guardados, configuración al actualizar |
 
-- **Marca y modelo** (página 1): «Marca» es la del modelo elegido (Sinclair, Amstrad, Microdigital, Investrónica; el ZX81 es de Sinclair). Con izquierda y derecha, en «Marca» se pasa a la siguiente marca con su primer modelo, y en «Modelo» se pasa de un modelo a otro de la misma marca. ENTER en «Marca» abre el mismo selector que F7, con las marcas y sus modelos; ENTER en «Modelo» va directamente a los modelos de su marca, y ahí el 0 lleva a las marcas (ESC vuelve a la configuración).
+- **Marca y modelo** (página 1): «Marca» es la del modelo elegido (Sinclair, Amstrad, Microdigital, Investrónica, Timex, ZX80/ZX81). Con izquierda y derecha, en «Marca» se pasa a la siguiente marca con su primer modelo, y en «Modelo» se pasa de un modelo a otro de la misma marca. ENTER en «Marca» abre el mismo selector que F7, con las marcas y sus modelos; ENTER en «Modelo» va directamente a los modelos de su marca, y ahí el 0 lleva a las marcas (ESC vuelve a la configuración).
 - **Opciones del modelo** (página 1): ENTER abre una pantalla con las opciones que solo tiene el modelo elegido en «Modelo» (el título dice cuál), y ESC vuelve a la página 1. En la línea sale «ENTER: 48K», o «sin opciones» en gris en el ZX81. RePág y AvPág no llegan a esta pantalla, que no es una página más; G y R funcionan igual. La primera línea es la **ROM** del modelo (las de la carpeta `roms` con el tamaño correcto). Las opciones de `cmdline.txt` no cambian de nombre:
   - **16K y 48K**: ROM (la misma para los dos), teclado Issue 2/3, efecto nieve y negro puro;
   - **128K, 128K español y +2**: ROM y efecto nieve;

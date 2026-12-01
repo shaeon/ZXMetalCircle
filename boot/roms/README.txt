@@ -14,7 +14,9 @@ use in emulators; the +3e ones, with Garry Lancaster's permission. The
 Multiface ROMs are (c) Romantic Robot. esxDOS belongs to Papaya Dezign
 (https://esxdos.org), for non-commercial use. The Spectranet firmware is by Dylan Smith (MIT licence).
 The ZX81 emulator (ZX81+) is by Paul Farrow, www.fruitcake.plus.com, and is
-included with his permission.
+included with his permission. The ZX81 ROM (by Sinclair Research, written by
+Nine Tiles) is included as in EightyOne, sz81, ZEsarUX and the other ZX81
+emulators.
 
 
 1) ROMS THAT COME WITH ZXMETALCIRCLE
@@ -86,9 +88,12 @@ included with his permission.
  spectranet.rom 131072 bytes  Spectranet flash     The Spectranet cannot be
                                                    connected.
 
- zx81.rom        16384 bytes  Paul Farrow's ZX81   No ZX81 (F7) and .P
+ zx81.rom        16384 bytes  Paul Farrow's ZX81   No ZX81+ (F7) and .P
                               emulator (ZX81+      programs cannot be loaded.
                               v3.13, on the 128K)
+
+ zx81-ed3.rom     8192 bytes  Sinclair ZX81        F7: "(ROM missing)".
+                              (3rd edition)
 
 If you delete one by mistake, it is in the ZXMetalCircle zip (roms folder
 of zxcircle-sd.zip).
@@ -146,6 +151,9 @@ only work if the ROM has the standard routines in place.
  ts2068.rom  TS2068 ROM from Fuse: tc2068-0.rom (HOME, CRC32 bf44ec3f) and
              tc2068-1.rom (EXROM, CRC32 ae16233a) one after the other. The
              same in MAME, ZEsarUX and Kyp's core. CRC32: 48004230.
+ zx81-ed3.rom  ZX81 ROM, 3rd edition (the last one, the one almost all
+             machines have), as in EightyOne (zx81.edition3.rom), sz81 and
+             81-libretro (zx81.rom). CRC32: 4b1dd6eb.
  uk2086.rom  Unipolbrit Komputer 2086 ROM from MAME: uk2086_h.rom (HOME,
              CRC32 5ddc0ca2, "wersja 1.2") and ts2068_x.rom (the TS2068
              EXROM, CRC32 ae16233a) one after the other. CRC32: 74cc2d78.

@@ -129,6 +129,8 @@ jobs:
           ./sp_test
           g++ $FLAGS -o zx81_test zx81_test.cpp $S/zx81.cpp $CORE roms_host.S
           ./zx81_test
+          g++ $FLAGS -o zx81_real_test zx81_real_test.cpp $CORE $S/zx81machine.cpp roms_host.S
+          ./zx81_real_test
           g++ $FLAGS -o mdr_format_test mdr_format_test.cpp $CORE roms_host.S
           ./mdr_format_test
           g++ -O2 -std=c++17 -I. -I$S -o joystick_test joystick_test.cpp $S/zxkeyboard.cpp

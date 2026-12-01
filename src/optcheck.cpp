@@ -126,7 +126,8 @@ static const TOptionDef Options[] =
 	{"backlight",	0},
 };
 
-// model=: un nombre o un alias del registro de modelos, o zx81
+// model=: un nombre o un alias del registro de modelos, o uno de los otros
+// (zx81, zx81plus)
 static boolean ModelAllowed (const char *pValue, unsigned nLen)
 {
 	char Name[16];
@@ -137,7 +138,7 @@ static boolean ModelAllowed (const char *pValue, unsigned nLen)
 	memcpy (Name, pValue, nLen);
 	Name[nLen] = '\0';
 
-	return FindModel (Name) != 0 || strcasecmp (Name, "zx81") == 0;
+	return FindModel (Name) != 0 || FindOtherModel (Name) < OtherModelCount;
 }
 
 static boolean ValueAllowed (const char *pValues, const char *pValue, unsigned nLen)

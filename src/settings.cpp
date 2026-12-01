@@ -206,18 +206,19 @@ CSettings::CSettings (void)
 	}
 
 	// Los valores de «Modelo», del registro de modelos (en el orden de F7)
-	// y el ZX81 al final
-	static char Values[ModelCount * 8 + 8], Names[ModelCount * 12 + 8];
+	// y los otros (la marca ZX80/ZX81) al final
+	static char Values[(ModelCount + OtherModelCount) * 10], Names[(ModelCount + OtherModelCount) * 12];
 	Values[0] = Names[0] = '\0';
-	for (unsigned i = 0; i < ModelCount; i++)
+	for (unsigned i = 0; i < ModelCount + OtherModelCount; i++)
 	{
-		strcat (Values, ModelList[i].pKey);
-		strcat (Values, "|");
-		strcat (Names, ModelList[i].pLabel);
-		strcat (Names, "|");
+		if (i > 0)
+		{
+			strcat (Values, "|");
+			strcat (Names, "|");
+		}
+		strcat (Values, i < ModelCount ? ModelList[i].pKey : OtherModelList[i - ModelCount].pKey);
+		strcat (Names, i < ModelCount ? ModelList[i].pLabel : OtherModelList[i - ModelCount].pLabel);
 	}
-	strcat (Values, "zx81");
-	strcat (Names, "ZX81");
 	SetValueList ("model", Values, Names);
 }
 
@@ -350,13 +351,13 @@ const char *CSettings::GetValueName (unsigned nIndex) const
 	}
 	if (nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "_marca") == 0)
 	{
-		// la marca del modelo elegido (el ZX81 es de Sinclair)
+		// la marca del modelo elegido (los otros, ZX80/ZX81)
 		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
-		return pInfo != 0 ? ModelFamilyName[pInfo->Family] : ModelFamilyName[ModelFamilySinclair];
+		return pInfo != 0 ? ModelFamilyName[pInfo->Family] : ModelFamilyName[ModelFamilyZX8x];
 	}
 	if (nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "_modelopts") == 0)
 	{
-		// «ENTER: 48K», o «sin opciones» (el ZX81)
+		// «ENTER: 48K», o «sin opciones» (el ZX81, de momento)
 		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
 		if (pInfo == 0 || !HasModelOptions ())
 		{
@@ -566,7 +567,7 @@ void CSettings::Step (unsigned nIndex, int nDirection)
 		return;
 	}
 	// «Marca»: la siguiente (o la anterior), con su primer modelo; «Modelo»:
-	// solo entre los de su marca (el ZX81, al final de los de Sinclair)
+	// solo entre los de su marca
 	const char *pStepKey = Settings[nIndex].pKey;
 	if (strcmp (pStepKey, "_marca") == 0 || strcmp (pStepKey, "model") == 0)
 	{
@@ -718,11 +719,15 @@ void CSettings::StepModel (boolean bBrand, int nDirection)
 {
 	int nModel = Find ("model");
 	const TModelInfo *pInfo = FindModel (m_Value[nModel]);
-	unsigned nFamily = pInfo != 0 ? (unsigned) pInfo->Family : (unsigned) ModelFamilySinclair;
+	unsigned nFamily = pInfo != 0 ? (unsigned) pInfo->Family : (unsigned) ModelFamilyZX8x;
 
 	if (bBrand)
 	{
 		nFamily = (nFamily + ModelFamilyCount + (nDirection < 0 ? -1 : 1)) % ModelFamilyCount;
+		if (nFamily == ModelFamilyZX8x)
+		{
+			strcpy (m_Value[nModel], OtherModelList[0].pKey);
+		}
 		for (unsigned i = 0; i < ModelCount; i++)
 		{
 			if ((unsigned) ModelList[i].Family == nFamily)
@@ -734,8 +739,8 @@ void CSettings::StepModel (boolean bBrand, int nDirection)
 	}
 	else
 	{
-		// los de la marca, en el orden de F7 (y el ZX81 con los de Sinclair)
-		const char *Keys[ModelCount + 1];
+		// los de la marca, en el orden de F7 (los otros, en la suya)
+		const char *Keys[ModelCount + OtherModelCount];
 		unsigned nCount = 0;
 		int nCurrent = -1;
 		for (unsigned i = 0; i < ModelCount; i++)
@@ -749,13 +754,16 @@ void CSettings::StepModel (boolean bBrand, int nDirection)
 				Keys[nCount++] = ModelList[i].pKey;
 			}
 		}
-		if (nFamily == ModelFamilySinclair)
+		if (nFamily == ModelFamilyZX8x)
 		{
-			if (pInfo == 0)
+			for (unsigned i = 0; i < OtherModelCount; i++)
 			{
-				nCurrent = (int) nCount;	// el ZX81
+				if (strcasecmp (m_Value[nModel], OtherModelList[i].pKey) == 0)
+				{
+					nCurrent = (int) nCount;
+				}
+				Keys[nCount++] = OtherModelList[i].pKey;
 			}
-			Keys[nCount++] = "zx81";
 		}
 		int n = nCurrent < 0 ? 0 : (nCurrent + (int) nCount + (nDirection < 0 ? -1 : 1)) % (int) nCount;
 		strcpy (m_Value[nModel], Keys[n]);
@@ -796,13 +804,24 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		int n = Find (pOther);
 		return n >= 0 && strcmp (GetValue (n), pValue) == 0;
 	};
-	// lo que tiene el modelo elegido (MODEL_*; nada con el ZX81)
+	// lo que tiene el modelo elegido (MODEL_*; nada con los ZX80/ZX81)
 	auto ModelIs = [this] (unsigned nFlag) -> boolean
 	{
 		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
 		return pInfo != 0 && (pInfo->nFlags & nFlag) != 0;
 	};
 
+	// el ZX81 (el de verdad, no la ZX81+ en el 128K) no tiene nada del
+	// Spectrum: ni sus periféricos, ni la ULAplus, ni el sonido AY
+	boolean bZX81 = Is ("model", "zx81");
+	if (   bZX81
+	    && (   strcmp (pKey, "ulaplus") == 0 || strcmp (pKey, "aystereo") == 0
+		|| strcmp (pKey, "spectranet") == 0 || strcmp (pKey, "divmmc") == 0 || strcmp (pKey, "esxdir") == 0
+		|| strcmp (pKey, "lec") == 0 || strcmp (pKey, "if1") == 0 || strcmp (pKey, "multiface") == 0
+		|| strcmp (pKey, "zx81kbd") == 0))		// (el de la ZX81+)
+	{
+		return FALSE;
+	}
 	// el «Error de brillo», en el Inves
 	if (strcmp (pKey, "ulaplus") == 0)
 	{

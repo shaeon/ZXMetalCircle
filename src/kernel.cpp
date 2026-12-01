@@ -181,7 +181,7 @@ static const TKeyBinding KeyBindings[] =
 	{HID_KEY_F1 + 10, FALSE, ActionEjectCartridge, "F11",    GroupUnits, N_("Quitar cartucho (IF2/DCK)")},
 	{HID_KEY_F1 + 7, FALSE, ActionSaveSnapshot, "F8",        GroupUnits, N_("Grabar snapshot")},
 	// Máquina
-	{HID_KEY_F1 + 6, FALSE, ActionModel,        "F7",        GroupMachine, N_("Lista de modelos (y ZX81)")},
+	{HID_KEY_F1 + 6, FALSE, ActionModel,        "F7",        GroupMachine, N_("Lista de modelos")},
 	{HID_KEY_F1 + 6, TRUE,  ActionModelNext,    "Alt+F7",    GroupMachine, N_("Siguiente modelo")},
 	{HID_KEY_F1 + 9, FALSE, ActionSpeed,        "F10",       GroupMachine, N_("Velocidad x1/x2/x4/x10")},
 	{HID_KEY_F12,    FALSE, ActionReset,        "F12/Alt+R", GroupMachine, N_("Reset")},
@@ -307,6 +307,9 @@ CKernel::CKernel (void)
 	m_pZX81ROM = 0;
 	m_bZX81 = FALSE;
 	m_bStartZX81 = FALSE;
+	m_pZX81Machine = 0;
+	m_pZX81RealROM = 0;
+	m_bStartRealZX81 = FALSE;
 	m_bIndicators = TRUE;
 	m_pZipData = 0;
 	m_pZipEntry = 0;
@@ -614,9 +617,13 @@ void CKernel::ParseOptions (void)
 	{
 		Model = pInfo->Model;
 	}
-	else if (strcasecmp (pModel, "zx81") == 0)
+	else if (FindOtherModel (pModel) == OtherZX81Plus)
 	{
-		m_bStartZX81 = TRUE;		// el 128K, y el ZX81 al empezar (Run)
+		m_bStartZX81 = TRUE;		// el 128K, y la ZX81+ al empezar (Run)
+	}
+	else if (FindOtherModel (pModel) == OtherZX81)
+	{
+		m_bStartRealZX81 = TRUE;	// el ZX81, al empezar (Run)
 	}
 
 	// Idioma (lang=, SD:/locales): antes de los avisos de las opciones
@@ -2670,7 +2677,11 @@ void CKernel::SyncSetting (const char *pKey)
 		pValue = GetModelInfo (m_pSpectrum->GetModel ()).pKey;
 		if (IsZX81Active ())
 		{
-			pValue = "zx81";
+			pValue = OtherModelList[OtherZX81Plus].pKey;
+		}
+		if (IsRealZX81Active ())
+		{
+			pValue = OtherModelList[OtherZX81].pKey;
 		}
 	}
 	else if (strcmp (pKey, "issue") == 0)		pValue = m_pSpectrum->IsIssue2 () ? "2" : "3";
@@ -2781,9 +2792,13 @@ void CKernel::ApplySetting (unsigned nIndex)
 				ShowMessage (T ("Falta la ROM de ese modelo (se guarda igual)"));
 			}
 		}
-		if (strcmp (pValue, "zx81") == 0 && !IsZX81Active ())
+		if (FindOtherModel (pValue) == OtherZX81Plus && !IsZX81Active ())
 		{
 			StartZX81 (0);		// (si falta la ROM, lo avisa)
+		}
+		if (FindOtherModel (pValue) == OtherZX81 && !IsRealZX81Active ())
+		{
+			StartRealZX81 ();
 		}
 	}
 	else if (strcmp (pKey, "issue") == 0)		m_pSpectrum->SetIssue2 (strcmp (pValue, "2") == 0);
@@ -5392,6 +5407,7 @@ void CKernel::ApplySpeaker (void)
 void CKernel::SetModel (TModel Model)
 {
 	StopZX81 ();			// cambiar de modelo vuelve al Spectrum
+	StopRealZX81 ();
 	EsxFolderToImage (TRUE);
 	m_pSpectrum->SetModel (Model);
 	ApplySpeaker ();
@@ -5575,10 +5591,18 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		else if ((Result == MenuResultChoice || Result == MenuResultChoiceCancel) && m_bModelList)
 		{
 			m_bModelList = FALSE;
-			if (Result == MenuResultChoice && m_Menu.GetChoice () == ModelCount)
+			if (Result == MenuResultChoice && m_Menu.GetChoice () == ModelCount + OtherZX81Plus)
 			{
 				m_Menu.Close ();
 				if (StartZX81 (0))
+				{
+					SyncSetting ("model");
+				}
+			}
+			else if (Result == MenuResultChoice && m_Menu.GetChoice () == ModelCount + OtherZX81)
+			{
+				m_Menu.Close ();
+				if (StartRealZX81 ())
 				{
 					SyncSetting ("model");
 				}
@@ -5591,7 +5615,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 				{
 					ShowMessage (T ("Falta la ROM de ese modelo (mira el README)"));
 				}
-				else if (Model != m_pSpectrum->GetModel () || IsZX81Active ())
+				else if (Model != m_pSpectrum->GetModel () || IsZX81Active () || !IsSpectrumActive ())
 				{
 					SetModel (Model);
 					SyncSetting ("model");
@@ -5755,6 +5779,38 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		Action = (bAlt != m_bF5Files) ? ActionFiles : ActionNMI;
 	}
 
+	// Con otra máquina (el ZX81), lo que solo es del Spectrum se avisa
+	switch (Action)
+	{
+	case ActionTapePlayStop:
+	case ActionTapeRewind:
+	case ActionTapeMode:
+	case ActionNMI:
+	case ActionPokes:
+	case ActionPokeManual:
+	case ActionSpectranet:
+	case ActionDivMMC:
+	case ActionLEC:
+	case ActionBlankMicrodrive:
+	case ActionEjectMicrodrives:
+	case ActionRecord:
+	case ActionRecordEar:
+	case ActionBlankDisk:
+	case ActionEjectDisks:
+	case ActionUnits:
+	case ActionEjectCartridge:
+	case ActionIssue:
+	case ActionAYStereo:
+		if (!SpectrumOnly ())
+		{
+			return;
+		}
+		break;
+
+	default:
+		break;
+	}
+
 	switch (Action)
 	{
 	case ActionListOnly:
@@ -5788,7 +5844,8 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		OpenMenu ();
 		// (con la ROM del 2068: sin ella, los periféricos del Spectrum)
 		m_Menu.OpenKeyHelp (IsZX81Active (),
-				    ModelHas (m_pSpectrum->GetModel (), MODEL_DOCK) && !m_pSpectrum->ArePeripheralsAllowed ());
+				    ModelHas (m_pSpectrum->GetModel (), MODEL_DOCK) && !m_pSpectrum->ArePeripheralsAllowed (),
+				    IsRealZX81Active ());
 		m_Input.SetCaptured (TRUE);
 		break;
 
@@ -5866,7 +5923,8 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		m_bModelList = TRUE;
 		UpdateModelAvailable ();
 		{
-			unsigned nCurrent = IsZX81Active () ? ModelCount : ModelRow[m_pSpectrum->GetModel ()];
+			unsigned nCurrent =   IsRealZX81Active () ? ModelCount + OtherZX81
+					    : IsZX81Active () ? ModelCount + OtherZX81Plus : ModelRow[m_pSpectrum->GetModel ()];
 			m_Menu.OpenModelChoice (T ("Elige el modelo"), nCurrent);
 		}
 		break;
@@ -6623,7 +6681,11 @@ TShutdownMode CKernel::Run (void)
 
 	if (m_bStartZX81)
 	{
-		StartZX81 (0);			// model=zx81 (los avisos de abajo van después)
+		StartZX81 (0);			// model=zx81plus (los avisos de abajo van después)
+	}
+	if (m_bStartRealZX81)
+	{
+		StartRealZX81 ();		// model=zx81
 	}
 
 	if (UpdateInit ())
