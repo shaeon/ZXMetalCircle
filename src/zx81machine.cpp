@@ -223,7 +223,7 @@ void CZX81Machine::SetSound (TSoundBoard Board, boolean bTV)
 void CZX81Machine::ConfigureAudio (void)
 {
 	m_Audio.Configure (GetClockFreq (), m_SoundBoard != SoundNone ? &m_AY : 0);
-	m_Audio.SetAYDivider (m_SoundBoard == SoundQuicksilva ? 2 : 1);
+	m_AY.SetHalfClock (m_SoundBoard == SoundQuicksilva);	// (812,5 kHz)
 	m_Printer.SetClock (GetClockFreq ());
 }
 

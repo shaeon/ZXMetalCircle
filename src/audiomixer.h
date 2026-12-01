@@ -23,9 +23,6 @@ public:
 	CAudioMixer (void);
 
 	void Configure (unsigned nClockFreq, CAY8912 *pAY);	// pAY == 0 -> sin AY
-	// El AY va a la mitad del reloj de la CPU (1); con 2, a la cuarta parte
-	// (el de la tarjeta de sonido de Quicksilva del ZX81)
-	void SetAYDivider (unsigned nDivider)	{ m_nAYDivider = nDivider; }
 	void Reset (void);
 
 	// Avanza la generación de audio hasta el t-state indicado del cuadro actual
@@ -87,9 +84,6 @@ private:
 	boolean m_bTapeSound;
 	boolean m_bTapeSoundModel;
 	u64 m_nFrameStart;
-
-	unsigned m_nAYDivider, m_nAYCount;
-	int m_nAYLeft, m_nAYRight;
 
 	int m_nLastTstate;
 	unsigned m_nPhase;
