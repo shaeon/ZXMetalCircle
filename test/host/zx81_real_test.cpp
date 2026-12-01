@@ -14,8 +14,42 @@
 //   g++ $FLAGS -o zx81_real_test zx81_real_test.cpp $CORE $S/zx81machine.cpp roms_host.S
 #include "testutil.h"
 #include "zx81machine.h"
+#include <string>
 
 static CZX81Machine *Z;
+
+// Los ficheros de LOAD y SAVE, en memoria
+static struct CTestFiles : public CZX8xFiles
+{
+	std::string Name;		// el último grabado
+	std::vector<u8> Data;
+	std::vector<u8> Tape;		// la cinta puesta
+	int nLoads = 0, nSaves = 0;
+	std::string LoadName;
+	int Load (const char *pName, u8 *pBuffer, unsigned nMax) override
+	{
+		nLoads++;
+		LoadName = pName;
+		if (Name != pName) return -1;
+		memcpy (pBuffer, Data.data (), Data.size ());
+		return (int) Data.size ();
+	}
+	int LoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81) override
+	{
+		nLoads++;
+		if (Tape.empty ()) return -1;
+		memcpy (pBuffer, Tape.data (), Tape.size ());
+		*pP81 = FALSE;
+		return (int) Tape.size ();
+	}
+	boolean Save (const char *pName, const u8 *pData, unsigned nSize) override
+	{
+		nSaves++;
+		Name = pName;
+		Data.assign (pData, pData + nSize);
+		return TRUE;
+	}
+} Files;
 
 static void zrun (int n)
 {
@@ -105,9 +139,61 @@ int main (void)
 	chk ("PRINT 2+2: 4 arriba y 0/0 abajo",
 	     Cell (0, 0) > 5 && Cell (1, 0) == 0 && Cell (0, 23) > 5 && Cell (1, 23) >= 4 && Cell (2, 23) > 5);
 
+	// SAVE y LOAD al instante (fase Z3): un programa, SAVE "AB", NEW y LOAD "AB"
+	Z->SetFiles (&Files);
+	zpress ({key ('1')});
+	zpress ({key ('0')});
+	zpress ({key ('e')});			// REM
+	zpress ({key ('x')});
+	zpress ({ENTER}, 4, 120);
+	chk ("10 REM X, en el listado", Cell (2, 0) > 5 && Cell (3, 0) > 5 && Cell (6, 0) > 5);
+	zpress ({key ('s')});			// SAVE
+	zpress ({CS, key ('p')});		// "
+	zpress ({key ('a')});
+	zpress ({key ('b')});
+	zpress ({CS, key ('p')});
+	zpress ({ENTER}, 4, 120);
+	chk ("SAVE \"AB\": ab.p, el programa desde las variables del sistema (hasta E_LINE)",
+	     Files.nSaves == 1 && Files.Name == "ab.p" && Files.Data.size () > 0x407D - 0x4009 + 800
+	     && Files.Data.size () < 0x407D - 0x4009 + 900 && Files.Data[0x407E - 0x4009] == 10 && Files.Data[0x4081 - 0x4009] == 0xEA);
+	zpress ({key ('a')});			// NEW (vuelve a empezar: tarda)
+	zpress ({ENTER}, 4, 250);
+	chk ("NEW: sin el programa", Z->ReadMemory (0x4081) != 0xEA && Cell (3, 0) == 0);
+	zpress ({key ('j')});			// LOAD
+	zpress ({CS, key ('p')});
+	zpress ({key ('a')});
+	zpress ({key ('b')});
+	zpress ({CS, key ('p')});
+	zpress ({ENTER}, 4, 120);
+	chk ("LOAD \"AB\": vuelve el programa (10 REM X)", Files.LoadName == "ab.p"
+	     && Z->ReadMemory (0x407D) == 0x00 && Z->ReadMemory (0x407E) == 0x0A && Z->ReadMemory (0x4081) == 0xEA);
+	zpress ({key ('j')});			// LOAD "NO"
+	zpress ({CS, key ('p')});
+	zpress ({key ('n')});
+	zpress ({key ('o')});
+	zpress ({CS, key ('p')});
+	zpress ({ENTER}, 4, 120);
+	chk ("LOAD \"NO\" (no está): el error D, sin tocar el programa",
+	     Files.LoadName == "no.p" && Z->ReadMemory (0x4081) == 0xEA && Cell (0, 23) > 5);
+	std::vector<u8> Saved = Files.Data;
+	CZX81Machine *Z2 = new CZX81Machine (&kb);
+	Z2->SetROM (ROM.data ());
+	chk ("desde el navegador: el programa, como recién cargado", Z2->LoadProgram (Saved.data (), Saved.size (), FALSE)
+	     && Z2->ReadMemory (0x4081) == 0xEA && Z2->GetCPU ()->getRegPC () == 0x0207);
+	for (int i = 0; i < 60; i++) { Z2->RunFrame (); Z2->GetAudio ()->ClearBuffer (); }
+	chk ("y sigue: sin errores (ERR_NR 0xFF) y con su programa", Z2->ReadMemory (0x4000) == 0xFF && Z2->ReadMemory (0x4081) == 0xEA);
+	std::vector<u8> P81 = {0x26, 0x27 | 0x80};	// «AB»
+	P81.insert (P81.end (), Saved.begin (), Saved.end ());
+	Z2->SetROM (ROM.data ());
+	chk (".P81: con su nombre delante", Z2->LoadProgram (P81.data (), P81.size (), TRUE) && Z2->ReadMemory (0x4081) == 0xEA);
+	delete Z2;
+	Z->SetFiles (0);
+	zpress ({key ('a')});			// NEW (vuelve a empezar: tarda)
+	zpress ({ENTER}, 4, 250);
+
 	// FAST: sin NMI; esperando una tecla, la imagen sigue
 	zpress ({CS, key ('f')});		// FAST
-	zpress ({ENTER}, 4, 60);
+	zpress ({ENTER}, 4, 150);
 	boolean bNMI = FALSE;
 	for (int i = 0; i < 20; i++)
 	{
@@ -115,20 +201,15 @@ int main (void)
 		bNMI = bNMI || Z->IsNMIGenerator ();
 	}
 	chk ("FAST: sin NMI, y la imagen sigue (0/0)", !bNMI && Cell (0, 23) > 5 && Cell (2, 23) > 5);
-	zpress ({CS, key ('d')});		// SLOW
-	zpress ({ENTER}, 4, 60);
+	zpress ({CS, key ('d')}, 10, 10);	// SLOW (en FAST, más rato)
+	zpress ({ENTER}, 4, 150);
 	bNMI = FALSE;
-	for (int i = 0; i < 20 && !bNMI; i++)
+	for (int i = 0; i < 60000 && !bNMI; i++)	// (unos cuantos cuadros, instrucción a instrucción)
 	{
 		Z->GetCPU ()->execute ();
 		bNMI = Z->IsNMIGenerator ();
-		for (int j = 0; j < 2000 && !bNMI; j++)
-		{
-			Z->GetCPU ()->execute ();
-			bNMI = Z->IsNMIGenerator ();
-		}
-		zrun (1);
 	}
+	zrun (1);
 	chk ("SLOW: vuelve la NMI", bNMI && Cell (0, 23) > 5);
 
 	// 60 Hz: el puente de la placa; la ROM hace 262 líneas
@@ -185,6 +266,19 @@ int main (void)
 							  && !Z->IsNMIGenerator ());
 	zpress ({key ('q')}, 3, 20);		// NEW, su palabra en la Q
 	chk ("ZX80: Q escribe NEW", RowBlack (23) > 60);
+	zpress ({ENTER}, 4, 60);
+	Z->SetFiles (&Files);
+	Files.nSaves = 0;
+	zpress ({key ('e')}, 3, 20);		// SAVE
+	zpress ({ENTER}, 4, 60);
+	chk ("ZX80: SAVE, sin nombre: zx80prog.o, desde 0x4000", Files.nSaves == 1 && Files.Name == "zx80prog.o"
+	     && Files.Data.size () > 0x28 && Files.Data.size () < 0x100);
+	Files.Tape = Files.Data;
+	int nLoads = Files.nLoads;
+	zpress ({key ('w')}, 3, 20);		// LOAD
+	zpress ({ENTER}, 4, 60);
+	chk ("ZX80: LOAD, la cinta puesta", Files.nLoads == nLoads + 1 && RowBlack (23) > 5);
+	Z->SetFiles (0);
 	Z->SetBoard (BoardZX80ROM8K);
 	Z->SetROM (ROM.data ());
 	chk ("ZX80 con la ROM de 8K", strcmp (Z->GetName (), "Sinclair ZX80 (ROM 8K)") == 0 && Z->IsZX80 ());

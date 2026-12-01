@@ -24,6 +24,7 @@
 #include <circle/string.h>
 #include <circle/util.h>
 #include <fatfs/ff.h>
+#include <string.h>
 
 boolean CKernel::IsZX81ROMPresent (void)
 {
@@ -141,6 +142,7 @@ boolean CKernel::StartRealZX81 (TOtherModel Model)
 	if (m_pZX81Machine == 0)
 	{
 		m_pZX81Machine = new CZX81Machine (&m_Keyboard);
+		m_pZX81Machine->SetFiles (&m_ZX8xSD);	// LOAD y SAVE, a la SD
 	}
 	m_pZX81Machine->SetBoard ((TZX8xBoard) Model);
 
@@ -293,4 +295,144 @@ void CKernel::ZX81Frame (void)
 	}
 
 	m_ZX81Loader.Frame (m_pSpectrum, &m_Keyboard);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Programas del ZX81 y del ZX80 (fase Z3)
+
+static boolean HasExt (const char *pPath, const char *pExt)
+{
+	size_t nPath = strlen (pPath), nExt = strlen (pExt);
+	return nPath >= nExt && strcasecmp (pPath + nPath - nExt, pExt) == 0;
+}
+
+// Desde el navegador o la web: un .p (.81, .p81) en el ZX81 (o en el ZX80
+// con la ROM de 8K, si es el que está), un .o (.80) en el ZX80 de 4K. Se
+// carga como en picozx81, como si se acabara de hacer LOAD, y se queda como
+// la cinta puesta (LOAD ""). Con la ZX81+ en marcha, un .p va a ella.
+boolean CKernel::LoadZX8xProgram (const char *pPath)
+{
+	boolean bZX80 = HasExt (pPath, ".o") || HasExt (pPath, ".80");
+	boolean bP81 = HasExt (pPath, ".p81");
+	if (IsZX81Active () && HasExt (pPath, ".p"))
+	{
+		return StartZX81 (pPath);
+	}
+
+	int nSize = SourceSize (pPath);
+	if (nSize <= 0 || nSize > (int) sizeof m_ZX8xSD.m_Tape)
+	{
+		ShowMessage (nSize < 0 ? T ("No se puede abrir el fichero") : T ("Programa del ZX81 no válido"));
+		return FALSE;
+	}
+	if (!ReadSource (pPath, m_ZX8xSD.m_Tape, nSize))
+	{
+		ShowMessage (T ("No se puede abrir el fichero"));
+		return FALSE;
+	}
+
+	TOtherModel Model = bZX80 ? OtherZX80 : OtherZX81;
+	if (   !bZX80 && IsRealZX81Active ()
+	    && m_pZX81Machine->GetBoard () == BoardZX80ROM8K)
+	{
+		Model = OtherZX80ROM8K;			// (el ZX80 con la ROM del ZX81)
+	}
+	if (   !IsRealZX81Active ()
+	    || m_pZX81Machine->GetBoard () != (TZX8xBoard) Model)
+	{
+		if (!StartRealZX81 (Model))
+		{
+			return FALSE;
+		}
+		SyncSetting ("model");
+	}
+
+	m_ZX8xSD.m_nTapeSize = nSize;
+	m_ZX8xSD.m_bTapeP81 = bP81;
+	m_ZX8xSD.m_TapeDir = "SD:/saves";
+	const char *pSlash = strrchr (pPath, '/');
+	if (strncmp (pPath, "SD:", 3) == 0 && pSlash != 0)
+	{
+		char Dir[256];
+		size_t nDir = (size_t) (pSlash - pPath) < sizeof Dir - 1 ? (size_t) (pSlash - pPath) : sizeof Dir - 1;
+		memcpy (Dir, pPath, nDir);
+		Dir[nDir] = '\0';
+		m_ZX8xSD.m_TapeDir = Dir;
+	}
+
+	m_pZX81Machine->LoadProgram (m_ZX8xSD.m_Tape, nSize, bP81);
+	m_nNextFrameTime = 0;
+
+	CString Message;
+	Message.Format ("%s: %s", m_pMachine->GetShortName (), pSlash != 0 ? pSlash + 1 : pPath);
+	ShowMessage (Message);
+	return TRUE;
+}
+
+static int ReadSDFile (const char *pPath, u8 *pBuffer, unsigned nMax)
+{
+	FIL File;
+	if (f_open (&File, pPath, FA_READ) != FR_OK)
+	{
+		return -1;
+	}
+	UINT nRead = 0;
+	FRESULT Result = f_read (&File, pBuffer, nMax, &nRead);
+	f_close (&File);
+	return Result == FR_OK ? (int) nRead : -1;
+}
+
+// LOAD "nombre": en la carpeta de la cinta y, si no, en saves
+int CKernel::CZX8xSD::Load (const char *pName, u8 *pBuffer, unsigned nMax)
+{
+	CString Path;
+	Path.Format ("%s/%s", (const char *) m_TapeDir, pName);
+	int nSize = m_pKernel->m_bSDMounted ? ReadSDFile (Path, pBuffer, nMax) : -1;
+	if (nSize < 0 && m_pKernel->m_bSDMounted)
+	{
+		Path.Format ("SD:/saves/%s", pName);
+		nSize = ReadSDFile (Path, pBuffer, nMax);
+	}
+	if (nSize < 0)
+	{
+		CString Message;
+		Message.Format (T ("No está: %s"), pName);
+		m_pKernel->ShowMessage (Message);
+	}
+	return nSize;
+}
+
+int CKernel::CZX8xSD::LoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81)
+{
+	if (m_nTapeSize == 0)
+	{
+		m_pKernel->ShowMessage (T ("No hay programa: elige uno (F1)"));
+		return -1;
+	}
+	unsigned nSize = m_nTapeSize < nMax ? m_nTapeSize : nMax;
+	memcpy (pBuffer, m_Tape, nSize);
+	*pP81 = m_bTapeP81;
+	return (int) nSize;
+}
+
+// SAVE: a la carpeta saves de la SD (como el Spectrum)
+boolean CKernel::CZX8xSD::Save (const char *pName, const u8 *pData, unsigned nSize)
+{
+	if (!m_pKernel->m_bSDMounted)
+	{
+		m_pKernel->ShowMessage (T ("No hay tarjeta SD montada"));
+		return FALSE;
+	}
+	f_mkdir ("SD:/saves");
+	CString Path;
+	Path.Format ("SD:/saves/%s", pName);
+	FIL File;
+	UINT nWritten = 0;
+	boolean bOK =    f_open (&File, Path, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK
+		      && f_write (&File, pData, nSize, &nWritten) == FR_OK;
+	bOK = f_close (&File) == FR_OK && bOK && nWritten == nSize;
+	CString Message;
+	Message.Format (bOK ? T ("Grabado: saves/%s") : T ("Error al grabar %s"), pName);
+	m_pKernel->ShowMessage (Message);
+	return bOK;
 }

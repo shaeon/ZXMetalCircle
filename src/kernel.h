@@ -120,6 +120,7 @@ private:
 	boolean StartZX81 (const char *pProgram);	// 0: solo arrancarlo; si no, un .P
 	// El ZX81 de verdad (kernelzx81.cpp, zx81machine.h): otra máquina
 	boolean StartRealZX81 (TOtherModel Model = OtherZX81);	// el ZX81 o un ZX80
+	boolean LoadZX8xProgram (const char *pPath);	// un .p o un .o (navegador, web)
 	void StopRealZX81 (void);			// vuelve al Spectrum (si no lo estaba)
 	boolean IsRealZX81Active (void) const		{ return m_pMachine == m_pZX81Machine && m_pZX81Machine != 0; }
 	boolean IsRealZX81ROMPresent (TOtherModel Model = OtherZX81);
@@ -542,6 +543,23 @@ private:
 	const u8		*m_pZX81EdROM[3];	// roms/zx81-ed1.rom, -ed2 y -ed3 (al usarlas)
 	unsigned		m_nStartOther;		// model=zx81 (o zx80...): arrancarlo al empezar
 	const u8		*m_pZX80ROM;		// roms/zx80.rom (al usarla)
+	// LOAD y SAVE del ZX81 y el ZX80 (kernelzx81.cpp): la «cinta» es el
+	// último programa cargado desde el navegador o la web
+	class CZX8xSD : public CZX8xFiles
+	{
+	public:
+		CZX8xSD (void) : m_pKernel (0), m_nTapeSize (0), m_bTapeP81 (FALSE) {}
+		int Load (const char *pName, u8 *pBuffer, unsigned nMax) override;
+		int LoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81) override;
+		boolean Save (const char *pName, const u8 *pData, unsigned nSize) override;
+
+		CKernel *m_pKernel;
+		CString m_TapeDir;		// su carpeta (para LOAD "nombre")
+		unsigned m_nTapeSize;
+		boolean m_bTapeP81;
+		u8 m_Tape[0x10000];
+	};
+	CZX8xSD			m_ZX8xSD;
 	CZX81Loader		m_ZX81Loader;		// carga de un .P
 	char			m_UpdateVersion[16];	// versión nueva que hay en GitHub ("" = no se sabe)
 	char			m_UpdateURL[600];	// y la dirección de su paquete

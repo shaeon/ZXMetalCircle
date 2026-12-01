@@ -311,6 +311,7 @@ CKernel::CKernel (void)
 	m_pZX81EdROM[0] = m_pZX81EdROM[1] = m_pZX81EdROM[2] = 0;
 	m_nStartOther = OtherModelCount;
 	m_pZX80ROM = 0;
+	m_ZX8xSD.m_pKernel = this;
 	m_bIndicators = TRUE;
 	m_pZipData = 0;
 	m_pZipEntry = 0;
@@ -2063,7 +2064,7 @@ void CKernel::LoadAnyFile (const char *pPath)
 		}
 		break;
 
-	case FileProgramZX81:	StartZX81 (pPath);		break;
+	case FileProgramZX81:	LoadZX8xProgram (pPath);	break;
 	case FileSnapshot:	LoadSnapshot (pPath);		break;
 	case FileCartridge:	LoadCartridge (pPath);		break;
 	case FileMicrodrive:	InsertMicrodrive (pPath);	break;
