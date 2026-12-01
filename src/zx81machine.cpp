@@ -112,9 +112,18 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 	m_nVSyncTolMin (ZX81_LINES_PAL - VTOL),
 	m_nVSyncTolMax (ZX81_LINES_PAL + VTOL),
 	m_nResets (0),
-	m_nFrames (0)
+	m_nFrames (0),
+	m_WRXOption (WRXAuto),
+	m_bLowRAMOption (FALSE),
+	m_bM1NOTOption (FALSE),
+	m_CharBoard (CharNone),
+	m_bWRX (FALSE),
+	m_bLowRAM (FALSE),
+	m_bM1NOT (FALSE),
+	m_bQSEnabled (FALSE)
 {
 	memset (m_Memory, 0, sizeof m_Memory);
+	memset (m_QSRAM, 0, sizeof m_QSRAM);
 	m_pFront = new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT];
 	m_pBack = new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT];
 	m_nInk = RGB565 (0x000000);
@@ -186,6 +195,16 @@ void CZX81Machine::SetRAMSize (unsigned nKB)
 	Reset ();
 }
 
+void CZX81Machine::SetHiRes (TWRX WRX, boolean bLowRAM, boolean bM1NOT, TCharBoard Board)
+{
+	m_WRXOption = WRX;
+	m_bLowRAMOption = bLowRAM;
+	m_bM1NOTOption = bM1NOT;
+	m_CharBoard = Board;
+	SetupMemory ();
+	Reset ();
+}
+
 // El mapa de memoria, de KB en KB (picozx81: set_mem_attribute_and_ptr):
 // la ROM de 8K en 0x0000 y repetida en 0x2000; la RAM desde 0x4000, repetida
 // hasta 0x7FFF si es de menos de 16K (con 3K, el último trozo repite el
@@ -220,6 +239,24 @@ void CZX81Machine::SetupMemory (void)
 			m_bWritable[f] = TRUE;
 		}
 	}
+
+	// la alta resolución (picozx81: emu_*Requested y set_mem_attribute_and_ptr)
+	m_bWRX = (m_WRXOption == WRXOn || (m_WRXOption == WRXAuto && m_nRAMKB <= 2)) && m_CharBoard != CharCHR128;
+	m_bLowRAM = m_bLowRAMOption || m_CharBoard == CharCHR128;
+	m_bM1NOT = m_bM1NOTOption && m_nRAMKB >= 32 && m_CharBoard != CharQSUDG;
+	if (m_bLowRAM)
+	{
+		for (unsigned f = 8; f < 16; f++)	// (solo ahí: 0xA000 sigue siendo la ROM)
+		{
+			m_pPage[f] = m_Memory + 1024 * f;
+			m_bWritable[f] = TRUE;
+		}
+	}
+	if (m_CharBoard == CharQSUDG)			// su RAM, por encima de la que haya
+	{
+		m_pPage[0x8400 >> 10] = m_QSRAM;
+		m_bWritable[0x8400 >> 10] = TRUE;
+	}
 }
 
 const char *CZX81Machine::GetName (void) const
@@ -246,6 +283,10 @@ const TFileType *CZX81Machine::GetFileTypes (void) const
 
 void CZX81Machine::WriteMemory (u16 nAddress, u8 nValue)
 {
+	if (m_CharBoard == CharQSUDG && (nAddress & 0xFC00) == 0x8400)
+	{
+		m_bQSEnabled = TRUE;		// (como sz81: QSUDG_STORE_CHECK)
+	}
 	if (m_bWritable[nAddress >> 10])
 	{
 		m_pPage[nAddress >> 10][nAddress & 0x3FF] = nValue;
@@ -262,6 +303,7 @@ void CZX81Machine::Reset (void)
 	m_bNMIRequest = FALSE;
 	m_LastIO = LastNone;
 	m_bTapePlaying = FALSE;
+	m_bQSEnabled = FALSE;
 	ResetULA ();
 	m_Audio.Reset ();
 	m_nResets++;
@@ -358,7 +400,8 @@ uint8_t CZX81Machine::fetchOpcode (uint16_t address)
 
 	// (como picozx81: por encima de 0xC000 se lee de 0x4000-0x7FFF)
 	u8 nOpcode = m_pPage[(address < 0xC000 ? address : address & 0x7FFF) >> 10][address & 0x3FF];
-	if (!(address & 0x8000) || (nOpcode & 0x40))
+	// (con M1NOT, 0x8000-0xBFFF es código como cualquier otro)
+	if (!(address & 0x8000) || (nOpcode & 0x40) || (m_bM1NOT && !(address & 0x4000)))
 	{
 		return nOpcode;
 	}
@@ -373,11 +416,27 @@ void CZX81Machine::DrawChar (u8 nOpcode)
 	int y = SCREEN_Y (m_nRasterY);
 	if (x >= 0 && x <= SCREEN_WIDTH - 8 && y >= 0 && y < SCREEN_HEIGHT)
 	{
+		// el dibujo (picozx81: execZX81): de la ROM, de la RAM baja (con el
+		// CHR$128 e I impar, 128 caracteres), del QS UDG o, con WRX, de I:R
 		u8 nI = m_CPU.getRegI ();
 		u8 nPattern = 0xFF;
-		if (nI < 0x20)
+		if (nI < 0x20 || (nI < 0x40 && m_bLowRAM && !m_bWRX))
 		{
-			u16 nAddr = ((nI & 0xFE) << 8) | ((nOpcode & 0x3F) << 3) | m_nRowCounter;
+			u16 nCode = (m_CharBoard == CharCHR128 && nI > 0x20 && (nI & 1))
+				    ? ((nOpcode & 0x80) >> 1) | (nOpcode & 0x3F) : nOpcode & 0x3F;
+			u16 nAddr = ((nI & 0xFE) << 8) | (nCode << 3) | m_nRowCounter;
+			if (m_bQSEnabled && nAddr >= 0x1E00 && nAddr < 0x2000)
+			{
+				nPattern = m_QSRAM[nAddr - 0x1E00 + ((nOpcode & 0x80) ? 0x200 : 0)];
+			}
+			else
+			{
+				nPattern = m_pPage[nAddr >> 10][nAddr & 0x3FF];
+			}
+		}
+		else if (m_bWRX)
+		{
+			u16 nAddr = (nI << 8) | m_CPU.getRegR ();
 			nPattern = m_pPage[nAddr >> 10][nAddr & 0x3FF];
 		}
 		if (nOpcode & 0x80)
@@ -401,6 +460,10 @@ uint8_t CZX81Machine::peek8 (uint16_t address)
 void CZX81Machine::poke8 (uint16_t address, uint8_t value)
 {
 	m_nTstates += 3;
+	if (m_CharBoard == CharQSUDG && (address & 0xFC00) == 0x8400)
+	{
+		m_bQSEnabled = TRUE;
+	}
 	if (m_bWritable[address >> 10])
 	{
 		m_pPage[address >> 10][address & 0x3FF] = value;
@@ -1735,9 +1798,10 @@ const char *CZX81Machine::LoadState (const u8 *pData, unsigned nSize, const char
 	Reset ();
 
 	CZ81Reader Reader (pData, nSize);
-	enum { None, CPU, ZX81, Memory } Section = None;
+	enum { None, CPU, ZX81, Memory, ChrGen } Section = None;
 	unsigned nAddr = 0x4000;
-	char Key[16];
+	unsigned nQS = 0;
+	char Key[32];
 	while ((p = Reader.Next ()) != 0)
 	{
 		strncpy (Key, p, sizeof Key - 1);	// (la palabra siguiente pisa esta)
@@ -1747,7 +1811,8 @@ const char *CZX81Machine::LoadState (const u8 *pData, unsigned nSize, const char
 		{
 			Section =   strcmp (p, "[CPU]") == 0 ? CPU
 				  : strcmp (p, "[ZX81]") == 0 ? ZX81
-				  : strcmp (p, "[MEMORY]") == 0 ? Memory : None;
+				  : strcmp (p, "[MEMORY]") == 0 ? Memory
+				  : strcmp (p, "[CHR$_GENERATOR]") == 0 ? ChrGen : None;
 			continue;
 		}
 
@@ -1816,6 +1881,36 @@ const char *CZX81Machine::LoadState (const u8 *pData, unsigned nSize, const char
 			else if (nAddr <= 0xFFFF)
 			{
 				WriteMemory ((u16) nAddr++, (u8) CZ81Reader::Hex (p));
+			}
+			break;
+
+		case ChrGen:				// (la RAM del QS UDG, si es el puesto)
+			if (strcmp (p, "TYPE") == 0)
+			{
+				Reader.Next ();
+			}
+			else if (strcmp (p, "ENABLED") == 0)
+			{
+				boolean bOn = CZ81Reader::Hex (Reader.Next ()) != 0;
+				m_bQSEnabled = bOn && m_CharBoard == CharQSUDG;
+			}
+			else if (m_CharBoard == CharQSUDG)
+			{
+				unsigned nCount = 1;
+				u8 nValue;
+				if (p[0] == '*')
+				{
+					nCount = CZ81Reader::Hex (p + 1);
+					nValue = (u8) CZ81Reader::Hex (Reader.Next ());
+				}
+				else
+				{
+					nValue = (u8) CZ81Reader::Hex (p);
+				}
+				while (nCount-- > 0 && nQS < sizeof m_QSRAM)
+				{
+					m_QSRAM[nQS++] = nValue;
+				}
 			}
 			break;
 
@@ -1895,11 +1990,12 @@ unsigned CZX81Machine::SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBuffe
 	{
 		W.Put ("RAM_PACK %uK\n", m_nRAMKB);
 	}
-	W.PutText ("8K_RAM_ENABLED 00\nROM_PROTECTED 00\n");
+	W.Put ("8K_RAM_ENABLED %02X\nROM_PROTECTED 00\n", m_bLowRAM);
 	unsigned nTop = m_nRAMKB >= 48 ? 0xFFFF : m_nRAMKB >= 32 ? 0xBFFF : m_nRAMKB >= 16 ? 0x7FFF
 		      : 0x4000 + m_nRAMKB * 1024 - 1;
-	W.Put ("MEMRANGE %04X %04X\n", 0x4000, nTop);
-	for (unsigned nAddr = 0x4000; nAddr <= nTop; )
+	unsigned nBottom = m_bLowRAM ? 0x2000 : 0x4000;		// (con la RAM baja, desde ella)
+	W.Put ("MEMRANGE %04X %04X\n", nBottom, nTop);
+	for (unsigned nAddr = nBottom; nAddr <= nTop; )
 	{
 		u8 nValue = ReadMemory ((u16) nAddr);
 		unsigned nCount = 1;
@@ -1921,8 +2017,30 @@ unsigned CZX81Machine::SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBuffe
 
 	W.PutText ("\n[ADVANCED]\n");
 	W.PutText (m_Board == BoardZX80 ? "ROM zx80.rom\n" : "ROM zx81.edition3.rom\n");
-	W.PutText ("M1NOT 00\n");
+	W.Put ("M1NOT %02X\n", m_bM1NOT);
 	W.Put ("FRAME_RATE_60HZ %02X\n", m_bNTSC);
+
+	// la tarjeta de caracteres (con el QS, su RAM, como EightyOne)
+	W.PutText ("\n[CHR$_GENERATOR]\n");
+	W.PutText (m_CharBoard == CharQSUDG ? "TYPE Quicksilva\n" : m_CharBoard == CharCHR128 ? "TYPE CHR$128\n" : "TYPE None\n");
+	if (m_CharBoard == CharQSUDG)
+	{
+		W.Put ("ENABLED %02X\n", m_bQSEnabled);
+		for (unsigned i = 0; i < sizeof m_QSRAM; )
+		{
+			unsigned nCount = 1;
+			while (i + nCount < sizeof m_QSRAM && m_QSRAM[i + nCount] == m_QSRAM[i])
+			{
+				nCount++;
+			}
+			W.Put (nCount > 1 ? "*%04X %02X " : "%02X ", nCount > 1 ? nCount : m_QSRAM[i], m_QSRAM[i]);
+			i += nCount;
+		}
+		W.PutText ("\n");
+	}
+
+	W.PutText ("\n[HIGH_RESOLUTION]\n");
+	W.PutText (m_bWRX ? "TYPE WRX\n" : "TYPE None\n");
 
 	W.PutText ("\n[EOF]\n");
 	return W.GetSize ();

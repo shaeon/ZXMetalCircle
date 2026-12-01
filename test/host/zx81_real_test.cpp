@@ -359,6 +359,101 @@ int main (void)
 	Z->Reset ();
 	chk ("reset", Z->GetResetCount () == nResets + 1 && Z->GetCPU ()->getRegPC () == 0);
 
+	// alta resolución y gráficos (fase Z4a), como picozx81
+	{
+		typedef CZX81Machine M;
+		Z->SetRAMSize (16);
+		Z->SetROM (ROM.data ());
+		Z->SetHiRes (M::WRXAuto, TRUE, FALSE, M::CharNone);
+		Z->WriteMemory (0x2000, 0x5A);
+		chk ("RAM baja: en 0x2000 se escribe; 0xA000 sigue siendo la ROM", Z->IsLowRAM ()
+		     && Z->ReadMemory (0x2000) == 0x5A && Z->ReadMemory (0xA000) == ROM[0]);
+		{
+			static u8 Snap[256 * 1024];
+			unsigned nSnap = Z->SaveState (0, Snap, sizeof Snap);
+			std::string Text ((const char *) Snap, nSnap);
+			CZX81Machine *Z4 = new CZX81Machine (&kb);
+			Z4->SetROM (ROM.data ());
+			Z4->SetHiRes (M::WRXAuto, TRUE, FALSE, M::CharNone);
+			chk ("RAM baja en el .z81: 8K_RAM_ENABLED 01 y MEMRANGE desde 0x2000",
+			     Text.find ("8K_RAM_ENABLED 01") != std::string::npos && Text.find ("MEMRANGE 2000 7FFF") != std::string::npos
+			     && Z4->LoadState (Snap, nSnap, "a.z81") == 0 && Z4->ReadMemory (0x2000) == 0x5A);
+			delete Z4;
+		}
+		Z->SetHiRes (M::WRXAuto, FALSE, FALSE, M::CharNone);
+		Z->WriteMemory (0x2000, 0x5A);
+		chk ("sin RAM baja, 0x2000 es la ROM", Z->ReadMemory (0x2000) == ROM[0] && !Z->IsWRX ());
+		Z->SetRAMSize (1);
+		chk ("WRX automática: solo con 2K o menos", Z->IsWRX ());
+		Z->SetRAMSize (16);
+
+		// QS UDG: al escribir en 0x8400, sus caracteres en vez de los de la ROM
+		Z->SetHiRes (M::WRXAuto, FALSE, FALSE, M::CharQSUDG);
+		zrun (150);
+		chk ("QS UDG: apagado hasta que se escribe en su RAM (un espacio, en blanco)",
+		     !Z->IsQSUDGEnabled () && Cell (10, 5) == 0 && Cell (0, 23) > 20);
+		for (unsigned a = 0x8400; a < 0x8600; a++) Z->WriteMemory ((u16) a, 0x81);
+		zrun (2);
+		chk ("QS UDG: con su RAM escrita, el espacio sale con su dibujo (0x81)", Z->IsQSUDGEnabled ()
+		     && Z->ReadMemory (0x8400) == 0x81 && Cell (10, 5) == 16);
+		{
+			static u8 Snap[256 * 1024];
+			unsigned nSnap = Z->SaveState (0, Snap, sizeof Snap);
+			std::string Text ((const char *) Snap, nSnap);
+			CZX81Machine *Z4 = new CZX81Machine (&kb);
+			Z4->SetROM (ROM.data ());
+			Z4->SetHiRes (M::WRXAuto, FALSE, FALSE, M::CharQSUDG);
+			chk ("QS UDG en el .z81: [CHR$_GENERATOR] con su RAM, y vuelve encendido",
+			     Text.find ("[CHR$_GENERATOR]\nTYPE Quicksilva\nENABLED 01\n*0200 81 ") != std::string::npos
+			     && Z4->LoadState (Snap, nSnap, "a.z81") == 0 && Z4->IsQSUDGEnabled () && Z4->ReadMemory (0x85FF) == 0x81);
+			delete Z4;
+		}
+
+		// CHR$128: 128 caracteres en la RAM baja con I impar
+		Z->SetHiRes (M::WRXAuto, FALSE, FALSE, M::CharCHR128);
+		zrun (150);
+		for (unsigned a = 0x2000; a < 0x2200; a++) Z->WriteMemory ((u16) a, 0x0F);
+		for (unsigned a = 0x2200; a < 0x2400; a++) Z->WriteMemory ((u16) a, 0xF0);
+		int nCursor = Cell (0, 23);
+		Z->GetCPU ()->setRegI (0x21);
+		zrun (2);
+		chk ("CHR$128: con la RAM baja, y con I = 0x21 los caracteres salen de 0x2000 (normales) y 0x2200 (los de bit 7)",
+		     Z->IsLowRAM () && !Z->IsWRX () && nCursor > 20 && Cell (10, 5) == 32 && Cell (0, 23) == 32);
+
+		// WRX: con I fuera de la ROM, el dibujo es el byte de I:R
+		Z->SetHiRes (M::WRXOn, FALSE, FALSE, M::CharNone);
+		zrun (150);
+		for (unsigned a = 0x7000; a < 0x7100; a++) Z->WriteMemory ((u16) a, 0x55);
+		Z->GetCPU ()->setRegI (0x70);
+		zrun (2);
+		chk ("WRX: con I = 0x70, el dibujo sale de 0x70xx (0x55)", Z->IsWRX () && Cell (10, 5) == 32 && Cell (20, 10) == 32);
+		Z->SetHiRes (M::WRXOff, FALSE, FALSE, M::CharNone);
+		zrun (150);
+		Z->GetCPU ()->setRegI (0x70);
+		zrun (2);
+		chk ("sin WRX, con I fuera de la ROM: todo negro, como el de verdad", !Z->IsWRX () && Cell (10, 5) == 64);
+
+		// M1NOT: con 32K, código en 0x8000-0xBFFF
+		Z->SetRAMSize (32);
+		Z->SetHiRes (M::WRXAuto, FALSE, TRUE, M::CharNone);
+		Z->WriteMemory (0x8100, 0x3E);		// LD A,0x42
+		Z->WriteMemory (0x8101, 0x42);
+		Z80 *C = Z->GetCPU ();
+		C->setRegPC (0x8100);
+		C->setRegA (0);
+		C->execute ();
+		chk ("M1NOT: LD A,0x42 en 0x8100 se ejecuta", Z->IsM1NOT () && C->getRegA () == 0x42 && C->getRegPC () == 0x8102);
+		Z->SetHiRes (M::WRXAuto, FALSE, FALSE, M::CharNone);
+		C->setRegPC (0x8100);
+		C->setRegA (0);
+		C->execute ();
+		chk ("sin M1NOT, en 0x8100 la CPU ve un NOP (es pantalla)", C->getRegA () == 0 && C->getRegPC () == 0x8101);
+		Z->SetHiRes (M::WRXAuto, FALSE, TRUE, M::CharQSUDG);
+		chk ("M1NOT: no con el QS UDG (su RAM está en 0x8400), ni con 16K",
+		     !Z->IsM1NOT () && (Z->SetRAMSize (16), Z->SetHiRes (M::WRXAuto, FALSE, TRUE, M::CharNone), !Z->IsM1NOT ()));
+		Z->SetHiRes (M::WRXAuto, FALSE, FALSE, M::CharNone);
+	}
+
 	// el ZX80 (fase Z2): sin generador de NMI, su imagen con los biestables
 	std::vector<u8> ROM80 = ReadFile (ROMDIR "zx80.rom");
 	chk ("zx80.rom: 4K", ROM80.size () == 0x1000);
