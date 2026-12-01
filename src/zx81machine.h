@@ -104,6 +104,19 @@ public:
 	// reset. FALSE si no es de esta ROM o no cabe
 	boolean LoadProgram (const u8 *pData, unsigned nSize, boolean bP81);
 
+	// Carga real (fase Z3b): LOAD sigue en la ROM, que lee la señal de la
+	// cinta en el bit 7 del puerto FE, con su imagen (las rayas) y su sonido
+	// (el del televisor, con SetTapeSound). La trampa de LOAD solo pone la
+	// cinta: el programa (o la cinta puesta), con el nombre pedido delante
+	// (como picozx81: loadp.c). SAVE sigue siendo al instante
+	void SetRealLoad (boolean bReal)	{ m_bRealLoad = bReal; }
+	boolean IsRealLoad (void) const		{ return m_bRealLoad; }
+	boolean IsTapePlaying (void) const	{ return m_bTapePlaying; }
+
+	// Los bytes de un TZX del ZX81 (bloque 0x19, datos generalizados: el
+	// nombre y el programa, como van en la cinta); 0 si no tiene
+	static unsigned TZXToBytes (const u8 *pTZX, unsigned nSize, u8 *pOut, unsigned nMax);
+
 	// CMachine
 	const char *GetName (void) const override;
 	const char *GetShortName (void) const override;
@@ -171,12 +184,31 @@ private:
 	void PutProgram (const u8 *pData, unsigned nSize, boolean bP81);
 	unsigned NameToASCII (u16 nName, char *pBuffer, unsigned nSize);
 	void SetError (u8 nCode);
+	void StartTape (const u8 *pData, unsigned nSize, boolean bP81, u16 nName);
+	int TapeBit (void);
+	void TVSound (int nLevel);
 	// el ZX80 (picozx81: execZX80)
 	void ZX80Step (int nTstates, unsigned nM1Cycles, boolean bInt);
 
 private:
 	CZXKeyboard *m_pKeyboard;
 	CZX8xFiles *m_pFiles;
+
+	// la cinta de la carga real (picozx81: loadp.c)
+	boolean m_bRealLoad;
+	boolean m_bTapePlaying;
+	u8 m_TapeName[32];
+	unsigned m_nTapeNameLen, m_nTapeNamePos;
+	unsigned m_nTapeSize, m_nTapePos;
+	u64 m_nTapeLast;		// t-state absoluto de la última lectura
+	u32 m_nTapePulse;		// lo que lleva el pulso actual
+	u32 m_nTapePulseMax;
+	int m_nTapeState;		// 0 bajo, 1 alto, 2 silencio
+	int m_nTapeBit;			// 0 o 1
+	int m_nTapeBitPos;
+	unsigned m_nTapePulseCount;
+	u8 m_nTapeByte;
+	u8 m_TapeData[0x10000];
 	Z80 m_CPU;
 	CAudioMixer m_Audio;
 

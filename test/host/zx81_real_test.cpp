@@ -187,6 +187,65 @@ int main (void)
 	Z2->SetROM (ROM.data ());
 	chk (".P81: con su nombre delante", Z2->LoadProgram (P81.data (), P81.size (), TRUE) && Z2->ReadMemory (0x4081) == 0xEA);
 	delete Z2;
+
+	// carga real (fase Z3b): LOAD "AB" con la señal de la cinta
+	zpress ({key ('a')});			// NEW
+	zpress ({ENTER}, 4, 250);
+	Z->SetRealLoad (TRUE);
+	Z->GetAudio ()->SetTapeSound (TRUE);
+	zpress ({key ('j')});			// LOAD "AB"
+	zpress ({CS, key ('p')});
+	zpress ({key ('a')});
+	zpress ({key ('b')});
+	zpress ({CS, key ('p')});
+	zpress ({ENTER}, 4, 10);
+	for (int i = 0; i < 300 && !Z->IsTapePlaying (); i++) zrun (1);
+	chk ("carga real: la cinta en marcha y sin el programa todavía", Z->IsTapePlaying () && Z->ReadMemory (0x4081) != 0xEA);
+	int nSound = 0;
+	for (int i = 0; i < 200; i++)
+	{
+		Z->RunFrame ();
+		const s16 *pBuf = Z->GetAudio ()->GetBuffer ();
+		for (unsigned j = 0; j < Z->GetAudio ()->GetFrameCount () * 2; j++) nSound += pBuf[j] > 1000 || pBuf[j] < -1000;
+		Z->GetAudio ()->ClearBuffer ();
+	}
+	chk ("carga real: se oye (el sonido del televisor)", nSound > 100);
+	int nFrames = 200;
+	while (Z->IsTapePlaying () && nFrames < 3000)
+	{
+		zrun (50);
+		nFrames += 50;
+	}
+	zrun (100);
+	chk ("carga real: el programa, de la señal (10 REM X), en su tiempo (unos 25 s)",
+	     !Z->IsTapePlaying () && Z->ReadMemory (0x4081) == 0xEA && Z->ReadMemory (0x4000) == 0xFF
+	     && nFrames > 1000 && nFrames < 2000);
+	Z->SetRealLoad (FALSE);
+
+	// TZX (bloque 0x19, como los hace EightyOne): el nombre y el programa
+	std::vector<u8> TZX = {'Z', 'X', 'T', 'a', 'p', 'e', '!', 0x1A, 1, 20};
+	std::vector<u8> Bytes = {0x26, 0x27 | 0x80};	// «AB»
+	Bytes.insert (Bytes.end (), Saved.begin (), Saved.end ());
+	std::vector<u8> Blk;
+	auto W = [&] (unsigned v) { Blk.push_back (v & 0xFF); Blk.push_back (v >> 8); };
+	auto D = [&] (unsigned v) { W (v & 0xFFFF); W (v >> 16); };
+	W (1000); D (0); Blk.push_back (0); Blk.push_back (0);		// pausa, sin piloto
+	D (Bytes.size () * 8); Blk.push_back (18); Blk.push_back (2);	// TOTD, NPD, ASD
+	for (int nSym = 0; nSym < 2; nSym++)
+	{
+		Blk.push_back (0);
+		for (int k = 0; k < 18; k++) W (k < (nSym ? 18 : 8) ? 530 : 0);
+	}
+	Blk.insert (Blk.end (), Bytes.begin (), Bytes.end ());
+	TZX.push_back (0x30); TZX.push_back (2); TZX.push_back ('h'); TZX.push_back ('i');	// (un texto)
+	TZX.push_back (0x19);
+	unsigned nBlk = Blk.size ();
+	TZX.push_back (nBlk & 0xFF); TZX.push_back (nBlk >> 8); TZX.push_back (0); TZX.push_back (0);
+	TZX.insert (TZX.end (), Blk.begin (), Blk.end ());
+	static u8 Out[0x10000];
+	unsigned nOut = CZX81Machine::TZXToBytes (TZX.data (), TZX.size (), Out, sizeof Out);
+	chk ("TZX: del bloque 0x19, el nombre y el programa", nOut == Bytes.size () && memcmp (Out, Bytes.data (), nOut) == 0);
+	chk ("TZX: lo que no es un TZX, nada", CZX81Machine::TZXToBytes (Saved.data (), Saved.size (), Out, sizeof Out) == 0);
 	Z->SetFiles (0);
 	zpress ({key ('a')});			// NEW (vuelve a empezar: tarda)
 	zpress ({ENTER}, 4, 250);

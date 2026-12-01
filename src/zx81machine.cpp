@@ -66,6 +66,7 @@ static const TFileType ZX81FileTypes[] =
 	{".p81", FileProgramZX81},
 	{".o", FileProgramZX81},
 	{".80", FileProgramZX81},
+	{".tzx", FileProgramZX81},		// (las del ZX81: bloque 0x19)
 	{".zip", FileZip},
 	{0, FileUnknown}
 };
@@ -97,6 +98,8 @@ static u8 s_Buffer[0x10000];		// lo que se carga o se graba
 CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 :	m_pKeyboard (pKeyboard),
 	m_pFiles (0),
+	m_bRealLoad (FALSE),
+	m_bTapePlaying (FALSE),
 	m_CPU (this),
 	m_bROM (FALSE),
 	m_Board (BoardZX81),
@@ -265,6 +268,7 @@ void CZX81Machine::Reset (void)
 	m_bNMITaking = FALSE;
 	m_bNMIRequest = FALSE;
 	m_LastIO = LastNone;
+	m_bTapePlaying = FALSE;
 	ResetULA ();
 	m_Audio.Reset ();
 	m_nResets++;
@@ -434,7 +438,13 @@ uint8_t CZX81Machine::inPort (uint16_t port)
 	}
 
 	m_LastIO = LastInFE;
-	return (m_pKeyboard->ReadPort (port >> 8) & 0x1F) | (m_bNTSC ? 0x20 : 0x60);
+	TVSound (0);				// (empieza la VSYNC)
+	u8 nValue = (m_pKeyboard->ReadPort (port >> 8) & 0x1F) | (m_bNTSC ? 0x20 : 0x60);
+	if (m_bTapePlaying && TapeBit ())
+	{
+		nValue |= 0x80;
+	}
+	return nValue;
 }
 
 // OUT FE enciende el generador de NMI y OUT FD lo apaga; cualquier OUT acaba
@@ -442,6 +452,7 @@ uint8_t CZX81Machine::inPort (uint16_t port)
 void CZX81Machine::outPort (uint16_t port, uint8_t value)
 {
 	m_nTstates += 4;
+	TVSound (1);				// (acaba la VSYNC)
 	switch (port & 0xFF)
 	{
 	case 0xFD:	m_LastIO = LastOutFD;	break;
@@ -1088,6 +1099,10 @@ uint8_t CZX81Machine::breakpoint (uint16_t address, uint8_t opcode)
 		if (address == LOAD_TRAP_4K)
 		{
 			TrapLoad (0x8000);
+			if (m_bTapePlaying)
+			{
+				return opcode;		// carga real: la ROM sigue
+			}
 		}
 		else if (address == SAVE_TRAP_4K)
 		{
@@ -1105,6 +1120,11 @@ uint8_t CZX81Machine::breakpoint (uint16_t address, uint8_t opcode)
 		{
 			// (el parche empieza con EX DE,HL)
 			u16 nName = m_CPU.getRegDE ();
+			if (m_bRealLoad)
+			{
+				TrapLoad (nName);	// carga real: pone la cinta y la ROM sigue
+				return opcode;
+			}
 			m_CPU.setRegDE (m_CPU.getRegHL ());
 			m_CPU.setRegHL (nName);
 			TrapLoad (nName);
@@ -1220,6 +1240,12 @@ void CZX81Machine::TrapLoad (u16 nName)
 	{
 		SetError (ERROR_D);
 		return;
+	}
+
+	if (m_bRealLoad && nAddress < 0)
+	{
+		StartTape (s_Buffer, (unsigned) nSize, bP81, nName);
+		return;				// (y la ROM carga de la cinta)
 	}
 
 	if (nAddress >= 0)
@@ -1371,4 +1397,239 @@ boolean CZX81Machine::LoadProgram (const u8 *pData, unsigned nSize, boolean bP81
 
 	PutProgram (pData, nSize, bP81);
 	return TRUE;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// La carga real (picozx81: loadp.c): la señal de la cinta, hecha al vuelo
+// desde los bytes. Un 0 son 4 pulsos y un 1, 9 (de 150 us arriba y abajo),
+// con 1,3 ms de silencio detrás de cada bit; delante, 2 s de silencio y el
+// nombre (el que se ha pedido, o una A en vídeo inverso con LOAD ""; el ZX80
+// de 4K no tiene nombres)
+
+#define TAPE_HIGH		488		// t-states: 150,1 us
+#define TAPE_LOW		487		// 149,8 us
+#define TAPE_SILENCE		4225		// 1,3 ms
+#define TAPE_INTRO		6500000		// 2 s
+#define TAPE_LOW_PULSE		0
+#define TAPE_HIGH_PULSE		1
+#define TAPE_SILENCE_PULSE	2
+
+void CZX81Machine::StartTape (const u8 *pData, unsigned nSize, boolean bP81, u16 nName)
+{
+	if (bP81)				// (el nombre del .p81 no: el pedido)
+	{
+		unsigned i = 0;
+		while (i < nSize && !(pData[i] & 0x80))
+		{
+			i++;
+		}
+		i = i < nSize ? i + 1 : nSize;
+		pData += i;
+		nSize -= i;
+	}
+	if (nSize > sizeof m_TapeData)
+	{
+		nSize = sizeof m_TapeData;
+	}
+	memmove (m_TapeData, pData, nSize);
+	m_nTapeSize = nSize;
+	m_nTapePos = 0;
+
+	m_nTapeNameLen = 0;
+	if (m_Board != BoardZX80)
+	{
+		if (nName < 0x8000)
+		{
+			u8 c;
+			do
+			{
+				c = ReadMemory (nName++);
+				m_TapeName[m_nTapeNameLen++] = c;
+			}
+			while (!(c & 0x80) && m_nTapeNameLen < sizeof m_TapeName);
+			m_TapeName[m_nTapeNameLen - 1] |= 0x80;
+		}
+		else
+		{
+			m_TapeName[m_nTapeNameLen++] = 0xA6;	// LOAD "": una A inversa
+		}
+	}
+	m_nTapeNamePos = 0;
+
+	m_nTapeLast = m_nFrames * GetFrameTstates () + m_nTstates;
+	m_nTapePulse = 0;
+	m_nTapeState = TAPE_SILENCE_PULSE;
+	m_nTapePulseMax = TAPE_INTRO;
+	m_nTapeBit = 0;
+	m_nTapeBitPos = -1;
+	m_nTapePulseCount = 0;
+	m_bTapePlaying = TRUE;
+}
+
+int CZX81Machine::TapeBit (void)
+{
+	u64 nNow = m_nFrames * GetFrameTstates () + m_nTstates;
+	m_nTapePulse += (u32) (nNow - m_nTapeLast);
+	m_nTapeLast = nNow;
+
+	while (m_bTapePlaying && m_nTapePulse > m_nTapePulseMax)
+	{
+		m_nTapePulse -= m_nTapePulseMax;
+		switch (m_nTapeState)
+		{
+		case TAPE_LOW_PULSE:
+			if (++m_nTapePulseCount == (m_nTapeBit ? 9U : 4U))
+			{
+				m_nTapeState = TAPE_SILENCE_PULSE;
+				m_nTapePulseMax = TAPE_SILENCE;
+			}
+			else
+			{
+				m_nTapeState = TAPE_HIGH_PULSE;
+				m_nTapePulseMax = TAPE_HIGH;
+			}
+			break;
+
+		case TAPE_HIGH_PULSE:
+			m_nTapeState = TAPE_LOW_PULSE;
+			m_nTapePulseMax = TAPE_LOW;
+			break;
+
+		case TAPE_SILENCE_PULSE:
+			if (m_nTapeBitPos < 0)
+			{
+				// el byte siguiente: el nombre y luego el programa
+				if (m_nTapeNamePos < m_nTapeNameLen)
+				{
+					m_nTapeByte = m_TapeName[m_nTapeNamePos++];
+				}
+				else if (m_nTapePos < m_nTapeSize)
+				{
+					m_nTapeByte = m_TapeData[m_nTapePos++];
+				}
+				else
+				{
+					m_bTapePlaying = FALSE;		// se acabó la cinta
+					return 0;
+				}
+				m_nTapeBitPos = 7;
+			}
+			m_nTapeBit = (m_nTapeByte >> m_nTapeBitPos) & 1;
+			m_nTapeBitPos--;
+			m_nTapeState = TAPE_HIGH_PULSE;
+			m_nTapePulseMax = TAPE_HIGH;
+			m_nTapePulseCount = 0;
+			break;
+		}
+	}
+	return m_nTapeState == TAPE_HIGH_PULSE;
+}
+
+// El sonido del televisor: la VSYNC (el IN del puerto FE la empieza y
+// cualquier OUT la acaba). Al cargar de la cinta, es su sonido (como en
+// picozx81: sound_beeper)
+void CZX81Machine::TVSound (int nLevel)
+{
+	if (m_bTapePlaying && m_Audio.GetTapeSound ())
+	{
+		m_Audio.AdvanceTo (m_nTstates);
+		m_Audio.SetBeeper (nLevel ? 9000 : 0);
+	}
+	else if (!m_bTapePlaying)
+	{
+		m_Audio.SetBeeper (0);
+	}
+}
+
+// Los TZX del ZX81: los bloques 0x19 (datos generalizados) con dos
+// símbolos, el de menos pulsos es el 0 y el otro el 1, ocho por byte (el
+// primero, el bit 7). Los demás bloques se saltan
+unsigned CZX81Machine::TZXToBytes (const u8 *pTZX, unsigned nSize, u8 *pOut, unsigned nMax)
+{
+	if (nSize < 10 || memcmp (pTZX, "ZXTape!\x1A", 8) != 0)
+	{
+		return 0;
+	}
+	auto W = [pTZX] (unsigned i) -> unsigned { return pTZX[i] | (pTZX[i + 1] << 8); };
+	auto D = [pTZX] (unsigned i) -> unsigned { return pTZX[i] | (pTZX[i + 1] << 8) | (pTZX[i + 2] << 16) | ((u32) pTZX[i + 3] << 24); };
+
+	unsigned nOut = 0;
+	unsigned i = 10;
+	while (i < nSize)
+	{
+		u8 nID = pTZX[i++];
+		unsigned nLen;
+		switch (nID)
+		{
+		case 0x10:	nLen = i + 4 <= nSize ? 4 + W (i + 2) : 0;		break;
+		case 0x11:	nLen = i + 18 <= nSize ? 18 + (D (i + 15) & 0xFFFFFF) : 0; break;
+		case 0x12:	nLen = 4;						break;
+		case 0x13:	nLen = i < nSize ? 1 + 2 * pTZX[i] : 0;			break;
+		case 0x14:	nLen = i + 10 <= nSize ? 10 + (D (i + 7) & 0xFFFFFF) : 0; break;
+		case 0x15:	nLen = i + 8 <= nSize ? 8 + (D (i + 5) & 0xFFFFFF) : 0;	break;
+		case 0x18:
+		case 0x19:	nLen = i + 4 <= nSize ? 4 + D (i) : 0;			break;
+		case 0x20:
+		case 0x23:
+		case 0x24:	nLen = 2;						break;
+		case 0x21:
+		case 0x30:	nLen = i < nSize ? 1 + pTZX[i] : 0;			break;
+		case 0x22:
+		case 0x25:
+		case 0x27:	nLen = 0;						break;
+		case 0x26:	nLen = i + 2 <= nSize ? 2 + 2 * W (i) : 0;		break;
+		case 0x28:
+		case 0x32:	nLen = i + 2 <= nSize ? 2 + W (i) : 0;			break;
+		case 0x2A:	nLen = 4;						break;
+		case 0x2B:	nLen = 5;						break;
+		case 0x31:	nLen = i + 2 <= nSize ? 2 + pTZX[i + 1] : 0;		break;
+		case 0x33:	nLen = i < nSize ? 1 + 3 * pTZX[i] : 0;			break;
+		case 0x35:	nLen = i + 20 <= nSize ? 20 + D (i + 16) : 0;		break;
+		case 0x5A:	nLen = 9;						break;
+		default:	return nOut;		// (uno que no se conoce: hasta aquí)
+		}
+		if (nLen == 0 || i + nLen > nSize)
+		{
+			break;
+		}
+
+		if (nID == 0x19 && nLen >= 4 + 14)
+		{
+			unsigned b = i + 4;			// tras la longitud
+			unsigned nTOTP = D (b + 2), nNPP = pTZX[b + 6], nASP = pTZX[b + 7] ? pTZX[b + 7] : 256;
+			unsigned nTOTD = D (b + 8), nNPD = pTZX[b + 12], nASD = pTZX[b + 13] ? pTZX[b + 13] : 256;
+			unsigned p = b + 14;
+			if (nTOTP > 0)
+			{
+				p += nASP * (1 + 2 * nNPP) + nTOTP * 3;
+			}
+			if (nASD == 2 && nTOTD > 0 && p + 2 * (1 + 2 * nNPD) <= i + nLen)
+			{
+				// los pulsos de cada símbolo (hasta el primer 0)
+				unsigned nPulses[2] = {0, 0};
+				for (unsigned s = 0; s < 2; s++)
+				{
+					for (unsigned k = 0; k < nNPD && W (p + s * (1 + 2 * nNPD) + 1 + 2 * k) != 0; k++)
+					{
+						nPulses[s]++;
+					}
+				}
+				unsigned nOne = nPulses[1] > nPulses[0] ? 1 : 0;
+				p += 2 * (1 + 2 * nNPD);
+				for (unsigned n = 0; n + 8 <= nTOTD && nOut < nMax; n += 8)
+				{
+					unsigned nByteAt = p + n / 8;
+					if (nByteAt >= i + nLen)
+					{
+						break;
+					}
+					u8 nSymbols = pTZX[nByteAt];
+					pOut[nOut++] = nOne ? nSymbols : (u8) ~nSymbols;
+				}
+				return nOut;		// (el primer programa)
+			}
+		}
+		i += nLen;
+	}
+	return nOut;
 }
