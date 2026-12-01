@@ -391,7 +391,7 @@ cp "$ROOT/roms/spectranet.rom" "$ROOT/sdcard/roms/spectranet.rom"
 # Emulador del ZX81 de Paul Farrow (ZX81+ v3.13), con su permiso
 cp "$ROOT/roms/zx81.rom" "$ROOT/sdcard/roms/zx81.rom"
 # ROM del ZX81 (3.a edicion, la de EightyOne, sz81 y 81-libretro)
-cp "$ROOT/roms/zx81-ed3.rom" "$ROOT/sdcard/roms/zx81-ed3.rom"
+cp "$ROOT/roms/"zx81-ed[123].rom "$ROOT/roms/zx80.rom" "$ROOT/sdcard/roms/"
 mkdir -p "$ROOT/sdcard/utils/spectranet"
 cp "$ROOT/third_party/spectranet/installer.tap" "$ROOT/third_party/spectranet/LEEME.txt" "$ROOT/third_party/spectranet/README.txt" "$ROOT/third_party/spectranet/LICENSE.txt" "$ROOT/sdcard/utils/spectranet/"
 

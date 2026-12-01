@@ -59,20 +59,28 @@ Los TK90X y TK95 de Microdigital (Brasil) eran clones del ZX Spectrum 48K. Se el
 
 **La ROM v3 de Rodolfo Guerra** (2021, no oficial) es el resultado de tres años de trabajo a partir de la v1, la más consistente, incorporando lo que aportaba la v2. Es la ROM más compatible para los TK hasta la fecha, e incluye, entre otras muchas mejoras: carga turbo nativa a 4000 baudios (sin perder la carga normal: la ROM detecta cuál viene en la cinta), un editor BASIC mejorado y una lectura del teclado más rápida. Para ganar espacio cada ROM tiene un solo idioma, y por eso hay una para cada uno de los 17. Todas sus novedades están en los manuales (en español, inglés y portugués) de su página: https://sites.google.com/view/rodolfoguerra . En el emulador, la carga turbo debería funcionar con la carga real de cintas, que reproduce la cinta a su velocidad; con la instantánea o la rápida, de momento solo se acelera la carga normal.
 
-## Sinclair ZX81
+## Sinclair ZX81 y ZX80
 
-**En marcha** (fase Z1 del plan del ZX80/ZX81): el ZX81 de verdad, como máquina propia y no dentro de un Spectrum. F7, marca 6 «ZX80/ZX81», «Sinclair ZX81» (F7, 6, 1), o `model=zx81`. Lleva la ROM de la 3.ª edición (`roms/zx81-ed3.rom`, la de casi todos los ZX81, incluida como en EightyOne, sz81 y ZEsarUX) y 16K de RAM.
+**En marcha** (fases Z1 y Z2 del plan del ZX80/ZX81): el ZX81 y el ZX80 de verdad, como máquinas propias y no dentro de un Spectrum. F7, marca 6 «ZX80/ZX81»: «Sinclair ZX80» (F7, 6, 1, o `model=zx80`), «Sinclair ZX80 (ROM 8K)» (F7, 6, 2, `model=zx80-8k`) y «Sinclair ZX81» (F7, 6, 3, `model=zx81`).
+
+- **El ZX80** (1980) no tiene generador de NMI: solo hay modo FAST, y la pantalla se va mientras calcula, como en el de verdad. Su imagen la hacen unos biestables que mueven la INT y los IN/OUT del puerto FE (se emula como en picozx81). Con su ROM de 4K (`roms/zx80.rom`, la de EightyOne, CRC32 4c7fc597: su BASIC de enteros, con las palabras en otras teclas) o con la de 8K, la del ZX81, que Sinclair vendió para ponérsela («ROM 8K»: el BASIC del ZX81, pero sin SLOW). El ZX81 lleva la ROM de la 3.ª edición (`roms/zx81-ed3.rom`, la de casi todos los ZX81, incluida como en EightyOne, sz81 y ZEsarUX) y 16K de RAM.
 
 - **La imagen la hace la CPU**, como en el de verdad: la ULA le da NOPs al Z80 mientras «ejecuta» la pantalla y saca el dibujo de cada carácter de la ROM, con las sincronías que generan la NMI de cada línea (modo SLOW) y la INT. Se emula ciclo a ciclo, con el televisor que busca las sincronías (lo de picozx81, que viene de sz81 y EightyOne), así que el parpadeo del modo FAST y los trucos de alta resolución salen solos. Se ve el área de un televisor, con los 32x24 de siempre donde el papel del Spectrum.
-- **A 50 Hz justos**: el ZX81 hace 50,65 cuadros por segundo; aquí va un 1,3 % más despacio, sin tirones en una pantalla de 50 Hz.
+- **Opciones del modelo** (configuración, página 1, «Opciones del modelo»; o en `cmdline.txt`), las mismas para el ZX81 y el ZX80:
+  - **Edición de la ROM** (`zx81rom=3|2|1`; no en el ZX80 de 4K): la 3.ª (por defecto, la de casi todos), la 2.ª o la 1.ª (1981, con los fallos de la coma flotante). Vienen las tres (`roms/zx81-ed1.rom`, `-ed2` y `-ed3`).
+  - **Memoria** (`zx81ram=`): 16K (por defecto, con la ampliación de RAM), 1K (el de serie), 2K, 3K, 4K, 32K o 48K. Con menos de 16K la RAM se repite hasta 0x7FFF, como en el de verdad; con 32K y 48K hay que bajar RAMTOP a mano, como entonces.
+  - **Frecuencia (puente)** (`zx81hz=50|60`): el puente de la placa que lee la ROM (el bit 6 del puerto FE). A 60 Hz (el TS1000 americano) hace 262 líneas en vez de 310 y, en modo SLOW, va más despacio, como el de verdad (tiene menos líneas de margen para calcular).
+  - **Cuadros por segundo** (`zx81fps=smooth|exact`): «50/60 justos» (por defecto: un 1,3 % más despacio a 50 Hz, sin tirones) o «los del ZX81» (a sus 3,25 MHz: 50,65 o 59,93 cuadros por segundo, con un salto de vez en cuando en una pantalla de 50 o 60 Hz).
+  
+  Cada cambio es un cambio en la placa: el ZX81 vuelve a arrancar.
 - **Teclado**: el mismo de 40 teclas. El GPIO y el Recreated ZX valen tal cual (SYMBOL SHIFT es el «.» del ZX81). En el USB: Mayúsculas es SHIFT, Enter NEWLINE, Retroceso RUBOUT, los cursores SHIFT + 5-8, Esc BREAK y Ctrl el punto. Alt+K lo enseña.
-- **De momento**: sin cargar ni grabar programas, sin snapshots (F8), sin sonido y sin opciones (memoria, 60 Hz, alta resolución, ediciones de la ROM, ZX80...): llegan en las fases siguientes. Lo que es solo del Spectrum (cintas, NMI, AY, cartuchos, pokes, periféricos) avisa «No con el ZX81» y sale en gris en la configuración.
+- **De momento**: sin cargar ni grabar programas, sin snapshots (F8), sin sonido ni las opciones de alta resolución: llegan en las fases siguientes. F5 abre el navegador (el ZX81 no tiene NMI de usuario). Lo que es solo del Spectrum (cintas, NMI, AY, cartuchos, pokes, periféricos) avisa «No con el ZX81» y sale en gris en la configuración.
 
 ## ZX81+ en el 128K (emulador de Paul Farrow)
 
 El **ZX81+** de Paul Farrow (http://www.fruitcake.plus.com) es un emulador de ZX81 para el Spectrum 128 que cabe en un cartucho del Interface 2. Viene en `roms/zx81.rom` (versión 3.13) con su permiso. Es el mismo que incluyen el ZX Spectrum Next y ESPectrum.
 
-- **Arrancarlo**: F7, marca «ZX80/ZX81», «ZX81+ en el 128K (Paul Farrow)» (F7, 6, 2). El emulador pasa al 128K si hace falta (solo funciona en el 128K y en el +2 gris), pone el cartucho y sale el menú de la ROM: se elige la memoria (1K, 4K, 16K o 32K), la carga de cintas del ZX81 o el menú de copia. Para empezar en él al encender la Pi, se elige ZX81+ en **Modelo** (página 1 de la configuración, o `model=zx81plus`; antes era `model=zx81`, que ahora es el ZX81 de verdad). `zx81.rom` no es una ROM de Spectrum: nunca sale como ROM del 16K/48K.
+- **Arrancarlo**: F7, marca «ZX80/ZX81», «ZX81+ en el 128K (Paul Farrow)» (F7, 6, 4). El emulador pasa al 128K si hace falta (solo funciona en el 128K y en el +2 gris), pone el cartucho y sale el menú de la ROM: se elige la memoria (1K, 4K, 16K o 32K), la carga de cintas del ZX81 o el menú de copia. Para empezar en él al encender la Pi, se elige ZX81+ en **Modelo** (página 1 de la configuración, o `model=zx81plus`; antes era `model=zx81`, que ahora es el ZX81 de verdad). `zx81.rom` no es una ROM de Spectrum: nunca sale como ROM del 16K/48K.
 - **Programas .P**: se cargan como cualquier fichero, desde el navegador (F1) o desde la web, también dentro de un ZIP. Como en ESPectrum, y como explica Paul Farrow para los emuladores, el emulador elige «32K RAM», escribe `PAUSE 5000` y, durante la pausa, copia el programa en la dirección 16393. Tarda unos 6 segundos; después, si el programa no arranca solo, `RUN` (R y ENTER).
 - **Volver al Spectrum**: F11 (quitar el cartucho) o F7 y un modelo.
 - **Teclado** (`zx81kbd=`, página 4 de la configuración): el del ZX81 original (por defecto) o el de la ROM de Paul Farrow, con los signos y los gráficos movidos para parecerse al del 128. Con el ZX81 en marcha, `PRINT USR 8255` y `PRINT USR 8252` cambian de uno a otro. Alt+K enseña las teclas del PC: Mayúsculas es SHIFT, Enter NEWLINE, Retroceso RUBOUT, los cursores SHIFT + 5-8, Esc BREAK y Ctrl el punto. Los signos del PC (`,`, `-`, `+`...) no sirven: SHIFT + la tecla, como en el ZX81.
@@ -96,7 +104,8 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 | `mf1.rom`, `mf128.rom`, `mfplus3.rom` | 8 KB | Multiface One, 128 y 3 (F5); sin ellas, F5 hace una NMI normal |
 | `esxmmc.bin` | 8 KB | esxDOS 0.9.0 para la divMMC (`divmmc=esxdos`) |
 | `spectranet.rom` | 128 KB | Flash de la Spectranet con el firmware instalado (`spectranet=1`) |
-| `zx81-ed3.rom` | 8 KB | Sinclair ZX81 (3.ª edición) |
+| `zx81-ed3.rom`, `zx81-ed2.rom`, `zx81-ed1.rom` | 8 KB | Sinclair ZX81 (y ZX80 con la ROM de 8K): 3.ª, 2.ª y 1.ª edición |
+| `zx80.rom` | 4 KB | Sinclair ZX80 |
 | `zx81.rom` | 16 KB | ZX81+ de Paul Farrow, en el 128K (F7 y programas .P) |
 
 **Si falta alguna** (o tiene otro tamaño), lo que la necesita deja de estar disponible y el resto funciona:

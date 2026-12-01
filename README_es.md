@@ -40,7 +40,7 @@ La licencia y los créditos también se ven en el propio emulador: F1 y luego **
 - **Mbed TLS** 3.6 (Apache-2.0), **jsmn** (MIT, Serge Zaitsev), **ZXInfo API** (api.zxinfo.dk) y **Spectrum Computing** (ZXDB). Lista de certificados raíz de **Mozilla** (MPL-2.0).
 
 - **ROMs del Multiface** © Romantic Robot UK Ltd (`roms/mf1.rom`, `mf128.rom`, `mfplus3.rom`).
-- **ZX81**: la ULA (la imagen que hace la CPU, la NMI con sus estados de espera y el televisor que busca las sincronías) es la de picozx81 (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 o posterior), que viene de sz81/z81 (Russell Marks y otros) y de EightyOne (Michael D. Wynne y otros); pasada a z80cpp. La ROM del ZX81 (3.ª edición, © Sinclair Research, escrita por Nine Tiles) se incluye como en esos emuladores.
+- **ZX81 y ZX80**: la ULA (la imagen que hace la CPU, la NMI con sus estados de espera y el televisor que busca las sincronías) es la de picozx81 (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 o posterior), que viene de sz81/z81 (Russell Marks y otros) y de EightyOne (Michael D. Wynne y otros); pasada a z80cpp. Las ROMs del ZX81 (1.ª, 2.ª y 3.ª edición) y la del ZX80 (© Sinclair Research, escritas por Nine Tiles) se incluyen como en esos emuladores.
 - **ZX81+** © Paul Farrow (http://www.fruitcake.plus.com): emulador de ZX81 para el Spectrum 128 como cartucho del Interface 2, versión 3.13 (`roms/zx81.rom`), sin modificar, incluido con su permiso; la forma de cargar los .P sigue a ESPectrum.
 
 - **ROMs del +3e** de Garry Lancaster (https://worldofspectrum.org/zxplus3e/), versión 1.43 para ZXMMC; distribución gratuita con permiso de Amstrad.
@@ -110,7 +110,7 @@ Hecho:
 - **Polaridad**: en el navegador de bloques (F3), la tecla **P** invierte la señal de la cinta. Sirve para los TZX que la tienen al revés (con el de Forbidden Planet, el cargador desajusta medio bit y no termina nunca). Vuelve a la normal al poner otra cinta.
 - **Editar los bloques de una cinta**: en el navegador de bloques (F3), F2 copia, mueve, borra y renombra bloques (una cabecera va con sus datos), también a otra cinta (TAP y TZX se convierten solo si no se pierde nada). Los cambios quedan en memoria hasta guardar; al guardar en el mismo fichero, el original queda como `.bak`. No en TZX con saltos o bucles, CSW ni PZX.
 - Cartuchos del Interface 2 (.ROM).
-- Sinclair ZX81 (en marcha: arranca y funciona el teclado; la carga, el sonido y las opciones, en las fases siguientes): F7, marca ZX80/ZX81.
+- Sinclair ZX81 y ZX80 (ROM de 4K y de 8K) (en marcha: arrancan, con sus opciones, y funciona el teclado; la carga y el sonido, en las fases siguientes): F7, marca ZX80/ZX81.
 - ZX81+, el emulador de ZX81 de Paul Farrow (en el 128K): F7, o cargando un programa .P desde el navegador o la web.
 - Interface 1 con hasta 8 microdrives (cartuchos .MDR y .MDV, lectura y escritura), RS232 y red ZX Net.
 - Ampliación de memoria LEC de 528 KB (48K, y en los 128K desde 48 BASIC), con la que funciona el CP/M 2.2 de LEC sobre microdrives (incluido en `cpm/`).

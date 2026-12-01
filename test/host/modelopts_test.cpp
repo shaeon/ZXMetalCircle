@@ -62,8 +62,8 @@ int main (void)
 		bAll = bAll && S.HasModelOptions ();
 	}
 	chk ("todos los modelos del registro tienen opciones", bAll);
-	Model ("zx81");
-	chk ("el ZX81, «sin opciones»", !S.HasModelOptions ()
+	Model ("zx81plus");
+	chk ("la ZX81+, «sin opciones»", !S.HasModelOptions ()
 	     && strcmp (S.GetValueName (S.Find ("_modelopts")), "sin opciones") == 0);
 
 	// Marca
@@ -76,22 +76,28 @@ int main (void)
 	Model ("zx81");
 	chk ("ZX81: los periféricos y la ULAplus del Spectrum, en gris",
 	     !Shows ("divmmc") && !Shows ("spectranet") && !Shows ("if1") && !Shows ("multiface") && !Shows ("ulaplus")
-	     && !Shows ("zx81kbd") && !Shows ("_modelopts"));
+	     && !Shows ("zx81kbd"));
+	chk ("ZX81: sus opciones (ROM, memoria, 50/60 Hz, ritmo)",
+	     S.HasModelOptions () && Shows ("_modelopts") && Shows ("zx81rom") && Shows ("zx81ram") && Shows ("zx81hz")
+	     && Shows ("zx81fps") && !Shows ("issue") && !Shows ("snow")
+	     && strcmp (S.GetValueName (S.Find ("_modelopts")), "ENTER: ZX81") == 0
+	     && strcmp (S.GetModelName (), "Sinclair ZX81") == 0);
 	Model ("zx81plus");
-	chk ("ZX81+ (en el 128K): sí, y su teclado", Shows ("divmmc") && Shows ("ulaplus") && Shows ("zx81kbd"));
+	chk ("ZX81+ (en el 128K): sí, y su teclado; sin opciones del modelo",
+	     Shows ("divmmc") && Shows ("ulaplus") && Shows ("zx81kbd") && !Shows ("zx81ram") && !S.HasModelOptions ());
 	Model ("48k");
 	S.Step (S.Find ("_marca"), 1);
 	chk ("Marca ->: Amstrad, con su primer modelo (+2)", ModelIs ("plus2") && strcmp (Brand (), "Amstrad") == 0);
 	Model ("48k");
 	S.Step (S.Find ("_marca"), -1);
-	chk ("Marca <- desde Sinclair: ZX80/ZX81, con su primer modelo (ZX81)", ModelIs ("zx81"));
+	chk ("Marca <- desde Sinclair: ZX80/ZX81, con su primer modelo (ZX80)", ModelIs ("zx80"));
 	S.Step (S.Find ("_marca"), -1);
 	chk ("Marca <- desde ZX80/ZX81: Timex, con su primer modelo (TC2048)", ModelIs ("tc2048"));
 	S.Step (S.Find ("_marca"), -1);
 	chk ("Marca <- desde Timex: Investrónica (Inves)", ModelIs ("inves"));
 	Model ("uk2086");
 	S.Step (S.Find ("_marca"), 1);
-	chk ("Marca -> desde Timex: ZX80/ZX81 (el ZX81)", ModelIs ("zx81"));
+	chk ("Marca -> desde Timex: ZX80/ZX81 (el ZX80)", ModelIs ("zx80"));
 	S.Step (S.Find ("_marca"), 1);
 	chk ("Marca -> desde ZX80/ZX81: Sinclair (el 16K)", ModelIs ("16k"));
 
@@ -104,7 +110,13 @@ int main (void)
 	S.Step (nModel, 1);
 	chk ("Modelo -> desde el ZX81: la ZX81+", ModelIs ("zx81plus"));
 	S.Step (nModel, 1);
-	chk ("Modelo -> desde la ZX81+: el ZX81 (la vuelta)", ModelIs ("zx81"));
+	chk ("Modelo -> desde la ZX81+: el ZX80 (la vuelta)", ModelIs ("zx80"));
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el ZX80: el ZX80 con la ROM de 8K", ModelIs ("zx80-8k"));
+	chk ("ZX80/8K: sus opciones, con la edición de la ROM (la del ZX81)", Shows ("zx81rom") && Shows ("zx81ram"));
+	Model ("zx80");
+	chk ("ZX80 (4K): sus opciones, sin la edición de la ROM; sin periféricos",
+	     !Shows ("zx81rom") && Shows ("zx81ram") && Shows ("zx81hz") && !Shows ("divmmc") && !Shows ("ulaplus"));
 	Model ("plus3e");
 	S.Step (nModel, 1);
 	chk ("Modelo -> desde el +3e: el +2 (la vuelta, en Amstrad)", ModelIs ("plus2"));

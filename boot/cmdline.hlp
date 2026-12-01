@@ -43,6 +43,9 @@ defecto.
                     ts2068  Timex Sinclair 2068 (el TC2068 a 60 Hz, con
                             su misma ROM)
                     uk2086  Unipolbrit Komputer 2086 (el TC2068 polaco)
+                    zx80    Sinclair ZX80 (con su ROM de 4K; F7, marca
+                            ZX80/ZX81)
+                    zx80-8k Sinclair ZX80 con la ROM de 8K (la del ZX81)
                     zx81    Sinclair ZX81 (su propia maquina, con la ROM de
                             la 3.a edicion; F7, marca ZX80/ZX81)
                     zx81plus  ZX81+ de Paul Farrow (el ZX81 emulado en el
@@ -231,7 +234,14 @@ defecto.
                            cinta (ear=gpio) va entonces por el GPIO15
                     0      sin teclado GPIO (deja libres los pines)
 
- zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
+ zx81rom=3        ROM del ZX81 (y del ZX80 con la de 8K): 3 (la 3.a edicion,
+                  la habitual), 2 o 1
+zx81ram=16       Memoria del ZX81 y del ZX80: 16 (KB), 1, 2, 3, 4, 32 o 48
+zx81hz=50        Puente de 50/60 Hz del ZX81 y del ZX80: 50 (310 lineas) o
+                  60 (262, como el TS1000)
+zx81fps=smooth   Ritmo del ZX81 y del ZX80: smooth (a 50 o 60 Hz justos, sin tirones)
+                  o exact (a sus 3,25 MHz: 50,65 o 59,93 cuadros por segundo)
+zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
                     zx81   el del ZX81 original (por defecto)
                     128    el de la ROM de Paul Farrow, con los signos y los
                            graficos movidos para parecerse al del 128

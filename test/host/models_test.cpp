@@ -87,8 +87,9 @@ int main ()
 	chk ("Timex, la última familia del registro (F7 no cambia los números de las demás) y la 6, ZX80/ZX81",
 	     ModelFamilyTimex == ModelFamilyCount - 2 && ModelList[ModelCount - 1].Model == ModelUK2086
 	     && ModelFamilyZX8x == ModelFamilyCount - 1 && strcmp (ModelFamilyName[ModelFamilyZX8x], "ZX80/ZX81") == 0);
-	chk ("ZX80/ZX81: el ZX81 (model=zx81) y la ZX81+ (model=zx81plus), fuera del registro",
-	     FindOtherModel ("zx81") == OtherZX81 && FindOtherModel ("ZX81plus") == OtherZX81Plus
+	chk ("ZX80/ZX81: el ZX80 (model=zx80 y zx80-8k), el ZX81 (zx81) y la ZX81+ (zx81plus), fuera del registro",
+	     FindOtherModel ("zx80") == OtherZX80 && FindOtherModel ("zx80-8k") == OtherZX80ROM8K
+	     && FindOtherModel ("zx81") == OtherZX81 && FindOtherModel ("ZX81plus") == OtherZX81Plus
 	     && FindOtherModel ("48k") == OtherModelCount && FindModel ("zx81") == 0
 	     && [] { for (unsigned i = 0; i < ModelCount; i++) if (ModelList[i].Family == ModelFamilyZX8x) return false; return true; } ());
 	chk ("UK2086: Timex, el TC2068 con su ROM, un solo joystick",

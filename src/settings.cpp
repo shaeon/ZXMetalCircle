@@ -51,6 +51,11 @@ static TSettingDef Settings[] =
 	{"spectrumcart", N_("Cartucho Spectrum"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"plus2aver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "41", TRUE},
 	{"plus3ver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "40", TRUE},
+	// el ZX81 y el ZX80 (zx81machine.h)
+	{"zx81rom",	N_("Edición de la ROM"), SETTINGS_MODEL_PAGE, "3|2|1", N_("3.ª (la habitual)|2.ª|1.ª"), "3", TRUE},
+	{"zx81ram",	N_("Memoria"),		SETTINGS_MODEL_PAGE, "16|1|2|3|4|32|48", "16K|1K|2K|3K|4K|32K|48K", "16", TRUE},
+	{"zx81hz",	N_("Frecuencia (puente)"), SETTINGS_MODEL_PAGE, "50|60", N_("50 Hz (Europa)|60 Hz (América)"), "50", TRUE},
+	{"zx81fps",	N_("Cuadros por segundo"), SETTINGS_MODEL_PAGE, "smooth|exact", N_("50/60 justos|los del ZX81"), "smooth", TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
@@ -357,13 +362,14 @@ const char *CSettings::GetValueName (unsigned nIndex) const
 	}
 	if (nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "_modelopts") == 0)
 	{
-		// «ENTER: 48K», o «sin opciones» (el ZX81, de momento)
+		// «ENTER: 48K», o «sin opciones» (la ZX81+)
 		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
-		if (pInfo == 0 || !HasModelOptions ())
+		unsigned nOther = FindOtherModel (m_Value[Find ("model")]);
+		if ((pInfo == 0 && nOther >= OtherModelCount) || !HasModelOptions ())
 		{
 			return T ("sin opciones");
 		}
-		snprintf (Name, sizeof Name, T ("ENTER: %s"), pInfo->pLabel);
+		snprintf (Name, sizeof Name, T ("ENTER: %s"), pInfo != 0 ? pInfo->pLabel : OtherModelList[nOther].pLabel);
 		return Name;
 	}
 	if (IsEditable (nIndex) || IsAction (nIndex))
@@ -786,7 +792,8 @@ boolean CSettings::HasModelOptions (void) const
 const char *CSettings::GetModelName (void) const
 {
 	const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
-	return pInfo != 0 ? MachineTiming[pInfo->Model].pName : "";
+	unsigned nOther = FindOtherModel (m_Value[Find ("model")]);
+	return pInfo != 0 ? MachineTiming[pInfo->Model].pName : nOther < OtherModelCount ? T (OtherModelList[nOther].pName) : "";
 }
 
 // Reglas de las opciones que solo se usan con un modelo o con otra opción.
@@ -811,9 +818,17 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return pInfo != 0 && (pInfo->nFlags & nFlag) != 0;
 	};
 
-	// el ZX81 (el de verdad, no la ZX81+ en el 128K) no tiene nada del
-	// Spectrum: ni sus periféricos, ni la ULAplus, ni el sonido AY
-	boolean bZX81 = Is ("model", "zx81");
+	// el ZX81 y el ZX80 (los de verdad, no la ZX81+ en el 128K) no tienen
+	// nada del Spectrum: ni sus periféricos, ni la ULAplus, ni el sonido AY
+	boolean bZX81 = Is ("model", "zx81") || Is ("model", "zx80") || Is ("model", "zx80-8k");
+	if (strcmp (pKey, "zx81rom") == 0)
+	{
+		return bZX81 && !Is ("model", "zx80");	// (el ZX80 de 4K, la suya)
+	}
+	if (strncmp (pKey, "zx81", 4) == 0 && strcmp (pKey, "zx81kbd") != 0)
+	{
+		return bZX81;			// sus opciones
+	}
 	if (   bZX81
 	    && (   strcmp (pKey, "ulaplus") == 0 || strcmp (pKey, "aystereo") == 0
 		|| strcmp (pKey, "spectranet") == 0 || strcmp (pKey, "divmmc") == 0 || strcmp (pKey, "esxdir") == 0

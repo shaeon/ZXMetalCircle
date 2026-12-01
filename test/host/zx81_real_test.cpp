@@ -53,6 +53,21 @@ static int Cell (unsigned nCol, unsigned nRow)
 	return n;
 }
 
+// Los píxeles negros de la fila de texto nRow, en todo el ancho del televisor
+static int RowBlack (unsigned nRow)
+{
+	TPixel *p = Z->GetScreenBuffer ();
+	int n = 0;
+	for (unsigned y = 0; y < 8; y++)
+	{
+		for (unsigned x = 32; x < 32 + 320; x++)
+		{
+			n += p[(BORDER_TOP + nRow * 8 + y) * SCREEN_WIDTH + x] != RGB565 (0xFFFFFF);
+		}
+	}
+	return n;
+}
+
 static int Black (void)
 {
 	TPixel *p = Z->GetScreenBuffer ();
@@ -116,6 +131,34 @@ int main (void)
 	}
 	chk ("SLOW: vuelve la NMI", bNMI && Cell (0, 23) > 5);
 
+	// 60 Hz: el puente de la placa; la ROM hace 262 líneas
+	Z->SetNTSC (TRUE);
+	chk ("60 Hz: cuadro de 207 x 262 a 60 justos", Z->GetFrameTstates () == 54234 && Z->GetClockFreq () == 54234 * 60);
+	zrun (350);			// (en SLOW, a 60 Hz le queda menos tiempo a la CPU)
+	chk ("60 Hz: arranca, con el cursor K en su sitio (la VSYNC, fuera de lo que se ve)",
+	     Cell (0, 23) > 20 && Black () == Cell (0, 23));
+	chk ("60 Hz: MARGIN de 31 líneas (la ROM lo ha visto)", Z->ReadMemory (0x4028) == 31);
+	Z->SetExactSpeed (TRUE);
+	chk ("a la velocidad de verdad: 3,25 MHz (59,93 cuadros)", Z->GetClockFreq () == 3250000);
+	Z->SetNTSC (FALSE);
+	chk ("50,65 cuadros", Z->GetFrameNs () == 64170ULL * 1000000000ULL / 3250000);
+	Z->SetExactSpeed (FALSE);
+	zrun (150);
+	chk ("50 Hz: MARGIN de 55 líneas", Z->ReadMemory (0x4028) == 55);
+
+	// las otras ediciones de la ROM
+	for (int nEd = 1; nEd <= 2; nEd++)
+	{
+		char Name[64];
+		snprintf (Name, sizeof Name, ROMDIR "zx81-ed%d.rom", nEd);
+		std::vector<u8> Ed = ReadFile (Name);
+		Z->SetROM (Ed.data ());
+		zrun (150);
+		snprintf (Name, sizeof Name, "%d.ª edición: de 8K, otra que la 3.ª, arranca", nEd);
+		chk (Name, Ed.size () == 0x2000 && memcmp (Ed.data (), ROM.data (), 0x2000) != 0 && Cell (0, 23) > 20);
+	}
+	Z->SetROM (ROM.data ());
+
 	// memoria
 	Z->SetRAMSize (1);
 	zrun (150);
@@ -128,6 +171,31 @@ int main (void)
 	unsigned nResets = Z->GetResetCount ();
 	Z->Reset ();
 	chk ("reset", Z->GetResetCount () == nResets + 1 && Z->GetCPU ()->getRegPC () == 0);
+
+	// el ZX80 (fase Z2): sin generador de NMI, su imagen con los biestables
+	std::vector<u8> ROM80 = ReadFile (ROMDIR "zx80.rom");
+	chk ("zx80.rom: 4K", ROM80.size () == 0x1000);
+	Z->SetBoard (BoardZX80);
+	Z->SetROM (ROM80.data ());
+	Z->SetRAMSize (16);
+	chk ("ZX80: su nombre y su ROM, dos veces en los 8K", strcmp (Z->GetName (), "Sinclair ZX80") == 0
+	     && Z->ReadMemory (0x1000) == ROM80[0] && Z->ReadMemory (0x0FFF) == ROM80[0xFFF]);
+	zrun (200);
+	chk ("ZX80: arranca con el cursor K abajo, sin NMI", RowBlack (23) > 20 && RowBlack (22) == 0 && RowBlack (0) == 0
+							  && !Z->IsNMIGenerator ());
+	zpress ({key ('q')}, 3, 20);		// NEW, su palabra en la Q
+	chk ("ZX80: Q escribe NEW", RowBlack (23) > 60);
+	Z->SetBoard (BoardZX80ROM8K);
+	Z->SetROM (ROM.data ());
+	chk ("ZX80 con la ROM de 8K", strcmp (Z->GetName (), "Sinclair ZX80 (ROM 8K)") == 0 && Z->IsZX80 ());
+	zrun (200);
+	boolean bNMI8K = FALSE;
+	for (int i = 0; i < 50; i++)
+	{
+		zrun (1);
+		bNMI8K = bNMI8K || Z->IsNMIGenerator ();
+	}
+	chk ("ZX80/8K: arranca con la ROM del ZX81 (solo FAST: sin NMI)", RowBlack (23) > 20 && RowBlack (0) == 0 && !bNMI8K);
 
 	printf (fails == 0 ? "todo OK\n" : "%d FALLOS\n", fails);
 	return fails != 0;

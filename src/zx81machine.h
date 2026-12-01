@@ -37,10 +37,22 @@ class CZXKeyboard;
 
 #define ZX81_CLOCK		3250000		// 6,5 MHz / 2
 #define ZX81_LINE_TSTATES	207
-#define ZX81_LINES_PAL		310
-#define ZX81_FRAME_TSTATES	(ZX81_LINE_TSTATES * ZX81_LINES_PAL)	// 64170: 50,65 por segundo
+#define ZX81_LINES_PAL		310		// 64170 t-states: 50,65 cuadros por segundo
+#define ZX81_LINES_NTSC		262		// 54234: 59,93
+#define ZX81_FRAME_TSTATES	(ZX81_LINE_TSTATES * ZX81_LINES_PAL)
 
 #define ZX81_ROM_SIZE_8K	0x2000
+#define ZX80_ROM_SIZE_4K	0x1000
+
+// La placa: la del ZX81, o la del ZX80 (sin generador de NMI: solo modo
+// FAST; su imagen la hacen unos biestables con la INT y los IN/OUT) con su
+// ROM de 4K o con la de 8K (la del ZX81, que se vendió para ponérsela)
+enum TZX8xBoard		// (en el orden de OtherModelList, machine.h)
+{
+	BoardZX80,
+	BoardZX80ROM8K,
+	BoardZX81
+};
 
 class CZX81Machine final : public Z80operations, public CMachine
 {
@@ -48,20 +60,33 @@ public:
 	CZX81Machine (CZXKeyboard *pKeyboard);
 	~CZX81Machine (void);
 
-	// Su ROM (8K, se copia) y la RAM, en KB: 1, 2, 3, 4, 16 (la habitual),
-	// 32 o 48. Con reset
+	// La placa (con reset); la ROM, de 8K o de 4K con el ZX80 (se copia); y
+	// la RAM, en KB: 1, 2, 3, 4, 16 (la habitual), 32 o 48. Con reset
+	void SetBoard (TZX8xBoard Board);
+	TZX8xBoard GetBoard (void) const	{ return m_Board; }
+	boolean IsZX80 (void) const		{ return m_Board != BoardZX81; }
 	void SetROM (const u8 *pROM);
 	boolean HasROM (void) const		{ return m_bROM; }
 	void SetRAMSize (unsigned nKB);
 	unsigned GetRAMSize (void) const	{ return m_nRAMKB; }
+	// El puente de 50/60 Hz de la placa (el bit 6 del puerto FE: la ROM lo
+	// mira al arrancar y hace 310 o 262 líneas). Con reset
+	void SetNTSC (boolean bNTSC);
+	boolean IsNTSC (void) const		{ return m_bNTSC; }
+	// FALSE (por defecto): a 50 o 60 Hz justos (1,3 % más despacio a 50 Hz,
+	// 0,1 % más deprisa a 60), sin tirones; TRUE: a los 3,25 MHz del de
+	// verdad (50,65 o 59,93 cuadros por segundo)
+	void SetExactSpeed (boolean bExact);
+	boolean IsExactSpeed (void) const	{ return m_bExactSpeed; }
 
 	// CMachine
 	const char *GetName (void) const override;
 	const char *GetShortName (void) const override;
-	// A 50 Hz justos (1,3 % más despacio que el real, sin tirones): el
-	// cuadro de 64170 t-states dura 20 ms
-	unsigned GetClockFreq (void) const override	{ return ZX81_FRAME_TSTATES * 50; }
-	unsigned GetFrameTstates (void) const override	{ return ZX81_FRAME_TSTATES; }
+	// El cuadro de 310 (o 262) líneas: a 50 (o 60) Hz justos, o al reloj de
+	// verdad (SetExactSpeed)
+	unsigned GetClockFreq (void) const override
+		{ return m_bExactSpeed ? ZX81_CLOCK : GetFrameTstates () * (m_bNTSC ? 60 : 50); }
+	unsigned GetFrameTstates (void) const override	{ return ZX81_LINE_TSTATES * m_nLines; }
 	boolean IsAccelerating (void) const override	{ return FALSE; }
 	CMachineInput *GetInput (void) override;
 	const TFileType *GetFileTypes (void) const override;
@@ -91,6 +116,7 @@ public:
 	bool isActiveINT (void) override;
 	uint8_t breakpoint (uint16_t address, uint8_t opcode) override	{ return opcode; }
 	void execDone (void) override;
+	boolean IntActive (int nRAdd);		// la INT, con R + nRAdd
 
 	// Para las pruebas
 	Z80 *GetCPU (void)			{ return &m_CPU; }
@@ -113,6 +139,9 @@ private:
 	void NewScreen (void);
 	void BlankScreen (void);
 	void FillBlack (int x0, int y0, int x1, int y1);
+	void DrawChar (u8 nCode);
+	// el ZX80 (picozx81: execZX80)
+	void ZX80Step (int nTstates, unsigned nM1Cycles, boolean bInt);
 
 private:
 	CZXKeyboard *m_pKeyboard;
@@ -123,7 +152,12 @@ private:
 	u8 *m_pPage[64];		// cada KB de los 64, como se ve
 	boolean m_bWritable[64];
 	boolean m_bROM;
+	TZX8xBoard m_Board;
 	unsigned m_nRAMKB;
+	boolean m_bNTSC;
+	boolean m_bExactSpeed;
+	int m_nLines;			// 310 o 262: lo que espera el televisor
+	int m_nVSyncTolMin, m_nVSyncTolMax;
 	unsigned m_nResets;
 	u64 m_nFrames;
 
@@ -147,6 +181,16 @@ private:
 	boolean m_bPrevSync;
 	int m_nVSX, m_nVSY;
 	boolean m_bVSyncFound, m_bFrameNotSync;
+
+	// el ZX80: sus biestables y el televisor que busca sus sincronías
+	unsigned m_nM1Cycles;		// lecturas de instrucción (M1) de la instrucción
+	boolean m_bFF1, m_bFF2, m_bFF3, m_bFF3Clear, m_bPrevFF3;
+	int m_nLineCarry;
+	int m_nScanlineLen;
+	int m_nSyncType;
+	int m_nNoSyncLines;
+	int m_nScanlineCounter;
+	int m_nSRasterX, m_nSRasterY;
 
 	TPixel *m_pFront, *m_pBack;
 	TPixel m_nInk, m_nPaper;

@@ -38,20 +38,28 @@ boolean CKernel::IsZX81ROMPresent (void)
 	       && Info.fsize == ZX81_ROM_SIZE;
 }
 
-// La ROM del ZX81 de verdad: 8K, la de la 3.ª edición
+// Las ROMs del ZX81 de verdad: 8K, las de la 1.ª, 2.ª y 3.ª edición (la
+// habitual); sin la 3.ª no está en F7
 #define ZX81_REAL_ROM_NAME	"zx81-ed3.rom"
 
-boolean CKernel::IsRealZX81ROMPresent (void)
+// La del ZX80: 4K
+#define ZX80_ROM_NAME		"zx80.rom"
+
+static_assert (   OtherZX80 == (int) BoardZX80 && OtherZX80ROM8K == (int) BoardZX80ROM8K
+	       && OtherZX81 == (int) BoardZX81, "OtherModelList y TZX8xBoard, en el mismo orden");
+
+boolean CKernel::IsRealZX81ROMPresent (TOtherModel Model)
 {
-	if (m_pZX81RealROM != 0)
+	boolean bZX80 = Model == OtherZX80;
+	if (bZX80 ? m_pZX80ROM != 0 : m_pZX81EdROM[2] != 0)
 	{
 		return TRUE;
 	}
 
 	FILINFO Info;
 	return    m_bSDMounted
-	       && f_stat ("SD:/roms/" ZX81_REAL_ROM_NAME, &Info) == FR_OK
-	       && Info.fsize == ZX81_ROM_SIZE_8K;
+	       && f_stat (bZX80 ? "SD:/roms/" ZX80_ROM_NAME : "SD:/roms/" ZX81_REAL_ROM_NAME, &Info) == FR_OK
+	       && Info.fsize == (bZX80 ? ZX80_ROM_SIZE_4K : ZX81_ROM_SIZE_8K);
 }
 
 // El kernel pasa a emular otra máquina: sus ficheros, su teclado y su ritmo
@@ -68,12 +76,63 @@ void CKernel::SetMachine (CMachine *pMachine)
 	m_nNextFrameTime = 0;
 }
 
-boolean CKernel::StartRealZX81 (void)
+// Sus opciones (las del modelo en la configuración o cmdline.txt): la
+// edición de la ROM (no en el ZX80 de 4K), la memoria, el puente de 50/60 Hz
+// y el ritmo. Cada una es un cambio en la placa: con reset
+void CKernel::ConfigureZX81 (void)
 {
-	if (m_pZX81RealROM == 0)
+	if (m_pZX81Machine->GetBoard () == BoardZX80)
 	{
-		m_pZX81RealROM = LoadROMFile (ZX81_REAL_ROM_NAME, ZX81_ROM_SIZE_8K);
-		if (m_pZX81RealROM == 0)
+		m_pZX81Machine->SetROM (m_pZX80ROM);
+	}
+	else
+	{
+		ConfigureZX81Edition ();
+	}
+	m_pZX81Machine->SetRAMSize (atoi (CurrentOption ("zx81ram", "16")));
+	m_pZX81Machine->SetNTSC (strcmp (CurrentOption ("zx81hz", "50"), "60") == 0);
+	m_pZX81Machine->SetExactSpeed (strcmp (CurrentOption ("zx81fps", "smooth"), "exact") == 0);
+	m_nNextFrameTime = 0;
+}
+
+void CKernel::ConfigureZX81Edition (void)
+{
+	const char *pEdition = CurrentOption ("zx81rom", "3");
+	unsigned nEdition = pEdition[0] == '1' ? 0 : pEdition[0] == '2' ? 1 : 2;
+	if (m_pZX81EdROM[nEdition] == 0)
+	{
+		CString Name;
+		Name.Format ("zx81-ed%u.rom", nEdition + 1);
+		m_pZX81EdROM[nEdition] = LoadROMFile (Name, ZX81_ROM_SIZE_8K);
+		if (m_pZX81EdROM[nEdition] == 0)
+		{
+			CString Message;
+			Message.Format (T ("Falta roms/%s: la 3.ª edición"), (const char *) Name);
+			ShowMessage (Message);
+			nEdition = 2;
+		}
+	}
+	m_pZX81Machine->SetROM (m_pZX81EdROM[nEdition]);
+}
+
+boolean CKernel::StartRealZX81 (TOtherModel Model)
+{
+	if (Model == OtherZX80)
+	{
+		if (m_pZX80ROM == 0)
+		{
+			m_pZX80ROM = LoadROMFile (ZX80_ROM_NAME, ZX80_ROM_SIZE_4K);
+			if (m_pZX80ROM == 0)
+			{
+				ShowMessage (T ("Falta roms/zx80.rom (ver LEEME)"));
+				return FALSE;
+			}
+		}
+	}
+	else if (m_pZX81EdROM[2] == 0)
+	{
+		m_pZX81EdROM[2] = LoadROMFile (ZX81_REAL_ROM_NAME, ZX81_ROM_SIZE_8K);
+		if (m_pZX81EdROM[2] == 0)
 		{
 			ShowMessage (T ("Falta roms/zx81-ed3.rom (ver LEEME)"));
 			return FALSE;
@@ -82,12 +141,12 @@ boolean CKernel::StartRealZX81 (void)
 	if (m_pZX81Machine == 0)
 	{
 		m_pZX81Machine = new CZX81Machine (&m_Keyboard);
-		m_pZX81Machine->SetROM (m_pZX81RealROM);
 	}
+	m_pZX81Machine->SetBoard ((TZX8xBoard) Model);
 
 	StopZX81 ();				// (la ZX81+, si estaba)
 	EsxFolderToImage (TRUE);
-	m_pZX81Machine->Reset ();		// como al encenderlo
+	ConfigureZX81 ();			// (con reset: como al encenderlo)
 	SetMachine (m_pZX81Machine);
 
 	CString Message;

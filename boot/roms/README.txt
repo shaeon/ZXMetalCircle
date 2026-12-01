@@ -94,6 +94,10 @@ emulators.
 
  zx81-ed3.rom     8192 bytes  Sinclair ZX81        F7: "(ROM missing)".
                               (3rd edition)
+ zx81-ed2.rom     8192 bytes  ZX81, 2nd and 1st    The 3rd is used.
+ zx81-ed1.rom                 edition (zx81rom=)
+
+ zx80.rom         4096 bytes  Sinclair ZX80        F7: "(ROM missing)".
 
 If you delete one by mistake, it is in the ZXMetalCircle zip (roms folder
 of zxcircle-sd.zip).
@@ -153,7 +157,10 @@ only work if the ROM has the standard routines in place.
              same in MAME, ZEsarUX and Kyp's core. CRC32: 48004230.
  zx81-ed3.rom  ZX81 ROM, 3rd edition (the last one, the one almost all
              machines have), as in EightyOne (zx81.edition3.rom), sz81 and
-             81-libretro (zx81.rom). CRC32: 4b1dd6eb.
+             81-libretro (zx81.rom). CRC32: 4b1dd6eb. The 2nd and 1st,
+             from EightyOne (zx81.edition2.rom and zx81.edition1.rom):
+             CRC32 522c37b8 and fcbbd617.
+ zx80.rom    ZX80 ROM (4K) from EightyOne and sz81. CRC32: 4c7fc597.
  uk2086.rom  Unipolbrit Komputer 2086 ROM from MAME: uk2086_h.rom (HOME,
              CRC32 5ddc0ca2, "wersja 1.2") and ts2068_x.rom (the TS2068
              EXROM, CRC32 ae16233a) one after the other. CRC32: 74cc2d78.

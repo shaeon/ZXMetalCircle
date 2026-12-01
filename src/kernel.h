@@ -119,13 +119,15 @@ private:
 	// ZX81 con el emulador de Paul Farrow (kernelzx81.cpp)
 	boolean StartZX81 (const char *pProgram);	// 0: solo arrancarlo; si no, un .P
 	// El ZX81 de verdad (kernelzx81.cpp, zx81machine.h): otra máquina
-	boolean StartRealZX81 (void);
+	boolean StartRealZX81 (TOtherModel Model = OtherZX81);	// el ZX81 o un ZX80
 	void StopRealZX81 (void);			// vuelve al Spectrum (si no lo estaba)
 	boolean IsRealZX81Active (void) const		{ return m_pMachine == m_pZX81Machine && m_pZX81Machine != 0; }
-	boolean IsRealZX81ROMPresent (void);
+	boolean IsRealZX81ROMPresent (TOtherModel Model = OtherZX81);
 	boolean IsSpectrumActive (void) const		{ return m_pMachine == m_pSpectrum; }
 	boolean SpectrumOnly (void);			// con otra máquina, avisa y da FALSE
 	void SetMachine (CMachine *pMachine);
+	void ConfigureZX81 (void);			// sus opciones (zx81rom=...), con reset
+	void ConfigureZX81Edition (void);		// (su ROM, según zx81rom=)
 	void ZX81Frame (void);				// tras cada cuadro: la carga del .P
 	// Lo propio de la máquina en el bucle principal (kernelspectrum.cpp)
 	void MachineFrame (void);			// tras emular cada cuadro
@@ -537,8 +539,9 @@ private:
 	boolean			m_bZX81;		// el cartucho puesto es el del ZX81
 	boolean			m_bStartZX81;		// model=zx81plus: arrancar la ZX81+ al empezar
 	CZX81Machine		*m_pZX81Machine;	// el ZX81 de verdad (al usarlo la primera vez)
-	const u8		*m_pZX81RealROM;	// roms/zx81-ed3.rom
-	boolean			m_bStartRealZX81;	// model=zx81: arrancar el ZX81 al empezar
+	const u8		*m_pZX81EdROM[3];	// roms/zx81-ed1.rom, -ed2 y -ed3 (al usarlas)
+	unsigned		m_nStartOther;		// model=zx81 (o zx80...): arrancarlo al empezar
+	const u8		*m_pZX80ROM;		// roms/zx80.rom (al usarla)
 	CZX81Loader		m_ZX81Loader;		// carga de un .P
 	char			m_UpdateVersion[16];	// versión nueva que hay en GitHub ("" = no se sabe)
 	char			m_UpdateURL[600];	// y la dirección de su paquete
