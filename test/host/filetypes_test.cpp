@@ -165,6 +165,10 @@ int main (void)
 	chk ("ZIP: un .dsk se puede escribir", IsZipLoadable ("a.dsk") && ({boolean b; IsZipLoadable ("a.dsk", &b); b;}));
 	chk ("ZIP: un .tap no", ({boolean b; IsZipLoadable ("a.tap", &b); !b;}));
 	chk ("web: un .pok no, en el navegador sí", !IsWebLoadable ("a.pok") && IsBrowserFile ("a.pok"));
+	chk ("los del ZX81 y el ZX80 (.p .81 .p81 .o .80), desde el Spectrum",
+	     GetFileKind ("a.81") == FileProgramZX81 && GetFileKind ("a.P81") == FileProgramZX81
+	     && GetFileKind ("a.o") == FileProgramZX81 && GetFileKind ("a.80") == FileProgramZX81
+	     && IsWebLoadable ("a.o") && IsZipLoadable ("a.p81"));
 	SetFileTypes (0);
 	chk ("sin lista de la máquina, solo los ZIP", GetFileKind ("a.zip") == FileZip && !IsBrowserFile ("a.tap"));
 

@@ -23,6 +23,7 @@
 #include "palette.h"
 #include "i18n.h"
 #include <string.h>
+#include <stdlib.h>
 
 // La línea y las sincronías (picozx81)
 #define HLEN			ZX81_LINE_TSTATES
@@ -56,14 +57,46 @@
 #define SCREEN_X(nRasterX)	((nRasterX) - (IsZX80 () ? 36 : 42) + 32)
 #define SCREEN_Y(nRasterY)	((nRasterY) - (m_bNTSC ? 8 : 32) + 32)
 
+// Sus programas (los .P del ZX81, los .O del ZX80, como los cargan picozx81
+// y EightyOne) y los ZIP
 static const TFileType ZX81FileTypes[] =
 {
+	{".p", FileProgramZX81},
+	{".81", FileProgramZX81},
+	{".p81", FileProgramZX81},
+	{".o", FileProgramZX81},
+	{".80", FileProgramZX81},
 	{".zip", FileZip},
 	{0, FileUnknown}
 };
 
+// Las trampas de LOAD y SAVE en la ROM (picozx81: common.h y rom8kPatches)
+#define LOAD_TRAP_8K		0x0347		// con el nombre en DE (bit 15: LOAD "")
+#define SAVE_TRAP_8K		0x02FC		// con el nombre en HL
+#define LOAD_SAVE_RET_8K	0x0207
+#define LOAD_TRAP_4K		0x0206
+#define SAVE_TRAP_4K		0x01B6
+#define LOAD_SAVE_RET_4K	0x0283
+
+#define ERROR_D			12		// ERR_NR de «D» (como picozx81)
+
+// Los caracteres del ZX81 (0-63) en ASCII, para los nombres (picozx81)
+static const char ZX2ASCII[64] =
+{
+	' ', '_', '_', '_', '_', '_', '_', '_', '_', '_',
+	'_', '\'', '#', '$', ':', '?', '(', ')', '>', '<',
+	'=', '+', '-', '*', '/', ';', ',', '.', '0', '1',
+	'2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b',
+	'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l',
+	'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v',
+	'w', 'x', 'y', 'z'
+};
+
+static u8 s_Buffer[0x10000];		// lo que se carga o se graba
+
 CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 :	m_pKeyboard (pKeyboard),
+	m_pFiles (0),
 	m_CPU (this),
 	m_bROM (FALSE),
 	m_Board (BoardZX81),
@@ -88,6 +121,7 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 
 	m_Audio.Configure (GetClockFreq (), 0);		// sin sonido (de momento)
 	m_CPU.setExecDone (true);
+	m_CPU.setBreakpoint (true);		// (las trampas de LOAD y SAVE)
 	SetupMemory ();
 	Reset ();
 }
@@ -1034,4 +1068,307 @@ void CZX81Machine::ZX80Step (int nTstates, unsigned nM1Cycles, boolean bInt)
 	}
 
 	m_nDone = m_nTstates + nIntTstates;	// (los de la INT llegan ahora)
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// LOAD y SAVE al instante (picozx81: load_p, save_p y sus parches de la ROM,
+// que aquí son trampas: al llegar a la dirección, se hace y se salta a donde
+// saltaba el parche)
+
+uint8_t CZX81Machine::breakpoint (uint16_t address, uint8_t opcode)
+{
+	if (m_pFiles == 0 || address >= 0x2000)
+	{
+		return opcode;
+	}
+
+	u16 nReturn;
+	if (m_Board == BoardZX80)
+	{
+		if (address == LOAD_TRAP_4K)
+		{
+			TrapLoad (0x8000);
+		}
+		else if (address == SAVE_TRAP_4K)
+		{
+			TrapSave (0);
+		}
+		else
+		{
+			return opcode;
+		}
+		nReturn = LOAD_SAVE_RET_4K;
+	}
+	else
+	{
+		if (address == LOAD_TRAP_8K)
+		{
+			// (el parche empieza con EX DE,HL)
+			u16 nName = m_CPU.getRegDE ();
+			m_CPU.setRegDE (m_CPU.getRegHL ());
+			m_CPU.setRegHL (nName);
+			TrapLoad (nName);
+		}
+		else if (address == SAVE_TRAP_8K)
+		{
+			TrapSave (m_CPU.getRegHL ());
+		}
+		else
+		{
+			return opcode;
+		}
+		nReturn = LOAD_SAVE_RET_8K;
+	}
+
+	m_CPU.setRegPC (nReturn);
+	return m_Memory[nReturn];
+}
+
+void CZX81Machine::SetError (u8 nCode)
+{
+	if (m_Board != BoardZX80)
+	{
+		WriteMemory (0x4000, nCode);		// ERR_NR
+	}
+}
+
+// El nombre en los caracteres del ZX81 (el último con el bit 7) en ASCII
+unsigned CZX81Machine::NameToASCII (u16 nName, char *pBuffer, unsigned nSize)
+{
+	unsigned n = 0;
+	u8 c;
+	do
+	{
+		c = ReadMemory ((nName++) & 0x7FFF);
+		pBuffer[n++] = ZX2ASCII[c & 63];
+	}
+	while (c < 128 && n < nSize - 5);
+	pBuffer[n] = '\0';
+	return n;
+}
+
+// Un programa en la memoria: el del ZX81, desde las variables del sistema
+// (0x4009; el .P81 lleva antes su nombre); el del ZX80, desde 0x4000. Lo que
+// no cabe en la RAM se queda fuera
+void CZX81Machine::PutProgram (const u8 *pData, unsigned nSize, boolean bP81)
+{
+	unsigned nStart = m_Board == BoardZX80 ? 0x4000 : 0x4009;
+	unsigned nMax = m_nRAMKB * 1024 - (nStart - 0x4000);
+	if (bP81 && m_Board != BoardZX80)
+	{
+		unsigned i = 0;
+		while (i < nSize && !(pData[i] & 0x80))
+		{
+			i++;
+		}
+		pData += i + 1;
+		nSize -= nSize > i ? i + 1 : nSize;
+	}
+	if (nSize > nMax)
+	{
+		nSize = nMax;
+	}
+	for (unsigned i = 0; i < nSize; i++)
+	{
+		WriteMemory ((u16) (nStart + i), pData[i]);
+	}
+}
+
+static boolean EndsWith (const char *pName, const char *pExt)
+{
+	size_t nName = strlen (pName), nExt = strlen (pExt);
+	return nName >= nExt && strcasecmp (pName + nName - nExt, pExt) == 0;
+}
+
+// LOAD: con nombre (ZX81), ese fichero (.p si no lleva extensión); con
+// «nombre;dirección», sus bytes tal cual en esa dirección (como ZXpand y
+// picozx81); sin nombre (LOAD "" o el ZX80 de 4K), la cinta puesta
+void CZX81Machine::TrapLoad (u16 nName)
+{
+	int nSize;
+	boolean bP81 = FALSE;
+	int nAddress = -1;
+	if (nName < 0x8000 && m_Board != BoardZX80)
+	{
+		char Name[64];
+		NameToASCII (nName, Name, sizeof Name);
+		char *pSemicolon = strrchr (Name, ';');
+		if (pSemicolon != 0)
+		{
+			*pSemicolon = '\0';
+			char *pEnd;
+			nAddress = (int) strtoul (pSemicolon + 1, &pEnd, 10);
+			if (pEnd == pSemicolon + 1 || *pEnd != '\0' || nAddress > 0xFFFF)
+			{
+				SetError (128);			// «nombre;dirección» mal escrito
+				return;
+			}
+		}
+		else if (strchr (Name, '.') == 0)
+		{
+			strcat (Name, ".p");
+		}
+		bP81 = EndsWith (Name, ".p81");
+		nSize = m_pFiles->Load (Name, s_Buffer, sizeof s_Buffer);
+	}
+	else
+	{
+		nSize = m_pFiles->LoadTape (s_Buffer, sizeof s_Buffer, &bP81);
+	}
+
+	if (nSize <= 0)
+	{
+		SetError (ERROR_D);
+		return;
+	}
+
+	if (nAddress >= 0)
+	{
+		for (int i = 0; i < nSize && nAddress + i <= 0xFFFF; i++)
+		{
+			WriteMemory ((u16) (nAddress + i), s_Buffer[i]);
+		}
+		return;
+	}
+	PutProgram (s_Buffer, (unsigned) nSize, bP81);
+}
+
+// SAVE: el programa (ZX81: de 0x4009 a E_LINE; ZX80: de 0x4000 a E_LINE) o,
+// con «nombre;dirección,longitud», esos bytes. El ZX80 de 4K no tiene
+// nombres: el de un «REM SAVE "nombre"» del programa, o zx80prog.o
+void CZX81Machine::TrapSave (u16 nName)
+{
+	char Name[64];
+	unsigned nStart, nLength;
+	if (m_Board == BoardZX80)
+	{
+		strcpy (Name, "zx80prog.o");
+		unsigned nVars = ReadMemory (0x4008) | (ReadMemory (0x4009) << 8);
+		for (unsigned i = 0x4028; i + 3 < nVars; i++)
+		{
+			// REM (0xFE) SAVE (0xEA) " (0x01)
+			if (ReadMemory (i) == 0xFE && ReadMemory (i + 1) == 0xEA && ReadMemory (i + 2) == 0x01)
+			{
+				unsigned n = 0;
+				for (unsigned j = i + 3; j < nVars && n < sizeof Name - 3; j++)
+				{
+					u8 c = ReadMemory (j);
+					if (c == 0x01 || c >= 0x80 || c == 0x76)
+					{
+						break;
+					}
+					Name[n++] = ZX2ASCII[c & 63];
+				}
+				if (n > 0)
+				{
+					Name[n] = '\0';
+					if (strchr (Name, '.') == 0)
+					{
+						strcat (Name, ".o");
+					}
+				}
+				break;
+			}
+		}
+		nStart = 0x4000;
+		nLength = (ReadMemory (0x400A) | (ReadMemory (0x400B) << 8)) - 0x4000;
+	}
+	else
+	{
+		NameToASCII (nName, Name, sizeof Name);
+		char *pSemicolon = strrchr (Name, ';');
+		char *pComma = pSemicolon != 0 ? strrchr (pSemicolon, ',') : 0;
+		if (pComma != 0)
+		{
+			*pSemicolon = '\0';
+			nStart = (unsigned) strtoul (pSemicolon + 1, 0, 10);
+			nLength = (unsigned) strtoul (pComma + 1, 0, 10);
+			if (nLength == 0 || nStart + nLength > 0x10000)
+			{
+				SetError (130);
+				return;
+			}
+		}
+		else
+		{
+			if (strchr (Name, '.') == 0)
+			{
+				strcat (Name, ".p");
+			}
+			nStart = 0x4009;
+			nLength = (ReadMemory (0x4014) | (ReadMemory (0x4015) << 8)) - 0x4009;
+		}
+	}
+
+	if (nLength > sizeof s_Buffer)
+	{
+		nLength = sizeof s_Buffer;
+	}
+	for (unsigned i = 0; i < nLength; i++)
+	{
+		s_Buffer[i] = ReadMemory ((u16) (nStart + i));
+	}
+	if (!m_pFiles->Save (Name, s_Buffer, nLength))
+	{
+		SetError (ERROR_D);
+	}
+}
+
+// Desde fuera: el estado de picozx81 al cargar sin pasar por la ROM
+// (z8x_Init, «autoload»): los registros y la pila como al acabar un LOAD
+boolean CZX81Machine::LoadProgram (const u8 *pData, unsigned nSize, boolean bP81)
+{
+	if (nSize == 0 || nSize > sizeof s_Buffer)
+	{
+		return FALSE;
+	}
+	Reset ();
+
+	unsigned nSP = m_nRAMKB >= 16 ? 0x8000 - 4 : 0x4000 - 4 + m_nRAMKB * 1024;
+	m_CPU.setRegSP ((u16) nSP);
+	m_CPU.setIFF1 (false);
+	m_CPU.setIFF2 (false);
+	m_CPU.setIM (Z80::IntMode::IM1);
+	if (m_Board == BoardZX80)
+	{
+		m_CPU.setRegAF (0x0044); m_CPU.setRegBC (0x0000); m_CPU.setRegDE (0x07AE); m_CPU.setRegHL (0x402A);
+		m_CPU.setRegAFx (0x0000); m_CPU.setRegBCx (0x0021); m_CPU.setRegDEx (0xD8F0); m_CPU.setRegHLx (0xD8F0);
+		m_CPU.setRegIX (0x0000); m_CPU.setRegIY (0x4000);
+		m_CPU.setRegI (0x0E);
+		m_CPU.setRegR (0xEA);
+		m_CPU.setRegPC (LOAD_SAVE_RET_4K);
+		WriteMemory ((u16) nSP, 0x47);
+		WriteMemory ((u16) (nSP + 1), 0x04);
+		WriteMemory ((u16) (nSP + 2), m_nRAMKB >= 16 ? 0x22 : 0xBA);
+		WriteMemory ((u16) (nSP + 3), 0x3F);
+	}
+	else
+	{
+		boolean b4K = m_nRAMKB >= 4;
+		m_CPU.setRegAF (0x0B00); m_CPU.setRegBC (0x0002);
+		m_CPU.setRegDE (b4K ? 0x439B : 0x409B); m_CPU.setRegHL (b4K ? 0x4399 : 0x4099);
+		m_CPU.setRegAFx (b4K ? 0xECA9 : 0xF8A9); m_CPU.setRegBCx (b4K ? 0x8102 : 0x0000);
+		m_CPU.setRegDEx (0x002B); m_CPU.setRegHLx (0x0000);
+		m_CPU.setRegIX (0x0281); m_CPU.setRegIY (0x4000);
+		m_CPU.setRegI (0x1E);
+		m_CPU.setRegR (b4K ? 0xA9 : 0xA4);
+		m_CPU.setRegPC (LOAD_SAVE_RET_8K);
+		// la pila de GOSUB y las variables del sistema de antes de 0x4009
+		WriteMemory ((u16) nSP, 0x76);
+		WriteMemory ((u16) (nSP + 1), 0x06);
+		WriteMemory ((u16) (nSP + 2), 0x00);
+		WriteMemory ((u16) (nSP + 3), 0x3E);
+		WriteMemory (0x4000, 0xFF);			// ERR_NR
+		WriteMemory (0x4001, 0x80);			// FLAGS
+		WriteMemory (0x4002, nSP & 0xFF);		// ERR_SP
+		WriteMemory (0x4003, nSP >> 8);
+		WriteMemory (0x4004, (nSP + 4) & 0xFF);		// RAMTOP
+		WriteMemory (0x4005, (nSP + 4) >> 8);
+		WriteMemory (0x4006, 0x00);			// MODE
+		WriteMemory (0x4007, 0xFE);			// PPC
+		WriteMemory (0x4008, 0xFF);
+	}
+
+	PutProgram (pData, nSize, bP81);
+	return TRUE;
 }

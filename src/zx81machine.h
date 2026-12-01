@@ -35,6 +35,22 @@
 
 class CZXKeyboard;
 
+// Los ficheros de LOAD y SAVE (fase Z3): los da quien tenga la tarjeta (el
+// kernel; las pruebas, el disco del PC). Los nombres, ya en ASCII.
+class CZX8xFiles
+{
+public:
+	virtual ~CZX8xFiles (void) {}
+	// LOAD "nombre": el fichero (con su extensión); los bytes leídos (hasta
+	// nMax) o -1 si no está
+	virtual int Load (const char *pName, u8 *pBuffer, unsigned nMax) = 0;
+	// LOAD "" (o el ZX80 de 4K, que no tiene nombres): la «cinta» puesta,
+	// el último programa elegido; -1 si no hay
+	virtual int LoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81) = 0;
+	// SAVE "nombre": FALSE si no se pudo
+	virtual boolean Save (const char *pName, const u8 *pData, unsigned nSize) = 0;
+};
+
 #define ZX81_CLOCK		3250000		// 6,5 MHz / 2
 #define ZX81_LINE_TSTATES	207
 #define ZX81_LINES_PAL		310		// 64170 t-states: 50,65 cuadros por segundo
@@ -79,6 +95,15 @@ public:
 	void SetExactSpeed (boolean bExact);
 	boolean IsExactSpeed (void) const	{ return m_bExactSpeed; }
 
+	// LOAD y SAVE al instante, con trampas en la ROM (como picozx81): con
+	// pFiles = 0, la ROM sigue a lo suyo (la cinta de verdad)
+	void SetFiles (CZX8xFiles *pFiles)	{ m_pFiles = pFiles; }
+	// Un programa cargado desde fuera (el navegador, la web): como si se
+	// acabara de encender la máquina y de hacer LOAD, como en picozx81 (sus
+	// registros y variables del sistema). bP81: con su nombre delante. Con
+	// reset. FALSE si no es de esta ROM o no cabe
+	boolean LoadProgram (const u8 *pData, unsigned nSize, boolean bP81);
+
 	// CMachine
 	const char *GetName (void) const override;
 	const char *GetShortName (void) const override;
@@ -114,7 +139,7 @@ public:
 	void addressOnBus (uint16_t address, int32_t wstates) override;
 	void interruptHandlingTime (int32_t wstates) override;
 	bool isActiveINT (void) override;
-	uint8_t breakpoint (uint16_t address, uint8_t opcode) override	{ return opcode; }
+	uint8_t breakpoint (uint16_t address, uint8_t opcode) override;
 	void execDone (void) override;
 	boolean IntActive (int nRAdd);		// la INT, con R + nRAdd
 
@@ -140,11 +165,18 @@ private:
 	void BlankScreen (void);
 	void FillBlack (int x0, int y0, int x1, int y1);
 	void DrawChar (u8 nCode);
+	// LOAD y SAVE (picozx81: load_p y save_p)
+	void TrapLoad (u16 nName);
+	void TrapSave (u16 nName);
+	void PutProgram (const u8 *pData, unsigned nSize, boolean bP81);
+	unsigned NameToASCII (u16 nName, char *pBuffer, unsigned nSize);
+	void SetError (u8 nCode);
 	// el ZX80 (picozx81: execZX80)
 	void ZX80Step (int nTstates, unsigned nM1Cycles, boolean bInt);
 
 private:
 	CZXKeyboard *m_pKeyboard;
+	CZX8xFiles *m_pFiles;
 	Z80 m_CPU;
 	CAudioMixer m_Audio;
 

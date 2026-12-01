@@ -43,7 +43,11 @@ static const TFileType SpectrumFileTypes[] =
 	{".img", FileHardDisk},
 	{".raw", FileHardDisk},
 	{".hdf", FileHardDisk},
-	{".p",   FileProgramZX81},
+	{".p",   FileProgramZX81},	// el ZX81 (o el ZX80, .o), que pasa a emularse
+	{".81",  FileProgramZX81},
+	{".p81", FileProgramZX81},
+	{".o",   FileProgramZX81},
+	{".80",  FileProgramZX81},
 	{".pok", FilePokes},
 	{".scr", FileScreen},		// también las de los Timex (512 y color extendido)
 	{0,      FileUnknown}
