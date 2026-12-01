@@ -56,6 +56,10 @@ static TSettingDef Settings[] =
 	{"zx81ram",	N_("Memoria"),		SETTINGS_MODEL_PAGE, "16|1|2|3|4|32|48", "16K|1K|2K|3K|4K|32K|48K", "16", TRUE},
 	{"zx81hz",	N_("Frecuencia (puente)"), SETTINGS_MODEL_PAGE, "50|60", N_("50 Hz (Europa)|60 Hz (América)"), "50", TRUE},
 	{"zx81fps",	N_("Cuadros por segundo"), SETTINGS_MODEL_PAGE, "smooth|exact", N_("50/60 justos|los del ZX81"), "smooth", TRUE},
+	{"zx81wrx",	N_("Alta resolución WRX"), SETTINGS_MODEL_PAGE, "auto|1|0", N_("automática|sí|no"), "auto", TRUE},
+	{"zx81lowram",	N_("RAM en 8K-16K"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"zx81m1not",	N_("M1NOT (código 32-48K)"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),		"0",	TRUE},
+	{"zx81chr",	N_("Gráficos"),		SETTINGS_MODEL_PAGE, "none|chr128|qsudg", N_("ninguno|CHR$128|QS UDG"), "none", TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
@@ -824,6 +828,18 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "zx81rom") == 0)
 	{
 		return bZX81 && !Is ("model", "zx80");	// (el ZX80 de 4K, la suya)
+	}
+	if (strcmp (pKey, "zx81lowram") == 0)
+	{
+		return bZX81 && !Is ("zx81chr", "chr128");	// (el CHR$128 ya la lleva)
+	}
+	if (strcmp (pKey, "zx81m1not") == 0)		// con 32K o 48K, sin el QS UDG
+	{
+		return bZX81 && (Is ("zx81ram", "32") || Is ("zx81ram", "48")) && !Is ("zx81chr", "qsudg");
+	}
+	if (strcmp (pKey, "zx81wrx") == 0)
+	{
+		return bZX81 && !Is ("zx81chr", "chr128");
 	}
 	if (strncmp (pKey, "zx81", 4) == 0 && strcmp (pKey, "zx81kbd") != 0)
 	{

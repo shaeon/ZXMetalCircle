@@ -95,6 +95,27 @@ public:
 	void SetExactSpeed (boolean bExact);
 	boolean IsExactSpeed (void) const	{ return m_bExactSpeed; }
 
+	// Alta resolución y gráficos (fase Z4a; como picozx81, que viene de sz81
+	// y EightyOne). Todo con reset:
+	//  - WRX: con I fuera de la ROM, el dibujo de cada carácter sale de la
+	//    RAM, de I:R (la dirección del refresco). Automática: solo con 2K o
+	//    menos (donde no estorba), como en picozx81
+	//  - RAM baja: 8K de RAM en 0x2000-0x3FFF (la usan el CHR$128 y algunos
+	//    programas WRX)
+	//  - M1NOT: se puede ejecutar código en 0x8000-0xBFFF (con 32K o 48K;
+	//    no con el QS UDG, que está en 0x8400)
+	//  - tarjetas de caracteres: CHR$128 (128 caracteres en la RAM baja, con
+	//    I impar) y QS UDG de Quicksilva (1K de RAM en 0x8400: al escribir en
+	//    ella sustituye a los caracteres de la ROM)
+	enum TWRX { WRXAuto, WRXOn, WRXOff };
+	enum TCharBoard { CharNone, CharCHR128, CharQSUDG };
+	void SetHiRes (TWRX WRX, boolean bLowRAM, boolean bM1NOT, TCharBoard Board);
+	boolean IsWRX (void) const		{ return m_bWRX; }
+	boolean IsLowRAM (void) const		{ return m_bLowRAM; }
+	boolean IsM1NOT (void) const		{ return m_bM1NOT; }
+	TCharBoard GetCharBoard (void) const	{ return m_CharBoard; }
+	boolean IsQSUDGEnabled (void) const	{ return m_bQSEnabled; }
+
 	// LOAD y SAVE al instante, con trampas en la ROM (como picozx81): con
 	// pFiles = 0, la ROM sigue a lo suyo (la cinta de verdad)
 	void SetFiles (CZX8xFiles *pFiles)	{ m_pFiles = pFiles; }
@@ -259,6 +280,14 @@ private:
 	int m_nNoSyncLines;
 	int m_nScanlineCounter;
 	int m_nSRasterX, m_nSRasterY;
+
+	// la alta resolución (SetHiRes)
+	TWRX m_WRXOption;
+	boolean m_bLowRAMOption, m_bM1NOTOption;
+	TCharBoard m_CharBoard;
+	boolean m_bWRX, m_bLowRAM, m_bM1NOT;
+	boolean m_bQSEnabled;		// se ha escrito en la RAM del QS UDG
+	u8 m_QSRAM[1024];		// la del QS UDG (0x8400-0x87FF)
 
 	TPixel *m_pFront, *m_pBack;
 	TPixel m_nInk, m_nPaper;
