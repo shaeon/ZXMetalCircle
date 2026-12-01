@@ -77,8 +77,54 @@ static const TSymbolKey SymbolKeys[] =
 	{0x63, ZX_M, ZX_M},	// keypad .
 };
 
+// Los mismos signos en el ZX81 y el ZX80: con SHIFT (ZX8X_SHIFT) o sin él
+// (el «.», que está donde el SYMBOL SHIFT). ROM del ZX81: la tabla de 0x00A5;
+// del ZX80, la de 0x0093
+#define ZX8X_SHIFT	0x40
+#define ZX8X_DOT	ZX_SS
+#define S8X(nKey)	((nKey) | ZX8X_SHIFT)
+
+struct TZX8xSymbolKey
+{
+	u8 nHID;
+	u8 nNormal;
+	u8 nShifted;
+};
+
+static const TZX8xSymbolKey ZX81SymbolKeys[] =
+{
+	{0x2D, S8X (ZX_P), S8X (ZX_C)},		// ' (como ") ?
+	{0x30, S8X (ZX_K), S8X (ZX_B)},		// + *
+	{0x36, S8X (ZX8X_DOT), S8X (K(0,2))},	// , ;
+	{0x37, ZX8X_DOT, S8X (ZX_Z)},		// . :
+	{0x38, S8X (ZX_J), S8X (ZX_J)},		// - _ (como -)
+	{0x64, S8X (ZX_N), S8X (ZX_M)},		// < >
+	{0x54, S8X (ZX_V), S8X (ZX_V)},		// keypad /
+	{0x55, S8X (ZX_B), S8X (ZX_B)},		// keypad *
+	{0x56, S8X (ZX_J), S8X (ZX_J)},		// keypad -
+	{0x57, S8X (ZX_K), S8X (ZX_K)},		// keypad +
+	{0x63, ZX8X_DOT, ZX8X_DOT},		// keypad .
+};
+
+// el ZX80: " con SHIFT + Y y * con SHIFT + P; lo demás, como el ZX81
+static const TZX8xSymbolKey ZX80SymbolKeys[] =
+{
+	{0x2D, S8X (K(5,4)), S8X (ZX_C)},	// ' (como ") ?
+	{0x30, S8X (ZX_K), S8X (ZX_P)},		// + *
+	{0x36, S8X (ZX8X_DOT), S8X (K(0,2))},	// , ;
+	{0x37, ZX8X_DOT, S8X (ZX_Z)},		// . :
+	{0x38, S8X (ZX_J), S8X (ZX_J)},		// - _
+	{0x64, S8X (ZX_N), S8X (ZX_M)},		// < >
+	{0x54, S8X (ZX_V), S8X (ZX_V)},		// keypad /
+	{0x55, S8X (ZX_P), S8X (ZX_P)},		// keypad *
+	{0x56, S8X (ZX_J), S8X (ZX_J)},		// keypad -
+	{0x57, S8X (ZX_K), S8X (ZX_K)},		// keypad +
+	{0x63, ZX8X_DOT, ZX8X_DOT},		// keypad .
+};
+
 CZXKeyboard::CZXKeyboard (void)
 :	m_nKeyJoy (0),
+	m_KeyLayout (KeyLayoutSpectrum),
 	m_JoystickMode (JoystickKempston),
 	m_JoystickMode2 (JoystickNone),
 	m_CursorMode (CursorBoth),
@@ -308,13 +354,19 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 			break;
 
 		case HID_KEY_TAB:		// EXTENDED MODE
-			Press (Matrix, ZX_CS);
-			Press (Matrix, ZX_SS);
+			if (m_KeyLayout == KeyLayoutSpectrum)	// (el ZX81 no tiene)
+			{
+				Press (Matrix, ZX_CS);
+				Press (Matrix, ZX_SS);
+			}
 			break;
 
 		case 0x39:			// Bloq Mayús -> CAPS LOCK
-			Press (Matrix, ZX_CS);
-			Press (Matrix, ZX_2);
+			if (m_KeyLayout == KeyLayoutSpectrum)
+			{
+				Press (Matrix, ZX_CS);
+				Press (Matrix, ZX_2);
+			}
 			break;
 
 		case 0x62:			// 0 del teclado numérico
@@ -353,6 +405,25 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 		}
 
 		default:
+			if (m_KeyLayout != KeyLayoutSpectrum)
+			{
+				const TZX8xSymbolKey *pKeys = m_KeyLayout == KeyLayoutZX80 ? ZX80SymbolKeys : ZX81SymbolKeys;
+				for (unsigned j = 0; j < sizeof ZX81SymbolKeys / sizeof ZX81SymbolKeys[0]; j++)
+				{
+					if (pKeys[j].nHID == nKey)
+					{
+						u8 nPos = bShift ? pKeys[j].nShifted : pKeys[j].nNormal;
+						if (nPos & ZX8X_SHIFT)
+						{
+							Press (Matrix, ZX_CS);
+						}
+						Press (Matrix, nPos & ~ZX8X_SHIFT);
+						bSuppressCS = TRUE;	// (el SHIFT del PC no cuenta)
+						break;
+					}
+				}
+				break;
+			}
 			for (unsigned j = 0; j < sizeof SymbolKeys / sizeof SymbolKeys[0]; j++)
 			{
 				if (SymbolKeys[j].nHID == nKey)
@@ -567,7 +638,13 @@ u8 CZXKeyboard::ReadPort (u8 nHighByte) const
 			{NK, NK, NK, NK, NK, NK},				// Timex (AY)
 		};
 
-		const u8 *pKeys = JoyKeys[nPlayer == 0 ? m_JoystickMode : m_JoystickMode2];
+		TJoystickMode Mode = nPlayer == 0 ? m_JoystickMode : m_JoystickMode2;
+		if (   m_KeyLayout != KeyLayoutSpectrum	// (el ZX81 no tiene puertos de joystick)
+		    && (Mode == JoystickKempston || Mode == JoystickFuller || Mode == JoystickTimex))
+		{
+			Mode = JoystickCursor;
+		}
+		const u8 *pKeys = JoyKeys[Mode];
 		for (unsigned i = 0; i < 6; i++)
 		{
 			if (nJoy & (1 << i))

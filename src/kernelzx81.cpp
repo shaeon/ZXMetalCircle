@@ -66,6 +66,10 @@ boolean CKernel::IsRealZX81ROMPresent (TOtherModel Model)
 // El kernel pasa a emular otra máquina: sus ficheros, su teclado y su ritmo
 void CKernel::SetMachine (CMachine *pMachine)
 {
+	// el teclado del ZX81 o del ZX80 (sus signos con SHIFT), o el del Spectrum
+	m_Keyboard.SetKeyLayout (  pMachine != m_pZX81Machine || m_pZX81Machine == 0 ? CZXKeyboard::KeyLayoutSpectrum
+				 : m_pZX81Machine->GetBoard () == BoardZX80 ? CZXKeyboard::KeyLayoutZX80
+				 : CZXKeyboard::KeyLayoutZX81);
 	if (m_pMachine == pMachine)
 	{
 		return;

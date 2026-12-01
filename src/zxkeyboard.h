@@ -103,6 +103,16 @@ public:
 	// La tecla de borrar del PC envía cursor izquierda en lugar de DELETE
 	// (lo activa el kernel mientras el CP/M de LEC está en marcha)
 	void SetBackspaceAsLeft (boolean bOn)	{ m_bBackspaceAsLeft = bOn; }
+
+	// El teclado de la máquina (fase Z4c): el del Spectrum o el del ZX81 o el
+	// ZX80, con la misma matriz pero sin SYMBOL SHIFT (en su sitio, el «.»):
+	// los signos del PC van con SHIFT, donde los tiene cada uno (el " y el *
+	// cambian de tecla del ZX80 al ZX81). Sin puertos de joystick: el
+	// Kempston, el Fuller y el Timex van a las teclas de cursor (5-8 y 0),
+	// como en picozx81
+	enum TKeyLayout { KeyLayoutSpectrum, KeyLayoutZX81, KeyLayoutZX80 };
+	void SetKeyLayout (TKeyLayout Layout)	{ m_KeyLayout = Layout; }
+	TKeyLayout GetKeyLayout (void) const	{ return m_KeyLayout; }
 	TJoystickMode GetJoystickMode (void) const	{ return m_JoystickMode; }
 
 	// Jugador 2: su propio joystick (JoystickNone = no hay jugador 2). Los
@@ -159,6 +169,7 @@ private:
 	unsigned m_nMouseSens;			// %
 	int m_nMouseRestX, m_nMouseRestY;	// lo que sobró (en centésimas)		// contador de 4 bits (Kempston Mouse Turbo)
 	volatile unsigned m_nMouseButtons;
+	TKeyLayout m_KeyLayout;
 	TJoystickMode m_JoystickMode;
 	TJoystickMode m_JoystickMode2;		// jugador 2 (JoystickNone: no hay)
 	TCursorMode m_CursorMode;
