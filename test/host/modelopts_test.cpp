@@ -101,6 +101,7 @@ int main (void)
 	S.Step (nModel, 1);
 	chk ("Modelo -> desde el TC2068: el TS2068", ModelIs ("ts2068"));
 	chk ("TS2068: la ROM del TC2068 (ts2068.rom) y el Cartucho Spectrum", Shows ("romts2068") && Shows ("spectrumcart"));
+	chk ("Timex: «Oír la carga» en gris (cargan en silencio)", !Shows ("tapesound"));
 	S.Step (nModel, 1);
 	chk ("Modelo -> desde el TS2068: el TC2048 (la vuelta, en Timex)", ModelIs ("tc2048"));
 

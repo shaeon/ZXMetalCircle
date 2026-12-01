@@ -41,6 +41,7 @@ CMenu::CMenu (CVideo *pVideo)
 :	m_pVideo (pVideo),
 	m_Mode (ModeClosed),
 	m_bKeyHelpZX81 (FALSE),
+	m_bKeyHelp2068 (FALSE),
 	m_pEntries (new TEntry[MENU_MAX_ENTRIES]),
 	m_nEntries (0),
 	m_nSelected (0),
@@ -1041,10 +1042,11 @@ void CMenu::OpenHelp (void)
 	m_bSettingsFromShortcut = FALSE;
 }
 
-void CMenu::OpenKeyHelp (boolean bZX81)
+void CMenu::OpenKeyHelp (boolean bZX81, boolean b2068)
 {
 	m_Mode = ModeKeyHelp;
 	m_bKeyHelpZX81 = bZX81;
+	m_bKeyHelp2068 = b2068 && !bZX81;
 }
 
 #define NET_ROOT	"NET:"
@@ -3102,9 +3104,40 @@ void CMenu::Draw (TPixel *pScreen)
 			"www.fruitcake.plus.com",
 		};
 
+		// Con la ROM del TC2068/TS2068: sus seis palabras nuevas (las demás,
+		// en las mismas teclas que el 48K). Van en los códigos de los signos
+		// que sustituyen (~ | { } ©) y DELETE en el del Retroceso (0x0C)
+		static const char *Timex2068Lines[] =
+		{
+			N_("Palabras del 2068: modo extendido"),
+			N_("+ SYMBOL SHIFT + A FREE, F ON ERR,"),
+			N_("G SOUND, P RESET, S STICK; DELETE:"),
+			N_("Retroceso con el cursor K"),
+			"",
+		};
+		const unsigned n2068 = sizeof Timex2068Lines / sizeof Timex2068Lines[0];
+		const unsigned nInsert = 12;		// detrás de las teclas del PC
+		const char *Lines2068[sizeof KeyHelpLines / sizeof KeyHelpLines[0] + n2068];
 		const char **ppLines = m_bKeyHelpZX81 ? ZX81HelpLines : KeyHelpLines;
 		unsigned nLines = m_bKeyHelpZX81 ? sizeof ZX81HelpLines / sizeof ZX81HelpLines[0]
 						 : sizeof KeyHelpLines / sizeof KeyHelpLines[0];
+		if (m_bKeyHelp2068)
+		{
+			unsigned n = 0;
+			for (unsigned i = 0; i < nLines; i++)
+			{
+				if (i == nInsert)
+				{
+					for (unsigned j = 0; j < n2068; j++)
+					{
+						Lines2068[n++] = Timex2068Lines[j];
+					}
+				}
+				Lines2068[n++] = i == 0 ? N_("Teclado del PC     TC2068/TS2068") : KeyHelpLines[i];
+			}
+			ppLines = Lines2068;
+			nLines = n;
+		}
 
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (1),
 				    m_bKeyHelpZX81 ? T ("ZXMetalCircle - Teclado del ZX81") : T ("ZXMetalCircle - Ayuda de teclado"),

@@ -821,6 +821,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	{
 		return ModelIs (MODEL_DOCK);
 	}
+	// los Timex cargan en silencio (el SCLD no mezcla la cinta con el altavoz)
+	if (strcmp (pKey, "tapesound") == 0)
+	{
+		return !ModelIs (MODEL_TIMEX);
+	}
 	// la ROM de cada modelo, en sus opciones (el 16K usa la del 48K), y la
 	// versión de la ROM del +2A y el +3
 	for (unsigned i = 0; i < ModelCount; i++)

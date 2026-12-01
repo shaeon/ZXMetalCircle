@@ -193,6 +193,7 @@ void CSpectrum::SetModel (TModel Model)
 	m_ULA.SetTiming (m_pTiming);
 
 	m_Audio.Configure (m_pTiming->nClockFreq, m_pTiming->bHasAY ? &m_AY : 0);
+	m_Audio.SetTapeSoundModel (!m_bTimex);		// los Timex cargan en silencio
 	m_pTape->SetMachine (m_pTiming->nClockFreq, m_pTiming->CodeModel == CodeModel48K);
 
 	Reset ();

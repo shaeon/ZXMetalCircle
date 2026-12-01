@@ -155,6 +155,8 @@ defecto.
                   pitido de las portadoras de 1 bit). 0 = sin filtro
 
  tapesound=1      Oir la señal de la cinta al cargar: 1 = si, 0 = no
+                  (en los Timex no se oye: cargan en silencio, como
+                  los de verdad)
 
  volume=100       Volumen, de 0 a 100 de 10 en 10 (Alt + + y Alt + - lo
                   cambian; Alt+0 silencia)

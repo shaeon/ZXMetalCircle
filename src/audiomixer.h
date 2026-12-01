@@ -37,6 +37,10 @@ public:
 	void SetTape (CTape *pTape)		{ m_pTape = pTape; }
 	void SetEarInput (CEarInput *pEar)	{ m_pEarInput = pEar; }
 	void SetTapeSound (boolean bOn)		{ m_bTapeSound = bOn; }
+	// ¿Se oye la cinta en la máquina? En el Spectrum, la ULA tiene la
+	// entrada EAR y el altavoz en la misma patilla y la señal se cuela; en
+	// los Timex, el SCLD los tiene separados y cargan en silencio
+	void SetTapeSoundModel (boolean bOn)	{ m_bTapeSoundModel = bOn; }
 
 	// Filtro paso bajo del beeper (y del sonido de la carga): en el Spectrum
 	// real el altavoz y el circuito no dejan pasar los agudos. Sin él se oye la
@@ -58,6 +62,7 @@ public:
 	void SetSpeaker (TSpeaker Speaker);
 	TSpeaker GetSpeaker (void) const	{ return m_Speaker; }
 	boolean GetTapeSound (void) const	{ return m_bTapeSound; }
+	boolean IsTapeSoundModel (void) const	{ return m_bTapeSoundModel; }
 	void SetFrameStart (u64 nFrameStart)	{ m_nFrameStart = nFrameStart; }
 
 	// Cierra el cuadro: genera hasta nTstatesFrame y reajusta el contador
@@ -77,6 +82,7 @@ private:
 	CTape *m_pTape;
 	CEarInput *m_pEarInput;
 	boolean m_bTapeSound;
+	boolean m_bTapeSoundModel;
 	u64 m_nFrameStart;
 
 	int m_nLastTstate;
