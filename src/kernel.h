@@ -49,6 +49,7 @@
 #include "i18n.h"
 #include "videocore.h"
 #include "zx81.h"
+#include "zx81machine.h"
 #include "pokfile.h"
 #include <circle/gpiomanager.h>
 #include <circle/sched/scheduler.h>
@@ -117,6 +118,14 @@ private:
 	boolean LoadScreen (const char *pPath);
 	// ZX81 con el emulador de Paul Farrow (kernelzx81.cpp)
 	boolean StartZX81 (const char *pProgram);	// 0: solo arrancarlo; si no, un .P
+	// El ZX81 de verdad (kernelzx81.cpp, zx81machine.h): otra máquina
+	boolean StartRealZX81 (void);
+	void StopRealZX81 (void);			// vuelve al Spectrum (si no lo estaba)
+	boolean IsRealZX81Active (void) const		{ return m_pMachine == m_pZX81Machine && m_pZX81Machine != 0; }
+	boolean IsRealZX81ROMPresent (void);
+	boolean IsSpectrumActive (void) const		{ return m_pMachine == m_pSpectrum; }
+	boolean SpectrumOnly (void);			// con otra máquina, avisa y da FALSE
+	void SetMachine (CMachine *pMachine);
 	void ZX81Frame (void);				// tras cada cuadro: la carga del .P
 	// Lo propio de la máquina en el bucle principal (kernelspectrum.cpp)
 	void MachineFrame (void);			// tras emular cada cuadro
@@ -125,6 +134,7 @@ private:
 	unsigned MachineStateFormat (unsigned nFormat);		// F8: el que se usa con el elegido
 	boolean MachineStateLoaded (CString *pMessage);	// TRUE si da otro mensaje
 	void MachineStatusLines (void);			// F1: las líneas 0-6 del estado
+	void ZX81StatusLines (void);			// (las del ZX81)
 	void UpdateModelAvailable (void);		// para el selector de modelo
 	void StopZX81 (void);				// fuera el cartucho del ZX81
 	boolean IsZX81Active (void) const;
@@ -525,7 +535,10 @@ private:
 	// ZX81 (kernelzx81.cpp)
 	const u8		*m_pZX81ROM;		// roms/zx81.rom, al usarlo la primera vez
 	boolean			m_bZX81;		// el cartucho puesto es el del ZX81
-	boolean			m_bStartZX81;		// model=zx81: arrancar el ZX81 al empezar
+	boolean			m_bStartZX81;		// model=zx81plus: arrancar la ZX81+ al empezar
+	CZX81Machine		*m_pZX81Machine;	// el ZX81 de verdad (al usarlo la primera vez)
+	const u8		*m_pZX81RealROM;	// roms/zx81-ed3.rom
+	boolean			m_bStartRealZX81;	// model=zx81: arrancar el ZX81 al empezar
 	CZX81Loader		m_ZX81Loader;		// carga de un .P
 	char			m_UpdateVersion[16];	// versión nueva que hay en GitHub ("" = no se sabe)
 	char			m_UpdateURL[600];	// y la dirección de su paquete

@@ -42,6 +42,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_Mode (ModeClosed),
 	m_bKeyHelpZX81 (FALSE),
 	m_bKeyHelp2068 (FALSE),
+	m_bKeyHelpRealZX81 (FALSE),
 	m_pEntries (new TEntry[MENU_MAX_ENTRIES]),
 	m_nEntries (0),
 	m_nSelected (0),
@@ -278,6 +279,8 @@ static const char *AboutLines[] =
 	N_("  Spectranet y RS232 del Interface 1."),
 	N_("SpectRusty (Rafal Michalski): ZX Net."),
 	N_("MAME (Olivier Galibert): uPD765 del +3."),
+	N_("picozx81 (Ian Jordan), sz81 y"),
+	N_("  EightyOne: la ULA del ZX81."),
 	N_("Spectranet: firmware (c) Dylan Smith."),
 	N_("esxDOS (c) Papaya Dezign (uso no"),
 	N_("  comercial)."),
@@ -412,7 +415,7 @@ void CMenu::OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSetting
 		// «Modelo» en la configuración: directamente los de su marca (0: las
 		// marcas)
 		ModelFamily (nCurrent < ModelCount ? (unsigned) ModelList[nCurrent].Family
-						   : (unsigned) ModelFamilySinclair);
+						   : (unsigned) ModelFamilyZX8x);
 	}
 	else
 	{
@@ -420,8 +423,8 @@ void CMenu::OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSetting
 	}
 }
 
-// Las filas del registro de los modelos de una marca, en el orden de F7; el
-// ZX81 (ModelCount) va al final de los de Sinclair
+// Las filas del registro de los modelos de una marca, en el orden de F7; los
+// que no son un Spectrum (marca ZX80/ZX81) son ModelCount + n
 unsigned CMenu::ModelFamilyRows (unsigned nFamily, unsigned *pRows)
 {
 	unsigned n = 0;
@@ -432,9 +435,12 @@ unsigned CMenu::ModelFamilyRows (unsigned nFamily, unsigned *pRows)
 			pRows[n++] = i;
 		}
 	}
-	if (nFamily == ModelFamilySinclair)
+	if (nFamily == ModelFamilyZX8x)
 	{
-		pRows[n++] = ModelCount;
+		for (unsigned i = 0; i < OtherModelCount; i++)
+		{
+			pRows[n++] = ModelCount + i;
+		}
 	}
 	return n;
 }
@@ -442,10 +448,10 @@ unsigned CMenu::ModelFamilyRows (unsigned nFamily, unsigned *pRows)
 static const char *ModelName (unsigned nRow)
 {
 	return nRow < ModelCount ? MachineTiming[ModelList[nRow].Model].pName
-				 : T ("ZX81 (emulador de Paul Farrow)");
+				 : T (OtherModelList[nRow - ModelCount].pName);
 }
 
-// Las familias, con sus modelos en verde (el ZX81, con Sinclair)
+// Las familias, con sus modelos en verde
 void CMenu::ModelFamilies (void)
 {
 	m_nModelFamily = -1;
@@ -459,7 +465,7 @@ void CMenu::ModelFamilies (void)
 	for (unsigned f = 0; f < ModelFamilyCount; f++)
 	{
 		// sus modelos: los que quepan y "+N" con los que faltan
-		unsigned Rows[ModelCount + 1];
+		unsigned Rows[ModelCount + OtherModelCount];
 		unsigned nModels = ModelFamilyRows (f, Rows);
 		if (nModels == 0)
 		{
@@ -470,7 +476,8 @@ void CMenu::ModelFamilies (void)
 		unsigned nShown = 0;
 		for (unsigned j = 0; j < nModels; j++)
 		{
-			const char *pLabel = Rows[j] < ModelCount ? ModelList[Rows[j]].pLabel : "ZX81";
+			const char *pLabel = Rows[j] < ModelCount ? ModelList[Rows[j]].pLabel
+								  : OtherModelList[Rows[j] - ModelCount].pLabel;
 			unsigned nRest = nModels - nShown - 1;
 			unsigned nNeed =   List.GetLength () + (nShown > 0 ? 1 : 0) + strlen (pLabel)
 					 + (nRest > 0 ? 3 + (nRest > 9) : 0);
@@ -505,7 +512,7 @@ void CMenu::ModelFamilies (void)
 		Item.Append (Models);
 		m_ModelRow[nItem] = f;
 		if (   (m_nModelCurrent < ModelCount && ModelList[m_nModelCurrent].Family == (TModelFamily) f)
-		    || (m_nModelCurrent >= ModelCount && f == ModelFamilySinclair))
+		    || (m_nModelCurrent >= ModelCount && f == ModelFamilyZX8x))
 		{
 			SetChoiceItem (nItem, Item);
 			SetChoiceSelected (nItem);
@@ -527,13 +534,13 @@ void CMenu::ModelFamily (unsigned nFamily)
 	OpenChoice (Title);
 	SetChoiceMarked ();
 
-	unsigned Rows[ModelCount + 1];
+	unsigned Rows[ModelCount + OtherModelCount];
 	unsigned nRows = ModelFamilyRows (nFamily, Rows);
 	for (unsigned nItem = 0; nItem < nRows; nItem++)
 	{
 		unsigned i = Rows[nItem];
 		const char *pName = ModelName (i);
-		if (i < ModelCount && !(m_nModelAvailable & (1U << i)))
+		if (!(m_nModelAvailable & (1U << i)))
 		{
 			// si no cabe con el aviso (38 letras tras el número), sin "ZX "
 			const char *pMissing = T ("(falta la ROM)");
@@ -553,14 +560,14 @@ void CMenu::ModelFamily (unsigned nFamily)
 			SetChoiceItem (nItem, pName);
 		}
 		m_ModelRow[nItem] = i;
-		if (i == m_nModelCurrent || (i >= ModelCount && m_nModelCurrent >= ModelCount))
+		if (i == m_nModelCurrent)
 		{
 			SetChoiceSelected (nItem);
 		}
 	}
 }
 
-// Fin del selector: nRow = fila del registro (ModelCount = ZX81) o -1 (ESC)
+// Fin del selector: nRow = fila del registro (ModelCount + n: los otros) o -1 (ESC)
 TMenuResult CMenu::ModelChosen (int nRow)
 {
 	m_bModelChoice = FALSE;
@@ -575,7 +582,8 @@ TMenuResult CMenu::ModelChosen (int nRow)
 			return MenuResultNone;
 		}
 		int nItem = m_pSettings->FindValueItem ((unsigned) m_nModelSetting,
-							nRow < (int) ModelCount ? ModelList[nRow].pKey : "zx81");
+							nRow < (int) ModelCount ? ModelList[nRow].pKey
+										: OtherModelList[nRow - ModelCount].pKey);
 		if (nItem < 0)
 		{
 			return MenuResultNone;
@@ -1042,11 +1050,12 @@ void CMenu::OpenHelp (void)
 	m_bSettingsFromShortcut = FALSE;
 }
 
-void CMenu::OpenKeyHelp (boolean bZX81, boolean b2068)
+void CMenu::OpenKeyHelp (boolean bZX81, boolean b2068, boolean bRealZX81)
 {
 	m_Mode = ModeKeyHelp;
-	m_bKeyHelpZX81 = bZX81;
-	m_bKeyHelp2068 = b2068 && !bZX81;
+	m_bKeyHelpRealZX81 = bRealZX81;
+	m_bKeyHelpZX81 = bZX81 && !bRealZX81;
+	m_bKeyHelp2068 = b2068 && !bZX81 && !bRealZX81;
 }
 
 #define NET_ROOT	"NET:"
@@ -1902,7 +1911,7 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 				return ModelChosen (-1);
 			}
 			unsigned nFamily = m_ModelRow[m_nChoiceSelected];
-			unsigned Rows[ModelCount + 1];
+			unsigned Rows[ModelCount + OtherModelCount];
 			if (ModelFamilyRows (nFamily, Rows) == 1)
 			{
 				return ModelChosen ((int) Rows[0]);	// un solo modelo: ya está
@@ -2124,7 +2133,9 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			unsigned nIndex = (unsigned) m_pSettings->Find ("model");
 			const char *pValue = m_pSettings->GetValue (nIndex);
 			const TModelInfo *pInfo = FindModel (pValue);
-			unsigned nCurrent = pInfo != 0 ? ModelRow[pInfo->Model] : ModelCount;
+			unsigned nOther = FindOtherModel (pValue);
+			unsigned nCurrent = pInfo != 0 ? ModelRow[pInfo->Model]
+						       : ModelCount + (nOther < OtherModelCount ? nOther : 0);
 			OpenModelChoice (T (m_pSettings->GetDef (nIndex).pLabel), nCurrent, (int) nIndex, bModels);
 		}
 		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58) && bApplies
@@ -3104,6 +3115,32 @@ void CMenu::Draw (TPixel *pScreen)
 			"www.fruitcake.plus.com",
 		};
 
+		// Con el ZX81 de verdad: su teclado
+		static const char *RealZX81Lines[] =
+		{
+			N_("Teclado del PC     ZX81"),
+			"",
+			N_("Mayúsculas         SHIFT"),
+			"Enter              NEWLINE",
+			N_("Retroceso          RUBOUT (SHIFT+0)"),
+			N_("Cursores           SHIFT + 5-8"),
+			N_("Esc                BREAK (SPACE)"),
+			N_("Ctrl               . (punto)"),
+			"",
+			N_("Las palabras, en sus teclas, como en"),
+			N_("el ZX81 (K = LIST, P = PRINT...);"),
+			N_("signos: SHIFT + tecla; funciones:"),
+			N_("FUNCTION (SHIFT+NEWLINE) y la tecla;"),
+			N_("gráficos: GRAPHICS (SHIFT+9)"),
+			"",
+			N_("Teclado real (GPIO) o Recreated ZX:"),
+			N_("el mismo de 40 teclas; SYMBOL SHIFT"),
+			N_("es el . del ZX81"),
+			"",
+			N_("Volver al Spectrum: F7 (elegir un"),
+			N_("modelo)"),
+		};
+
 		// Con la ROM del TC2068/TS2068: sus seis palabras nuevas (las demás,
 		// en las mismas teclas que el 48K). Van en los códigos de los signos
 		// que sustituyen (~ | { } ©) y DELETE en el del Retroceso (0x0C)
@@ -3121,6 +3158,11 @@ void CMenu::Draw (TPixel *pScreen)
 		const char **ppLines = m_bKeyHelpZX81 ? ZX81HelpLines : KeyHelpLines;
 		unsigned nLines = m_bKeyHelpZX81 ? sizeof ZX81HelpLines / sizeof ZX81HelpLines[0]
 						 : sizeof KeyHelpLines / sizeof KeyHelpLines[0];
+		if (m_bKeyHelpRealZX81)
+		{
+			ppLines = RealZX81Lines;
+			nLines = sizeof RealZX81Lines / sizeof RealZX81Lines[0];
+		}
 		if (m_bKeyHelp2068)
 		{
 			unsigned n = 0;
@@ -3140,7 +3182,8 @@ void CMenu::Draw (TPixel *pScreen)
 		}
 
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (1),
-				    m_bKeyHelpZX81 ? T ("ZXMetalCircle - Teclado del ZX81") : T ("ZXMetalCircle - Ayuda de teclado"),
+				    m_bKeyHelpZX81 || m_bKeyHelpRealZX81 ? T ("ZXMetalCircle - Teclado del ZX81")
+									 : T ("ZXMetalCircle - Ayuda de teclado"),
 				    COLOR_UI_TITLE, COLOR_UI_PANEL);
 
 		unsigned nRow = 3;

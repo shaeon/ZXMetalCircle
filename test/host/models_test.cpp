@@ -84,8 +84,13 @@ int main ()
 	     && MachineTiming[ModelTS2068].nClockFreq == 3528000 && MachineTiming[ModelTS2068].nTstatesFrame == 224 * 262
 	     && MachineTiming[ModelTS2068].nScanLines == 262 && MachineTiming[ModelTS2068].nFirstScrByte == 9169
 	     && MachineTiming[ModelTS2068].nUpBorderWidth * 224 - 15 == 9169 && MachineTiming[ModelTS2068].bHasAY);
-	chk ("Timex, la última familia (F7 no cambia los números de las demás)",
-	     ModelFamilyTimex == ModelFamilyCount - 1 && ModelList[ModelCount - 1].Model == ModelUK2086);
+	chk ("Timex, la última familia del registro (F7 no cambia los números de las demás) y la 6, ZX80/ZX81",
+	     ModelFamilyTimex == ModelFamilyCount - 2 && ModelList[ModelCount - 1].Model == ModelUK2086
+	     && ModelFamilyZX8x == ModelFamilyCount - 1 && strcmp (ModelFamilyName[ModelFamilyZX8x], "ZX80/ZX81") == 0);
+	chk ("ZX80/ZX81: el ZX81 (model=zx81) y la ZX81+ (model=zx81plus), fuera del registro",
+	     FindOtherModel ("zx81") == OtherZX81 && FindOtherModel ("ZX81plus") == OtherZX81Plus
+	     && FindOtherModel ("48k") == OtherModelCount && FindModel ("zx81") == 0
+	     && [] { for (unsigned i = 0; i < ModelCount; i++) if (ModelList[i].Family == ModelFamilyZX8x) return false; return true; } ());
 	chk ("UK2086: Timex, el TC2068 con su ROM, un solo joystick",
 	     GetModelInfo (ModelUK2086).Family == ModelFamilyTimex && FindModel ("uk2086")->Model == ModelUK2086
 	     && ModelHas (ModelUK2086, MODEL_TIMEX | MODEL_DOCK | MODEL_ONEJOY)

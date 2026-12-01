@@ -91,7 +91,7 @@ public:
 	void OpenHelp (void);			// ayuda general (F1); ENTER abre el selector
 	// ayuda del teclado (Alt+K); del ZX81 si está puesto, con las palabras del
 	// 2068 con su ROM
-	void OpenKeyHelp (boolean bZX81 = FALSE, boolean b2068 = FALSE);
+	void OpenKeyHelp (boolean bZX81 = FALSE, boolean b2068 = FALSE, boolean bRealZX81 = FALSE);
 	void SetSettings (CSettings *pSettings)	{ m_pSettings = pSettings; }
 	void OpenSettings (void);		// configuración (C desde la ayuda)
 	unsigned GetChangedSetting (void) const	{ return m_nChangedSetting; }
@@ -134,15 +134,15 @@ public:
 
 	// Elegir el modelo en dos niveles (F7 y ENTER en "Modelo" de la
 	// configuración): primero las familias del registro (machine.h), con sus
-	// modelos en una línea ("+N" si no caben), y el ZX81; luego los modelos de
-	// la familia (una familia de un solo modelo se elige directamente). ESC
-	// en los modelos vuelve a las familias. nCurrent: fila del registro
-	// (ModelCount = ZX81). Al elegir: MenuResultChoice con GetChoice () = la
-	// fila (ModelCount = ZX81); desde la configuración (nSettingIndex >= 0)
-	// cambia ese valor y da MenuResultSetting.
+	// modelos en una línea ("+N" si no caben); luego los modelos de la
+	// familia (una familia de un solo modelo se elige directamente). ESC en
+	// los modelos vuelve a las familias. nCurrent: fila del registro
+	// (ModelCount + n: OtherModelList, la marca ZX80/ZX81). Al elegir:
+	// MenuResultChoice con GetChoice () = la fila; desde la configuración
+	// (nSettingIndex >= 0) cambia ese valor y da MenuResultSetting.
 	void OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSettingIndex = -1,
 			      boolean bModels = FALSE);
-	// Bit i: el modelo de la fila i tiene ROM; bit ModelCount: el ZX81
+	// Bit i: el modelo de la fila i tiene ROM (ModelCount + n: los otros)
 	void SetModelAvailable (u32 nMask)	{ m_nModelAvailable = nMask; }
 
 	// Línea de texto (letras, números y espacio): título y dos líneas de
@@ -235,6 +235,7 @@ private:
 	TMode m_Mode;
 	boolean m_bKeyHelpZX81;		// Alt+K con el ZX81 puesto
 	boolean m_bKeyHelp2068;		// Alt+K con la ROM del TC2068/TS2068
+	boolean m_bKeyHelpRealZX81;	// Alt+K con el ZX81 de verdad
 
 	struct TEntry
 	{
