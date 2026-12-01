@@ -45,6 +45,7 @@ static const TFileType SpectrumFileTypes[] =
 	{".hdf", FileHardDisk},
 	{".p",   FileProgramZX81},
 	{".pok", FilePokes},
+	{".scr", FileScreen},		// también las de los Timex (512 y color extendido)
 	{0,      FileUnknown}
 };
 
@@ -268,7 +269,7 @@ u8 CSpectrum::TimexAYRead (u16 port)
 	{
 		nValue &= ~m_pKeyboard->ReadTimex (0);
 	}
-	if (port & 0x0200)
+	if ((port & 0x0200) && !ModelHas (m_Model, MODEL_ONEJOY))	// (el UK2086 no tiene el 2)
 	{
 		nValue &= ~m_pKeyboard->ReadTimex (1);
 	}
@@ -336,6 +337,70 @@ const char *CSpectrum::InsertDock (const u8 *pData, unsigned nSize)
 		Reset ();
 	}
 	return pError;
+}
+
+const char *CSpectrum::LoadScreen (const u8 *pData, unsigned nSize, boolean *pError)
+{
+	*pError = FALSE;
+	u8 *pScreen = const_cast<u8 *> (m_Mem.GetScreenPage ());	// (es RAM)
+	const char *pWarning = 0;
+	switch (nSize)
+	{
+	case 6912:
+		memcpy (pScreen, pData, 6912);
+		if (m_bTimex && (m_nSCLD & 0x07) != 0)
+		{
+			outPort (0x00FF, m_nSCLD & ~0x07);	// a la pantalla normal
+		}
+		break;
+
+	case 12288:
+		memcpy (pScreen, pData, 6144);
+		if (m_bTimex)
+		{
+			memcpy (pScreen + 0x2000, pData + 6144, 6144);
+			outPort (0x00FF, (m_nSCLD & ~0x07) | 0x02);
+		}
+		else
+		{
+			pWarning = N_("SCR de color (Timex): en blanco y negro");
+		}
+		break;
+
+	case 12289:
+		if (m_bTimex)
+		{
+			memcpy (pScreen, pData, 6144);
+			memcpy (pScreen + 0x2000, pData + 6144, 6144);
+			// el modo de 512 (bits 1 y 2) y su color (3-5) del fichero
+			outPort (0x00FF, (m_nSCLD & ~0x3F) | (pData[12288] & 0x38) | 0x06);
+		}
+		else
+		{
+			// reducida a 256: cada par de píxeles, juntos (como Fuse); los
+			// atributos, los del modo de 512 (tinta del byte, papel el
+			// contrario, con brillo)
+			for (unsigned i = 0; i < 6144; i++)
+			{
+				u8 nLeft = pData[i], nRight = pData[6144 + i], nValue = 0;
+				for (unsigned b = 0; b < 4; b++)
+				{
+					nValue |= ((nLeft >> (2 * b)) & 3) ? (0x10 << b) : 0;
+					nValue |= ((nRight >> (2 * b)) & 3) ? (0x01 << b) : 0;
+				}
+				pScreen[i] = nValue;
+			}
+			u8 nInk = (pData[12288] >> 3) & 7;
+			memset (pScreen + 6144, 0x40 | ((7 - nInk) << 3) | nInk, 768);
+			pWarning = N_("SCR de 512 (Timex): reducida a 256");
+		}
+		break;
+
+	default:
+		*pError = TRUE;
+		return N_("No es una pantalla .SCR");
+	}
+	return pWarning;
 }
 
 void CSpectrum::EjectDock (void)

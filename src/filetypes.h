@@ -36,6 +36,7 @@ enum TFileKind
 	FileHardDisk,		// disco duro (imagen)
 	FileProgramZX81,	// programa del ZX81 (.P)
 	FilePokes,		// pokes (.POK)
+	FileScreen,		// pantalla (.SCR): a la memoria de vídeo
 	FileZip			// ZIP (lo entiende el kernel)
 };
 

@@ -7,7 +7,7 @@
 `.zip` files load straight from the file browser (F1) or the web page, without unzipping them first:
 
 - **If the ZIP holds a single loadable file**, it loads when you choose the ZIP. If it holds several (for example, both sides of a game), a list lets you choose; other files (texts, instructions) are not shown.
-- **Tapes, snapshots and cartridges** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.z80`, `.sna`, `.szx`, `.sp`, `.rom`) load on the fly, from memory, without writing anything to the card.
+- **Tapes, snapshots and cartridges** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.z80`, `.sna`, `.szx`, `.sp`, `.rom`, `.dck`, `.scr`) load on the fly, from memory, without writing anything to the card.
 - **Disks and Microdrive cartridges** (`.dsk`, `.mdr`, `.mdv`), which the program may write to, are extracted to the `tmp` folder on the card (created if missing) and loaded from there, so whatever is saved stays in that file. If it is already in `tmp`, you are asked whether to use the existing one (with its changes) or overwrite it with the one in the ZIP.
 - Normal ZIP files are supported (stored or deflate, which is almost all of them), up to 32 MB and 512 files. Not encrypted ones.
 - With many files to choose from, the list scrolls: cursor keys, PgUp/PgDn, Home and End; the top right shows where you are ("23/100").
@@ -29,6 +29,14 @@ The Sinclair Interface 2 had a slot for 16 KB ROM cartridges which, when plugged
 - It works on the 16K, 48K, 128K and +2. The +2A does not support it, as in JSpeccy.
 - The Interface 2 joysticks are the Sinclair 1 and Sinclair 2 modes.
 - Loading a snapshot removes the cartridge, unless it is a .SZX that includes it (IF2R block) or a .SP with its own ROM.
+
+## Screens (.SCR)
+
+Choosing a **.SCR** in the file browser (or the web, or inside a ZIP) puts it on the screen of the emulated machine, like Fuse; the program keeps running, so it stays there until something draws over it (BASIC, a game). Three sizes are understood:
+
+- **6912 bytes**, the normal Spectrum screen. It goes into the screen being shown (bank 5 or 7 on the 128K). A Timex in another video mode goes back to the normal one.
+- **12288 bytes**, a Timex **extended colour** screen (the picture and then its attributes, one per 8×1 cell). A Timex switches to that mode; on other models only the picture is loaded, without its colour (with a message).
+- **12289 bytes**, a Timex **512-pixel** screen (64 columns: the even columns, the odd ones and the port 255 byte with its ink). A Timex switches to the 512 mode with that colour and shows it at full resolution; on other models it is reduced to 256 (each pair of pixels becomes one) with the colours of the 512 mode (with a message).
 
 ## Snapshots
 

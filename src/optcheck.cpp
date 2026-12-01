@@ -103,6 +103,7 @@ static const TOptionDef Options[] =
 	{"rominves",	0},
 	{"romtc2048",	0},
 	{"romts2068",	0},
+	{"romuk2086",	0},
 	{"romif1",	0},
 	{"romesx",	0},
 	{"sounddev",	"sndhdmi|sndpwm|sndusb|none"},

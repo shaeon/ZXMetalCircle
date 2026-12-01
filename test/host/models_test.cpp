@@ -28,11 +28,12 @@ static const struct { const char *pOption, *pDefault; unsigned nSize; TModel Mod
 	{"rominves",  "inves.rom",  0x4000,  ModelInves,  "Inves"},		// nueva (fase 4)
 	{"romtc2048", "tc2048.rom", 0x4000,  ModelTC2048, "TC2048"},		// nueva (fase 4, Timex)
 	{"romts2068", "ts2068.rom", 0x6000,  ModelTC2068, "TS2068"},		// nueva (fase 4, Timex)
+	{"romuk2086", "uk2086.rom", 0x6000,  ModelUK2086, "UK2086"},		// nueva (fase 4, Timex, T4)
 };
 
 int main ()
 {
-	chk ("nueve modelos con ROM propia", ModelROMCount == sizeof Old / sizeof Old[0]);
+	chk ("los modelos con ROM propia", ModelROMCount == sizeof Old / sizeof Old[0]);
 	bool bSame = true;
 	for (unsigned i = 0; i < ModelROMCount && i < sizeof Old / sizeof Old[0]; i++)
 	{
@@ -84,7 +85,13 @@ int main ()
 	     && MachineTiming[ModelTS2068].nScanLines == 262 && MachineTiming[ModelTS2068].nFirstScrByte == 9169
 	     && MachineTiming[ModelTS2068].nUpBorderWidth * 224 - 15 == 9169 && MachineTiming[ModelTS2068].bHasAY);
 	chk ("Timex, la última familia (F7 no cambia los números de las demás)",
-	     ModelFamilyTimex == ModelFamilyCount - 1 && ModelList[ModelCount - 1].Model == ModelTS2068);
+	     ModelFamilyTimex == ModelFamilyCount - 1 && ModelList[ModelCount - 1].Model == ModelUK2086);
+	chk ("UK2086: Timex, el TC2068 con su ROM (que no viene: no se avisa), un solo joystick",
+	     GetModelInfo (ModelUK2086).Family == ModelFamilyTimex && FindModel ("uk2086")->Model == ModelUK2086
+	     && ModelHas (ModelUK2086, MODEL_TIMEX | MODEL_DOCK | MODEL_OPTROM | MODEL_ONEJOY)
+	     && !ModelHas (ModelTC2068, MODEL_OPTROM) && !ModelHas (ModelTC2068, MODEL_ONEJOY)
+	     && MachineTiming[ModelUK2086].nTstatesFrame == MachineTiming[ModelTC2068].nTstatesFrame
+	     && MachineTiming[ModelUK2086].nClockFreq == 3500000 && MachineTiming[ModelUK2086].bHasAY);
 	chk ("ModelHas: disco del +3 y +3e", ModelHas (ModelPlus3, MODEL_DISK) && ModelHas (ModelPlus3E, MODEL_DISK)
 					&& !ModelHas (ModelPlus2A, MODEL_DISK));
 	chk ("F7: cada modelo con nombre corto y una familia con nombre",

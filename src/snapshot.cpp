@@ -57,6 +57,12 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	{
 		Model = pSpectrum->m_Model;
 	}
+	// y uno del TC2068 en el UK2086, en él (los formatos no lo distinguen: se
+	// graba como TC2068, con su ROM en el .SZX)
+	if (Model == ModelTC2068 && pSpectrum->m_Model == ModelUK2086)
+	{
+		Model = ModelUK2086;
+	}
 	// uno del TC2048 sin su ROM, en el 48K (sus modos de vídeo se pierden)
 	if (Model == ModelTC2048 && !pSpectrum->IsModelAvailable (ModelTC2048))
 	{
@@ -660,6 +666,7 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case ModelPlus3E:	pBuffer[34] = 7;	break;
 	case ModelTC2048:	pBuffer[34] = 14;	break;
 	case ModelTC2068:	pBuffer[34] = 15;	break;	// (el .DCK no cabe: F8 graba en SZX)
+	case ModelUK2086:	pBuffer[34] = 15;	break;	// (como el TC2068)
 	case ModelTS2068:	pBuffer[34] = 128;	break;
 	default:					break;
 	}
@@ -935,7 +942,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			{
 				return N_("Fichero .SZX truncado");
 			}
-			const u8 *pMachineROM = p->m_pModelROM[Model];
+			const u8 *pMachineROM = p->m_pModelROM[p->m_Model];	// (el puesto: UK2086)
 			if (pMachineROM == 0 || memcmp (pROM, pMachineROM, 0x4000) != 0)
 			{
 				ClearBuiltInDock (p);
@@ -1071,6 +1078,7 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case ModelPlus3E:	pBuffer[6] = 5;	break;
 	case ModelTC2048:	pBuffer[6] = 8;	break;
 	case ModelTC2068:	pBuffer[6] = 9;	break;
+	case ModelUK2086:	pBuffer[6] = 9;	break;		// (como el TC2068, con su ROM)
 	case ModelTS2068:	pBuffer[6] = 12;	break;
 	default:		pBuffer[6] = 1;	break;
 	}
@@ -1159,10 +1167,14 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 				nPos += 8 + 3 + DOCK_CHUNK_SIZE;
 			}
 		}
+	}
+	// (el UK2086 se graba como TC2068: siempre con su ROM)
+	if (p->m_Dock.IsInserted () || p->m_Model == ModelUK2086)
+	{
 		const u8 *pHome0 = p->m_Dock.GetChunk (DockBankHome, 0);
 		const u8 *pHome1 = p->m_Dock.GetChunk (DockBankHome, 1);
 		const u8 *pMachineROM = p->m_pModelROM[p->m_Model];
-		if ((pHome0 != 0 || pHome1 != 0) && pMachineROM != 0)
+		if ((pHome0 != 0 || pHome1 != 0 || p->m_Model == ModelUK2086) && pMachineROM != 0)
 		{
 			NEED (8 + 6 + 0x6000);
 			memcpy (pBuffer + nPos, "ROM\0", 4);

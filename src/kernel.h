@@ -114,6 +114,7 @@ private:
 	boolean SnapMenuResult (TMenuResult Result);
 	boolean LoadCartridge (const char *pPath);
 	boolean LoadDock (const char *pPath);
+	boolean LoadScreen (const char *pPath);
 	// ZX81 con el emulador de Paul Farrow (kernelzx81.cpp)
 	boolean StartZX81 (const char *pProgram);	// 0: solo arrancarlo; si no, un .P
 	void ZX81Frame (void);				// tras cada cuadro: la carga del .P
@@ -170,12 +171,13 @@ private:
 	const char *CurrentOption (const char *pKey, const char *pDefault);
 	static int ParseTimeZone (const char *pTZ);
 	// ROMs que se cambian en marcha desde la configuración (sin reiniciar la Pi)
-	const u8 *LoadModelROM (unsigned nROM);		// devuelve la anterior
+	const u8 *LoadModelROM (unsigned nROM);
+	const u8 *LoadUK2086ROM (const char *pName);		// devuelve la anterior
 	void ReloadModelROM (unsigned nROM);
 	boolean IsSettingsModel (TModel Model);
 	void ReloadPeripheralROM (const char *pKey);
 	void ShowROMChanged (const char *pKey, boolean bReset);
-#define ROM_LISTS 13
+#define ROM_LISTS 14
 	CString			m_ROMValues[ROM_LISTS];	// ROMs de SD:/roms para la configuración
 	CString			m_ROMNames[ROM_LISTS];
 	CString			m_EsxDirValues;		// carpetas para esxdir=

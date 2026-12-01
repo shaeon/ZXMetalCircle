@@ -39,6 +39,7 @@ enum TModel
 	ModelTC2048,		// Timex Computer 2048 (Portugal, 1984): un 48K con el SCLD
 	ModelTC2068,		// Timex Computer 2068 (Portugal, 1985): SCLD, ROM de 24K, DOCK/EXROM
 	ModelTS2068,		// Timex Sinclair 2068 (EE. UU., 1983): el TC2068 a 60 Hz
+	ModelUK2086,		// Unipolbrit Komputer 2086 (Polonia, 1986): el TC2068 con su ROM
 	ModelCount
 };
 
@@ -78,6 +79,10 @@ static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "A
 					// entero, sin bus flotante, sin ULAplus (guia-timex.md)
 #define MODEL_DOCK	(1 << 7)	// TC2068/TS2068: ROM de 24K (HOME + EXROM), paginación
 					// de 8 KB con el puerto F4 y el bit 7 del FF (DOCK/EXROM)
+#define MODEL_OPTROM	(1 << 8)	// su ROM no viene con el emulador: si falta, no se avisa
+					// al arrancar (solo «(falta la ROM)» en F7)
+#define MODEL_ONEJOY	(1 << 9)	// UK2086: un solo puerto de joystick Timex (en el sitio
+					// del otro lleva el de impresora)
 
 // «Versión de la ROM» del +2A y el +3 (plus2aver=, plus3ver=): 41 (4.1 inglés),
 // 40 (4.0 inglés) o es (española), de roms/plus3-41.rom, plus3-40.rom o
@@ -144,7 +149,11 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	 "romts2068", "ts2068.rom", 0x6000,  "TS2068"},
 	// (la misma ROM que el TC2068, como el 16K con la del 48K)
 	{ModelTS2068, "ts2068", 0,     ModelFamilyTimex, MODEL_TIMEX | MODEL_DOCK, "TS2068",
-	 0,           0,            0,       0}
+	 0,           0,            0,       0},
+	// su ROM no se distribuye (la de MAME, uk2086_h.rom: 16 KB de HOME; la
+	// EXROM es la del TS2068). Vale con 16 KB o con los 24 KB juntos
+	{ModelUK2086, "uk2086", 0,     ModelFamilyTimex, MODEL_TIMEX | MODEL_DOCK | MODEL_OPTROM | MODEL_ONEJOY, "UK2086",
+	 "romuk2086", "uk2086.rom", 0x6000,  "UK2086"}
 };
 
 // Fila de ModelList de cada TModel (el valor de TModel no es el orden de F7),
@@ -164,7 +173,8 @@ static constexpr unsigned char ModelRow[ModelCount] =
 	10,	// ModelInves
 	11,	// ModelTC2048
 	12,	// ModelTC2068
-	13	// ModelTS2068
+	13,	// ModelTS2068
+	14	// ModelUK2086
 };
 
 static constexpr bool ModelRowsMatch (unsigned i = 0)
@@ -299,7 +309,10 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	// papel, 25 abajo y 21 de retrazado), primer píxel en 9169 (= 41 x 224
 	// - 15) e INT de 32 T. El AY, a la mitad: 1,764 MHz
 	{"Timex Sinclair 2068", "TS2068", CodeModel48K, 3528000, 58688, 224, 41, 262,
-	 9169, 9169 + 191 * 224 + 126, 3, 0, 32, true, -15}
+	 9169, 9169 + 191 * 224 + 126, 3, 0, 32, true, -15},
+	// Unipolbrit Komputer 2086: PAL a 3,5 MHz, como el TC2068
+	{"Unipolbrit Komputer 2086", "UK2086", CodeModel48K, 3500000, 69888, 224, 64, 312,
+	 14321, 57246 - 15, 3, 0, 32, true, -15}
 };
 // TK90X y TK95 con la ULA de Microdigital (la que hicieron clonando la de
 // Ferranti; funciona a 50 y a 60 Hz). Tiempos de ESPectrum: 228 T-states por
