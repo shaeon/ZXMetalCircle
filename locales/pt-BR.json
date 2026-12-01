@@ -1107,7 +1107,7 @@
 	"ZXDB no tiene pokes de %s": "O ZXDB não tem pokes de %s",
 	"Red: descargando pokes de ZXDB...": "Rede: baixando pokes do ZXDB...",
 	"Pokes de ZXDB: %s": "Pokes do ZXDB: %s",
-	"Snapshots del ZX81: aún no": "Snapshots do ZX81: ainda não",
+	"_huerfano|Snapshots del ZX81: aún no": "Snapshots do ZX81: ainda não",
 	"_huerfano|Vel. |x%u|  |%u.%02u c/s|": "Vel. |x%u|  |%u.%02u q/s|",
 	"_huerfano|(no con el ZX81)": "(não com o ZX81)",
 	"_huerfano|Lista de modelos (y ZX81)": "Lista de modelos (e ZX81)",

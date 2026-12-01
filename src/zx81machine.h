@@ -128,11 +128,15 @@ public:
 	boolean IsAccelerating (void) const override	{ return FALSE; }
 	CMachineInput *GetInput (void) override;
 	const TFileType *GetFileTypes (void) const override;
-	unsigned GetStateFormats (void) const override	{ return 0; }
-	const char *GetStateExt (unsigned nFormat) const override	{ return ""; }
+	// Snapshots (fase Z3c): el .z81 de EightyOne (texto: [MACHINE], [CPU],
+	// [ZX81], [MEMORY], [ADVANCED]...; lo demás se ignora al cargar)
+	unsigned GetStateFormats (void) const override	{ return 1; }
+	const char *GetStateExt (unsigned nFormat) const override	{ return "z81"; }
 	const char *LoadState (const u8 *pData, unsigned nSize, const char *pFileName) override;
-	const char *CanSaveState (void) const override;
-	unsigned SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBufferSize) override	{ return 0; }
+	const char *CanSaveState (void) const override	{ return 0; }
+	unsigned SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBufferSize) override;
+	// La placa de un .z81 (MODEL y ROM), para ponerla antes de cargarlo
+	static TZX8xBoard Z81Board (const u8 *pData, unsigned nSize);
 	void RunFrame (void) override;
 	void Reset (void) override;
 	unsigned GetResetCount (void) const override	{ return m_nResets; }

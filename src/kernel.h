@@ -120,6 +120,7 @@ private:
 	boolean StartZX81 (const char *pProgram);	// 0: solo arrancarlo; si no, un .P
 	// El ZX81 de verdad (kernelzx81.cpp, zx81machine.h): otra máquina
 	boolean StartRealZX81 (TOtherModel Model = OtherZX81);	// el ZX81 o un ZX80
+	boolean SnapshotMachine (const char *pPath, const u8 *pData, unsigned nSize);
 	boolean LoadZX8xProgram (const char *pPath);	// un .p o un .o (navegador, web)
 	void StopRealZX81 (void);			// vuelve al Spectrum (si no lo estaba)
 	boolean IsRealZX81Active (void) const		{ return m_pMachine == m_pZX81Machine && m_pZX81Machine != 0; }

@@ -169,6 +169,8 @@ int main (void)
 	     GetFileKind ("a.81") == FileProgramZX81 && GetFileKind ("a.P81") == FileProgramZX81
 	     && GetFileKind ("a.o") == FileProgramZX81 && GetFileKind ("a.80") == FileProgramZX81
 	     && IsWebLoadable ("a.o") && IsZipLoadable ("a.p81"));
+	chk ("el snapshot del ZX81 (.z81), desde el Spectrum", GetFileKind ("a.Z81") == FileSnapshot
+	     && IsWebLoadable ("a.z81") && IsZipLoadable ("a.z81"));
 	SetFileTypes (0);
 	chk ("sin lista de la máquina, solo los ZIP", GetFileKind ("a.zip") == FileZip && !IsBrowserFile ("a.tap"));
 

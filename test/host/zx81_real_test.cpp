@@ -188,6 +188,53 @@ int main (void)
 	chk (".P81: con su nombre delante", Z2->LoadProgram (P81.data (), P81.size (), TRUE) && Z2->ReadMemory (0x4081) == 0xEA);
 	delete Z2;
 
+	// snapshots .z81 (fase Z3c): el texto de EightyOne, de ida y vuelta
+	{
+		static u8 Snap[256 * 1024];
+		chk ("snapshot: se puede, en .z81", Z->CanSaveState () == 0 && Z->GetStateFormats () == 1
+		     && strcmp (Z->GetStateExt (0), "z81") == 0);
+		unsigned nSnap = Z->SaveState (0, Snap, sizeof Snap);
+		std::string Text ((const char *) Snap, nSnap);
+		chk ("snapshot: MODEL ZX81, RAM_PACK 16K, MEMRANGE 4000 7FFF y lo repetido con «*nnnn xx»",
+		     nSnap > 1000 && nSnap < 20000 && Text.find ("MODEL ZX81") != std::string::npos
+		     && Text.find ("RAM_PACK 16K") != std::string::npos && Text.find ("MEMRANGE 4000 7FFF") != std::string::npos
+		     && Text.find (" *") != std::string::npos);
+		chk ("snapshot: sin sitio, 0", Z->SaveState (0, Snap, 200) == 0 && (nSnap = Z->SaveState (0, Snap, sizeof Snap)) > 0);
+		chk ("snapshot: del ZX81", CZX81Machine::Z81Board (Snap, nSnap) == BoardZX81);
+		CZX81Machine *Z3 = new CZX81Machine (&kb);
+		Z3->SetROM (ROM.data ());
+		Z3->SetRAMSize (1);
+		chk ("snapshot: solo los .z81", Z3->LoadState (Snap, nSnap, "x.z80") != 0);
+		chk ("snapshot: se carga (y pone los 16K)", Z3->LoadState (Snap, nSnap, "AB.Z81") == 0 && Z3->GetRAMSize () == 16);
+		boolean bSame = TRUE;
+		for (unsigned a = 0x4000; a < 0x8000; a++)
+		{
+			bSame = bSame && Z3->ReadMemory ((u16) a) == Z->ReadMemory ((u16) a);
+		}
+		Z80 *C = Z->GetCPU (), *C3 = Z3->GetCPU ();
+		chk ("snapshot: la misma memoria y los mismos registros", bSame
+		     && C3->getRegPC () == C->getRegPC () && C3->getRegSP () == C->getRegSP () && C3->getRegAF () == C->getRegAF ()
+		     && C3->getRegHLx () == C->getRegHLx () && C3->getRegIY () == C->getRegIY () && C3->getRegI () == C->getRegI ()
+		     && C3->getRegR () == C->getRegR () && C3->getIM () == C->getIM () && C3->isIFF1 () == C->isIFF1 ()
+		     && Z3->IsNMIGenerator () == Z->IsNMIGenerator ());
+		boolean bNMI3 = FALSE;
+		for (int i = 0; i < 100; i++) { Z3->RunFrame (); Z3->GetAudio ()->ClearBuffer (); }
+		for (int i = 0; i < 60000 && !bNMI3; i++)	// (instrucción a instrucción, como abajo)
+		{
+			Z3->GetCPU ()->execute ();
+			bNMI3 = Z3->IsNMIGenerator ();
+		}
+		chk ("snapshot: y sigue (su programa, el informe que tenía, en SLOW)", Z3->ReadMemory (0x4081) == 0xEA
+		     && Z3->ReadMemory (0x4000) == Z->ReadMemory (0x4000) && bNMI3);
+		const char *pZX80 = "[MACHINE]\nMODEL ZX80\n[MEMORY]\nRAM_PACK None\n[ADVANCED]\nROM zx80.rom\n";
+		const char *pZX80_8K = "[MACHINE] MODEL ZX80 [ADVANCED] ROM zx81.edition3.rom FRAME_RATE_60HZ 01";
+		chk ("snapshot: el ZX80 y el ZX80 con la ROM de 8K", CZX81Machine::Z81Board ((const u8 *) pZX80, strlen (pZX80)) == BoardZX80
+		     && CZX81Machine::Z81Board ((const u8 *) pZX80_8K, strlen (pZX80_8K)) == BoardZX80ROM8K);
+		chk ("snapshot: RAM_PACK None es 1K", Z3->LoadState ((const u8 *) pZX80, strlen (pZX80), "a.z81") == 0 && Z3->GetRAMSize () == 1);
+		chk ("snapshot: sin [MACHINE], no vale", Z3->LoadState ((const u8 *) "hola", 4, "a.z81") != 0);
+		delete Z3;
+	}
+
 	// carga real (fase Z3b): LOAD "AB" con la señal de la cinta
 	zpress ({key ('a')});			// NEW
 	zpress ({ENTER}, 4, 250);

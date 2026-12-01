@@ -159,6 +159,39 @@ boolean CKernel::StartRealZX81 (TOtherModel Model)
 	return TRUE;
 }
 
+static boolean HasExt (const char *pPath, const char *pExt)
+{
+	size_t nPath = strlen (pPath), nExt = strlen (pExt);
+	return nPath >= nExt && strcasecmp (pPath + nPath - nExt, pExt) == 0;
+}
+
+// Antes de cargar un snapshot: el .z81 (de EightyOne) es del ZX81 o del ZX80,
+// y se pasa a esa máquina; cualquier otro, del Spectrum
+boolean CKernel::SnapshotMachine (const char *pPath, const u8 *pData, unsigned nSize)
+{
+	if (!HasExt (pPath, ".z81"))
+	{
+		if (!IsSpectrumActive ())
+		{
+			StopRealZX81 ();
+			SyncSetting ("model");
+		}
+		return TRUE;
+	}
+
+	TOtherModel Model = (TOtherModel) CZX81Machine::Z81Board (pData, nSize);
+	if (   !IsRealZX81Active ()
+	    || m_pZX81Machine->GetBoard () != (TZX8xBoard) Model)
+	{
+		if (!StartRealZX81 (Model))
+		{
+			return FALSE;
+		}
+		SyncSetting ("model");
+	}
+	return TRUE;
+}
+
 void CKernel::StopRealZX81 (void)
 {
 	SetMachine (m_pSpectrum);
@@ -301,12 +334,6 @@ void CKernel::ZX81Frame (void)
 
 ////////////////////////////////////////////////////////////////////////////////
 // Programas del ZX81 y del ZX80 (fase Z3)
-
-static boolean HasExt (const char *pPath, const char *pExt)
-{
-	size_t nPath = strlen (pPath), nExt = strlen (pExt);
-	return nPath >= nExt && strcasecmp (pPath + nPath - nExt, pExt) == 0;
-}
 
 // Desde el navegador o la web: un .p (.81, .p81) en el ZX81 (o en el ZX80
 // con la ROM de 8K, si es el que está), un .o (.80) en el ZX80 de 4K. Se

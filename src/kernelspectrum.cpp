@@ -162,6 +162,11 @@ boolean CKernel::SnapMenuResult (TMenuResult Result)
 // mensaje que lo dice
 boolean CKernel::MachineStateLoaded (CString *pMessage)
 {
+	if (!IsSpectrumActive ())
+	{
+		return FALSE;
+	}
+
 	if (m_pSpectrum->IsIF2CartridgeInserted ())
 	{
 		strcpy (m_CartridgeName, ".SP (ROM)");
