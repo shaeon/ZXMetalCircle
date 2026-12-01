@@ -507,6 +507,47 @@ int main (void)
 		chk ("y sin él, otra vez en silencio", Loudness (20) < 50);
 	}
 
+	// el teclado del PC (fase Z4c): sus signos con el SHIFT del ZX81 o del ZX80
+	{
+		// ¿está pulsada la tecla de la fila (bit del byte alto a 0) y el bit?
+		auto Down = [] (u8 nRow, u8 nBit) -> boolean { return !(kb.ReadPort ((u8) ~(1 << nRow)) & (1 << nBit)); };
+		auto PC = [] (u8 nMods, u8 nKey) { u8 Keys[6] = {nKey, 0, 0, 0, 0, 0}; kb.SetPCKeys (nMods, Keys); };
+		kb.SetKeyLayout (CZXKeyboard::KeyLayoutSpectrum);
+		PC (0, 0x30);			// +
+		chk ("Spectrum: + es SYMBOL SHIFT + K", Down (7, 1) && Down (6, 2) && !Down (0, 0));
+		kb.SetKeyLayout (CZXKeyboard::KeyLayoutZX81);
+		PC (0, 0x30);
+		chk ("ZX81: + es SHIFT + K", Down (0, 0) && Down (6, 2) && !Down (7, 1));
+		PC (0, 0x36);			// ,
+		chk ("ZX81: , es SHIFT + .", Down (0, 0) && Down (7, 1));
+		PC (0, 0x37);			// .
+		chk ("ZX81: . es la tecla . (sin SHIFT)", Down (7, 1) && !Down (0, 0));
+		PC (0x02, 0x37);		// Mayúsculas + . = :
+		chk ("ZX81: : (Mayúsculas + .) es SHIFT + Z", Down (0, 0) && Down (0, 1) && !Down (7, 1));
+		PC (0x02, 0x30);		// *
+		chk ("ZX81: * es SHIFT + B", Down (0, 0) && Down (7, 4));
+		PC (0, 0x2D);			// '
+		chk ("ZX81: ' da \" (SHIFT + P)", Down (0, 0) && Down (5, 0));
+		kb.SetKeyLayout (CZXKeyboard::KeyLayoutZX80);
+		PC (0x02, 0x30);
+		chk ("ZX80: * es SHIFT + P", Down (0, 0) && Down (5, 0) && !Down (7, 4));
+		PC (0, 0x2D);
+		chk ("ZX80: \" es SHIFT + Y", Down (0, 0) && Down (5, 4));
+		PC (0, HID_KEY_TAB);
+		chk ("ZX80/ZX81: TAB no hace nada (no hay modo extendido)", !Down (0, 0) && !Down (7, 1));
+
+		// el joystick Kempston, a las teclas de cursor (5-8 y 0)
+		kb.SetJoystickMode (JoystickKempston);
+		kb.SetCursorMode (CursorJoystickOnly);
+		PC (0, HID_KEY_RIGHT);
+		chk ("ZX81: el Kempston va a las teclas (derecha = 8)", Down (4, 2) && !Down (0, 0));
+		kb.SetKeyLayout (CZXKeyboard::KeyLayoutSpectrum);
+		chk ("Spectrum: el Kempston, por su puerto (no a las teclas)", !Down (4, 2) && kb.ReadKempston () != 0);
+		PC (0, 0);
+		kb.SetCursorMode (CursorBoth);
+		kb.SetJoystickMode (JoystickNone);
+	}
+
 	// el ZX80 (fase Z2): sin generador de NMI, su imagen con los biestables
 	std::vector<u8> ROM80 = ReadFile (ROMDIR "zx80.rom");
 	chk ("zx80.rom: 4K", ROM80.size () == 0x1000);
