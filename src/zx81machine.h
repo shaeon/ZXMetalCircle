@@ -116,6 +116,18 @@ public:
 	TCharBoard GetCharBoard (void) const	{ return m_CharBoard; }
 	boolean IsQSUDGEnabled (void) const	{ return m_bQSEnabled; }
 
+	// Sonido (fase Z4b; como picozx81): el ZX81 no tiene; se le ponía un AY
+	// en una tarjeta. ZON X-81 de Bi-Pak (puertos: 0xBF, 0xCF o 0xDF eligen
+	// el registro y 0x0F o 0x1F lo escriben; a 1,625 MHz) o la de Quicksilva
+	// (en la memoria: 0x7FFF elige y 0x7FFE escribe; a 812,5 kHz). Y el
+	// sonido del televisor: la VSYNC se oye (el IN del puerto FE la empieza
+	// y cualquier OUT la acaba). Sin reset
+	enum TSoundBoard { SoundNone, SoundZONX, SoundQuicksilva };
+	void SetSound (TSoundBoard Board, boolean bTV);
+	TSoundBoard GetSoundBoard (void) const	{ return m_SoundBoard; }
+	boolean IsTVSound (void) const		{ return m_bTVSound; }
+	CAY8912 *GetAY (void)			{ return &m_AY; }
+
 	// LOAD y SAVE al instante, con trampas en la ROM (como picozx81): con
 	// pFiles = 0, la ROM sigue a lo suyo (la cinta de verdad)
 	void SetFiles (CZX8xFiles *pFiles)	{ m_pFiles = pFiles; }
@@ -212,6 +224,8 @@ private:
 	void StartTape (const u8 *pData, unsigned nSize, boolean bP81, u16 nName);
 	int TapeBit (void);
 	void TVSound (int nLevel);
+	void ConfigureAudio (void);
+	void AYWrite (u8 nValue);
 	// el ZX80 (picozx81: execZX80)
 	void ZX80Step (int nTstates, unsigned nM1Cycles, boolean bInt);
 
@@ -236,6 +250,9 @@ private:
 	u8 m_TapeData[0x10000];
 	Z80 m_CPU;
 	CAudioMixer m_Audio;
+	CAY8912 m_AY;
+	TSoundBoard m_SoundBoard;
+	boolean m_bTVSound;
 
 	u8 m_Memory[0x10000];		// ROM (0x0000-0x1FFF) y RAM, cada cosa en su sitio
 	u8 *m_pPage[64];		// cada KB de los 64, como se ve

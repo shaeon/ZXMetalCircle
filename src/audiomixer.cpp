@@ -19,6 +19,7 @@ CAudioMixer::CAudioMixer (void)
 	m_bTapeSound (TRUE),
 	m_bTapeSoundModel (TRUE),
 	m_nFrameStart (0),
+	m_nAYDivider (1),
 	m_bBeeperFilter (TRUE),
 	m_Speaker (SpeakerBeeper)
 {
@@ -35,6 +36,8 @@ void CAudioMixer::Configure (unsigned nClockFreq, CAY8912 *pAY)
 void CAudioMixer::Reset (void)
 {
 	m_nLastTstate = 0;
+	m_nAYCount = 0;
+	m_nAYLeft = m_nAYRight = 0;
 	m_nPhase = 0;
 	m_nBeeper = 0;
 	m_nAccLeft = m_nAccRight = m_nAccCount = 0;
@@ -94,7 +97,14 @@ void CAudioMixer::AdvanceTo (int nTstates)
 		int nLeft = 0, nRight = 0;
 		if (m_pAY != 0)
 		{
-			m_pAY->Tick (&nLeft, &nRight);
+			if (++m_nAYCount >= m_nAYDivider)
+			{
+				m_nAYCount = 0;
+				m_nAYLeft = m_nAYRight = 0;
+				m_pAY->Tick (&m_nAYLeft, &m_nAYRight);
+			}
+			nLeft = m_nAYLeft;
+			nRight = m_nAYRight;
 		}
 
 		m_nAccBeeper += nBeeper;

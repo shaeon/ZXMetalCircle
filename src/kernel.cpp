@@ -2937,6 +2937,13 @@ void CKernel::ApplySetting (unsigned nIndex)
 		const char *pLang = strcmp (pKey, "tklang") == 0 ? pValue : m_Settings.GetValue (m_Settings.Find ("tklang"));
 		LoadTKROMs (pROM, pLang, m_Settings.GetValue (m_Settings.Find ("lang")), TRUE);
 	}
+	else if (strcmp (pKey, "zx81sound") == 0 || strcmp (pKey, "zx81tv") == 0)
+	{
+		if (m_pZX81Machine != 0)
+		{
+			ConfigureZX81Sound ();	// (sin reset)
+		}
+	}
 	else if (strncmp (pKey, "zx81", 4) == 0 && strcmp (pKey, "zx81kbd") != 0)
 	{
 		if (m_pZX81Machine != 0)

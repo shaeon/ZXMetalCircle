@@ -101,9 +101,19 @@ void CKernel::ConfigureZX81 (void)
 				  : strcmp (pChr, "qsudg") == 0 ? CZX81Machine::CharQSUDG : CZX81Machine::CharNone);
 	m_pZX81Machine->SetNTSC (strcmp (CurrentOption ("zx81hz", "50"), "60") == 0);
 	m_pZX81Machine->SetExactSpeed (strcmp (CurrentOption ("zx81fps", "smooth"), "exact") == 0);
+	ConfigureZX81Sound ();
 	m_pZX81Machine->SetRealLoad (m_pSpectrum->GetTapeMode () == TapeModeNormal);	// (F6)
 	m_pZX81Machine->GetAudio ()->SetTapeSound (strcmp (CurrentOption ("tapesound", "1"), "0") != 0);
 	m_nNextFrameTime = 0;
+}
+
+// La tarjeta de sonido y el del televisor (sin reset)
+void CKernel::ConfigureZX81Sound (void)
+{
+	const char *pSound = CurrentOption ("zx81sound", "none");
+	m_pZX81Machine->SetSound (  strcmp (pSound, "zonx") == 0 ? CZX81Machine::SoundZONX
+				  : strcmp (pSound, "qs") == 0 ? CZX81Machine::SoundQuicksilva : CZX81Machine::SoundNone,
+				  strcmp (CurrentOption ("zx81tv", "0"), "1") == 0);
 }
 
 void CKernel::ConfigureZX81Edition (void)
