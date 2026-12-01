@@ -48,6 +48,7 @@ static const TFileType SpectrumFileTypes[] =
 	{".p81", FileProgramZX81},
 	{".o",   FileProgramZX81},
 	{".80",  FileProgramZX81},
+	{".z81", FileSnapshot},		// el del ZX81 o del ZX80 (EightyOne)
 	{".pok", FilePokes},
 	{".scr", FileScreen},		// también las de los Timex (512 y color extendido)
 	{0,      FileUnknown}

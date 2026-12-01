@@ -5126,6 +5126,11 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 		return FALSE;
 	}
 
+	if (!SnapshotMachine (pPath, Buffer, nSize))	// el .z81 pasa al ZX81 o al ZX80 (kernelzx81.cpp)
+	{
+		return FALSE;
+	}
+
 	const char *pError = m_pMachine->LoadState (Buffer, nSize, pPath);
 	if (pError != 0)
 	{

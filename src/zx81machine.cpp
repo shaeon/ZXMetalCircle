@@ -24,6 +24,7 @@
 #include "i18n.h"
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 // La línea y las sincronías (picozx81)
 #define HLEN			ZX81_LINE_TSTATES
@@ -67,6 +68,7 @@ static const TFileType ZX81FileTypes[] =
 	{".o", FileProgramZX81},
 	{".80", FileProgramZX81},
 	{".tzx", FileProgramZX81},		// (las del ZX81: bloque 0x19)
+	{".z81", FileSnapshot},			// (los snapshots de EightyOne)
 	{".zip", FileZip},
 	{0, FileUnknown}
 };
@@ -241,15 +243,6 @@ const TFileType *CZX81Machine::GetFileTypes (void) const
 	return ZX81FileTypes;
 }
 
-const char *CZX81Machine::LoadState (const u8 *pData, unsigned nSize, const char *pFileName)
-{
-	return N_("Snapshots del ZX81: aún no");
-}
-
-const char *CZX81Machine::CanSaveState (void) const
-{
-	return N_("Snapshots del ZX81: aún no");
-}
 
 void CZX81Machine::WriteMemory (u16 nAddress, u8 nValue)
 {
@@ -1632,4 +1625,305 @@ unsigned CZX81Machine::TZXToBytes (const u8 *pTZX, unsigned nSize, u8 *pOut, uns
 		i += nLen;
 	}
 	return nOut;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Snapshots: el .z81 de EightyOne (snap.cpp: save_snap_zx81 y
+// load_snap_*). Es texto: secciones entre corchetes y, en cada una, palabras
+// y valores en hexadecimal; la memoria, byte a byte, con «*nnnn xx» para
+// nnnn bytes iguales.
+
+// Un lector de palabras (separadas por espacios) del texto
+class CZ81Reader
+{
+public:
+	CZ81Reader (const u8 *pData, unsigned nSize) : m_pData (pData), m_nSize (nSize), m_nPos (0) {}
+	// la siguiente palabra (0 al acabar)
+	const char *Next (void)
+	{
+		while (m_nPos < m_nSize && (m_pData[m_nPos] <= ' '))
+		{
+			m_nPos++;
+		}
+		if (m_nPos >= m_nSize)
+		{
+			return 0;
+		}
+		unsigned n = 0;
+		while (m_nPos < m_nSize && m_pData[m_nPos] > ' ' && n < sizeof m_Word - 1)
+		{
+			m_Word[n++] = (char) m_pData[m_nPos++];
+		}
+		m_Word[n] = '\0';
+		return m_Word;
+	}
+	static unsigned Hex (const char *p)
+	{
+		return p != 0 ? (unsigned) strtoul (p, 0, 16) : 0;
+	}
+private:
+	const u8 *m_pData;
+	unsigned m_nSize;
+	unsigned m_nPos;
+	char m_Word[64];
+};
+
+TZX8xBoard CZX81Machine::Z81Board (const u8 *pData, unsigned nSize)
+{
+	CZ81Reader Reader (pData, nSize);
+	boolean bZX80 = FALSE, bROM81 = FALSE;
+	const char *p;
+	while ((p = Reader.Next ()) != 0)
+	{
+		if (strcmp (p, "MODEL") == 0)
+		{
+			p = Reader.Next ();
+			bZX80 = p != 0 && strcmp (p, "ZX80") == 0;
+		}
+		else if (strcmp (p, "ROM") == 0)
+		{
+			p = Reader.Next ();
+			bROM81 = p != 0 && strstr (p, "81") != 0;
+		}
+	}
+	return !bZX80 ? BoardZX81 : bROM81 ? BoardZX80ROM8K : BoardZX80;
+}
+
+const char *CZX81Machine::LoadState (const u8 *pData, unsigned nSize, const char *pFileName)
+{
+	if (!EndsWith (pFileName, ".z81"))
+	{
+		return N_("Snapshot no válido");
+	}
+
+	// primero lo que cambia la placa (y la reinicia): la memoria y los Hz
+	CZ81Reader First (pData, nSize);
+	const char *p;
+	boolean bMachine = FALSE;
+	while ((p = First.Next ()) != 0)
+	{
+		if (strcmp (p, "[MACHINE]") == 0)
+		{
+			bMachine = TRUE;
+		}
+		else if (strcmp (p, "RAM_PACK") == 0)
+		{
+			p = First.Next ();
+			if (p != 0)
+			{
+				unsigned nKB = strcmp (p, "None") == 0 ? 1 : (unsigned) atoi (p);
+				if (nKB != m_nRAMKB)
+				{
+					SetRAMSize (nKB);
+				}
+			}
+		}
+		else if (strcmp (p, "FRAME_RATE_60HZ") == 0)
+		{
+			boolean bNTSC = CZ81Reader::Hex (First.Next ()) != 0;
+			if (bNTSC != m_bNTSC)
+			{
+				SetNTSC (bNTSC);
+			}
+		}
+	}
+	if (!bMachine)
+	{
+		return N_("Snapshot no válido");
+	}
+
+	Reset ();
+
+	CZ81Reader Reader (pData, nSize);
+	enum { None, CPU, ZX81, Memory } Section = None;
+	unsigned nAddr = 0x4000;
+	char Key[16];
+	while ((p = Reader.Next ()) != 0)
+	{
+		strncpy (Key, p, sizeof Key - 1);	// (la palabra siguiente pisa esta)
+		Key[sizeof Key - 1] = '\0';
+		p = Key;
+		if (p[0] == '[')
+		{
+			Section =   strcmp (p, "[CPU]") == 0 ? CPU
+				  : strcmp (p, "[ZX81]") == 0 ? ZX81
+				  : strcmp (p, "[MEMORY]") == 0 ? Memory : None;
+			continue;
+		}
+
+		switch (Section)
+		{
+		case CPU:
+		{
+			unsigned nValue = CZ81Reader::Hex (Reader.Next ());
+			if (strcmp (p, "PC") == 0)		m_CPU.setRegPC ((u16) nValue);
+			else if (strcmp (p, "SP") == 0)		m_CPU.setRegSP ((u16) nValue);
+			else if (strcmp (p, "HL") == 0)		m_CPU.setRegHL ((u16) nValue);
+			else if (strcmp (p, "DE") == 0)		m_CPU.setRegDE ((u16) nValue);
+			else if (strcmp (p, "BC") == 0)		m_CPU.setRegBC ((u16) nValue);
+			else if (strcmp (p, "AF") == 0)		m_CPU.setRegAF ((u16) nValue);
+			else if (strcmp (p, "HL_") == 0)	m_CPU.setRegHLx ((u16) nValue);
+			else if (strcmp (p, "DE_") == 0)	m_CPU.setRegDEx ((u16) nValue);
+			else if (strcmp (p, "BC_") == 0)	m_CPU.setRegBCx ((u16) nValue);
+			else if (strcmp (p, "AF_") == 0)	m_CPU.setRegAFx ((u16) nValue);
+			else if (strcmp (p, "IX") == 0)		m_CPU.setRegIX ((u16) nValue);
+			else if (strcmp (p, "IY") == 0)		m_CPU.setRegIY ((u16) nValue);
+			else if (strcmp (p, "IM") == 0)		m_CPU.setIM (nValue == 2 ? Z80::IntMode::IM2
+								     : nValue == 1 ? Z80::IntMode::IM1 : Z80::IntMode::IM0);
+			else if (strcmp (p, "IF1") == 0)	m_CPU.setIFF1 (nValue != 0);
+			else if (strcmp (p, "IF2") == 0)	m_CPU.setIFF2 (nValue != 0);
+			else if (strcmp (p, "HT") == 0)		m_CPU.setHalted (nValue != 0);
+			else if (strcmp (p, "IR") == 0)
+			{
+				m_CPU.setRegI ((u8) (nValue >> 8));
+				m_CPU.setRegR ((u8) nValue);
+			}
+		}
+			break;
+
+		case ZX81:
+		{
+			unsigned nValue = CZ81Reader::Hex (Reader.Next ());
+			if (strcmp (p, "NMI") == 0)				m_bNMIGenerator = nValue != 0;
+			else if (strcmp (p, "SYNC") == 0 || strcmp (p, "HSYNC") == 0)	m_bVSync = nValue == 0;
+			else if (strcmp (p, "LINE") == 0 || strcmp (p, "ROW") == 0)	m_nRowCounter = nValue & 7;
+		}
+			break;
+
+		case Memory:
+			if (strcmp (p, "RAM_PACK") == 0)
+			{
+				Reader.Next ();			// (ya puesta)
+			}
+			else if (strcmp (p, "MEMRANGE") == 0)
+			{
+				nAddr = CZ81Reader::Hex (Reader.Next ());
+				Reader.Next ();
+			}
+			else if (strcmp (p, "8K_RAM_ENABLED") == 0 || strcmp (p, "ROM_PROTECTED") == 0)
+			{
+				Reader.Next ();
+			}
+			else if (p[0] == '*')
+			{
+				unsigned nCount = CZ81Reader::Hex (p + 1);
+				u8 nValue = (u8) CZ81Reader::Hex (Reader.Next ());
+				while (nCount-- > 0 && nAddr <= 0xFFFF)
+				{
+					WriteMemory ((u16) nAddr++, nValue);
+				}
+			}
+			else if (nAddr <= 0xFFFF)
+			{
+				WriteMemory ((u16) nAddr++, (u8) CZ81Reader::Hex (p));
+			}
+			break;
+
+		case None:
+			break;
+		}
+	}
+
+	return 0;
+}
+
+// Va escribiendo el texto en el búfer (lo que no cabe se pierde: 0 al final)
+class CZ81Writer
+{
+public:
+	CZ81Writer (u8 *pBuffer, unsigned nSize) : m_pBuffer (pBuffer), m_nSize (nSize), m_nPos (0), m_bFull (FALSE) {}
+	void Put (const char *pFormat, unsigned a = 0, unsigned b = 0)
+	{
+		char Line[96];
+		int n = snprintf (Line, sizeof Line, pFormat, a, b);
+		if (n < 0 || m_nPos + (unsigned) n > m_nSize)
+		{
+			m_bFull = TRUE;
+			return;
+		}
+		memcpy (m_pBuffer + m_nPos, Line, n);
+		m_nPos += n;
+	}
+	void PutText (const char *pText)
+	{
+		unsigned n = strlen (pText);
+		if (m_nPos + n > m_nSize)
+		{
+			m_bFull = TRUE;
+			return;
+		}
+		memcpy (m_pBuffer + m_nPos, pText, n);
+		m_nPos += n;
+	}
+	unsigned GetSize (void) const	{ return m_bFull ? 0 : m_nPos; }
+private:
+	u8 *m_pBuffer;
+	unsigned m_nSize;
+	unsigned m_nPos;
+	boolean m_bFull;
+};
+
+unsigned CZX81Machine::SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBufferSize)
+{
+	CZ81Writer W (pBuffer, nBufferSize);
+
+	W.PutText ("[MACHINE]\n");
+	W.PutText (IsZX80 () ? "MODEL ZX80\n" : "MODEL ZX81\n");
+
+	W.PutText ("\n[CPU]\n");
+	W.Put ("PC %04X    SP  %04X\n", m_CPU.getRegPC (), m_CPU.getRegSP ());
+	W.Put ("HL %04X    HL_ %04X\n", m_CPU.getRegHL (), m_CPU.getRegHLx ());
+	W.Put ("DE %04X    DE_ %04X\n", m_CPU.getRegDE (), m_CPU.getRegDEx ());
+	W.Put ("BC %04X    BC_ %04X\n", m_CPU.getRegBC (), m_CPU.getRegBCx ());
+	W.Put ("AF %04X    AF_ %04X\n", m_CPU.getRegAF (), m_CPU.getRegAFx ());
+	W.Put ("IX %04X    IY  %04X\n", m_CPU.getRegIX (), m_CPU.getRegIY ());
+	W.Put ("IR %04X\n", (m_CPU.getRegI () << 8) | m_CPU.getRegR ());
+	unsigned nIM = m_CPU.getIM () == Z80::IntMode::IM2 ? 2 : m_CPU.getIM () == Z80::IntMode::IM1 ? 1 : 0;
+	W.Put ("IM %02X      IF1 %02X\n", nIM, m_CPU.isIFF1 ());
+	W.Put ("HT %02X      IF2 %02X\n", m_CPU.isHalted (), m_CPU.isIFF2 ());
+
+	W.PutText ("\n[ZX81]\n");
+	W.Put ("NMI %02X     SYNC %02X\n", m_bNMIGenerator, !m_bVSync);
+	W.Put ("LINE %03X\n", m_nRowCounter);
+
+	W.PutText ("\n[MEMORY]\n");
+	if (m_nRAMKB == 1)
+	{
+		W.PutText ("RAM_PACK None\n");
+	}
+	else
+	{
+		W.Put ("RAM_PACK %uK\n", m_nRAMKB);
+	}
+	W.PutText ("8K_RAM_ENABLED 00\nROM_PROTECTED 00\n");
+	unsigned nTop = m_nRAMKB >= 48 ? 0xFFFF : m_nRAMKB >= 32 ? 0xBFFF : m_nRAMKB >= 16 ? 0x7FFF
+		      : 0x4000 + m_nRAMKB * 1024 - 1;
+	W.Put ("MEMRANGE %04X %04X\n", 0x4000, nTop);
+	for (unsigned nAddr = 0x4000; nAddr <= nTop; )
+	{
+		u8 nValue = ReadMemory ((u16) nAddr);
+		unsigned nCount = 1;
+		while (nAddr + nCount <= nTop && ReadMemory ((u16) (nAddr + nCount)) == nValue)
+		{
+			nCount++;
+		}
+		if (nCount > 1)
+		{
+			W.Put ("*%04X %02X ", nCount, nValue);
+		}
+		else
+		{
+			W.Put ("%02X ", nValue);
+		}
+		nAddr += nCount;
+	}
+	W.PutText ("\n");
+
+	W.PutText ("\n[ADVANCED]\n");
+	W.PutText (m_Board == BoardZX80 ? "ROM zx80.rom\n" : "ROM zx81.edition3.rom\n");
+	W.PutText ("M1NOT 00\n");
+	W.Put ("FRAME_RATE_60HZ %02X\n", m_bNTSC);
+
+	W.PutText ("\n[EOF]\n");
+	return W.GetSize ();
 }
