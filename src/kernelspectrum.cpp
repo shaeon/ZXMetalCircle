@@ -313,7 +313,18 @@ void CKernel::ZX81StatusLines (void)
 	m_Menu.SetStatusLine (0, Line);
 	Line.Format (T ("Vel. |x%u|  |%u.%02u c/s|"), m_nSpeed, m_nFPSx100 / 100, m_nFPSx100 % 100);
 	m_Menu.SetStatusLine (1, Line);
-	for (unsigned i = 2; i < 8; i++)
+	const char *pEdition = CurrentOption ("zx81rom", "3");
+	if (m_pZX81Machine->GetBoard () == BoardZX80)
+	{
+		Line.Format (T ("ROM: |4K|  Imagen: |%s|"), m_pZX81Machine->IsNTSC () ? "60 Hz" : "50 Hz");
+	}
+	else
+	{
+		Line.Format (T ("ROM: |%c.ª edición|  Imagen: |%s|"), pEdition[0] == '1' || pEdition[0] == '2' ? pEdition[0] : '3',
+			     m_pZX81Machine->IsNTSC () ? "60 Hz" : "50 Hz");
+	}
+	m_Menu.SetStatusLine (2, Line);
+	for (unsigned i = 3; i < 8; i++)
 	{
 		m_Menu.SetStatusLine (i, "");
 	}
@@ -331,9 +342,12 @@ void CKernel::UpdateModelAvailable (void)
 			nMask |= 1U << i;
 		}
 	}
-	if (IsRealZX81ROMPresent ())
+	for (unsigned i = 0; i < OtherZX81Plus; i++)
 	{
-		nMask |= 1U << (ModelCount + OtherZX81);
+		if (IsRealZX81ROMPresent ((TOtherModel) i))
+		{
+			nMask |= 1U << (ModelCount + i);
+		}
 	}
 	if (IsZX81ROMPresent ())
 	{

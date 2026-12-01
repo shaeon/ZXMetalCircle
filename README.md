@@ -41,7 +41,7 @@ The licence and the credits can also be seen in the emulator itself: F1 and then
 - **+3e ROMs** by Garry Lancaster (https://worldofspectrum.org/zxplus3e/), version 1.43 for the ZXMMC; free distribution with Amstrad's permission.
 - **zxp3** by Kyp (https://github.com/Kyp069/zxp3) and **MiST** (`sd_card.v`): reference for the ZXMMC and the SD card.
 - **MAME** (https://github.com/mamedev/mame): uPD765 controller and floppy PLL (BSD-3-Clause, Olivier Galibert); the .DSK reading and the MFM track generation follow its code. Licence text in `third_party/mame/LICENSE`.
-- **ZX81**: the ULA (the picture made by the CPU, the NMI and its wait states, and the TV that looks for the syncs) is picozx81's (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 or later), which comes from sz81/z81 (Russell Marks and others) and EightyOne (Michael D. Wynne and others); ported to z80cpp. The ZX81 ROM (3rd edition, © Sinclair Research, written by Nine Tiles) is included as in those emulators.
+- **ZX81 and ZX80**: the ULA (the picture made by the CPU, the NMI and its wait states, and the TV that looks for the syncs) is picozx81's (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 or later), which comes from sz81/z81 (Russell Marks and others) and EightyOne (Michael D. Wynne and others); ported to z80cpp. The ZX81 ROMs (1st, 2nd and 3rd edition) and the ZX80 one (© Sinclair Research, written by Nine Tiles) are included as in those emulators.
 - **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, with a fix by its author (the Q register after the DD and FD prefixes).
 - **ULA, contention, floating bus, paging and AY-3-8912**: ported to C++ from José Luis Sánchez's [JSpeccy](https://github.com/jsanchezv/JSpeccy).
 - **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish 128K, Spanish +2A/+3 and Inves Spectrum+ ones, ZEsarUX's (César Hernández). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
@@ -104,7 +104,7 @@ Done:
 - **Polarity**: in the block browser (F3), the **P** key inverts the tape signal. It is for TZX files that have it the wrong way round (with Forbidden Planet's, the loader slips half a bit and never finishes). It goes back to normal when another tape is inserted.
 - **Tape block editing**: in the block browser (F3), F2 copies, moves, deletes and renames blocks (a header goes with its data), also into another tape (TAP and TZX are converted only when nothing is lost). Changes stay in memory until saved; saving over the same file keeps the original as `.bak`. Not for TZX files with jumps or loops, CSW or PZX.
 - Interface 2 cartridges (.ROM).
-- Sinclair ZX81 (in progress: it starts and the keyboard works; loading, sound and options will follow): F7, brand ZX80/ZX81.
+- Sinclair ZX81 and ZX80 (4K and 8K ROM) (in progress: they start, with their options, and the keyboard works; loading and sound will follow): F7, brand ZX80/ZX81.
 - ZX81+, Paul Farrow's ZX81 emulator (on the 128K): F7, or loading a .P program from the browser or the web page.
 - Interface 1 with up to 8 microdrives (.MDR and .MDV cartridges, read and write), RS232 and ZX Net network.
 - 528 KB LEC memory expansion (48K, and from 48 BASIC on the 128K models), with which LEC's CP/M 2.2 on microdrives works (included in `cpm/`).

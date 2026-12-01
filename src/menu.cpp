@@ -3118,7 +3118,7 @@ void CMenu::Draw (TPixel *pScreen)
 		// Con el ZX81 de verdad: su teclado
 		static const char *RealZX81Lines[] =
 		{
-			N_("Teclado del PC     ZX81"),
+			N_("Teclado del PC     ZX81 y ZX80"),
 			"",
 			N_("Mayúsculas         SHIFT"),
 			"Enter              NEWLINE",
@@ -3136,6 +3136,10 @@ void CMenu::Draw (TPixel *pScreen)
 			N_("Teclado real (GPIO) o Recreated ZX:"),
 			N_("el mismo de 40 teclas; SYMBOL SHIFT"),
 			N_("es el . del ZX81"),
+			"",
+			N_("ZX80 de 4K: otras palabras en otras"),
+			N_("teclas (las de su teclado), sin"),
+			N_("FUNCTION ni GRAPHICS"),
 			"",
 			N_("Volver al Spectrum: F7 (elegir un"),
 			N_("modelo)"),

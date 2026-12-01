@@ -232,13 +232,15 @@ static inline const TModelInfo *FindModel (const char *pName)
 	return 0;
 }
 
-// Los modelos que no son un Spectrum (fase Z1, ver guia-zx81.md): la marca
-// ZX80/ZX81 de F7. En F7 y en la configuración van detrás de los del
-// registro: su fila es ModelCount + n. La ZX81+ de Paul Farrow es un
-// cartucho del 128K (kernelzx81.cpp); el ZX81, su propia máquina
-// (zx81machine.h)
+// Los modelos que no son un Spectrum (fases Z1 y Z2, ver guia-zx81.md): la
+// marca ZX80/ZX81 de F7, por orden de salida. En F7 y en la configuración van
+// detrás de los del registro: su fila es ModelCount + n. La ZX81+ de Paul
+// Farrow es un cartucho del 128K (kernelzx81.cpp); los demás, su propia
+// máquina (zx81machine.h), en el orden de TZX8xBoard
 enum TOtherModel
 {
+	OtherZX80,		// con su ROM de 4K
+	OtherZX80ROM8K,		// con la de 8K (la del ZX81)
 	OtherZX81,
 	OtherZX81Plus,
 	OtherModelCount
@@ -253,6 +255,8 @@ struct TOtherModelInfo
 
 static constexpr TOtherModelInfo OtherModelList[OtherModelCount] =
 {
+	{"zx80",     "ZX80",  "Sinclair ZX80"},
+	{"zx80-8k",  "ZX80/8K", "Sinclair ZX80 (ROM 8K)"},
 	{"zx81",     "ZX81",  "Sinclair ZX81"},
 	{"zx81plus", "ZX81+", N_("ZX81+ en el 128K (Paul Farrow)")},
 };
