@@ -104,6 +104,10 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 	m_bTapePlaying (FALSE),
 	m_CPU (this),
 	m_bPrinter (FALSE),
+	m_bChroma (FALSE),
+	m_nChromaMode (0),
+	m_nChromaBorder (15),
+	m_nChromaBorderNew (15),
 	m_SoundBoard (SoundNone),
 	m_bTVSound (FALSE),
 	m_bROM (FALSE),
@@ -131,6 +135,10 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 	m_pBack = new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT];
 	m_nInk = RGB565 (0x000000);
 	m_nPaper = RGB565 (0xFFFFFF);
+	for (unsigned i = 0; i < 16; i++)
+	{
+		m_ChromaColor[i] = RGB565 (SpectrumPaletteRGB[i]);
+	}
 	for (unsigned i = 0; i < SCREEN_WIDTH * SCREEN_HEIGHT; i++)
 	{
 		m_pFront[i] = m_pBack[i] = m_nInk;
@@ -338,6 +346,8 @@ void CZX81Machine::Reset (void)
 	m_AY.Reset ();
 	m_Audio.Reset ();
 	m_Printer.Stop (Now ());		// (el papel se queda)
+	m_nChromaMode = 0;			// (el Chroma arranca apagado)
+	m_nChromaBorder = m_nChromaBorderNew = 15;
 	m_nResets++;
 }
 
@@ -438,11 +448,11 @@ uint8_t CZX81Machine::fetchOpcode (uint16_t address)
 		return nOpcode;
 	}
 
-	DrawChar (nOpcode);			// un carácter de la pantalla: la CPU ve un NOP
+	DrawChar (nOpcode, address);		// un carácter de la pantalla: la CPU ve un NOP
 	return 0;
 }
 
-void CZX81Machine::DrawChar (u8 nOpcode)
+void CZX81Machine::DrawChar (u8 nOpcode, u16 nAddress)
 {
 	int x = SCREEN_X (m_nRasterX);
 	int y = SCREEN_Y (m_nRasterY);
@@ -475,10 +485,19 @@ void CZX81Machine::DrawChar (u8 nOpcode)
 		{
 			nPattern = ~nPattern;
 		}
+		TPixel nInk = m_nInk, nPaper = m_nPaper;
+		if (m_nChromaMode != 0)		// el color del Chroma (picozx81: execZX81)
+		{
+			u16 nColorAddr = (m_nChromaMode & 0x10) ? nAddress
+				       : 0xC000 | ((((nOpcode & 0x80) >> 1) | (nOpcode & 0x3F)) << 3) | m_nRowCounter;
+			u8 nColor = m_pPage[nColorAddr >> 10][nColorAddr & 0x3FF];
+			nInk = m_ChromaColor[nColor & 0x0F];
+			nPaper = m_ChromaColor[nColor >> 4];
+		}
 		TPixel *pPixel = m_pBack + y * SCREEN_WIDTH + x;
 		for (unsigned i = 0; i < 8; i++, nPattern <<= 1)
 		{
-			pPixel[i] = (nPattern & 0x80) ? m_nInk : m_nPaper;
+			pPixel[i] = (nPattern & 0x80) ? nInk : nPaper;
 		}
 	}
 }
@@ -535,6 +554,10 @@ uint8_t CZX81Machine::inPort (uint16_t port)
 	{
 		return m_Printer.Read (Now ());
 	}
+	if (m_bChroma && port == 0x7FEF)	// el Chroma: está (80 y 81)
+	{
+		return 0x02;
+	}
 	if (port & 1)
 	{
 		return 0xFF;
@@ -559,6 +582,14 @@ void CZX81Machine::outPort (uint16_t port, uint8_t value)
 	if (m_bPrinter && !(port & 4))
 	{
 		m_Printer.Write (value, Now ());
+	}
+	if (m_bChroma && port == 0x7FEF)	// el Chroma: modo y borde
+	{
+		m_nChromaMode = (value & 0x20) ? value & 0x30 : 0;	// (bit 5: encendido)
+		if (m_nChromaMode != 0)
+		{
+			m_nChromaBorderNew = value & 0x0F;
+		}
 	}
 	if (m_SoundBoard == SoundZONX)		// (picozx81: out)
 	{
@@ -825,7 +856,11 @@ void CZX81Machine::NewScreen (void)
 	m_pBack = m_pFront;
 	m_pFront = pDone;
 
-	u32 nTwo = m_nPaper | ((u32) m_nPaper << 16);
+	// (con el Chroma, lo que no dibuja la CPU es del color del borde, el
+	// que se haya puesto en el cuadro anterior: picozx81)
+	m_nChromaBorder = m_nChromaBorderNew;
+	TPixel nBack = m_nChromaMode != 0 ? m_ChromaColor[m_nChromaBorder] : m_nPaper;
+	u32 nTwo = nBack | ((u32) nBack << 16);
 	u32 *p = (u32 *) m_pBack;
 	for (unsigned i = 0; i < SCREEN_WIDTH * SCREEN_HEIGHT / 2; i++)
 	{
@@ -1857,9 +1892,10 @@ const char *CZX81Machine::LoadState (const u8 *pData, unsigned nSize, const char
 	Reset ();
 
 	CZ81Reader Reader (pData, nSize);
-	enum { None, CPU, ZX81, Memory, ChrGen } Section = None;
+	enum { None, CPU, ZX81, Memory, ChrGen, Colour } Section = None;
 	unsigned nAddr = 0x4000;
 	unsigned nQS = 0;
+	unsigned nColourAddr = 0xC000;		// (EightyOne pone aquí la RAM del Chroma)
 	char Key[32];
 	while ((p = Reader.Next ()) != 0)
 	{
@@ -1871,7 +1907,8 @@ const char *CZX81Machine::LoadState (const u8 *pData, unsigned nSize, const char
 			Section =   strcmp (p, "[CPU]") == 0 ? CPU
 				  : strcmp (p, "[ZX81]") == 0 ? ZX81
 				  : strcmp (p, "[MEMORY]") == 0 ? Memory
-				  : strcmp (p, "[CHR$_GENERATOR]") == 0 ? ChrGen : None;
+				  : strcmp (p, "[CHR$_GENERATOR]") == 0 ? ChrGen
+				  : strcmp (p, "[COLOUR]") == 0 ? Colour : None;
 			continue;
 		}
 
@@ -1969,6 +2006,40 @@ const char *CZX81Machine::LoadState (const u8 *pData, unsigned nSize, const char
 				while (nCount-- > 0 && nQS < sizeof m_QSRAM)
 				{
 					m_QSRAM[nQS++] = nValue;
+				}
+			}
+			break;
+
+		case Colour:				// (el modo del Chroma, si está puesto)
+			if (strcmp (p, "CHROMA_MODE") == 0)
+			{
+				u8 nValue = (u8) CZ81Reader::Hex (Reader.Next ());
+				if (m_bChroma)
+				{
+					m_nChromaMode = (nValue & 0x20) ? nValue & 0x30 : 0;
+					m_nChromaBorder = m_nChromaBorderNew = nValue & 0x0F;
+				}
+			}
+			else if (strcmp (p, "TYPE") == 0 || strcmp (p, "COLOUR_ENABLED") == 0)
+			{
+				Reader.Next ();
+			}
+			else if (m_bChroma)		// su RAM, de 0xC000 en adelante
+			{
+				unsigned nCount = 1;
+				u8 nValue;
+				if (p[0] == '*')
+				{
+					nCount = CZ81Reader::Hex (p + 1);
+					nValue = (u8) CZ81Reader::Hex (Reader.Next ());
+				}
+				else
+				{
+					nValue = (u8) CZ81Reader::Hex (p);
+				}
+				while (nCount-- > 0 && nColourAddr <= 0xFFFF)
+				{
+					WriteMemory ((u16) nColourAddr++, nValue);
 				}
 			}
 			break;
@@ -2096,6 +2167,18 @@ unsigned CZX81Machine::SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBuffe
 			i += nCount;
 		}
 		W.PutText ("\n");
+	}
+
+	// el Chroma (como EightyOne: el último valor del puerto 7FEF)
+	W.PutText ("\n[COLOUR]\n");
+	if (m_bChroma)
+	{
+		W.PutText ("TYPE Chroma\n");
+		W.Put ("CHROMA_MODE %02X\n", m_nChromaMode | m_nChromaBorderNew);
+	}
+	else
+	{
+		W.PutText ("TYPE None\n");
 	}
 
 	W.PutText ("\n[HIGH_RESOLUTION]\n");

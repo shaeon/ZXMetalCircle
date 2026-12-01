@@ -14,6 +14,7 @@
 //   g++ $FLAGS -o zx81_real_test zx81_real_test.cpp $CORE $S/zx81machine.cpp $S/zxprinter.cpp roms_host.S
 #include "testutil.h"
 #include "zx81machine.h"
+#include "palette.h"
 #include <string>
 #include <algorithm>
 
@@ -590,6 +591,48 @@ int main (void)
 		chk ("arrancado: vacío, y sin PNG", P->GetRows () == 0 && !P->HasText () && P->MakePNG (PNG, sizeof PNG) == 0);
 		Z->SetPrinter (FALSE);
 		chk ("sin impresora, el puerto FB da 0xFF", Z->inPort (0x00FB) == 0xFF);
+	}
+
+	// el Chroma (fase Z5b): color por el puerto 7FEF
+	{
+		typedef CZX81Machine M;
+		auto Pixel = [] (unsigned x, unsigned y) -> TPixel { return Z->GetScreenBuffer ()[y * SCREEN_WIDTH + x]; };
+		auto Color = [] (unsigned n) -> TPixel { return RGB565 (SpectrumPaletteRGB[n]); };
+		Z->SetROM (ROM.data ());
+		Z->SetChroma (FALSE);
+		Z->SetRAMSize (48);
+		Z->SetHiRes (M::WRXAuto, TRUE, FALSE, M::CharNone);
+		zrun (150);
+		chk ("sin el Chroma, el puerto 7FEF no está (0xFF)", Z->inPort (0x7FEF) == 0xFF);
+		Z->SetChroma (TRUE);
+		chk ("con él, está (0x02)", Z->inPort (0x7FEF) == 0x02);
+		Z->outPort (0x7FEF, 0x10 | 2);		// (sin el bit 5: apagado)
+		chk ("sin el bit 5, sigue apagado", Z->GetChromaMode () == 0);
+		// modo 1: el fichero de atributos, en D_FILE + 0x8000
+		for (unsigned a = 0xC000; a < 0x10000; a++) Z->WriteMemory ((u16) a, 0x16);	// papel azul, tinta amarilla
+		Z->outPort (0x7FEF, 0x30 | 2);		// encendido, modo 1, borde rojo
+		zrun (3);
+		chk ("modo 1: el papel de un espacio, azul; el borde, rojo",
+		     Pixel (BORDER_LEFT + 80, BORDER_TOP + 40) == Color (1) && Pixel (40, 40) == Color (2));
+		chk ("y la tinta del cursor (inverso: la tinta es el fondo), amarilla",
+		     Pixel (BORDER_LEFT, BORDER_TOP + 23 * 8) == Color (6));
+		// modo 0: por carácter, la tabla de 0xC000
+		for (unsigned a = 0xC000; a < 0xC400; a++) Z->WriteMemory ((u16) a, 0x4F);	// papel verde, tinta blanca
+		Z->outPort (0x7FEF, 0x20 | 0);		// modo 0, borde negro
+		zrun (3);
+		chk ("modo 0: por carácter (verde), y el borde negro",
+		     Pixel (BORDER_LEFT + 80, BORDER_TOP + 40) == Color (4) && Pixel (40, 40) == Color (0));
+		{
+			static u8 Snap[256 * 1024];
+			unsigned nSnap = Z->SaveState (0, Snap, sizeof Snap);
+			std::string Text ((const char *) Snap, nSnap);
+			chk ("el .z81: [COLOUR] con el modo del Chroma", Text.find ("[COLOUR]\nTYPE Chroma\nCHROMA_MODE 20\n") != std::string::npos);
+		}
+		Z->Reset ();
+		chk ("reset: el Chroma vuelve apagado", Z->GetChromaMode () == 0);
+		Z->SetChroma (FALSE);
+		Z->SetHiRes (M::WRXAuto, FALSE, FALSE, M::CharNone);
+		Z->SetRAMSize (16);
 	}
 
 	// el ZX80 (fase Z2): sin generador de NMI, su imagen con los biestables

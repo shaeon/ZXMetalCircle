@@ -94,12 +94,15 @@ void CKernel::ConfigureZX81 (void)
 	{
 		ConfigureZX81Edition ();
 	}
-	m_pZX81Machine->SetRAMSize (atoi (CurrentOption ("zx81ram", "16")));
+	// el Chroma trae su memoria: 48K y la RAM baja (como pide picozx81)
+	boolean bChroma = strcmp (CurrentOption ("zx81chroma", "0"), "1") == 0;
+	m_pZX81Machine->SetChroma (bChroma);
+	m_pZX81Machine->SetRAMSize (bChroma ? 48 : atoi (CurrentOption ("zx81ram", "16")));
 	const char *pWRX = CurrentOption ("zx81wrx", "auto");
 	const char *pChr = CurrentOption ("zx81chr", "none");
 	m_pZX81Machine->SetHiRes (  strcmp (pWRX, "1") == 0 ? CZX81Machine::WRXOn
 				  : strcmp (pWRX, "0") == 0 ? CZX81Machine::WRXOff : CZX81Machine::WRXAuto,
-				  strcmp (CurrentOption ("zx81lowram", "0"), "1") == 0,
+				  bChroma || strcmp (CurrentOption ("zx81lowram", "0"), "1") == 0,
 				  strcmp (CurrentOption ("zx81m1not", "0"), "1") == 0,
 				    strcmp (pChr, "chr128") == 0 ? CZX81Machine::CharCHR128
 				  : strcmp (pChr, "qsudg") == 0 ? CZX81Machine::CharQSUDG : CZX81Machine::CharNone);

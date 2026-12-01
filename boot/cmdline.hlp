@@ -256,6 +256,8 @@ zx81tv=0         Sonido del televisor (la VSYNC; algunos programas hacen musica
 zx81printer=0    Impresora ZX Printer en el ZX81 y el ZX80 (puerto FB): 0 o 1.
                   F11 «arranca el papel»: lo impreso, a SD:/printer/print_NNN.png
                   (y .txt con el texto que se reconozca)
+zx81chroma=0     Chroma 81 (o 80) de Paul Farrow: color, por el puerto 7FEF.
+                  Lleva su memoria: 48K y RAM en 8K-16K. 0 o 1
 zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
                     zx81   el del ZX81 original (por defecto)
                     128    el de la ROM de Paul Farrow, con los signos y los

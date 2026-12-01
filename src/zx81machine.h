@@ -136,6 +136,18 @@ public:
 	boolean HasPrinter (void) const		{ return m_bPrinter; }
 	CZXPrinter *GetPrinter (void)		{ return &m_Printer; }
 
+	// Chroma 81 / Chroma 80 de Paul Farrow (fase Z5b; como picozx81): color.
+	// Con 48K y la RAM baja (la del interfaz; el kernel los pone). Se ve en
+	// el puerto 7FEF (al leer: 0x02, está); al escribir, el bit 5 lo enciende,
+	// el 4 elige el modo y los bits 0-3 son el borde. Cada carácter lleva un
+	// byte de color (tinta abajo, papel arriba, con los 16 del Spectrum):
+	// modo 1, el «fichero de atributos», el de la dirección del carácter que
+	// se ejecuta (D_FILE + 0x8000); modo 0, por carácter, de la tabla de
+	// 0xC000 (código x 8 + línea). Sin reset
+	void SetChroma (boolean bOn)		{ m_bChroma = bOn; if (!bOn) m_nChromaMode = 0; }
+	boolean HasChroma (void) const		{ return m_bChroma; }
+	u8 GetChromaMode (void) const		{ return m_nChromaMode; }
+
 	// LOAD y SAVE al instante, con trampas en la ROM (como picozx81): con
 	// pFiles = 0, la ROM sigue a lo suyo (la cinta de verdad)
 	void SetFiles (CZX8xFiles *pFiles)	{ m_pFiles = pFiles; }
@@ -222,7 +234,7 @@ private:
 	void NewScreen (void);
 	void BlankScreen (void);
 	void FillBlack (int x0, int y0, int x1, int y1);
-	void DrawChar (u8 nCode);
+	void DrawChar (u8 nCode, u16 nAddress);
 	// LOAD y SAVE (picozx81: load_p y save_p)
 	void TrapLoad (u16 nName);
 	void TrapSave (u16 nName);
@@ -261,6 +273,10 @@ private:
 	CAY8912 m_AY;
 	CZXPrinter m_Printer;
 	boolean m_bPrinter;
+	boolean m_bChroma;
+	u8 m_nChromaMode;		// 0x20 encendido, 0x10 modo; 0: apagado
+	u8 m_nChromaBorder, m_nChromaBorderNew;
+	TPixel m_ChromaColor[16];
 	u64 Now (void) const			{ return m_nFrames * GetFrameTstates () + m_nTstates; }
 	TSoundBoard m_SoundBoard;
 	boolean m_bTVSound;
