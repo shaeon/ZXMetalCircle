@@ -454,6 +454,59 @@ int main (void)
 		Z->SetHiRes (M::WRXAuto, FALSE, FALSE, M::CharNone);
 	}
 
+	// sonido (fase Z4b): ZON X-81, Quicksilva y el del televisor
+	{
+		typedef CZX81Machine M;
+		// lo que se oye en unos cuadros: la diferencia entre la muestra más alta y la más baja
+		auto Loudness = [] (int nFrames) -> int
+		{
+			int nMin = 0, nMax = 0;
+			for (int f = 0; f < nFrames; f++)
+			{
+				Z->RunFrame ();
+				const s16 *p = Z->GetAudio ()->GetBuffer ();
+				for (unsigned i = 0; i < Z->GetAudio ()->GetFrameCount () * 2; i++)
+				{
+					nMin = p[i] < nMin ? p[i] : nMin;
+					nMax = p[i] > nMax ? p[i] : nMax;
+				}
+				Z->GetAudio ()->ClearBuffer ();
+			}
+			return nMax - nMin;
+		};
+		Z->SetRAMSize (16);
+		Z->SetROM (ROM.data ());
+		zrun (100);
+		chk ("sin tarjeta ni televisor: en silencio", Loudness (20) < 50);
+		Z->SetSound (M::SoundZONX, FALSE);
+		const u8 Tone[][2] = {{0, 0x40}, {1, 0}, {7, 0x3E}, {8, 15}};
+		for (auto &r : Tone)
+		{
+			Z->outPort (0x00DF, r[0]);	// (0xBF, 0xCF o 0xDF: el registro)
+			Z->outPort (0x000F, r[1]);	// (0x0F o 0x1F: su valor)
+		}
+		chk ("ZON X-81: OUT (0xDF) elige y OUT (0x0F) escribe", Z->GetAY ()->GetRegister (8) == 15 && Z->GetAY ()->GetRegister (7) == 0x3E);
+		int nZONX = Loudness (20);
+		chk ("ZON X-81: el tono A suena", nZONX > 1000);
+		Z->SetSound (M::SoundQuicksilva, FALSE);
+		for (auto &r : Tone)
+		{
+			Z->poke8 (0x7FFF, r[0]);	// (en la memoria: 0x7FFF el registro, 0x7FFE su valor)
+			Z->poke8 (0x7FFE, r[1]);
+		}
+		chk ("Quicksilva: 0x7FFF elige y 0x7FFE escribe; los OUT de la ZON X no", Z->GetAY ()->GetRegister (8) == 15
+		     && (Z->outPort (0x00DF, 9), Z->outPort (0x000F, 7), Z->GetAY ()->GetRegister (9) == 0));
+		chk ("Quicksilva: suena", Loudness (20) > 1000);
+		Z->SetSound (M::SoundNone, FALSE);
+		Z->outPort (0x00DF, 8);
+		Z->outPort (0x000F, 15);
+		chk ("sin tarjeta, los OUT no llegan al AY", Z->GetAY ()->GetRegister (8) == 0 && Loudness (20) < 50);
+		Z->SetSound (M::SoundNone, TRUE);
+		chk ("el sonido del televisor: la VSYNC se oye", Loudness (20) > 1000);
+		Z->SetSound (M::SoundNone, FALSE);
+		chk ("y sin él, otra vez en silencio", Loudness (20) < 50);
+	}
+
 	// el ZX80 (fase Z2): sin generador de NMI, su imagen con los biestables
 	std::vector<u8> ROM80 = ReadFile (ROMDIR "zx80.rom");
 	chk ("zx80.rom: 4K", ROM80.size () == 0x1000);

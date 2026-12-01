@@ -103,6 +103,8 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 	m_bRealLoad (FALSE),
 	m_bTapePlaying (FALSE),
 	m_CPU (this),
+	m_SoundBoard (SoundNone),
+	m_bTVSound (FALSE),
 	m_bROM (FALSE),
 	m_Board (BoardZX81),
 	m_nRAMKB (16),
@@ -133,7 +135,8 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 		m_pFront[i] = m_pBack[i] = m_nInk;
 	}
 
-	m_Audio.Configure (GetClockFreq (), 0);		// sin sonido (de momento)
+	m_AY.SetStereoMode (AYStereoMono);		// (las tarjetas eran mono)
+	ConfigureAudio ();
 	m_CPU.setExecDone (true);
 	m_CPU.setBreakpoint (true);		// (las trampas de LOAD y SAVE)
 	SetupMemory ();
@@ -174,14 +177,14 @@ void CZX81Machine::SetNTSC (boolean bNTSC)
 	m_nLines = bNTSC ? ZX81_LINES_NTSC : ZX81_LINES_PAL;
 	m_nVSyncTolMin = m_nLines - VTOL;
 	m_nVSyncTolMax = m_nLines + VTOL;
-	m_Audio.Configure (GetClockFreq (), 0);
+	ConfigureAudio ();
 	Reset ();
 }
 
 void CZX81Machine::SetExactSpeed (boolean bExact)
 {
 	m_bExactSpeed = bExact;
-	m_Audio.Configure (GetClockFreq (), 0);
+	ConfigureAudio ();
 }
 
 void CZX81Machine::SetRAMSize (unsigned nKB)
@@ -193,6 +196,30 @@ void CZX81Machine::SetRAMSize (unsigned nKB)
 	m_nRAMKB = nKB;
 	SetupMemory ();
 	Reset ();
+}
+
+void CZX81Machine::SetSound (TSoundBoard Board, boolean bTV)
+{
+	m_SoundBoard = Board;
+	m_bTVSound = bTV;
+	m_AY.Reset ();
+	ConfigureAudio ();
+	if (!bTV)
+	{
+		m_Audio.SetBeeper (0);
+	}
+}
+
+void CZX81Machine::ConfigureAudio (void)
+{
+	m_Audio.Configure (GetClockFreq (), m_SoundBoard != SoundNone ? &m_AY : 0);
+	m_Audio.SetAYDivider (m_SoundBoard == SoundQuicksilva ? 2 : 1);
+}
+
+void CZX81Machine::AYWrite (u8 nValue)
+{
+	m_Audio.AdvanceTo (m_nTstates);
+	m_AY.WriteRegister (nValue);
 }
 
 void CZX81Machine::SetHiRes (TWRX WRX, boolean bLowRAM, boolean bM1NOT, TCharBoard Board)
@@ -305,6 +332,7 @@ void CZX81Machine::Reset (void)
 	m_bTapePlaying = FALSE;
 	m_bQSEnabled = FALSE;
 	ResetULA ();
+	m_AY.Reset ();
 	m_Audio.Reset ();
 	m_nResets++;
 }
@@ -464,6 +492,17 @@ void CZX81Machine::poke8 (uint16_t address, uint8_t value)
 	{
 		m_bQSEnabled = TRUE;
 	}
+	if (m_SoundBoard == SoundQuicksilva && (address & 0xFFFE) == 0x7FFE)
+	{
+		if (address & 1)
+		{
+			m_AY.SetAddressLatch (value);	// 0x7FFF: el registro
+		}
+		else
+		{
+			AYWrite (value);		// 0x7FFE: su valor
+		}
+	}
 	if (m_bWritable[address >> 10])
 	{
 		m_pPage[address >> 10][address & 0x3FF] = value;
@@ -509,6 +548,14 @@ void CZX81Machine::outPort (uint16_t port, uint8_t value)
 {
 	m_nTstates += 4;
 	TVSound (1);				// (acaba la VSYNC)
+	if (m_SoundBoard == SoundZONX)		// (picozx81: out)
+	{
+		switch (port & 0xFF)
+		{
+		case 0x0F: case 0x1F:			AYWrite (value);		break;
+		case 0xBF: case 0xCF: case 0xDF:	m_AY.SetAddressLatch (value);	break;
+		}
+	}
 	switch (port & 0xFF)
 	{
 	case 0xFD:	m_LastIO = LastOutFD;	break;
@@ -1586,7 +1633,7 @@ int CZX81Machine::TapeBit (void)
 // picozx81: sound_beeper)
 void CZX81Machine::TVSound (int nLevel)
 {
-	if (m_bTapePlaying && m_Audio.GetTapeSound ())
+	if (m_bTVSound || (m_bTapePlaying && m_Audio.GetTapeSound ()))
 	{
 		m_Audio.AdvanceTo (m_nTstates);
 		m_Audio.SetBeeper (nLevel ? 9000 : 0);
