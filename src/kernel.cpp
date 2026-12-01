@@ -2869,7 +2869,14 @@ void CKernel::ApplySetting (unsigned nIndex)
 			}
 		}
 	}
-	else if (strcmp (pKey, "tapesound") == 0)	m_pMachine->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "tapesound") == 0)
+	{
+		m_pSpectrum->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
+		if (m_pZX81Machine != 0)
+		{
+			m_pZX81Machine->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
+		}
+	}
 	else if (strcmp (pKey, "tapeaccel") == 0)	m_pSpectrum->SetLoaderAcceleration (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "diskaccel") == 0)	m_pSpectrum->SetDiskAcceleration (strcmp (pValue, "1") == 0);
 	else if (   strcmp (pKey, "p3elang") == 0 || strncmp (pKey, "rom", 3) == 0
@@ -2958,6 +2965,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	{
 		m_pSpectrum->SetTapeMode (strcmp (pValue, "flash") == 0 ? TapeModeFlash
 					  : (strcmp (pValue, "normal") == 0 ? TapeModeNormal : TapeModeFast));
+		if (m_pZX81Machine != 0)
+		{
+			m_pZX81Machine->SetRealLoad (strcmp (pValue, "normal") == 0);
+		}
 	}
 	else if (strcmp (pKey, "savetrap") == 0)
 	{
@@ -5810,7 +5821,6 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	{
 	case ActionTapePlayStop:
 	case ActionTapeRewind:
-	case ActionTapeMode:
 	case ActionNMI:
 	case ActionPokes:
 	case ActionPokeManual:
@@ -5932,9 +5942,18 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 
 	case ActionTapeMode:
 		m_pSpectrum->SetTapeMode ((TTapeMode) ((m_pSpectrum->GetTapeMode () + 1) % TapeModeCount));
+		if (!IsSpectrumActive () && m_pSpectrum->GetTapeMode () == TapeModeFast)
+		{
+			// (el ZX81 y el ZX80: instantánea o real)
+			m_pSpectrum->SetTapeMode (TapeModeNormal);
+		}
 		Message.Format (T ("Carga: %s"), T (TapeModeNames[m_pSpectrum->GetTapeMode ()]));
 		ShowMessage (Message);
 		SyncSetting ("tape");
+		if (m_pZX81Machine != 0)
+		{
+			m_pZX81Machine->SetRealLoad (m_pSpectrum->GetTapeMode () == TapeModeNormal);
+		}
 		break;
 
 	case ActionModel:

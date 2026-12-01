@@ -311,7 +311,8 @@ void CKernel::ZX81StatusLines (void)
 	CString Line;
 	Line.Format (T ("Modelo: |%s| (|%uK|)"), m_pMachine->GetName (), m_pZX81Machine->GetRAMSize ());
 	m_Menu.SetStatusLine (0, Line);
-	Line.Format (T ("Vel. |x%u|  |%u.%02u c/s|"), m_nSpeed, m_nFPSx100 / 100, m_nFPSx100 % 100);
+	Line.Format (T ("Vel. |x%u|  |%u.%02u c/s|  Carga: |%s|"), m_nSpeed, m_nFPSx100 / 100, m_nFPSx100 % 100,
+		     m_pZX81Machine->IsRealLoad () ? T ("real") : T ("instantánea"));
 	m_Menu.SetStatusLine (1, Line);
 	const char *pEdition = CurrentOption ("zx81rom", "3");
 	if (m_pZX81Machine->GetBoard () == BoardZX80)

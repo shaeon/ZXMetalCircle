@@ -93,6 +93,8 @@ void CKernel::ConfigureZX81 (void)
 	m_pZX81Machine->SetRAMSize (atoi (CurrentOption ("zx81ram", "16")));
 	m_pZX81Machine->SetNTSC (strcmp (CurrentOption ("zx81hz", "50"), "60") == 0);
 	m_pZX81Machine->SetExactSpeed (strcmp (CurrentOption ("zx81fps", "smooth"), "exact") == 0);
+	m_pZX81Machine->SetRealLoad (m_pSpectrum->GetTapeMode () == TapeModeNormal);	// (F6)
+	m_pZX81Machine->GetAudio ()->SetTapeSound (strcmp (CurrentOption ("tapesound", "1"), "0") != 0);
 	m_nNextFrameTime = 0;
 }
 
@@ -314,6 +316,7 @@ boolean CKernel::LoadZX8xProgram (const char *pPath)
 {
 	boolean bZX80 = HasExt (pPath, ".o") || HasExt (pPath, ".80");
 	boolean bP81 = HasExt (pPath, ".p81");
+	boolean bTZX = HasExt (pPath, ".tzx");
 	if (IsZX81Active () && HasExt (pPath, ".p"))
 	{
 		return StartZX81 (pPath);
@@ -329,6 +332,19 @@ boolean CKernel::LoadZX8xProgram (const char *pPath)
 	{
 		ShowMessage (T ("No se puede abrir el fichero"));
 		return FALSE;
+	}
+	if (bTZX)
+	{
+		// una cinta del ZX81 (bloque 0x19): el nombre y el programa, como un .p81
+		static u8 Bytes[sizeof m_ZX8xSD.m_Tape];
+		nSize = (int) CZX81Machine::TZXToBytes (m_ZX8xSD.m_Tape, nSize, Bytes, sizeof Bytes);
+		if (nSize == 0)
+		{
+			ShowMessage (T ("No es una cinta del ZX81"));
+			return FALSE;
+		}
+		memcpy (m_ZX8xSD.m_Tape, Bytes, nSize);
+		bP81 = TRUE;
 	}
 
 	TOtherModel Model = bZX80 ? OtherZX80 : OtherZX81;
@@ -360,10 +376,17 @@ boolean CKernel::LoadZX8xProgram (const char *pPath)
 		m_ZX8xSD.m_TapeDir = Dir;
 	}
 
+	CString Message;
+	if (m_pZX81Machine->IsRealLoad ())
+	{
+		// carga real: la cinta queda puesta, para LOAD "" (o LOAD en el ZX80)
+		Message.Format (bZX80 ? T ("Cinta puesta: LOAD y NEWLINE") : T ("Cinta puesta: LOAD \"\" y NEWLINE"));
+		ShowMessage (Message);
+		return TRUE;
+	}
 	m_pZX81Machine->LoadProgram (m_ZX8xSD.m_Tape, nSize, bP81);
 	m_nNextFrameTime = 0;
 
-	CString Message;
 	Message.Format ("%s: %s", m_pMachine->GetShortName (), pSlash != 0 ? pSlash + 1 : pPath);
 	ShowMessage (Message);
 	return TRUE;
