@@ -103,6 +103,7 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 	m_bRealLoad (FALSE),
 	m_bTapePlaying (FALSE),
 	m_CPU (this),
+	m_bPrinter (FALSE),
 	m_SoundBoard (SoundNone),
 	m_bTVSound (FALSE),
 	m_bROM (FALSE),
@@ -168,6 +169,7 @@ void CZX81Machine::SetROM (const u8 *pROM)
 		memcpy (m_Memory, pROM, ZX81_ROM_SIZE_8K);
 	}
 	m_bROM = TRUE;
+	m_Printer.SetFont (m_Board == BoardZX80 ? 0 : m_Memory + 0x1E00);	// (el texto, con la de 8K)
 	Reset ();
 }
 
@@ -214,6 +216,7 @@ void CZX81Machine::ConfigureAudio (void)
 {
 	m_Audio.Configure (GetClockFreq (), m_SoundBoard != SoundNone ? &m_AY : 0);
 	m_Audio.SetAYDivider (m_SoundBoard == SoundQuicksilva ? 2 : 1);
+	m_Printer.SetClock (GetClockFreq ());
 }
 
 void CZX81Machine::AYWrite (u8 nValue)
@@ -334,6 +337,7 @@ void CZX81Machine::Reset (void)
 	ResetULA ();
 	m_AY.Reset ();
 	m_Audio.Reset ();
+	m_Printer.Stop (Now ());		// (el papel se queda)
 	m_nResets++;
 }
 
@@ -527,6 +531,10 @@ void CZX81Machine::poke16 (uint16_t address, RegisterPair word)
 uint8_t CZX81Machine::inPort (uint16_t port)
 {
 	m_nTstates += 4;
+	if (m_bPrinter && !(port & 4))		// la ZX Printer (FB: solo mira A2)
+	{
+		return m_Printer.Read (Now ());
+	}
 	if (port & 1)
 	{
 		return 0xFF;
@@ -548,6 +556,10 @@ void CZX81Machine::outPort (uint16_t port, uint8_t value)
 {
 	m_nTstates += 4;
 	TVSound (1);				// (acaba la VSYNC)
+	if (m_bPrinter && !(port & 4))
+	{
+		m_Printer.Write (value, Now ());
+	}
 	if (m_SoundBoard == SoundZONX)		// (picozx81: out)
 	{
 		switch (port & 0xFF)

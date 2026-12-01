@@ -24,7 +24,7 @@ Las teclas están en una sola tabla (`KeyBindings` en `src/kernel.cpp`), con el 
 | F9 | Reparto estéreo del AY: ABC → ACB → BAC → mono |
 | Alt+ + / Alt+ - / Alt+0 | Volumen: subir / bajar (de 10 en 10 %) / silencio sí-no. También valen el + y el - del teclado numérico |
 | F10 | Velocidad: x1 → x2 → x4 → x10 |
-| F11 | Quitar el cartucho del Interface 2 (con reset) |
+| F11 | Quitar el cartucho del Interface 2 (con reset); en el ZX81 y el ZX80, arrancar el papel de la ZX Printer (guía 12) |
 | Alt+B | Tamaño del borde: sin borde → estándar → completo → enorme |
 | Alt+S | Scanlines sí/no |
 | Alt+W | Grabar la salida MIC (señal de cinta del Spectrum) |

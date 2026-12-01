@@ -32,6 +32,7 @@
 #include "audiomixer.h"
 #include "z80.h"
 #include "z80operations.h"
+#include "zxprinter.h"
 
 class CZXKeyboard;
 
@@ -127,6 +128,13 @@ public:
 	TSoundBoard GetSoundBoard (void) const	{ return m_SoundBoard; }
 	boolean IsTVSound (void) const		{ return m_bTVSound; }
 	CAY8912 *GetAY (void)			{ return &m_AY; }
+
+	// La impresora ZX Printer (fase Z5a; puerto FB). Lo impreso se queda en
+	// su papel aunque se haga reset (como en la de verdad), hasta que se
+	// arranca (CZXPrinter::Tear). Sin reset
+	void SetPrinter (boolean bOn)		{ m_bPrinter = bOn; }
+	boolean HasPrinter (void) const		{ return m_bPrinter; }
+	CZXPrinter *GetPrinter (void)		{ return &m_Printer; }
 
 	// LOAD y SAVE al instante, con trampas en la ROM (como picozx81): con
 	// pFiles = 0, la ROM sigue a lo suyo (la cinta de verdad)
@@ -251,6 +259,9 @@ private:
 	Z80 m_CPU;
 	CAudioMixer m_Audio;
 	CAY8912 m_AY;
+	CZXPrinter m_Printer;
+	boolean m_bPrinter;
+	u64 Now (void) const			{ return m_nFrames * GetFrameTstates () + m_nTstates; }
 	TSoundBoard m_SoundBoard;
 	boolean m_bTVSound;
 

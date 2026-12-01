@@ -25,7 +25,12 @@ void CKernel::MachineFrame (void)
 {
 	if (!IsSpectrumActive ())
 	{
-		return;				// (el ZX81 no tiene nada de esto)
+		// el ZX81 y el ZX80: el papel de la impresora, si se acaba
+		if (IsRealZX81Active () && m_pZX81Machine->GetPrinter ()->IsFull ())
+		{
+			TearPrinterPaper ();
+		}
+		return;				// (lo demás es del Spectrum)
 	}
 
 	ZX81Frame ();				// la carga de un .P, si hay una en marcha

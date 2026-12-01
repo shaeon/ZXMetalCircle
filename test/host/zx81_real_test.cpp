@@ -11,10 +11,11 @@
 //
 //   (con las mismas FLAGS y CORE que las demás pruebas de la Action, y
 //   zx81machine.cpp)
-//   g++ $FLAGS -o zx81_real_test zx81_real_test.cpp $CORE $S/zx81machine.cpp roms_host.S
+//   g++ $FLAGS -o zx81_real_test zx81_real_test.cpp $CORE $S/zx81machine.cpp $S/zxprinter.cpp roms_host.S
 #include "testutil.h"
 #include "zx81machine.h"
 #include <string>
+#include <algorithm>
 
 static CZX81Machine *Z;
 
@@ -546,6 +547,49 @@ int main (void)
 		PC (0, 0);
 		kb.SetCursorMode (CursorBoth);
 		kb.SetJoystickMode (JoystickNone);
+	}
+
+	// la impresora ZX Printer (fase Z5a): LPRINT y COPY, el papel, el texto y el PNG
+	{
+		Z->SetRAMSize (16);
+		Z->SetROM (ROM.data ());
+		Z->SetPrinter (TRUE);
+		Z->GetPrinter ()->Tear ();
+		zrun (150);
+		chk ("ZX Printer: está (bit 6 a 0) y parada", Z->inPort (0x00FB) == 0x3E);
+		zpress ({CS, key ('s')});		// LPRINT
+		zpress ({CS, key ('p')});		// "
+		for (char c : std::string ("hola")) zpress ({key (c)});
+		zpress ({CS, key ('p')});
+		zpress ({ENTER}, 4, 150);
+		CZXPrinter *P = Z->GetPrinter ();
+		chk ("LPRINT \"HOLA\": 8 líneas de puntos y el texto", P->GetRows () == 8
+		     && strcmp (P->GetText (), "HOLA\n") == 0 && P->HasText ());
+		chk ("la H, en el papel como en la ROM", P->GetRow (1)[0] == ROM[0x1E00 + 0x2D * 8 + 1] && P->GetRow (1)[5] == 0);
+		zpress ({key ('p')});			// PRINT "AB" (en la pantalla)
+		zpress ({CS, key ('p')});
+		zpress ({key ('a')});
+		zpress ({key ('b')});
+		zpress ({CS, key ('p')});
+		zpress ({ENTER}, 4, 100);
+		zpress ({key ('z')});			// COPY (la Z en el cursor K)
+		zpress ({ENTER}, 4, 600);
+		chk ("COPY: las 22 líneas de arriba de la pantalla, 176 de puntos más", P->GetRows () == 8 + 176);
+		const char *pText = P->GetText ();
+		chk ("y su texto: HOLA, AB y 21 vacías", strncmp (pText, "HOLA\nAB\n\n", 9) == 0
+		     && std::count (pText, pText + strlen (pText), '\n') == 1 + 22);
+		static u8 PNG[200000];
+		unsigned nPNG = P->MakePNG (PNG, sizeof PNG);
+		chk ("el PNG: su firma, 256 x 184", nPNG > 184 * 33 && memcmp (PNG + 1, "PNG", 3) == 0
+		     && PNG[16 + 2] == 1 && PNG[16 + 3] == 0 && PNG[20 + 2] == 0 && PNG[20 + 3] == 184);
+		FILE *f = fopen ("/tmp/zxprinter_test.png", "wb");
+		if (f != 0) { fwrite (PNG, 1, nPNG, f); fclose (f); }
+		Z->Reset ();
+		chk ("el papel se queda tras el reset", P->GetRows () == 184);
+		P->Tear ();
+		chk ("arrancado: vacío, y sin PNG", P->GetRows () == 0 && !P->HasText () && P->MakePNG (PNG, sizeof PNG) == 0);
+		Z->SetPrinter (FALSE);
+		chk ("sin impresora, el puerto FB da 0xFF", Z->inPort (0x00FB) == 0xFF);
 	}
 
 	// el ZX80 (fase Z2): sin generador de NMI, su imagen con los biestables
