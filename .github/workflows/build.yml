@@ -87,6 +87,10 @@ jobs:
           ./timex_spectrumcart_test
           g++ $FLAGS -o ts2068_test ts2068_test.cpp $CORE roms_host.S
           ./ts2068_test
+          g++ $FLAGS -o uk2086_test uk2086_test.cpp $CORE roms_host.S
+          ./uk2086_test
+          g++ $FLAGS -o scr_test scr_test.cpp $CORE $S/filetypes.cpp roms_host.S
+          ./scr_test
           g++ $FLAGS -o tape_stop_test tape_stop_test.cpp $CORE roms_host.S
           ./tape_stop_test
           g++ $FLAGS -o tape_edit_test tape_edit_test.cpp $CORE roms_host.S

@@ -36,13 +36,17 @@ The Timex Computer 2068 (Timex of Portugal, 1985) has the same SCLD as the TC204
 
 ### Timex: silent loading and the 2068 keyboard
 
-**Silent loading.** On a Spectrum you hear the tape while loading because the ULA uses the same pin for the tape input (EAR) and the speaker, so the signal leaks into the sound. Timex's SCLD keeps them apart, and the TC2048, TC2068 and TS2068 load in silence. For fidelity the emulator does the same: on the three Timex models the tape is not heard (neither a file nor a real cassette), and «Hear loading» (`tapesound`) is greyed out; it comes back when you switch to another model. Loading still shows on the border stripes.
+**Silent loading.** On a Spectrum you hear the tape while loading because the ULA uses the same pin for the tape input (EAR) and the speaker, so the signal leaks into the sound. Timex's SCLD keeps them apart, and the TC2048, TC2068 and TS2068 load in silence. For fidelity the emulator does the same: on the Timex models the tape is not heard (neither a file nor a real cassette), and «Hear loading» (`tapesound`) is greyed out; it comes back when you switch to another model. Loading still shows on the border stripes.
 
 **The 2068 keyboard.** The 2068 ROM keeps all the 48K keywords on the same keys and adds six, taking the place of symbols (they use the same codes): in extended mode with SYMBOL SHIFT, **A** FREE (instead of ~), **F** ON ERR ({), **G** SOUND (}), **P** RESET (©) and **S** STICK (|); **DELETE** is Backspace (CAPS SHIFT + 0) with the K cursor, at the start of a statement (elsewhere it deletes, as usual). Alt+K shows them with the 2068 ROM (not with the «Spectrum cartridge», which is a 48K). The TC2048 has the 48K's keyboard and BASIC.
 
 ## Timex Sinclair 2068
 
 The Timex Sinclair 2068 (Timex, United States, 1983) is the TC2068 for American TVs: the same machine, the same ROM (`roms/ts2068.rom`) and everything described above for the TC2068 (DOCK/EXROM, AY, Timex joysticks, .DCK cartridges, snapshots and the «Spectrum cartridge»), but at 60 Hz, with Fuse's timings: 3.528 MHz clock, 262 lines of 224 t-states (60.1 frames per second) and only 24 lines of border above the paper and 25 below; the lines the picture has and the machine does not are painted with the border colour, as on the TK at 60 Hz. The AY runs at 1.764 MHz. Choose it with F7 (Timex family) or with `model=ts2068`. Snapshots: .Z80 as hardware 128 and .SZX as machine 12, like Fuse. On a 50 Hz screen it judders now and then, like the TK at 60 Hz.
+
+## Unipolbrit Komputer 2086
+
+The Komputer 2086 (Unipolbrit, Poland, 1986) is the TC2068 made in Poland: PAL at 3.5 MHz, the same SCLD, AY, DOCK/EXROM, .DCK cartridges and «Spectrum cartridge» (it came with a Spectrum emulator cartridge). Its ROM is Timex's with another welcome message («Unipolbrit Komputer 2086»; version 1.2 changes one more byte), and it has a single Timex joystick port: in place of the second one it has a printer port (not emulated), so the second joystick does not exist. Choose it with F7 (Timex family) or with `model=uk2086`. **Its ROM does not come with the emulator**: put MAME's (`uk2086_h.rom`, 16 KB, CRC32 5ddc0ca2) in the `roms` folder as `uk2086.rom` (or another name with `romuk2086=`); it also accepts the 24 KB version with the EXROM behind it. Without it, F7 says «(ROM missing)», and nothing is said at startup. Snapshots are saved as TC2068 (no format has a UK2086); in .SZX always with its ROM, and loaded on the UK2086 they stay on it.
 
 ## Microdigital TK90X and TK95
 
@@ -75,6 +79,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | `inves.rom` | 16 KB | Inves Spectrum+ |
 | `tc2048.rom` | 16 KB | Timex TC2048 |
 | `ts2068.rom` | 24 KB | Timex TC2068 and TS2068 (HOME + EXROM) |
+| `uk2086.rom` (not included) | 16 or 24 KB | Unipolbrit Komputer 2086 (MAME's `uk2086_h.rom`) |
 | `plus2.rom` | 32 KB | Grey +2 |
 | `plus3-41.rom`, `plus3-40.rom`, `plus3-es.rom` | 64 KB | +2A and +3 (and .DSK disks): the 4.1 English, 4.0 English and Spanish ROMs; chosen in each one's "ROM version" (`plus2aver=`, `plus3ver=`) |
 | `plus3e-es.rom` / `plus3e-en.rom` | 64 KB | +3e (and hard disk); chosen with `p3elang=` |

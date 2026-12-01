@@ -2048,6 +2048,7 @@ void CKernel::LoadAnyFile (const char *pPath)
 	case FileDisk:		InsertDisk (pPath);		break;
 	case FileZip:		OpenZip (pPath);		break;
 	case FileHardDisk:	MountHardDisk (pPath);		break;
+	case FileScreen:	LoadScreen (pPath);		break;
 
 	case FileTape:
 	case FileUnknown:	// lo demás, como cinta (ella dice si no la entiende)
@@ -3936,6 +3937,32 @@ const u8 *CKernel::LoadROMFile (const char *pName, unsigned nSize)
 	return pROM;
 }
 
+// UK2086 con solo los 16 KB de HOME (uk2086_h.rom de MAME): la EXROM es la
+// del TS2068, que va detrás en ts2068.rom (se carga antes: va antes en el
+// registro). 0 si falta alguna
+const u8 *CKernel::LoadUK2086ROM (const char *pName)
+{
+	const u8 *pHome = LoadROMFile (pName, 0x4000);
+	const u8 *pTS = 0;
+	for (unsigned i = 0; i < ModelROMCount; i++)
+	{
+		if (GetModelROMInfo (i).Model == ModelTC2068)
+		{
+			pTS = m_pModelROMFile[i];
+		}
+	}
+	if (pHome == 0 || pTS == 0)
+	{
+		delete [] pHome;
+		return 0;
+	}
+	u8 *pROM = new u8[0x6000];
+	memcpy (pROM, pHome, 0x4000);
+	memcpy (pROM + 0x4000, pTS + 0x4000, 0x2000);
+	delete [] pHome;
+	return pROM;
+}
+
 // Carga la ROM de un modelo según la configuración y se la da al Spectrum (0 si
 // no está: el 48K y el 128K usan entonces la incluida). Devuelve la anterior,
 // para liberarla cuando el Spectrum ya no la use.
@@ -3968,7 +3995,19 @@ const u8 *CKernel::LoadModelROM (unsigned nROM)
 	}
 	else if (pName != 0)
 	{
-		pROM = LoadROMFile (pName, Info.nROMSize);
+		// (el UK2086, también con solo los 16 KB de HOME)
+		CString Path;
+		Path.Format ("SD:/roms/%s", pName);
+		FILINFO FileInfo;
+		if (   Info.Model == ModelUK2086 && f_stat (Path, &FileInfo) == FR_OK
+		    && FileInfo.fsize == 0x4000)
+		{
+			pROM = LoadUK2086ROM (pName);
+		}
+		else
+		{
+			pROM = LoadROMFile (pName, Info.nROMSize);
+		}
 	}
 	else
 	{
@@ -3999,7 +4038,8 @@ void CKernel::LoadROMs (void)
 	for (unsigned i = 0; i < ModelROMCount; i++)
 	{
 		LoadModelROM (i);
-		if (m_pModelROMFile[i] == 0 && GetModelROMInfo (i).pROMShort != 0)
+		if (   m_pModelROMFile[i] == 0 && GetModelROMInfo (i).pROMShort != 0
+		    && !ModelHas (GetModelROMInfo (i).Model, MODEL_OPTROM))	// (no viene: no se avisa)
 		{
 			m_MissingROMs.Append (m_MissingROMs.GetLength () > 0 ? " " : "");
 			m_MissingROMs.Append (GetModelROMInfo (i).pROMShort);
@@ -4918,6 +4958,49 @@ boolean CKernel::LoadCartridge (const char *pPath)
 
 // Cartucho .DCK del TC2068/TS2068 (timexdock.h). Con otro modelo, se pasa al
 // TC2068 si está su ROM. Se hace reset y arranca lo que traiga.
+// Una pantalla .SCR, a la memoria de vídeo (ver CSpectrum::LoadScreen)
+boolean CKernel::LoadScreen (const char *pPath)
+{
+	int nSourceSize = SourceSize (pPath);
+	if (nSourceSize < 0)
+	{
+		ShowMessage (T ("No se puede abrir el fichero"));
+		return FALSE;
+	}
+	unsigned nSize = (unsigned) nSourceSize;
+	if (nSize > 12289 || !ReadSource (pPath, m_pWork, nSize))
+	{
+		ShowMessage (T ("No es una pantalla .SCR"));
+		return FALSE;
+	}
+	if (IsZX81Active ())
+	{
+		ShowMessage (T ("Pantallas .SCR: no con el ZX81"));
+		return FALSE;
+	}
+
+	boolean bError;
+	const char *pWarning = m_pSpectrum->LoadScreen (m_pWork, nSize, &bError);
+	if (pWarning != 0)
+	{
+		ShowMessage (T (pWarning));
+		return !bError;
+	}
+
+	const char *pName = pPath;
+	for (const char *p = pPath; *p != '\0'; p++)
+	{
+		if (*p == '/')
+		{
+			pName = p + 1;
+		}
+	}
+	CString Message;
+	Message.Format (T ("Pantalla: %s"), pName);
+	ShowMessage (Message);
+	return TRUE;
+}
+
 boolean CKernel::LoadDock (const char *pPath)
 {
 	int nSourceSize = SourceSize (pPath);
@@ -5224,6 +5307,7 @@ static const struct { TModel Model; u8 nId; } TZXMachines[] =
 	{ModelTC2048,	0x06},		// Timex TC2048
 	{ModelTC2068,	0x07},		// Timex TS2068 (el TC2068 no tiene código propio)
 	{ModelTS2068,	0x07},
+	{ModelUK2086,	0x07},
 	{ModelPlus2,	0x04},
 	{ModelPlus3,	0x05},		// +2A/+3
 	{ModelPlus2A,	0x05},

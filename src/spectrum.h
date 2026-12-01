@@ -124,6 +124,15 @@ public:
 	boolean IsIF2CartridgeInserted (void) const	{ return m_IF2.IsInserted (); }
 	// TC2068/TS2068: cartucho .DCK (ver timexdock.h)
 	const char *InsertDock (const u8 *pData, unsigned nSize);
+
+	// Una pantalla .SCR en la memoria de vídeo, como Fuse: 6912 bytes (la
+	// normal), 12288 (color extendido de los Timex: el dibujo en 0x4000 y los
+	// atributos en 0x6000) y 12289 (512 de los Timex: las columnas pares en
+	// 0x4000, las impares en 0x6000 y el byte del puerto FF con el color).
+	// Los Timex pasan al modo de la pantalla; en los demás, la de color
+	// extendido sale en blanco y negro y la de 512 reducida a 256. Devuelve
+	// 0 o un aviso (N_); *pError si el tamaño no es de ninguna
+	const char *LoadScreen (const u8 *pData, unsigned nSize, boolean *pError);
 	void EjectDock (void);
 	boolean IsDockInserted (void) const		{ return m_Dock.IsInserted () && !m_bBuiltInDock; }
 	// ¿Hay algo en la ranura (también el «Cartucho Spectrum»)? (F8: SZX)

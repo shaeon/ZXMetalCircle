@@ -42,6 +42,8 @@ defecto.
                             cartuchos .DCK y Cartucho Spectrum)
                     ts2068  Timex Sinclair 2068 (el TC2068 a 60 Hz, con
                             su misma ROM)
+                    uk2086  Unipolbrit Komputer 2086 (el TC2068 polaco;
+                            hace falta roms/uk2086.rom, que no viene)
                     zx81    ZX81 con el emulador de Paul Farrow (en el 128K;
                             hace falta roms/zx81.rom)
 
@@ -69,7 +71,7 @@ defecto.
                   unidades (Alt+U) o con "cargar" en la web. hdd=none: ninguno.
 
  rom48=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=  romplus3e=
- rominves=  romtc2048=  romts2068=  romif1=
+ rominves=  romtc2048=  romts2068=  romuk2086=  romif1=
                   (default = la de siempre; tambien en la configuracion: la
                   de cada maquina en sus opciones, F1, C, "Opciones del
                   modelo", y la del Interface 1 en la pagina 8 "ROMs de
@@ -79,7 +81,8 @@ defecto.
                   48.rom, 128.rom, 128es.rom, plus2.rom, la de la version
                   del +2A y del +3 (plus2aver=, plus3ver=), plus3e.rom (o
                   plus3e-es.rom / plus3e-en.rom), inves.rom, tc2048.rom,
-                  ts2068.rom (el TC2068 y el TS2068) e if1.rom.
+                  ts2068.rom (el TC2068 y el TS2068), uk2086.rom (no
+                  viene: la de MAME, de 16 o 24 KB) e if1.rom.
                   Solo el 48K y el 128K tienen ROM dentro del emulador: si
                   falta la ROM de otra maquina, esa maquina no esta disponible
                   (ver roms/LEEME.txt). Ejemplo: romplus3e=zxp3.rom

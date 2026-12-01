@@ -54,7 +54,7 @@ int main (void)
 	Model ("inves");
 	chk ("Inves: su ROM y el error de brillo", Shows ("rominves") && Shows ("invesbright"));
 
-	const char *All[] = {"16k", "48k", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048", "tc2068", "ts2068"};
+	const char *All[] = {"16k", "48k", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048", "tc2068", "ts2068", "uk2086"};
 	bool bAll = true;
 	for (const char *pKey : All)
 	{
@@ -103,7 +103,10 @@ int main (void)
 	chk ("TS2068: la ROM del TC2068 (ts2068.rom) y el Cartucho Spectrum", Shows ("romts2068") && Shows ("spectrumcart"));
 	chk ("Timex: «Oír la carga» en gris (cargan en silencio)", !Shows ("tapesound"));
 	S.Step (nModel, 1);
-	chk ("Modelo -> desde el TS2068: el TC2048 (la vuelta, en Timex)", ModelIs ("tc2048"));
+	chk ("Modelo -> desde el TS2068: el UK2086", ModelIs ("uk2086"));
+	chk ("UK2086: su ROM (uk2086.rom) y el Cartucho Spectrum", Shows ("romuk2086") && !Shows ("romts2068") && Shows ("spectrumcart"));
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el UK2086: el TC2048 (la vuelta, en Timex)", ModelIs ("tc2048"));
 
 	// Página 8
 	unsigned nPage8 = 0;

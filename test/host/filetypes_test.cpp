@@ -26,20 +26,21 @@ static bool AnyOf (const char *pName, std::initializer_list<const char *> Ext)
 static bool OldBrowser (const char *n)
 {
 	return AnyOf (n, {".tap", ".tzx", ".pzx", ".z80", ".sna", ".szx", ".csw", ".rom", ".mdr",
-			  ".mdv", ".dsk", ".vhd", ".img", ".raw", ".hdf", ".zip", ".p", ".sp", ".pok"});
+			  ".mdv", ".dsk", ".vhd", ".img", ".raw", ".hdf", ".zip", ".p", ".sp", ".pok",
+			  ".scr"});		// (.scr: añadido después, T4 de los Timex)
 }
 
 // webserver.cpp, IsLoadable
 static bool OldWeb (const char *n)
 {
 	return AnyOf (n, {".tap", ".tzx", ".pzx", ".csw", ".z80", ".sna", ".szx", ".rom", ".mdr", ".mdv",
-			  ".dsk", ".vhd", ".img", ".raw", ".hdf", ".zip", ".p", ".sp"});
+			  ".dsk", ".vhd", ".img", ".raw", ".hdf", ".zip", ".p", ".sp", ".scr"});
 }
 
 // kernel.cpp, ZipLoadable (y webserver.cpp, IsZipEntryLoadable: la misma lista)
 static bool OldZip (const char *pName, bool *pWritable)
 {
-	static const char *Ext[] = {".tap", ".tzx", ".pzx", ".csw", ".z80", ".sna", ".szx", ".rom",
+	static const char *Ext[] = {".tap", ".tzx", ".pzx", ".csw", ".z80", ".sna", ".szx", ".rom", ".scr",
 				    ".dsk", ".mdr", ".mdv"};
 	unsigned nLen = strlen (pName);
 	*pWritable = false;
@@ -52,7 +53,7 @@ static bool OldZip (const char *pName, bool *pWritable)
 	{
 		if (nLen > 4 && strcasecmp (pName + nLen - 4, Ext[i]) == 0)
 		{
-			*pWritable = i >= 8;
+			*pWritable = i >= 9;
 			return true;
 		}
 	}
@@ -83,7 +84,7 @@ static int NewUnit (const char *n)
 }
 
 // kernel.cpp, LoadAnyFile: qué se hacía con cada uno
-enum TAction { Pokes, ZX81, Snapshot, Cartridge, Microdrive, Disk, Zip, HardDisk, Tape };
+enum TAction { Pokes, ZX81, Snapshot, Cartridge, Microdrive, Disk, Zip, HardDisk, Screen, Tape };
 static TAction OldAction (const char *pPath)
 {
 	size_t nLen = strlen (pPath);
@@ -94,6 +95,7 @@ static TAction OldAction (const char *pPath)
 	    || strcasecmp (pExt, ".szx") == 0 || (nLen > 3 && strcasecmp (pPath + nLen - 3, ".sp") == 0))
 		return Snapshot;
 	if (strcasecmp (pExt, ".rom") == 0) return Cartridge;
+	if (strcasecmp (pExt, ".scr") == 0) return Screen;
 	if (strcasecmp (pExt, ".mdr") == 0 || strcasecmp (pExt, ".mdv") == 0) return Microdrive;
 	if (strcasecmp (pExt, ".dsk") == 0) return Disk;
 	if (strcasecmp (pExt, ".zip") == 0) return Zip;
@@ -113,6 +115,7 @@ static TAction NewAction (const char *pPath)
 	case FileDisk:		return Disk;
 	case FileZip:		return Zip;
 	case FileHardDisk:	return HardDisk;
+	case FileScreen:	return Screen;
 	default:		return Tape;
 	}
 }
