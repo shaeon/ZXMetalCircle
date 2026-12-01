@@ -1561,7 +1561,11 @@ void CKernel::UpdateStatusLines (void)
 			{
 				pDescription = T ("Navegador de ficheros");
 			}
-			else if (strcmp (ShortHelp[i].pKey, "F9") == 0 || strcmp (ShortHelp[i].pKey, "F11") == 0)
+			else if (strcmp (ShortHelp[i].pKey, "F11") == 0)
+			{
+				pDescription = T ("Arrancar el papel (impresora)");
+			}
+			else if (strcmp (ShortHelp[i].pKey, "F9") == 0)
 			{
 				pDescription = NotHere;
 			}
@@ -2937,7 +2941,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 		const char *pLang = strcmp (pKey, "tklang") == 0 ? pValue : m_Settings.GetValue (m_Settings.Find ("tklang"));
 		LoadTKROMs (pROM, pLang, m_Settings.GetValue (m_Settings.Find ("lang")), TRUE);
 	}
-	else if (strcmp (pKey, "zx81sound") == 0 || strcmp (pKey, "zx81tv") == 0)
+	else if (strcmp (pKey, "zx81sound") == 0 || strcmp (pKey, "zx81tv") == 0 || strcmp (pKey, "zx81printer") == 0)
 	{
 		if (m_pZX81Machine != 0)
 		{
@@ -5826,6 +5830,13 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	if (rEvent.nKey == HID_KEY_F1 + 4)
 	{
 		Action = (bAlt != m_bF5Files || !IsSpectrumActive ()) ? ActionFiles : ActionNMI;
+	}
+
+	// F11 con el ZX81 o el ZX80: arrancar el papel de la impresora
+	if (Action == ActionEjectCartridge && IsRealZX81Active ())
+	{
+		TearPrinterPaper ();
+		return;
 	}
 
 	// Con otra máquina (el ZX81), lo que solo es del Spectrum se avisa

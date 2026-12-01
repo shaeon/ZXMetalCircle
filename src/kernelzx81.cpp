@@ -118,6 +118,77 @@ void CKernel::ConfigureZX81Sound (void)
 	m_pZX81Machine->SetSound (  strcmp (pSound, "zonx") == 0 ? CZX81Machine::SoundZONX
 				  : strcmp (pSound, "qs") == 0 ? CZX81Machine::SoundQuicksilva : CZX81Machine::SoundNone,
 				  strcmp (CurrentOption ("zx81tv", "0"), "1") == 0);
+	m_pZX81Machine->SetPrinter (strcmp (CurrentOption ("zx81printer", "0"), "1") == 0);
+}
+
+// F11 con el ZX81 o el ZX80: «arrancar el papel» de la ZX Printer. Lo impreso
+// se graba en SD:/printer/print_NNN.png y, si tiene texto, también en
+// print_NNN.txt; y la impresora sigue con papel nuevo. También al acabarse
+// el papel y al volver al Spectrum
+boolean CKernel::TearPrinterPaper (void)
+{
+	if (m_pZX81Machine == 0)
+	{
+		return FALSE;
+	}
+	CZXPrinter *pPrinter = m_pZX81Machine->GetPrinter ();
+	if (pPrinter->GetRows () == 0)
+	{
+		if (IsRealZX81Active ())
+		{
+			ShowMessage (m_pZX81Machine->HasPrinter () ? T ("La impresora no tiene nada")
+								   : T ("Sin impresora (opciones del modelo)"));
+		}
+		return FALSE;
+	}
+	if (!m_bSDMounted)
+	{
+		ShowMessage (T ("No hay tarjeta SD montada"));
+		return FALSE;
+	}
+
+	unsigned nSize = pPrinter->MakePNG (m_pWork, WORK_BUFFER_SIZE);
+	f_mkdir ("SD:/printer");
+	CString Path;
+	FILINFO Info;
+	unsigned nNumber = 1;
+	do
+	{
+		Path.Format ("SD:/printer/print_%03u.png", nNumber++);
+	}
+	while (f_stat (Path, &Info) == FR_OK && nNumber < 1000);
+
+	FIL File;
+	unsigned nWritten = 0;
+	boolean bOK =    nSize != 0
+		      && f_open (&File, Path, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK
+		      && f_write (&File, m_pWork, nSize, &nWritten) == FR_OK
+		      && nWritten == nSize;
+	f_close (&File);
+	if (bOK && pPrinter->HasText ())
+	{
+		char Name[64];
+		strncpy (Name, Path, sizeof Name - 1);
+		Name[sizeof Name - 1] = '\0';
+		strcpy (Name + strlen (Name) - 3, "txt");
+		const char *pText = pPrinter->GetText ();
+		unsigned nLen = strlen (pText);
+		bOK =    f_open (&File, Name, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK
+		      && f_write (&File, pText, nLen, &nWritten) == FR_OK
+		      && nWritten == nLen;
+		f_close (&File);
+	}
+	if (!bOK)
+	{
+		ShowMessage (T ("Error al grabar lo impreso"));
+		return FALSE;
+	}
+
+	pPrinter->Tear ();
+	CString Message;
+	Message.Format (T ("Impresora: %s"), (const char *) Path + 4);	// sin "SD:/"
+	ShowMessage (Message);
+	return TRUE;
 }
 
 void CKernel::ConfigureZX81Edition (void)
@@ -216,6 +287,10 @@ boolean CKernel::SnapshotMachine (const char *pPath, const u8 *pData, unsigned n
 
 void CKernel::StopRealZX81 (void)
 {
+	if (m_pZX81Machine != 0 && m_pZX81Machine->GetPrinter ()->GetRows () != 0)
+	{
+		TearPrinterPaper ();		// (lo impreso no se pierde)
+	}
 	SetMachine (m_pSpectrum);
 }
 

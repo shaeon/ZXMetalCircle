@@ -253,6 +253,9 @@ zx81sound=none   Tarjeta de sonido del ZX81 y del ZX80 (un AY): none, zonx
                   0x7FFF/0x7FFE)
 zx81tv=0         Sonido del televisor (la VSYNC; algunos programas hacen musica
                   con ella): 0 o 1
+zx81printer=0    Impresora ZX Printer en el ZX81 y el ZX80 (puerto FB): 0 o 1.
+                  F11 «arranca el papel»: lo impreso, a SD:/printer/print_NNN.png
+                  (y .txt con el texto que se reconozca)
 zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
                     zx81   el del ZX81 original (por defecto)
                     128    el de la ROM de Paul Farrow, con los signos y los

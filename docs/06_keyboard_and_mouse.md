@@ -24,7 +24,7 @@ The keys are in a single table (`KeyBindings` in `src/kernel.cpp`), with the gro
 | F9 | AY stereo: ABC → ACB → BAC → mono |
 | Alt+ + / Alt+ - / Alt+0 | Volume up / down (in steps of 10 %) / mute on-off. The + and - of the keypad also work |
 | F10 | Speed: x1 → x2 → x4 → x10 |
-| F11 | Remove the Interface 2 cartridge (with reset) |
+| F11 | Remove the Interface 2 cartridge (with reset); on the ZX81 and the ZX80, tear off the ZX Printer paper (guide 12) |
 | Alt+B | Border size: none → standard → full → huge |
 | Alt+S | Scanlines on/off |
 | Alt+W | Record the MIC output (the Spectrum's tape signal) |

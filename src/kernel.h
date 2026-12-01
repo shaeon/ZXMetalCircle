@@ -130,7 +130,8 @@ private:
 	void SetMachine (CMachine *pMachine);
 	void ConfigureZX81 (void);			// sus opciones (zx81rom=...), con reset
 	void ConfigureZX81Edition (void);		// (su ROM, según zx81rom=)
-	void ConfigureZX81Sound (void);		// (zx81sound= y zx81tv=)
+	void ConfigureZX81Sound (void);		// (zx81sound=, zx81tv= y zx81printer=)
+	boolean TearPrinterPaper (void);		// F11: graba el papel de la ZX Printer
 	void ZX81Frame (void);				// tras cada cuadro: la carga del .P
 	// Lo propio de la máquina en el bucle principal (kernelspectrum.cpp)
 	void MachineFrame (void);			// tras emular cada cuadro
