@@ -40,6 +40,10 @@ public:
 	void WriteRegister (u8 nValue);
 
 	void SetStereoMode (TAYStereoMode Mode)	{ m_StereoMode = Mode; }
+	// A la mitad de su reloj (la tarjeta de Quicksilva del ZX81: 812,5 kHz
+	// con la CPU a 3,25 MHz): todos sus periodos, el doble. Se pone antes
+	// de usarlo (con Reset)
+	void SetHalfClock (boolean bHalf)	{ m_nClockShift = bHalf ? 1 : 0; }
 	TAYStereoMode GetStereoMode (void) const	{ return m_StereoMode; }
 
 	// Avanza el chip un paso (16 t-states de CPU = 8 ciclos de reloj AY)
@@ -54,6 +58,8 @@ private:
 	u8 m_nAddressLatch;
 
 	int m_nPeriodA, m_nPeriodB, m_nPeriodC, m_nPeriodN;
+	unsigned m_nClockShift;		// 0, o 1 a la mitad del reloj
+	int Period (int nPeriod) const	{ return m_nClockShift == 0 ? nPeriod : (nPeriod != 0 ? nPeriod : 1) << 1; }
 	int m_nCounterA, m_nCounterB, m_nCounterC, m_nCounterN;
 	int m_nAmplitudeA, m_nAmplitudeB, m_nAmplitudeC;
 	unsigned m_nRng;
