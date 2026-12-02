@@ -6,6 +6,10 @@ Leyenda: **Nuevo**, **Cambiado**, **Corregido**, **Quitado**. "Probado" dice dó
 
 Las versiones 0.1 a 0.58 se hicieron entre el 10 y el 13 de octubre de 2026; este historial se reconstruyó después a partir de las notas de desarrollo, así que no lleva fecha por versión.
 
+## Sin publicar
+
+- **Corregido**: **la WiFi se quedaba en «conectando a ...» hasta reiniciar** (lo vieron José Luis Sánchez en una Pi 400 y Carlos en una Pi 3). El registro de la WiFi (`wifilog=2`) lo enseñó: la Pi se asociaba, recibía el mensaje 3 de las claves y wpa_supplicant no volvía a decir nada, mientras el chip daba errores al descifrar lo que ya mandaba el router cifrado. Se quedaba esperando para siempre a que el chip contestara la orden de poner las claves: `wlcmd`, en el controlador de la WiFi de Circle (`addon/wlan/ether4330.c`), espera la respuesta sin límite, y si se pierde, la tarea que la pidió no sale nunca. `build.sh` le pone ahora 5 segundos: si el chip no contesta, la orden da error («el chip no responde», en el registro), wpa_supplicant lo ve como un fallo normal y vuelve a conectar él solo. Antes de cada orden se tira la respuesta de una anterior que llegara tarde, para no tomarla por la nueva. Compilado para la Pi 3 de 64 bits; falta verlo en una Pi cuando vuelva a pasar.
+
 ## 1.13
 
 - **Documentación** (ZX80/ZX81): la guía 12 explica por qué algunos .P no arrancan solos al cargarlos (se grabaron con un `SAVE` a mano: hay que escribir `RUN`, como en el de verdad y en los demás emuladores) y por qué `LIST` se cuelga con los programas que llevan el código máquina en una línea `REM` (un fallo de la ROM; lo apuntó José Luis Sánchez).
