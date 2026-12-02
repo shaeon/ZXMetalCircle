@@ -210,6 +210,7 @@ static int IndexOf (const char *pList, const char *pValue)
 CSettings::CSettings (void)
 :	m_bMousePresent (FALSE),
 	m_bWiFiPresent (TRUE),
+	m_bGPIO26Pins (FALSE),
 	m_bDirty (FALSE)
 {
 	m_nPads = 0;
@@ -906,6 +907,12 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "mousesens") == 0)
 	{
 		return m_bMousePresent && !Is ("joystick", "kempston") && !Is ("joystick2", "kempston");
+	}
+	// el teclado por GPIO no se puede montar en el conector de 26 pines
+	// (Pi 1 A y B): sale en gris, en «ninguno»
+	if (strcmp (pKey, "gpiokbd") == 0)
+	{
+		return !m_bGPIO26Pins;
 	}
 	// la red WiFi y su país, en los modelos con WiFi
 	if (strcmp (pKey, "_wifinet") == 0 || strcmp (pKey, "_wificountry") == 0)
