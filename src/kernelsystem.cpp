@@ -172,6 +172,14 @@ void CKernel::UpdateSystemLines (boolean bOpening)
 			FormatBytes (&Free, (u64) nFreeClusters * nCluster);
 			m_SystemSD.Format (T ("|%s|, libres |%s|"), (const char *) Total, (const char *) Free);
 		}
+		else if (m_nUSBSDResult < 0)		// ni microSD ni disco USB
+		{
+			m_SystemSD = T ("|no hay|; disco USB: |no aparece|");
+		}
+		else if (m_nUSBSDResult > 0)		// el disco USB está, pero no se monta
+		{
+			m_SystemSD.Format (T ("|no hay|; disco USB: |error %d|"), m_nUSBSDResult);
+		}
 		m_nDisplayHz = m_Video.MeasureRefresh ();
 	}
 

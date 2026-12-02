@@ -385,6 +385,8 @@ private:
 	FATFS			m_FileSystem;
 	boolean			m_bSDMounted;
 	boolean			m_bSDOnUSB;		// SD: es un pincho USB (sin microSD)
+	int			m_nUSBSDResult;		// sin microSD, el disco USB: 0 bien o sin probar,
+							// -1 no apareció, otro: error de FatFs al montarlo
 	unsigned		m_nSystemLast;		// pantalla Sistema: segundo de la última vez
 	CString			m_SystemSD;		// su línea de la tarjeta (al abrirla)
 	unsigned		m_nDisplayHz;		// frecuencia de la pantalla (0 = no se sabe)

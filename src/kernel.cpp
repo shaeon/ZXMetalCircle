@@ -373,6 +373,7 @@ CKernel::CKernel (void)
 	m_nRepeatNext = 0;
 	m_nWarningFrames = 0;
 	m_bSDOnUSB = FALSE;
+	m_nUSBSDResult = 0;
 	m_nSystemLast = 0;
 	m_nDisplayHz = 0;
 	m_nSystemRSSI = 0;
@@ -585,15 +586,21 @@ boolean CKernel::MountUSBAsSD (void)
 {
 	CDeviceNameService *pNames = CDeviceNameService::Get ();
 	CDevice *pDisk = pNames->GetDevice ("umsd1", TRUE);
-	for (unsigned i = 0; i < 30 && pDisk == 0; i++)		// hasta 3 s (los lentos)
+	// hasta 10 s: los lectores de tarjetas y los discos lentos, y en la Pi 4/5
+	// (xHCI) detrás de otros aparatos (el teclado de la Pi 400/500) tardan más
+	unsigned nWaited = 0;
+	while (pDisk == 0 && nWaited < 10000)
 	{
 		m_Timer.MsDelay (100);
+		nWaited += 100;
 		m_USBHCI.UpdatePlugAndPlay ();
 		pDisk = pNames->GetDevice ("umsd1", TRUE);
 	}
 	m_bUSBRescan = TRUE;		// teclados y mandos ya vistos aquí: que se miren en UpdateUSB
 	if (pDisk == 0)
 	{
+		m_Logger.Write (FromKernel, LogWarning, "No SD card and no USB disk after %u ms", nWaited);
+		m_nUSBSDResult = -1;
 		return FALSE;
 	}
 
@@ -604,9 +611,10 @@ boolean CKernel::MountUSBAsSD (void)
 	{
 		pNames->RemoveDevice ("emmc1", TRUE);
 		m_Logger.Write (FromKernel, LogWarning, "Cannot mount USB disk as SD: (%d)", Result);
+		m_nUSBSDResult = (int) Result;
 		return FALSE;
 	}
-	m_Logger.Write (FromKernel, LogNotice, "No SD card: using the USB disk as SD:");
+	m_Logger.Write (FromKernel, LogNotice, "No SD card: using the USB disk as SD: (after %u ms)", nWaited);
 	return TRUE;
 }
 
@@ -3157,6 +3165,7 @@ void CKernel::SaveSettings (void)
 		case FR_WRITE_PROTECTED:	Message = T ("La tarjeta está protegida");		break;
 		case FR_DISK_ERR:
 		case FR_NOT_READY:		Message = T ("No se puede escribir en la SD");	break;
+		case FR_NOT_ENABLED:		Message = T ("No hay tarjeta SD");			break;
 		default:			Message.Format (T ("Error %d al guardar cmdline.txt"), (int) Result); break;
 		}
 		ShowMessage (Message);
