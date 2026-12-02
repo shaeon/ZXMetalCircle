@@ -10,7 +10,7 @@ All the options go on a single line:
 
 | Option | Values | Default |
 | --- | --- | --- |
-| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx81` (the ZX81 with Paul Farrow's emulator, on the 128K) | `128k` |
+| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, with its 4K ROM or with the 8K one), `zx81` (Sinclair ZX81), `zx81plus` (Paul Farrow's ZX81+, on the 128K) | `128k` |
 | `tkula=` | TK90X and TK95 ULA: `50` (Microdigital at 50 Hz: Uruguay), `60` (Microdigital at 60 Hz: Brazil) or `ferranti` (the first export units; 48K timings) | `50` |
 | `tkrom=` | TK90X ROM: `v3` (Rodolfo Guerra's, the most compatible), `v1` (original, the most widespread) or `v2` (original; the TK95 always has it). Applied at once: with a TK, it restarts with the new ROM | `v3` |
 | `tklang=` | Language of the TK90X and TK95 ROM: `auto` (the menu's), `es`, `en`, `pt`, `ca`, `cs`, `de`, `eo`, `eu`, `gl`, `it`, `nl`, `no`, `pl`, `ro`, `ru`, `sv`, `vl`. The originals only have Spanish and Portuguese (other languages use Spanish): v1 chooses with the diode of the Brazilian TK90X (bit 7 of port 254 at 0 gives Portuguese), v2 and the TK95 with their Spanish or Brazilian ROM. v3 has all 17. Applied at once | `auto` |
@@ -19,8 +19,9 @@ All the options go on a single line:
 | `updconfig=` | On update, the configuration files: `keep` (kept; the new one is left as `.nuevo`) or `new` (the new one is used; yours is kept as `.bak`) | `keep` |
 | `tape=` | `flash` (instant), `fast`, `normal` (real) | `flash` |
 | `tapeaccel=` | `1` (accelerate known loaders), `0` | `1` |
-| `diskaccel=` | `1` (+3/+3e: accelerated emulation while the disk drive is in use; copy protections are not affected), `0` | `0` |
-| `joystick=` | `none`, `kempston`, `fuller`, `sinclair1`, `sinclair2`, `cursor`, `qaop` | `kempston` |
+| `diskaccel=` | `1` (+3/+3e: accelerated emulation while the disk drive is in use; copy protections are not affected; in the menu, "Accelerate floppies", in the +3 and +3e options), `0` | `0` |
+| `plus2aver=`, `plus3ver=` | ROM version of the +2A and +3: `41` (4.1 English), `40` (4.0 English), `es` (Spanish); `roms/plus3-41.rom`, `plus3-40.rom` or `plus3-es.rom` is used | `41` on the +2A, `40` on the +3 |
+| `joystick=` | `none`, `kempston`, `fuller`, `sinclair1`, `sinclair2`, `cursor`, `qaop`, `timex` | `kempston` |
 | `sounddev=` | `sndhdmi`, `sndpwm`, `sndusb` (Pi 4/400), `none` | `sndhdmi` |
 | `speaker=` | `auto`, `beeper`, `tv`, `off` (beeper speaker model) | `auto` |
 | `beeperfilter=` | `1` (removes the 1-bit whine), `0` | `1` |
@@ -45,7 +46,7 @@ All the options go on a single line:
 | `ulaplus=` | `1` (ULAplus available), `0` (disabled) | `1` |
 | `snow=` | `1` (16K, 48K, 128K and +2 snow effect, like the real machine), `0` (no snow) | `1` |
 | `lang=` | `es` (Spanish), `en` (English), `pt` (European Portuguese), `pt-br` (Brazilian Portuguese) or any other language in `locales/` | `es` |
-| `net=` | `auto` (WiFi if there is a `wpa_supplicant.conf`, otherwise cable), `wifi`, `eth`, `0` | `auto` |
+| `net=` | `auto` (WiFi if there is any network saved in `wpa_supplicant.conf`, otherwise cable), `wifi`, `eth`, `0` | `auto` |
 | `tz=` | time offset in minutes (60 = mainland Spain, 0 = UK and Canary Islands) | `60` |
 | `dst=` | `1` (automatic: European summer time, from late March to late October), `on` (always, one hour ahead) or `0` (never) | `1` |
 | `ip=`, `mask=`, `gw=`, `dns=` | fixed IP (without `ip=`, DHCP is used) | — |
@@ -61,7 +62,9 @@ All the options go on a single line:
 | `multiface=` | `1` (active if its ROM is on the SD card), `0` (disabled) | `1` |
 | `gpioaudio=` | `1` (with `sounddev=sndpwm`, audio also comes out of GPIO12, in mono), `0` | `1` |
 | `gpiokbd=` | `48`, `plus3` (GPIO keyboard type), `0` (none) | `48` |
+| `zx81rom=`, `zx81ram=`, `zx81hz=`, `zx81fps=`, `zx81wrx=`, `zx81lowram=`, `zx81m1not=`, `zx81chr=`, `zx81sound=`, `zx81tv=`, `zx81printer=`, `zx81chroma=` | ZX81 and ZX80 options (see guide 12): ROM edition (`3`, `2`, `1`), memory (`16`, `1`, `2`, `3`, `4`, `32`, `48`), 50/60 Hz link (`50`, `60`), pace (`smooth`, `exact`), WRX (`auto`, `1`, `0`), RAM at 8K-16K (`0`, `1`), M1NOT (`0`, `1`) graphics board (`none`, `chr128`, `qsudg`), sound board (`none`, `zonx`, `qs`) TV sound (`0`, `1`) ZX Printer (`0`, `1`) and Chroma (`0`, `1`) | `3`, `16`, `50`, `smooth`, `auto`, `0`, `0`, `none`, `none`, `0`, `0`, `0` |
 | `zx81kbd=` | `zx81` (original ZX81 layout), `128` (the 128-style layout of Paul Farrow's ROM) | `zx81` |
+| `mousesens=` | USB mouse sensitivity (Kempston Mouse), from `10` to `200` in steps of 10 (%): `100` is the movement as is; lower, slower | `100` |
 | `logdev=` | `ttyS1` (messages through the serial port) | |
 
 If the chosen sound device fails, the emulator automatically tries the other one.
@@ -87,24 +90,34 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 
 | Page | Options |
 | --- | --- |
-| 1 Machine | language, model, Issue 2/3 keyboard, speed, ULAplus, +3e language*, boot hard disk* |
-| 2 Video and sound | border, scanlines, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12*, video on core 1* |
+| 1 Machine | language, **brand**, model, **model options** (see below), speed, ULAplus |
+| 2 Video and sound | border, scanlines, drive indicators, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12*, video on core 1* |
 | 3 Tapes and saving | loading mode, hear loading, SAVE to the SD card, SAVE format, F8 format |
-| 4 Keyboard | F5 / Alt+F5, Recreated ZX, GPIO keyboard*, ZX81 keyboard |
+| 4 Keyboard | F5 / Alt+F5, Recreated ZX, GPIO keyboard*, ZX81 keyboard, mouse sensitivity (greyed out with no mouse or when the Kempston is the joystick's) |
 | 5 Joysticks and pads | players 1 and 2 joysticks, each player's gamepad, extra gamepads, PC cursor keys, keyboard fire, gamepad buttons (see [04_usb_gamepads.md](04_usb_gamepads.md)) |
-| 6 Peripherals | Spectranet, divMMC with esxDOS, LEC memory, Interface 1, Multiface, RS232*, ZX Net* |
-| 7 Network, time and tape | network*, time zone*, summer time*, fixed IP*, mask*, gateway*, DNS*, check HTTPS*, real cassette*, invert cassette*, cassette GPIO* |
-| 8 ROMs and folders | ROM of each machine*, of the Interface 1*, of esxDOS* and the Spectranet flash* (those in the `roms` folder with the right size), esxDOS folder* |
+| 6 Peripherals | Spectranet, divMMC with esxDOS, import into esxDOS*, LEC memory, Interface 1, Multiface, RS232*, ZX Net*, real cassette*, invert cassette*, cassette GPIO* |
+| 7 Network and time | network*, WiFi network and WiFi country (saved in `wpa_supplicant.conf` and used after a restart, see [10_network.md](10_network.md)), time zone*, summer time*, fixed IP*, mask*, gateway*, DNS*, check HTTPS*, WiFi log* |
+| 8 Peripheral ROMs | Interface 1 ROM*, esxDOS ROM* and Spectranet flash* (those in the `roms` folder with the right size), changes from the Pi (F2 in the file browser) |
 | 9 Web server | web page* (yes, read-only or no) and its password* |
 | 10 Update | check and install, saved package, check at boot, saved packages, settings on update |
 
+- **Brand and model** (page 1): "Brand" is that of the chosen model (Sinclair, Amstrad, Microdigital, Investrónica, Timex, ZX80/ZX81). With left and right, "Brand" moves to the next brand with its first model, and "Model" moves between the models of the same brand. ENTER on "Brand" opens the same chooser as F7, with the brands and their models; ENTER on "Model" goes straight to the models of its brand, where 0 takes you to the brands (ESC goes back to the settings).
+- **Model options** (page 1): ENTER opens a screen with the options that only the model chosen in "Model" has (the title says which), and ESC goes back to page 1. The line shows "ENTER: 48K", or "no options" in grey on the ZX81. PgUp and PgDn do not reach this screen, which is not one more page; G and R work the same. The first line is the model's **ROM** (those in the `roms` folder with the right size). The `cmdline.txt` options keep their names:
+  - **16K and 48K**: ROM (the same for both), Issue 2/3 keyboard, snow effect and pure black;
+  - **128K, Spanish 128K and +2**: ROM and snow effect;
+  - **+2A**: ROM and ROM version (4.1 English, 4.0 English or Spanish);
+  - **+3**: ROM, ROM version and accelerate floppies;
+  - **+3e**: ROM, +3e language, boot hard disk and accelerate floppies;
+  - **TK90X and TK95**: TK ULA, TK90X ROM and its ROM language;
+  - **Inves**: ROM and bright error.
+- If the chosen model did not start because its ROM was missing, choosing one in its options that is there (or a version that is there) switches to it.
 - Up and down to choose; **left and right** (or ENTER) to change the value; **PgUp and PgDn** (or Tab) to change page.
 - Also with the cursor keys: from the first option, **up** moves to the title; there **left and right** change page (the bar stays on the title), **ENTER** opens the list of pages to go straight to one, and **down** goes back to the options.
 - **For options with more than two values** (language, model, border, tape loading, joysticks, time zone...), **ENTER opens the whole list**, with the current value highlighted: choose with the cursor keys (or the key shown in front: 1-9, 0 for the tenth and A to Z for the next ones, in lists of up to 36) and ENTER to go back to the settings; ESC goes back without changing it. The arrows still go one by one. In two-value options (yes/no), ENTER switches to the other one.
 - **IP addresses are typed in**: ENTER on "Fixed IP", "Network mask", "Gateway" or "DNS server" and type the digits and dots (also on the numeric keypad); Backspace deletes, DEL empties it (automatic, with DHCP), ENTER accepts it if it is a valid IP and ESC leaves it as it was.
 - The ROM and hard disk lists only show files without spaces in their names (`cmdline.txt` separates options with spaces).
 - Changes apply **at once**, except those marked with `*`, which need the Pi to be restarted.
-- **The ROMs** (16K/48K, 128K, +2, +2A, +3, +3e, Interface 1 and esxDOS) and the +3e language also apply at once: the new one is loaded and, if the Spectrum is using it (the running model, or the Interface 1 or divMMC connected), the Spectrum is reset with it; otherwise it is used when switching to that model or connecting the peripheral. The same goes for the hard disk at startup (it is mounted straight away), the time zone, summer time, "Check HTTPS" and "Invert cassette". The Spectranet flash still needs a Pi restart: it is only used the first time, after which the Spectranet uses its saved copy (`spectranet.flash`).
+- **The ROMs** (16K/48K, 128K, Spanish 128K, +2, +2A, +3, +3e, Inves, Interface 1 and esxDOS), the +2A and +3 ROM version and the +3e language also apply at once: the new one is loaded and, if the Spectrum is using it (the running model, or the Interface 1 or divMMC connected), the Spectrum is reset with it; otherwise it is used when switching to that model or connecting the peripheral. The same goes for the hard disk at startup (it is mounted straight away), the time zone, summer time, "Check HTTPS" and "Invert cassette". The Spectranet flash still needs a Pi restart: it is only used the first time, after which the Spectranet uses its saved copy (`spectranet.flash`).
 - **G** saves the values in `cmdline.txt`. It keeps the file's other options (`hdd=`, `ip=`, `logdev=`…) and their order, changes the ones already there and adds those that are not at their default value. It leaves a copy in `cmdline.bak` first.
 - **R** restarts the Raspberry Pi. It asks for confirmation ("No" is the highlighted option) and, if there are unsaved changes, offers to save them first. Before restarting, everything pending is saved: +3 disks, microdrive cartridges, the Spectranet flash, what esxDOS wrote and the RS232 output.
 - The settings show what is in `cmdline.txt` (read again when opened if there are no pending changes, in case it was changed from the web page), plus whatever is changed with the keys: F4, F6, F7, F9, F10, Alt+B, Alt+S and the peripherals (Alt+T/X/L). So G also saves those changes. What changes by itself, such as the model when loading a 128K snapshot, does not go into the settings, so it is not saved by accident. If something is unsaved, the screen says so.

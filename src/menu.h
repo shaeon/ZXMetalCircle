@@ -19,7 +19,8 @@
 #define MENU_MAX_ENTRIES	2048
 #define MENU_NAME_LEN		128
 #define MENU_PATH_LEN		512
-#define MENU_STATUS_LINES	9
+#define MENU_STATUS_LINES	10
+#define MENU_SYSTEM_LINES	27		// pantalla Sistema (S en la ayuda)
 #define MENU_HELP_LINES		23
 #define MENU_OPTION_LINES	6
 #define MENU_CHOICE_ITEMS	512		// las de un ZIP grande
@@ -59,6 +60,8 @@ enum TMenuResult
 	MenuResultZXDBSearch,		// navegador: buscar en ZXDB (la línea de la raíz o F3)
 	MenuResultOpenPokes,		// P en la ayuda: los pokes del juego (Alt+C)
 	MenuResultFileOptions,		// F2 en el navegador: renombrar, borrar... (GetBrowserSelection)
+	MenuResultOpenSystem,		// S en la ayuda: la pantalla Sistema ya está abierta (el kernel
+					// rellena sus líneas con SetSystemLine)
 	MenuResultProgressCancel	// ESC en la barra de progreso (OpenProgress)
 };
 
@@ -86,7 +89,9 @@ public:
 	void OpenProgress (const char *pTitle, const char *pLine1, const char *pLine2);
 	void SetProgress (u64 nDone, u64 nTotal);
 	void OpenHelp (void);			// ayuda general (F1); ENTER abre el selector
-	void OpenKeyHelp (boolean bZX81 = FALSE);	// ayuda del teclado (Alt+K); del ZX81 si está puesto
+	// ayuda del teclado (Alt+K); del ZX81 si está puesto, con las palabras del
+	// 2068 con su ROM
+	void OpenKeyHelp (boolean bZX81 = FALSE, boolean b2068 = FALSE, boolean bRealZX81 = FALSE);
 	void SetSettings (CSettings *pSettings)	{ m_pSettings = pSettings; }
 	void OpenSettings (void);		// configuración (C desde la ayuda)
 	unsigned GetChangedSetting (void) const	{ return m_nChangedSetting; }
@@ -121,6 +126,24 @@ public:
 	// Lista solo informativa (el resultado de una actualización): sin la línea
 	// de "ENTER: elegir" de abajo
 	void SetChoiceInfo (boolean bInfo)	{ m_bChoiceInfo = bInfo; }
+	// Una línea de aviso debajo del título ("" = ninguna); OpenChoice la quita
+	void SetChoiceNote (const char *pNote);
+	// Las opciones llevan partes de color, como DrawMarked (|verde|, ~amarillo~,
+	// ^rojo^); en la elegida no. OpenChoice lo quita.
+	void SetChoiceMarked (void)		{ m_bChoiceMarked = TRUE; }
+
+	// Elegir el modelo en dos niveles (F7 y ENTER en "Modelo" de la
+	// configuración): primero las familias del registro (machine.h), con sus
+	// modelos en una línea ("+N" si no caben); luego los modelos de la
+	// familia (una familia de un solo modelo se elige directamente). ESC en
+	// los modelos vuelve a las familias. nCurrent: fila del registro
+	// (ModelCount + n: OtherModelList, la marca ZX80/ZX81). Al elegir:
+	// MenuResultChoice con GetChoice () = la fila; desde la configuración
+	// (nSettingIndex >= 0) cambia ese valor y da MenuResultSetting.
+	void OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSettingIndex = -1,
+			      boolean bModels = FALSE);
+	// Bit i: el modelo de la fila i tiene ROM (ModelCount + n: los otros)
+	void SetModelAvailable (u32 nMask)	{ m_nModelAvailable = nMask; }
 
 	// Línea de texto (letras, números y espacio): título y dos líneas de
 	// explicación; ENTER da MenuResultInput y ESC MenuResultInputCancel
@@ -136,6 +159,10 @@ public:
 	void OpenText (const char *pTitle, const char *pHelp1, const char *pHelp2, const char *pFooter,
 		       const char *pInitial, unsigned nCursor, unsigned nMax = 0);
 	boolean IsTyping (void) const		{ return m_Mode == ModeInput && m_bInputText; }
+	// Tras OpenText: es una contraseña. Valen también los símbolos que no
+	// pueden ir en un nombre de fichero (SYMBOL SHIFT + B * C ? V / Z : R < T >
+	// y, en modo extendido, S | D \) y TAB la oculta o la vuelve a mostrar
+	void SetTextPassword (void)		{ m_bInputPassword = TRUE; m_bInputHidden = FALSE; }
 
 	// Lista de dos columnas (nombre y valor), como la configuración: la lleva
 	// quien la abre. El menú mueve la selección (cursores, RePág, AvPág,
@@ -164,8 +191,17 @@ public:
 
 	// Líneas de estado que se muestran en la ayuda (modelo, joystick, cinta...)
 	void SetStatusLine (unsigned nLine, const char *pText);
+	// Texto con partes marcadas: |valor| en verde, ~aviso~ en amarillo y ^alerta^ en rojo
 	void DrawMarked (TPixel *pScreen, int x, int y, const char *pText,
 			 u8 nLabel, u8 nValue, u8 nBack, unsigned nMaxCols);
+
+	// Pantalla Sistema (S en la ayuda): líneas del kernel con las mismas marcas
+	// que DrawMarked; las que empiezan por # son títulos
+	void SetSystemLine (unsigned nLine, const char *pText);
+	boolean IsSystemOpen (void) const		{ return m_Mode == ModeSystem; }
+
+	// Fecha y hora actuales ("25/11/2026 15:32"); FALSE si la Pi aún no tiene hora
+	static boolean FormatNow (char *pBuffer, unsigned nSize);
 
 	// Líneas de la ayuda general (teclas de función), generadas por el kernel
 	void SetHelpLine (unsigned nLine, const char *pText);
@@ -192,11 +228,14 @@ private:
 	CVideo *m_pVideo;
 
 	enum TMode { ModeClosed, ModeBrowser, ModeHelp, ModeKeyHelp, ModeSettings, ModeChoice, ModeUnits,
-		     ModeAbout, ModeTape, ModeInput, ModeList, ModeKeyList, ModeProgress };
+		     ModeAbout, ModeTape, ModeInput, ModeList, ModeKeyList, ModeProgress,
+		     ModeSystem };
 	unsigned SettingsOnPage (unsigned *pIndex, unsigned nMax) const;
 	void FixSettingsRow (void);
 	TMode m_Mode;
 	boolean m_bKeyHelpZX81;		// Alt+K con el ZX81 puesto
+	boolean m_bKeyHelp2068;		// Alt+K con la ROM del TC2068/TS2068
+	boolean m_bKeyHelpRealZX81;	// Alt+K con el ZX81 de verdad
 
 	struct TEntry
 	{
@@ -204,6 +243,8 @@ private:
 		boolean bDir;
 		boolean bRemoteRoot;	// "Internet (TNFS)" en la raíz de la SD
 		boolean bZXDB;		// "Buscar en internet (ZXDB)", también en la raíz
+		u32 nSize;		// tamaño en bytes (ficheros de la SD)
+		u16 nDate, nTime;	// fecha y hora de FatFs (0 = no se sabe)
 	};
 	CRemoteSource *m_pRemote;
 
@@ -219,6 +260,20 @@ private:
 	// ENTER en una opción de muchos valores: su lista (ver HandleKey)
 	#define SETTING_LIST_MIN	2	// con más valores que estos (las de sí/no, ENTER las cambia)
 	boolean m_bSettingChoice;
+
+	// el selector de modelo (OpenModelChoice)
+	void ModelFamilies (void);
+	void ModelFamily (unsigned nFamily);
+	unsigned ModelFamilyRows (unsigned nFamily, unsigned *pRows);
+	TMenuResult ModelChosen (int nRow);
+	boolean m_bModelChoice;
+	int m_nModelFamily;			// -1: las familias
+	boolean m_bModelDirect;			// abierto en los modelos de una marca: ESC sale
+	unsigned m_nModelCurrent;
+	int m_nModelSetting;			// -1: F7
+	u32 m_nModelAvailable;
+	char m_ModelTitle[60];
+	unsigned m_ModelRow[MENU_CHOICE_ITEMS > 32 ? 32 : MENU_CHOICE_ITEMS];	// opción -> fila
 	boolean m_bSettingsTitle;	// la barra en el título: las flechas cambian de página
 	boolean m_bSettingsPageChoice;	// ENTER en el título: la lista de páginas
 	unsigned m_nSettingChoiceIndex;
@@ -230,6 +285,8 @@ private:
 	char m_Error[64];
 
 	char m_Status[MENU_STATUS_LINES][64];		// con los valores entre |
+	char m_System[MENU_SYSTEM_LINES][64];		// pantalla Sistema
+	static boolean FormatFileInfo (const TEntry *pEntry, char *pBuffer, unsigned nSize);
 	char m_Help[MENU_HELP_LINES][48];
 	#define MENU_KEYLIST_PAGES	4
 	#define MENU_KEYLIST_LINES	28
@@ -242,6 +299,7 @@ private:
 	CSettings *m_pSettings;
 	unsigned m_nSettingsPage;
 	unsigned m_nSettingsRow;
+	unsigned m_nModelOptionsRow;	// la fila de «Opciones del modelo» (para volver a ella)
 	unsigned m_nChangedSetting;
 	char m_ChoiceTitle[48];
 	#define MENU_LIST_MAX	40
@@ -263,6 +321,8 @@ private:
 	char m_InputBuf[MENU_NAME_LEN];	// lo escrito en la línea de texto
 	unsigned m_nInputMax;		// lo más que cabe (19 en OpenInput)
 	boolean m_bInputText;		// OpenText: texto libre con cursor
+	boolean m_bInputPassword;	// SetTextPassword: más símbolos y TAB
+	boolean m_bInputHidden;		// la contraseña, con asteriscos
 	unsigned m_nInputCursor;
 	boolean m_bFileChanges;		// F2 en el navegador
 	char m_BrowserClip[64];		// "Para copiar: juegos/x.tzx"
@@ -274,6 +334,9 @@ private:
 	unsigned m_nChoiceSelected;
 	unsigned m_nChoiceTop;			// la primera que se ve (listas largas)
 	boolean m_bChoiceInfo;
+	char m_ChoiceNote[48];
+	boolean m_bChoiceMarked;
+	unsigned ChoiceRows (void) const	{ return m_ChoiceNote[0] != '\0' ? MENU_CHOICE_ROWS - 1 : MENU_CHOICE_ROWS; }
 	unsigned m_nAboutTop;		// primera línea visible de los créditos
 	char m_UnitName[UNIT_COUNT][MENU_PATH_LEN];
 	unsigned m_nUnitSelected;

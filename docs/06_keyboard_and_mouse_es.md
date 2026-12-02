@@ -8,7 +8,7 @@ Las teclas están en una sola tabla (`KeyBindings` en `src/kernel.cpp`), con el 
 
 | Tecla | Función |
 | --- | --- |
-| F1 | Ayuda y estado; desde ahí, ENTER abre el selector, C la configuración, U las unidades, P los pokes, T la lista de todas las teclas y A los créditos |
+| F1 | Ayuda y estado: el modelo, los joysticks, la velocidad (y los cuadros por segundo) y la carga, la cinta, las unidades (disquetes, microdrives o casete real, si los hay), el sonido, los periféricos, la red y la fecha y la hora con los segundos, si la Pi ya la tiene; desde ahí, ENTER abre el selector, C la configuración, U las unidades, P los pokes, T la lista de todas las teclas, S la pantalla Sistema y A los créditos |
 | Alt+F1 | La configuración directamente (ESC vuelve al Spectrum) |
 | Alt+U | Unidades: ver, montar y vaciar cada unidad |
 | Alt+K | Ayuda de teclado |
@@ -16,15 +16,15 @@ Las teclas están en una sola tabla (`KeyBindings` en `src/kernel.cpp`), con el 
 | F3 | Cinta: navegador de bloques (lista de lo que hay en la cinta; ENTER la deja en el bloque elegido, Inicio = rebobinar; F2 copia, mueve, borra o renombra bloques, ver abajo) |
 | F4 | Cambiar joystick |
 | F5 | NMI: Multiface, navegador de esxDOS o menú de la Spectranet |
-| Alt+F5 | Navegador de ficheros (como F1 y ENTER). Con `f5=files` se intercambian: F5 abre los ficheros y Alt+F5 hace la NMI. Dentro, F2 copia, mueve, renombra, borra o crea carpetas (ver abajo) |
+| Alt+F5 | Navegador de ficheros (como F1 y ENTER). Con `f5=files` se intercambian: F5 abre los ficheros y Alt+F5 hace la NMI. Dentro, F2 copia, mueve, renombra, borra o crea carpetas (ver abajo). Arriba, a la derecha de la carpeta, la fecha y la hora; abajo, el tamaño y la fecha del fichero elegido |
 | F6 | Velocidad de carga: instantánea / rápida / real |
-| F7 | Lista de modelos para elegir (con el actual marcado; los que no tienen ROM lo indican) |
+| F7 | Elegir el modelo: primero la marca (Sinclair, Amstrad, Microdigital, Investrónica, Timex, ZX80/ZX81), con sus modelos al lado, y luego el modelo (el actual, marcado; los que no tienen ROM lo indican en rojo). El ZX81 y la ZX81+ de Paul Farrow van en ZX80/ZX81 (F7, 6). Con números van dos pulsaciones: F7, 1, 2 es el 48K. En los modelos, 0 o ESC vuelven a las marcas. ENTER en **Marca** de la configuración abre lo mismo, y en **Modelo**, directamente los modelos de su marca (0: las marcas; ESC: vuelve a la configuración) |
 | Alt+F7 | Pasar al siguiente modelo (16K, 48K, 128K, +2, +2A, +3, +3e) |
 | F8 | Grabar snapshot en `snaps/` (.Z80, .SNA o .SZX según `snapformat=`) |
 | F9 | Reparto estéreo del AY: ABC → ACB → BAC → mono |
 | Alt+ + / Alt+ - / Alt+0 | Volumen: subir / bajar (de 10 en 10 %) / silencio sí-no. También valen el + y el - del teclado numérico |
 | F10 | Velocidad: x1 → x2 → x4 → x10 |
-| F11 | Quitar el cartucho del Interface 2 (con reset) |
+| F11 | Quitar el cartucho del Interface 2 (con reset); en el ZX81 y el ZX80, arrancar el papel de la ZX Printer (guía 12) |
 | Alt+B | Tamaño del borde: sin borde → estándar → completo → enorme |
 | Alt+S | Scanlines sí/no |
 | Alt+W | Grabar la salida MIC (señal de cinta del Spectrum) |
@@ -32,7 +32,7 @@ Las teclas están en una sola tabla (`KeyBindings` en `src/kernel.cpp`), con el 
 | Alt+N | Microdrive: insertar un cartucho nuevo (sin formatear) |
 | Alt+M | Microdrives: grabar los cambios y sacar todos los cartuchos |
 | Alt+L / Alt+T / Alt+X | Memoria LEC / Spectranet / divMMC sí/no (con reset) |
-| Alt+F / Alt+E | Disco +3: nuevo / expulsar |
+| Alt+F / Alt+E | Disquete +3: nuevo / expulsar |
 | Alt+D | Diagnóstico del teclado: lo que llega por USB, las teclas que ve el Spectrum, los cuadros por segundo y el tiempo de cada cuadro |
 | Alt+V | Pulsar teclas simultáneas (trucos como VICTOR en Profanation) |
 | Alt+C | Pokes y trucos del juego cargado (ver abajo) |
@@ -48,6 +48,17 @@ Correspondencia del teclado del PC con el del Spectrum:
 - **Cursores**: siempre son las teclas de cursor del Spectrum (CAPS SHIFT + 5/6/7/8). Con un joystick elegido, además mueven el joystick, y **las teclas Windows** (o el 0 del teclado numérico) son el disparo; **los dos Ctrl son SYMBOL SHIFT**. Se puede cambiar con `cursors=` y, la tecla de disparo, con `kbdfire=` o en la página 5 de la configuración: teclas Windows, Ctrl derecho (como antes de la 1.08) o ninguna. Sin joystick, o con `cursors=keys`, la tecla de disparo no dispara.
 
 Para cargar una cinta: pulsa F1 y luego ENTER, elige el `.TAP`, `.TZX`, `.PZX` o `.CSW` y escribe `LOAD ""` (en el 128K/+2A, elige "Tape Loader" o "Loader" en el menú). La cinta arranca sola cuando la ROM o un cargador propio empiezan a leerla, y se para sola cuando el programa deja de leerla como un cargador durante 2 segundos. Lo que cuenta es leer como un cargador (el mismo IN una y otra vez, con un contador que avanza, como hace Fuse), no leer mucho: los menús que miran el teclado sin parar no arrancan la cinta ni la mantienen en marcha, y así las multicargas encuentran el siguiente bloque donde lo dejaron. En el modo rápido, el emulador va a toda velocidad mientras dura la carga.
+
+## Pantalla Sistema (F1 y luego S)
+
+Lo que hay que mirar cuando algo falla, en una sola pantalla. Con el teclado GPIO, la S con la ayuda abierta.
+
+- **Raspberry Pi**: el modelo, la RAM (y la libre), la CPU (MHz y temperatura, en rojo desde 80 °C), los **avisos** del firmware (**bajo voltaje** en rojo: la fuente no da bastante, la causa típica de cuelgues y de aparatos USB que se pierden; **CPU frenada** en amarillo: por calor o por la tensión), la pantalla (resolución y frecuencia; si sale 60 Hz, el Spectrum no irá fino) y el sonido.
+- **Emulador**: la versión y cuándo se compiló, el kernel que ha arrancado (y si es de 32 o 64 bits), la versión de Circle y del compilador, la tarjeta (su tamaño y lo libre; «SD (USB)» si es un pincho) y el borde y las scanlines.
+- **Red y hora**: cable o WiFi y la IP; con WiFi, el nombre de la red y la **señal** (buena por encima de -60 dBm, regular hasta -70, mala por debajo); el nombre en la red (`zxmetalcircle.local`); la hora, con los segundos, y la zona (`tz=`, `dst=`); y el tiempo que lleva encendida.
+- **USB**: cuántos teclados, ratones y mandos ve el emulador, y si está el teclado GPIO.
+
+La primera vez que el firmware detecta bajo voltaje, además, sale un aviso abajo («Bajo voltaje: la fuente no da bastante»).
 
 ## Ficheros de la SD desde el navegador (F2)
 
@@ -126,6 +137,8 @@ El Recreated ZX Spectrum (Elite Systems, 2013) es una réplica del 48K de gomas 
 ## Ratón Kempston
 
 Un ratón USB conectado (en caliente) funciona como ratón Kempston. Igual que en ZXBaremulator, solo está activo cuando el joystick seleccionado **no** es Kempston, porque comparten puertos. Si no hay ratón conectado, los puertos no responden, así que los programas que lo detectan no lo encuentran.
+
+Si el puntero va demasiado rápido (pasa con los ratones de muchos DPI), baja la **Sensibilidad del ratón** en la configuración (página 4, Teclado; `mousesens=` en `cmdline.txt`): de 10 % a 200 % en pasos de 10, 100 % es el movimiento tal cual. Se aplica al momento.
 
 | Puerto | Contenido |
 | --- | --- |

@@ -8,7 +8,9 @@
 //
 #include "settings.h"
 #include "i18n.h"
+#include "machine.h"
 #include <circle/util.h>
+#include <stdio.h>
 
 static const char *PageTitles[] =
 {
@@ -18,8 +20,8 @@ static const char *PageTitles[] =
 	N_("Teclado"),
 	N_("Joysticks y mandos"),
 	N_("Periféricos"),
-	N_("Red, hora y casete"),
-	N_("ROMs y carpetas"),
+	N_("Red y hora"),
+	N_("ROMs de periféricos"),
 	N_("Servidor web"),
 	N_("Actualización")
 };
@@ -30,23 +32,55 @@ static TSettingDef Settings[] =
 {
 	// 0 Máquina
 	{"lang",	N_("Idioma"),		0, "es", "Español",					"es",	TRUE},
-	{"model",	N_("Modelo"),		0, "16k|48k|128k|plus2|plus2a|plus3|plus3e|tk90x|tk95|zx81",
-					   "16K|48K|128K|+2|+2A|+3|+3e|TK90X|TK95|ZX81",		"128k",	TRUE},
-	{"issue",	N_("Teclado"),		0, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
+	{"_marca",	N_("Marca"),		0, "", "",					"",	TRUE},	// (la del modelo; ver Step y StepModel)
+	{"model",	N_("Modelo"),		0, "", "",	"128k",	TRUE},	// (del registro, ver CSettings)
+	{"_modelopts",	N_("Opciones del modelo"), 0, "*accion", "",				"",	TRUE},
+	// las opciones del modelo (SETTINGS_MODEL_PAGE) salen en el orden de esta
+	// tabla: primero su ROM
+	{"rom48",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("la incluida"),			"default", TRUE},
+	{"rom128",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("la incluida"),			"default", TRUE},
+	{"rom128es",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "128es.rom",				"default", TRUE},
+	{"romplus2",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "plus2.rom",				"default", TRUE},
+	{"romplus2a",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("según la versión"),			"default", TRUE},
+	{"romplus3",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("según la versión"),			"default", TRUE},
+	{"romplus3e",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("según el idioma"),			"default", TRUE},
+	{"rominves",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "inves.rom",				"default", TRUE},
+	{"romtc2048",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "tc2048.rom",				"default", TRUE},
+	{"romts2068",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "ts2068.rom",				"default", TRUE},
+	{"romuk2086",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "uk2086.rom",				"default", TRUE},
+	{"spectrumcart", N_("Cartucho Spectrum"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"plus2aver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "41", TRUE},
+	{"plus3ver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "40", TRUE},
+	// el ZX81 y el ZX80 (zx81machine.h)
+	{"zx81rom",	N_("Edición de la ROM"), SETTINGS_MODEL_PAGE, "3|2|1", N_("3.ª (la habitual)|2.ª|1.ª"), "3", TRUE},
+	{"zx81ram",	N_("Memoria"),		SETTINGS_MODEL_PAGE, "16|1|2|3|4|32|48", "16K|1K|2K|3K|4K|32K|48K", "16", TRUE},
+	{"zx81hz",	N_("Frecuencia (puente)"), SETTINGS_MODEL_PAGE, "50|60", N_("50 Hz (Europa)|60 Hz (América)"), "50", TRUE},
+	{"zx81fps",	N_("Cuadros por segundo"), SETTINGS_MODEL_PAGE, "smooth|exact", N_("50/60 justos|los del ZX81"), "smooth", TRUE},
+	{"zx81wrx",	N_("Alta resolución WRX"), SETTINGS_MODEL_PAGE, "auto|1|0", N_("automática|sí|no"), "auto", TRUE},
+	{"zx81lowram",	N_("RAM en 8K-16K"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"zx81m1not",	N_("M1NOT (código 32-48K)"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),		"0",	TRUE},
+	{"zx81chr",	N_("Gráficos"),		SETTINGS_MODEL_PAGE, "none|chr128|qsudg", N_("ninguno|CHR$128|QS UDG"), "none", TRUE},
+	{"zx81sound",	N_("Sonido"),		SETTINGS_MODEL_PAGE, "none|zonx|qs", N_("ninguno|ZON X-81|Quicksilva"), "none", TRUE},
+	{"zx81tv",	N_("Sonido del televisor"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"zx81printer",	N_("Impresora ZX Printer"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"zx81chroma",	N_("Color (Chroma)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
-	{"snow",	N_("Efecto nieve"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
-	{"p3elang",	N_("Idioma del +3e"),	0, "es|en", N_("español|inglés"),		"es",	TRUE},
-	{"tkula",	N_("ULA del TK"),		0, "50|60|ferranti", N_("Microdigital 50Hz|Microdigital 60Hz|Ferranti"), "50", TRUE},
-	{"tkrom",	N_("ROM del TK90X"),	0, "v3|v1|v2", N_("Rodolfo Guerra v3|original v1|original v2"), "v3", TRUE},
-	{"tklang",	N_("Idioma ROM del TK"),	0, "auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl",
+	{"snow",	N_("Efecto nieve"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
+	{"p3elang",	N_("Idioma del +3e"),	SETTINGS_MODEL_PAGE, "es|en", N_("español|inglés"),		"es",	TRUE},
+	{"tkula",	N_("ULA del TK"),		SETTINGS_MODEL_PAGE, "50|60|ferranti", N_("Microdigital 50Hz|Microdigital 60Hz|Ferranti"), "50", TRUE},
+	{"tkrom",	N_("ROM del TK90X"),	SETTINGS_MODEL_PAGE, "v3|v1|v2", N_("Rodolfo Guerra v3|original v1|original v2"), "v3", TRUE},
+	{"tklang",	N_("Idioma ROM del TK"),	SETTINGS_MODEL_PAGE, "auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl",
 					   N_("automático|español|inglés|portugués|catalán|checo|alemán|esperanto|euskera|gallego|italiano|neerlandés|noruego|polaco|rumano|ruso|sueco|valenciano"), "auto", TRUE},
-	{"hdd",		N_("Disco duro al inicio"), 0, "none", N_("ninguno"),			"none",	TRUE},
+	{"hdd",		N_("Disco duro al inicio"), SETTINGS_MODEL_PAGE, "none", N_("ninguno"),			"none",	TRUE},
+	{"diskaccel",	N_("Acelerar disquetes"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),					"0",	TRUE},
 
 	// 1 Imagen y sonido
 	{"border",	N_("Borde"),		1, "none|standard|full|huge", N_("sin borde|estándar|completo|enorme"), "full", TRUE},
 	{"scanlines",	N_("Scanlines"),	1, "0|1", N_("no|sí"),					"0",	TRUE},
-	{"pureblack",	N_("Negro puro (48K)"), 1, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"pureblack",	N_("Negro puro (48K)"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"invesbright",	N_("Error de brillo"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (aproximado)"),		"0",	TRUE},
 	{"indicators",	N_("Indicadores de unidad"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"aystereo",	N_("Sonido AY"),	1, "abc|acb|bac|mono", "ABC|ACB|BAC|mono",		"abc",	TRUE},
 	{"volume",	N_("Volumen"),		1, "100|90|80|70|60|50|40|30|20|10|0",
@@ -61,16 +95,15 @@ static TSettingDef Settings[] =
 	{"tape",	N_("Carga de cintas"),	2, "flash|fast|normal", N_("instantánea|rápida|real"), "flash", TRUE},
 	{"tapesound",	N_("Oír la carga"),	2, "1|0", N_("sí|no"),					"1",	TRUE},
 	{"tapeaccel",	N_("Acelerar cargadores"), 2, "1|0", N_("sí|no"),				"1",	TRUE},
-	{"diskaccel",	N_("Acelerar discos"),	2, "0|1", N_("no|sí"),					"0",	TRUE},
 	{"savetrap",	N_("SAVE a la SD"),	2, "1|0", N_("sí|no"),					"1",	TRUE},
 	{"savefmt",	N_("Formato de SAVE"),	2, "tap|tzx", "TAP|TZX",				"tap",	TRUE},
 	{"snapformat",	N_("Formato de F8"),	2, "z80|sna|szx", "Z80|SNA|SZX",			"z80",	TRUE},
 
 	// 3 Teclado y mandos
-	{"joystick",	N_("Joystick jugador 1"),	4, "none|kempston|fuller|sinclair1|sinclair2|cursor|qaop",
-				   N_("ninguno|Kempston|Fuller|Sinclair 1|Sinclair 2|cursor|QAOP"), "kempston", TRUE},
-	{"joystick2",	N_("Joystick jugador 2"),	4, "none|kempston|fuller|sinclair1|sinclair2|cursor|qaop",
-				   N_("ninguno|Kempston|Fuller|Sinclair 1|Sinclair 2|cursor|QAOP"), "none", TRUE},
+	{"joystick",	N_("Joystick jugador 1"),	4, "none|kempston|fuller|sinclair1|sinclair2|cursor|qaop|timex",
+				   N_("ninguno|Kempston|Fuller|Sinclair 1|Sinclair 2|cursor|QAOP|Timex"), "kempston", TRUE},
+	{"joystick2",	N_("Joystick jugador 2"),	4, "none|kempston|fuller|sinclair1|sinclair2|cursor|qaop|timex",
+				   N_("ninguno|Kempston|Fuller|Sinclair 1|Sinclair 2|cursor|QAOP|Timex"), "none", TRUE},
 	{"pad1",	N_("Mando del jugador 1"),	4, "*pad", N_("automático"),			"auto",	TRUE},
 	{"pad2",	N_("Mando del jugador 2"),	4, "*pad", N_("automático"),			"auto",	TRUE},
 	{"padextra",	N_("Mandos de más"),		4, "menu|p1|p2", N_("solo menús|jugador 1|jugador 2"), "p1", TRUE},
@@ -81,18 +114,30 @@ static TSettingDef Settings[] =
 	{"recreated",	N_("Recreated ZX"),	3, "0|auto|1", N_("no|automático|sí"),			"auto",	TRUE},
 	{"gpiokbd",	N_("Teclado por GPIO"),	3, "48|plus3|0", N_("48K/128|+2A/+3|ninguno"),		"48",	FALSE},
 	{"zx81kbd",	N_("Teclado del ZX81"),	3, "zx81|128", N_("el del ZX81|el del 128"),		"zx81",	TRUE},
+	{"mousesens",	N_("Sensibilidad ratón"), 3, "10|20|30|40|50|60|70|80|90|100|110|120|130|140|150|160|170|180|190|200",
+			"10 %|20 %|30 %|40 %|50 %|60 %|70 %|80 %|90 %|100 %|110 %|120 %|130 %|140 %|150 %|160 %|170 %|180 %|190 %|200 %", "100", TRUE},
 
-	// 4 Periféricos
+	// 4 Periféricos (y el casete real)
 	{"spectranet",	N_("Spectranet"),	5, "0|1", N_("no|sí"),					"0",	TRUE},
 	{"divmmc",	N_("divMMC con esxDOS"), 5, "0|esxdos", N_("no|sí"),				"0",	TRUE},
+	{"esxdir",	N_("Importar a esxDOS"), 5, "esxdos_i|0", N_("esxdos_i|no"),		"esxdos_i", FALSE},
 	{"lec",		N_("Memoria LEC"),	5, "0|1", N_("no|sí"),					"0",	TRUE},
 	{"if1",		N_("Interface 1"),	5, "auto|0|1", N_("al usarlo|nunca|siempre"),		"auto",	TRUE},
 	{"multiface",	N_("Multiface"),	5, "1|0", N_("sí|no"),					"1",	TRUE},
 	{"rs232",	N_("RS232 (TCP 2323)"),	5, "1|0", N_("sí|no"),					"1",	FALSE},
 	{"zxnet",	N_("Red ZX Net (UDP 5050)"), 5, "1|0", N_("sí|no"),				"1",	FALSE},
+	{"ear",		N_("Casete real"),	5, "0|gpio|usb", N_("no|GPIO|USB"),			"0",	FALSE},
+	{"earinvert",	N_("Invertir casete"),	5, "0|1", N_("no|sí"),					"0",	TRUE},
+	{"earpin",	N_("GPIO del casete"),	5, "auto|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27",
+				   N_("automático|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27"), "auto", FALSE},
 
-	// 5 Red, hora y casete
+	// 5 Red y hora
 	{"net",		N_("Red"),		6, "auto|wifi|eth|0", N_("automática|WiFi|cable|no"),	"auto",	FALSE},
+	// la red WiFi y el país, en SD:/wpa_supplicant.conf (lo hace kernelwifi.cpp)
+	{"_wifinet",	N_("Red WiFi"),		6, "*accion", N_("ENTER: elegir"),		"",	TRUE},
+	{"_wificountry", N_("País WiFi"),	6, "*accion", "",				"",	TRUE},
+	// registro de la WiFi en SD:/wifi-diag.txt (para ver dónde se queda)
+	{"wifilog",	N_("Registro WiFi"),	6, "0|1|2", N_("no|sí|detallado"),			"0",	FALSE},
 	{"tz",		N_("Zona horaria"),	6, "-480|-300|-240|-180|0|60|120|180|240|330|480|540|600",
 				   "UTC-8|UTC-5|UTC-4|UTC-3|UTC|UTC+1|UTC+2|UTC+3|UTC+4|UTC+5:30|UTC+8|UTC+9|UTC+10", "60", TRUE},
 	{"dst",		N_("Horario de verano"), 6, "1|on|0", N_("automático|sí|no"),		"1",	TRUE},
@@ -101,24 +146,14 @@ static TSettingDef Settings[] =
 	{"gw",		N_("Puerta de enlace"),	6, "*ip", N_("automática"),			"",	FALSE},
 	{"dns",		N_("Servidor DNS"),	6, "*ip", N_("automático"),			"",	FALSE},
 	{"tlsverify",	N_("Comprobar HTTPS"),	6, "1|0", N_("sí|no"),					"1",	TRUE},
-	{"ear",		N_("Casete real"),	6, "0|gpio|usb", N_("no|GPIO|USB"),			"0",	FALSE},
-	{"earinvert",	N_("Invertir casete"),	6, "0|1", N_("no|sí"),					"0",	TRUE},
-	{"earpin",	N_("GPIO del casete"),	6, "auto|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27",
-				   N_("automático|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27"), "auto", FALSE},
 
-	// 6 ROMs y carpetas (las listas se rellenan al arrancar con lo que hay
-	// en roms/ con el tamaño de cada una, y con las carpetas de la SD)
-	{"rom48",	N_("ROM 16K/48K"),	7, "default", N_("la incluida"),			"default", TRUE},
-	{"rom128",	N_("ROM 128K"),		7, "default", N_("la incluida"),			"default", TRUE},
-	{"romplus2",	N_("ROM +2"),		7, "default", "plus2.rom",				"default", TRUE},
-	{"romplus2a",	N_("ROM +2A"),		7, "default", "plus2a.rom",				"default", TRUE},
-	{"romplus3",	N_("ROM +3"),		7, "default", "plus3.rom",				"default", TRUE},
-	{"romplus3e",	N_("ROM +3e"),		7, "default", N_("según el idioma"),			"default", TRUE},
+	// 7 ROMs de periféricos (las listas de las ROMs, también las de los
+	// modelos, se rellenan al arrancar con lo que hay en roms/ con el tamaño de
+	// cada una)
 	{"romif1",	N_("ROM Interface 1"),	7, "default", "if1.rom",				"default", TRUE},
 	{"romesx",	N_("ROM de esxDOS"),	7, "default", "esxmmc.bin",				"default", TRUE},
 	{"romsnet",	N_("Flash Spectranet"),	7, "default", "spectranet.rom",				"default", FALSE},
-	{"esxdir",	N_("Importar a esxDOS desde"), 7, "esxdos_i|0", N_("esxdos_i|no"),		"esxdos_i", FALSE},
-	{"filechanges",	N_("Cambios en el navegador"), 7, "1|0", N_("sí (F2)|no"),		"1",	TRUE},
+	{"filechanges",	N_("Cambios desde la Pi"), 7, "1|0", N_("sí (F2)|no"),		"1",	TRUE},
 	{"web",		N_("Página web"),	8, "1|ro|0", N_("sí|solo lectura|no"),			"1",	FALSE},
 	{"webpass",	N_("Contraseña de la web"),	8, "*pass", N_("sin contraseña"),			"",	FALSE},
 	{"webprotect",	N_("Ficheros del sistema"),	8, "1|0", N_("protegidos|sin proteger"),		"1",	TRUE},
@@ -132,6 +167,7 @@ static TSettingDef Settings[] =
 };
 
 #define NUM_SETTINGS	(sizeof Settings / sizeof Settings[0])
+static_assert (NUM_SETTINGS <= SETTINGS_MAX, "SETTINGS_MAX se queda corto");
 
 // n-ésimo elemento de una lista "a|b|c" (copiado en pOut)
 static boolean GetItem (const char *pList, unsigned n, char *pOut, unsigned nSize)
@@ -172,13 +208,31 @@ static int IndexOf (const char *pList, const char *pValue)
 }
 
 CSettings::CSettings (void)
-:	m_bDirty (FALSE)
+:	m_bMousePresent (FALSE),
+	m_bWiFiPresent (TRUE),
+	m_bDirty (FALSE)
 {
 	m_nPads = 0;
 	for (unsigned i = 0; i < NUM_SETTINGS; i++)
 	{
 		strcpy (m_Value[i], Settings[i].pDefault);
 	}
+
+	// Los valores de «Modelo», del registro de modelos (en el orden de F7)
+	// y los otros (la marca ZX80/ZX81) al final
+	static char Values[(ModelCount + OtherModelCount) * 10], Names[(ModelCount + OtherModelCount) * 12];
+	Values[0] = Names[0] = '\0';
+	for (unsigned i = 0; i < ModelCount + OtherModelCount; i++)
+	{
+		if (i > 0)
+		{
+			strcat (Values, "|");
+			strcat (Names, "|");
+		}
+		strcat (Values, i < ModelCount ? ModelList[i].pKey : OtherModelList[i - ModelCount].pKey);
+		strcat (Names, i < ModelCount ? ModelList[i].pLabel : OtherModelList[i - ModelCount].pLabel);
+	}
+	SetValueList ("model", Values, Names);
 }
 
 unsigned CSettings::GetPageCount (void)
@@ -308,6 +362,24 @@ const char *CSettings::GetValueName (unsigned nIndex) const
 		strcat (Missing, T (" (no conectado)"));
 		return Missing;
 	}
+	if (nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "_marca") == 0)
+	{
+		// la marca del modelo elegido (los otros, ZX80/ZX81)
+		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+		return pInfo != 0 ? ModelFamilyName[pInfo->Family] : ModelFamilyName[ModelFamilyZX8x];
+	}
+	if (nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "_modelopts") == 0)
+	{
+		// «ENTER: 48K», o «sin opciones» (la ZX81+)
+		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+		unsigned nOther = FindOtherModel (m_Value[Find ("model")]);
+		if ((pInfo == 0 && nOther >= OtherModelCount) || !HasModelOptions ())
+		{
+			return T ("sin opciones");
+		}
+		snprintf (Name, sizeof Name, T ("ENTER: %s"), pInfo != 0 ? pInfo->pLabel : OtherModelList[nOther].pLabel);
+		return Name;
+	}
 	if (IsEditable (nIndex) || IsAction (nIndex))
 	{
 		return m_Value[nIndex][0] != '\0' ? m_Value[nIndex] : T (Settings[nIndex].pNames);
@@ -333,10 +405,11 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 	{
 		if (strcmp (Settings[nIndex].pKey, "model") == 0)
 		{
-			if (strcasecmp (pValue, "+2") == 0)		pValue = "plus2";
-			else if (strcasecmp (pValue, "+2a") == 0)	pValue = "plus2a";
-			else if (strcasecmp (pValue, "+3") == 0)	pValue = "plus3";
-			else if (strcasecmp (pValue, "+3e") == 0)	pValue = "plus3e";
+			const TModelInfo *pInfo = FindModel (pValue);	// (+2a, 48K...)
+			if (pInfo != 0)
+			{
+				pValue = pInfo->pKey;
+			}
 		}
 		else if (strcmp (Settings[nIndex].pKey, "gpiokbd") == 0)
 		{
@@ -351,6 +424,7 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			// primera de la lista, "default"
 			static const char *Defaults[][2] =
 			{
+				{"rom128es", "128es.rom"}, {"rominves", "inves.rom"}, {"romtc2048", "tc2048.rom"}, {"romts2068", "ts2068.rom"}, {"romuk2086", "uk2086.rom"},
 				{"romplus2", "plus2.rom"}, {"romplus2a", "plus2a.rom"}, {"romplus3", "plus3.rom"},
 				{"romif1", "if1.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
 			};
@@ -468,6 +542,11 @@ int CSettings::GetValueItem (unsigned nIndex) const
 	return nIndex < NUM_SETTINGS ? IndexOf (Settings[nIndex].pValues, m_Value[nIndex]) : -1;
 }
 
+int CSettings::FindValueItem (unsigned nIndex, const char *pValue) const
+{
+	return nIndex < NUM_SETTINGS ? IndexOf (Settings[nIndex].pValues, pValue) : -1;
+}
+
 void CSettings::ChooseValue (unsigned nIndex, unsigned nItem)
 {
 	char Item[SETTING_VALUE_LEN];
@@ -499,6 +578,14 @@ void CSettings::Step (unsigned nIndex, int nDirection)
 		int n = (nCur + 1 + nCount + (nDirection < 0 ? -1 : 1)) % nCount - 1;
 		strcpy (m_Value[nIndex], n < 0 ? "auto" : m_PadId[n]);
 		m_bDirty = TRUE;
+		return;
+	}
+	// «Marca»: la siguiente (o la anterior), con su primer modelo; «Modelo»:
+	// solo entre los de su marca
+	const char *pStepKey = Settings[nIndex].pKey;
+	if (strcmp (pStepKey, "_marca") == 0 || strcmp (pStepKey, "model") == 0)
+	{
+		StepModel (strcmp (pStepKey, "_marca") == 0, nDirection);
 		return;
 	}
 	if (IsEditable (nIndex) || IsAction (nIndex))
@@ -642,6 +729,81 @@ void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 	pOut[n] = '\0';
 }
 
+void CSettings::StepModel (boolean bBrand, int nDirection)
+{
+	int nModel = Find ("model");
+	const TModelInfo *pInfo = FindModel (m_Value[nModel]);
+	unsigned nFamily = pInfo != 0 ? (unsigned) pInfo->Family : (unsigned) ModelFamilyZX8x;
+
+	if (bBrand)
+	{
+		nFamily = (nFamily + ModelFamilyCount + (nDirection < 0 ? -1 : 1)) % ModelFamilyCount;
+		if (nFamily == ModelFamilyZX8x)
+		{
+			strcpy (m_Value[nModel], OtherModelList[0].pKey);
+		}
+		for (unsigned i = 0; i < ModelCount; i++)
+		{
+			if ((unsigned) ModelList[i].Family == nFamily)
+			{
+				strcpy (m_Value[nModel], ModelList[i].pKey);
+				break;
+			}
+		}
+	}
+	else
+	{
+		// los de la marca, en el orden de F7 (los otros, en la suya)
+		const char *Keys[ModelCount + OtherModelCount];
+		unsigned nCount = 0;
+		int nCurrent = -1;
+		for (unsigned i = 0; i < ModelCount; i++)
+		{
+			if ((unsigned) ModelList[i].Family == nFamily)
+			{
+				if (pInfo == &ModelList[i])
+				{
+					nCurrent = (int) nCount;
+				}
+				Keys[nCount++] = ModelList[i].pKey;
+			}
+		}
+		if (nFamily == ModelFamilyZX8x)
+		{
+			for (unsigned i = 0; i < OtherModelCount; i++)
+			{
+				if (strcasecmp (m_Value[nModel], OtherModelList[i].pKey) == 0)
+				{
+					nCurrent = (int) nCount;
+				}
+				Keys[nCount++] = OtherModelList[i].pKey;
+			}
+		}
+		int n = nCurrent < 0 ? 0 : (nCurrent + (int) nCount + (nDirection < 0 ? -1 : 1)) % (int) nCount;
+		strcpy (m_Value[nModel], Keys[n]);
+	}
+	m_bDirty = TRUE;
+}
+
+boolean CSettings::HasModelOptions (void) const
+{
+	for (unsigned i = 0; i < NUM_SETTINGS; i++)
+	{
+		if (Settings[i].nPage == SETTINGS_MODEL_PAGE && IsApplicable (i))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+const char *CSettings::GetModelName (void) const
+{
+	const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+	unsigned nOther = FindOtherModel (m_Value[Find ("model")]);
+	return pInfo != 0 ? MachineTiming[pInfo->Model].pName : nOther < OtherModelCount ? T (OtherModelList[nOther].pName) : "";
+}
+
 // Reglas de las opciones que solo se usan con un modelo o con otra opción.
 // Se mira lo elegido en la propia configuración (aunque no esté guardado).
 boolean CSettings::IsApplicable (unsigned nIndex) const
@@ -657,21 +819,113 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		int n = Find (pOther);
 		return n >= 0 && strcmp (GetValue (n), pValue) == 0;
 	};
+	// lo que tiene el modelo elegido (MODEL_*; nada con los ZX80/ZX81)
+	auto ModelIs = [this] (unsigned nFlag) -> boolean
+	{
+		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+		return pInfo != 0 && (pInfo->nFlags & nFlag) != 0;
+	};
 
+	// el ZX81 y el ZX80 (los de verdad, no la ZX81+ en el 128K) no tienen
+	// nada del Spectrum: ni sus periféricos, ni la ULAplus, ni el sonido AY
+	boolean bZX81 = Is ("model", "zx81") || Is ("model", "zx80") || Is ("model", "zx80-8k");
+	if (strcmp (pKey, "zx81rom") == 0)
+	{
+		return bZX81 && !Is ("model", "zx80");	// (el ZX80 de 4K, la suya)
+	}
+	if (strcmp (pKey, "zx81lowram") == 0 || strcmp (pKey, "zx81ram") == 0)	// (el Chroma lleva su memoria)
+	{
+		return bZX81 && !Is ("zx81chroma", "1") && (strcmp (pKey, "zx81ram") == 0 || !Is ("zx81chr", "chr128"));
+	}
+	if (strcmp (pKey, "zx81m1not") == 0)		// con 32K o 48K, sin el QS UDG
+	{
+		return    bZX81 && (Is ("zx81ram", "32") || Is ("zx81ram", "48") || Is ("zx81chroma", "1"))
+		       && !Is ("zx81chr", "qsudg");
+	}
+	if (strcmp (pKey, "zx81wrx") == 0)
+	{
+		return bZX81 && !Is ("zx81chr", "chr128");
+	}
+	if (strncmp (pKey, "zx81", 4) == 0 && strcmp (pKey, "zx81kbd") != 0)
+	{
+		return bZX81;			// sus opciones
+	}
+	if (   bZX81
+	    && (   strcmp (pKey, "ulaplus") == 0 || strcmp (pKey, "aystereo") == 0
+		|| strcmp (pKey, "spectranet") == 0 || strcmp (pKey, "divmmc") == 0 || strcmp (pKey, "esxdir") == 0
+		|| strcmp (pKey, "lec") == 0 || strcmp (pKey, "if1") == 0 || strcmp (pKey, "multiface") == 0
+		|| strcmp (pKey, "zx81kbd") == 0))		// (el de la ZX81+)
+	{
+		return FALSE;
+	}
+	// el «Error de brillo», en el Inves
+	if (strcmp (pKey, "ulaplus") == 0)
+	{
+		return !ModelIs (MODEL_TIMEX);		// los Timex llevan otro chip
+	}
+	if (strcmp (pKey, "invesbright") == 0)
+	{
+		return ModelIs (MODEL_INVES);
+	}
+	// los periféricos que dependen de la ROM del Spectrum, no con la del 2068
+	if (   strcmp (pKey, "spectranet") == 0 || strcmp (pKey, "divmmc") == 0 || strcmp (pKey, "esxdir") == 0
+	    || strcmp (pKey, "lec") == 0 || strcmp (pKey, "if1") == 0 || strcmp (pKey, "multiface") == 0)
+	{
+		return !ModelIs (MODEL_DOCK) || Is ("spectrumcart", "1");
+	}
+	if (strcmp (pKey, "spectrumcart") == 0)
+	{
+		return ModelIs (MODEL_DOCK);
+	}
+	// los Timex cargan en silencio (el SCLD no mezcla la cinta con el altavoz)
+	if (strcmp (pKey, "tapesound") == 0)
+	{
+		return !ModelIs (MODEL_TIMEX);
+	}
+	// la ROM de cada modelo, en sus opciones (el 16K usa la del 48K), y la
+	// versión de la ROM del +2A y el +3
+	for (unsigned i = 0; i < ModelCount; i++)
+	{
+		const char *pVersionKey = ModelROMVersionOption (ModelList[i].Model);
+		if (   (ModelList[i].pROMOption != 0 && strcmp (pKey, ModelList[i].pROMOption) == 0)
+		    || (pVersionKey != 0 && strcmp (pKey, pVersionKey) == 0))
+		{
+			const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+			TModel Model = pInfo == 0 ? ModelCount : pInfo->Model == Model16K ? Model48K
+								: pInfo->Model == ModelTS2068 ? ModelTC2068 : pInfo->Model;
+			return Model == ModelList[i].Model;
+		}
+	}
+	// «Opciones del modelo», si el modelo tiene alguna
+	if (strcmp (pKey, "_modelopts") == 0)
+	{
+		return HasModelOptions ();
+	}
+	// la sensibilidad del ratón, con un ratón USB que se use como Kempston
+	// Mouse (no si el Kempston es el de un joystick)
+	if (strcmp (pKey, "mousesens") == 0)
+	{
+		return m_bMousePresent && !Is ("joystick", "kempston") && !Is ("joystick2", "kempston");
+	}
+	// la red WiFi y su país, en los modelos con WiFi
+	if (strcmp (pKey, "_wifinet") == 0 || strcmp (pKey, "_wificountry") == 0)
+	{
+		return m_bWiFiPresent;
+	}
 	// el teclado Issue 2/3 solo cambia algo en el 16K y el 48K
 	if (strcmp (pKey, "issue") == 0)
 	{
-		return Is ("model", "16k") || Is ("model", "48k");
+		return ModelIs (MODEL_48K);
 	}
 	// el efecto nieve, en el 16K, 48K, 128K y +2 (no en los +2A/+3 ni los TK)
 	if (strcmp (pKey, "snow") == 0)
 	{
-		return Is ("model", "16k") || Is ("model", "48k") || Is ("model", "128k") || Is ("model", "plus2");
+		return ModelIs (MODEL_SNOW);
 	}
 	// idioma y disco duro del +3e
 	if (strcmp (pKey, "p3elang") == 0 || strcmp (pKey, "hdd") == 0)
 	{
-		return Is ("model", "plus3e");
+		return ModelIs (MODEL_ZXMMC);
 	}
 	// la aceleración de cargadores no actúa en la carga real
 	if (strcmp (pKey, "tapeaccel") == 0)
@@ -726,7 +980,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// ULA del TK: con el TK90X o el TK95
 	if (strcmp (pKey, "tkula") == 0)
 	{
-		return Is ("model", "tk90x") || Is ("model", "tk95");
+		return ModelIs (MODEL_TK);
 	}
 
 	// Disparo con el teclado: solo si el teclado maneja un joystick
@@ -742,19 +996,19 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	}
 	if (strcmp (pKey, "tklang") == 0)
 	{
-		return Is ("model", "tk90x") || Is ("model", "tk95");
+		return ModelIs (MODEL_TK);
 	}
 
-	// disco acelerado: solo en los modelos con disquetera
+	// acelerar disquetes, en los modelos con disquetera (+3 y +3e)
 	if (strcmp (pKey, "diskaccel") == 0)
 	{
-		return Is ("model", "plus3") || Is ("model", "plus3e");
+		return ModelIs (MODEL_DISK);
 	}
 
 	// negro puro: solo cambia la paleta del 16K/48K (la de los demás ya lo es)
 	if (strcmp (pKey, "pureblack") == 0)
 	{
-		return Is ("model", "16k") || Is ("model", "48k");
+		return ModelIs (MODEL_48K);
 	}
 	// contraseña de la web: solo con la web y la red
 	if (strcmp (pKey, "webpass") == 0 || strcmp (pKey, "webprotect") == 0)

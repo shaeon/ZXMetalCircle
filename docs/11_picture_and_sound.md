@@ -40,7 +40,7 @@ The help (F1) also shows the real speed measured by the emulator, in frames per 
 
 ## Snow effect
 
-On the 16K, 48K, 128K and grey +2, if a program leaves the I register pointing at slow memory (between 0x40 and 0x7F; on the 128K and +2 also between 0xC0 and 0xFF with an odd page at the top), the Z80's memory refresh clashes with the ULA's screen fetch and "snow" appears on the picture, as on the real machine. It is emulated with Weiv's phase table (the same as ESPectrum). The +2A/+3 and the clones have no snow. `snow=0` (or "Snow effect" in the settings, page 1) turns it off. The crash that snow causes on some real 128Ks is not emulated.
+On the 16K, 48K, 128K and grey +2, if a program leaves the I register pointing at slow memory (between 0x40 and 0x7F; on the 128K and +2 also between 0xC0 and 0xFF with an odd page at the top), the Z80's memory refresh clashes with the ULA's screen fetch and "snow" appears on the picture, as on the real machine. It is emulated with Weiv's phase table (the same as ESPectrum). The +2A/+3 and the clones have no snow. `snow=0` (or "Snow effect" in the settings, page 1, "Model options") turns it off. The crash that snow causes on some real 128Ks is not emulated.
 
 ## Image: border and scanlines
 
@@ -92,7 +92,7 @@ On the 16K, 48K, 128K and grey +2, if a program leaves the I register pointing a
 - **Issue 2/3**:
   - on 16K/48K Issue 2 boards, the EAR bit read from port 0xFE is set both by the EAR bit (4) and by the MIC bit (3) of the last OUT. On Issue 3 and later, only by EAR;
   - some old programs, written for Issue 2 boards, only read the keyboard properly in that mode;
-  - the default is Issue 3. It is changed with `issue=2` or in the settings (F1, C, page 1), and only affects the 16K and 48K models;
+  - the default is Issue 3. It is changed with `issue=2` or in the settings (F1, C, page 1, "Model options"), and only affects the 16K and 48K models;
   - .Z80 snapshots save and restore this setting.
 - **Speed**:
   - F10 cycles between x1, x2, x4 and x10;

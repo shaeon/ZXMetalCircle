@@ -16,7 +16,7 @@ Cada jugador tiene su **joystick emulado**:
 
 | Fila de la página 5 | Opción | Qué es |
 | --- | --- | --- |
-| Joystick jugador 1 | `joystick=` | ninguno, Kempston (por defecto), Fuller, Sinclair 1, Sinclair 2, Cursor o QAOP. F4 lo cambia en marcha |
+| Joystick jugador 1 | `joystick=` | ninguno, Kempston (por defecto), Fuller, Sinclair 1, Sinclair 2, Cursor, QAOP o Timex (el del TC2068, por su AY). F4 lo cambia en marcha |
 | Joystick jugador 2 | `joystick2=` | lo mismo, o ninguno (por defecto: sin jugador 2) |
 
 El Spectrum solo puede leer dos joysticks a la vez si no se pisan, así que **no se puede elegir el mismo para los dos, ni Cursor con Sinclair 1** (comparten las teclas 6, 7, 8 y 0). Las combinaciones que no valen se saltan al elegir. Las más habituales:
@@ -24,6 +24,7 @@ El Spectrum solo puede leer dos joysticks a la vez si no se pisan, así que **no
 | Jugador 1 | Jugador 2 |
 | --- | --- |
 | Kempston | Sinclair 1, Sinclair 2, Cursor, Fuller o QAOP |
+| Timex | También Timex: el jugador 1 va al joystick 1 del TC2068 y el 2 al joystick 2 (con un solo jugador en Timex, es el joystick 1) |
 | Sinclair 1 | Sinclair 2 (el clásico de los juegos de dos jugadores del 128K) |
 
 ## Qué mando es de cada jugador
@@ -96,7 +97,7 @@ joysticks/045e-028e/              mando de Xbox 360
     activo.txt                    kempston = MATAMARCIANOS
 ```
 
-- **`<tipo>.txt`** es el perfil por defecto de ese tipo de joystick (`none`, `kempston`, `fuller`, `sinclair1`, `sinclair2`, `cursor` o `qaop`). Si no existe, el mando hace lo de la tabla de arriba.
+- **`<tipo>.txt`** es el perfil por defecto de ese tipo de joystick (`none`, `kempston`, `fuller`, `sinclair1`, `sinclair2`, `cursor`, `qaop` o `timex`). Si no existe, el mando hace lo de la tabla de arriba.
 - **`<tipo>-<nombre>.txt`** es un perfil con nombre, y **`activo.txt`** dice cuál se usa de cada tipo.
 
 Son ficheros de texto que se pueden escribir a mano o copiar a otra tarjeta. Una línea por botón; lo que no se diga, se queda como por defecto:

@@ -7,6 +7,8 @@
 // (at your option) any later version.
 //
 #include "menu.h"
+#include "filetypes.h"
+#include "machine.h"		// el registro de modelos (OpenModelChoice)
 #include "network.h"		// CNetworkManager::IsNetRunning (la búsqueda en ZXDB)
 #include <circle/string.h>
 #include "exclusions.h"
@@ -14,6 +16,8 @@
 #include "i18n.h"
 #include <fatfs/ff.h>
 #include <circle/util.h>
+#include <circle/timer.h>
+#include <circle/time.h>
 
 #define ROOT_DIR	"SD:/"
 
@@ -21,18 +25,12 @@
 #define PANEL_X		1
 #define PANEL_Y		1
 #define PANEL_COLS	42
+#define NOW_COLS	19		// "dd/mm/aaaa hh:mm:ss" (FormatNow)
 #define PANEL_ROWS	35
 #define LIST_ROW	4
 #define LIST_LINES	26	// y una línea libre antes de las de abajo
 #define TAPE_LIST_LINES	(PANEL_ROWS - 10)	// filas de bloques en el navegador de la cinta
 #define TEXT_COLS	(PANEL_COLS - 2)
-
-static boolean HasExtension (const char *pName, const char *pExt)
-{
-	size_t nLen = strlen (pName);
-	size_t nExtLen = strlen (pExt);
-	return nLen > nExtLen && strcasecmp (pName + nLen - nExtLen, pExt) == 0;
-}
 
 static char ToLower (char ch)
 {
@@ -43,6 +41,8 @@ CMenu::CMenu (CVideo *pVideo)
 :	m_pVideo (pVideo),
 	m_Mode (ModeClosed),
 	m_bKeyHelpZX81 (FALSE),
+	m_bKeyHelp2068 (FALSE),
+	m_bKeyHelpRealZX81 (FALSE),
 	m_pEntries (new TEntry[MENU_MAX_ENTRIES]),
 	m_nEntries (0),
 	m_nSelected (0),
@@ -55,16 +55,26 @@ CMenu::CMenu (CVideo *pVideo)
 	m_pSettings = 0;
 	m_nSettingsPage = 0;
 	m_nSettingsRow = 0;
+	m_nModelOptionsRow = 0;
 	m_nChangedSetting = 0;
 	m_nChoices = 0;
 	m_nChoiceTop = 0;
 	m_bChoiceInfo = FALSE;
+	m_ChoiceNote[0] = '\0';
+	m_bChoiceMarked = FALSE;
 	m_nListCount = 0;
 	m_nListSelected = 0;
 	m_nListTop = 0;
 	m_nListKey = 0;
 	m_bSettingChoice = FALSE;
 	m_bSettingsTitle = FALSE;
+	m_bModelChoice = FALSE;
+	m_nModelFamily = -1;
+	m_bModelDirect = FALSE;
+	m_nModelCurrent = 0;
+	m_nModelSetting = -1;
+	m_nModelAvailable = ~0U;
+	m_ModelTitle[0] = '\0';
 	m_bSettingsPageChoice = FALSE;
 	m_nSettingChoiceIndex = 0;
 	m_nSettingChoiceItems = 0;
@@ -76,6 +86,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_InputTitle[0] = m_InputHelp[0][0] = m_InputHelp[1][0] = m_InputBuf[0] = '\0';
 	m_nInputMax = 19;
 	m_bInputText = FALSE;
+	m_bInputPassword = m_bInputHidden = FALSE;
 	m_nInputCursor = 0;
 	m_bFileChanges = TRUE;
 	m_PendingSelect[0] = '\0';
@@ -102,6 +113,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_SelectedPath[0] = '\0';
 	m_Error[0] = '\0';
 	memset (m_Status, 0, sizeof m_Status);
+	memset (m_System, 0, sizeof m_System);
 	memset (m_Help, 0, sizeof m_Help);
 }
 
@@ -119,12 +131,13 @@ void CMenu::DrawMarked (TPixel *pScreen, int x, int y, const char *pText,
 {
 	char Part[64];
 	unsigned nCol = 0;
-	boolean bValue = FALSE;
+	char chOpen = '\0';		// marca abierta: | valor, ~ aviso, ^ alerta
 	const char *p = pText;
 	while (*p != '\0' && nCol < nMaxCols)
 	{
 		unsigned n = 0;
-		while (p[n] != '\0' && p[n] != '|' && n < sizeof Part - 1)
+		while (   p[n] != '\0' && p[n] != '|' && p[n] != '~' && p[n] != '^'
+		       && n < sizeof Part - 1)
 		{
 			Part[n] = p[n];
 			n++;
@@ -132,17 +145,84 @@ void CMenu::DrawMarked (TPixel *pScreen, int x, int y, const char *pText,
 		Part[n] = '\0';
 		if (n > 0)
 		{
-			m_pVideo->DrawText (pScreen, x + nCol * 8, y, Part, bValue ? nValue : nLabel, nBack,
-					    nMaxCols - nCol);
+			u8 nColor = chOpen == '|' ? nValue
+				  : chOpen == '~' ? COLOR_UI_TITLE
+				  : chOpen == '^' ? COLOR_UI_ALERT : nLabel;
+			m_pVideo->DrawText (pScreen, x + nCol * 8, y, Part, nColor, nBack, nMaxCols - nCol);
 			nCol += UTF8Length (Part);
 		}
 		p += n;
-		if (*p == '|')
+		if (*p == '|' || *p == '~' || *p == '^')
 		{
-			bValue = !bValue;
+			chOpen = chOpen == *p ? '\0' : *p;
 			p++;
 		}
 	}
+}
+
+void CMenu::SetSystemLine (unsigned nLine, const char *pText)
+{
+	if (nLine < MENU_SYSTEM_LINES)
+	{
+		size_t nLen = strnlen (pText, sizeof m_System[nLine] - 1);
+		memcpy (m_System[nLine], pText, nLen);
+		m_System[nLine][nLen] = '\0';
+	}
+}
+
+boolean CMenu::FormatNow (char *pBuffer, unsigned nSize)
+{
+	CTime Time;
+	Time.Set (CTimer::Get ()->GetLocalTime ());
+	if (Time.GetYear () < 2024)		// la Pi aún no tiene hora (sin NTP)
+	{
+		return FALSE;
+	}
+	CString Text;
+	Text.Format ("%02u/%02u/%04u %02u:%02u:%02u", Time.GetMonthDay (), Time.GetMonth (), Time.GetYear (),
+		     Time.GetHours (), Time.GetMinutes (), Time.GetSeconds ());
+	size_t nLen = strnlen (Text, nSize - 1);
+	memcpy (pBuffer, (const char *) Text, nLen);
+	pBuffer[nLen] = '\0';
+	return TRUE;
+}
+
+// "48 KB   23/11/2026 18:02" de un fichero de la SD (FALSE si es una carpeta o no
+// se sabe nada de él)
+boolean CMenu::FormatFileInfo (const TEntry *pEntry, char *pBuffer, unsigned nSize)
+{
+	if (pEntry->bDir || (pEntry->nSize == 0 && pEntry->nDate == 0))
+	{
+		return FALSE;
+	}
+
+	CString Text;
+	if (pEntry->nSize < 1024)
+	{
+		Text.Format (T ("%u bytes"), pEntry->nSize);
+	}
+	else if (pEntry->nSize < 1024 * 1024)
+	{
+		Text.Format ("%u KB", (pEntry->nSize + 1023) / 1024);
+	}
+	else
+	{
+		unsigned nTenths = (unsigned) (((u64) pEntry->nSize * 10 + 512 * 1024) / (1024 * 1024));
+		Text.Format ("%u,%u MB", nTenths / 10, nTenths % 10);
+	}
+
+	if (pEntry->nDate != 0)
+	{
+		CString Date;
+		Date.Format ("   %02u/%02u/%04u %02u:%02u", pEntry->nDate & 0x1F, (pEntry->nDate >> 5) & 0x0F,
+			     (pEntry->nDate >> 9) + 1980, pEntry->nTime >> 11, (pEntry->nTime >> 5) & 0x3F);
+		Text.Append (Date);
+	}
+
+	size_t nLen = strnlen (Text, nSize - 1);
+	memcpy (pBuffer, (const char *) Text, nLen);
+	pBuffer[nLen] = '\0';
+	return TRUE;
 }
 
 void CMenu::SetStatusLine (unsigned nLine, const char *pText)
@@ -199,6 +279,8 @@ static const char *AboutLines[] =
 	N_("  Spectranet y RS232 del Interface 1."),
 	N_("SpectRusty (Rafal Michalski): ZX Net."),
 	N_("MAME (Olivier Galibert): uPD765 del +3."),
+	N_("picozx81 (Ian Jordan), sz81 y"),
+	N_("  EightyOne: la ULA del ZX81."),
 	N_("Spectranet: firmware (c) Dylan Smith."),
 	N_("esxDOS (c) Papaya Dezign (uso no"),
 	N_("  comercial)."),
@@ -313,6 +395,212 @@ char CMenu::ChoiceKey (unsigned nItem) const
 	return nItem < 9 ? '1' + nItem : nItem == 9 ? '0' : 'A' + nItem - 10;
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// El selector de modelo (ver menu.h)
+
+// Ancho de la línea de modelos de una familia (lo que queda tras el número y
+// el nombre de la familia)
+#define MODEL_LINE_WIDTH	24
+
+void CMenu::OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSettingIndex, boolean bModels)
+{
+	strncpy (m_ModelTitle, pTitle, sizeof m_ModelTitle - 1);
+	m_ModelTitle[sizeof m_ModelTitle - 1] = '\0';
+	m_nModelCurrent = nCurrent;
+	m_nModelSetting = nSettingIndex;
+	m_bModelChoice = TRUE;
+	m_bModelDirect = bModels;
+	if (bModels)
+	{
+		// «Modelo» en la configuración: directamente los de su marca (0: las
+		// marcas)
+		ModelFamily (nCurrent < ModelCount ? (unsigned) ModelList[nCurrent].Family
+						   : (unsigned) ModelFamilyZX8x);
+	}
+	else
+	{
+		ModelFamilies ();
+	}
+}
+
+// Las filas del registro de los modelos de una marca, en el orden de F7; los
+// que no son un Spectrum (marca ZX80/ZX81) son ModelCount + n
+unsigned CMenu::ModelFamilyRows (unsigned nFamily, unsigned *pRows)
+{
+	unsigned n = 0;
+	for (unsigned i = 0; i < ModelCount; i++)
+	{
+		if (ModelList[i].Family == (TModelFamily) nFamily)
+		{
+			pRows[n++] = i;
+		}
+	}
+	if (nFamily == ModelFamilyZX8x)
+	{
+		for (unsigned i = 0; i < OtherModelCount; i++)
+		{
+			pRows[n++] = ModelCount + i;
+		}
+	}
+	return n;
+}
+
+static const char *ModelName (unsigned nRow)
+{
+	return nRow < ModelCount ? MachineTiming[ModelList[nRow].Model].pName
+				 : T (OtherModelList[nRow - ModelCount].pName);
+}
+
+// Las familias, con sus modelos en verde
+void CMenu::ModelFamilies (void)
+{
+	m_nModelFamily = -1;
+	OpenChoice (m_ModelTitle);
+	SetChoiceMarked ();
+	CString Note;
+	Note.Format (T ("Ahora: %s"), ModelName (m_nModelCurrent));
+	SetChoiceNote (Note);
+
+	unsigned nItem = 0;
+	for (unsigned f = 0; f < ModelFamilyCount; f++)
+	{
+		// sus modelos: los que quepan y "+N" con los que faltan
+		unsigned Rows[ModelCount + OtherModelCount];
+		unsigned nModels = ModelFamilyRows (f, Rows);
+		if (nModels == 0)
+		{
+			continue;
+		}
+
+		CString List;
+		unsigned nShown = 0;
+		for (unsigned j = 0; j < nModels; j++)
+		{
+			const char *pLabel = Rows[j] < ModelCount ? ModelList[Rows[j]].pLabel
+								  : OtherModelList[Rows[j] - ModelCount].pLabel;
+			unsigned nRest = nModels - nShown - 1;
+			unsigned nNeed =   List.GetLength () + (nShown > 0 ? 1 : 0) + strlen (pLabel)
+					 + (nRest > 0 ? 3 + (nRest > 9) : 0);
+			if (nNeed > MODEL_LINE_WIDTH)
+			{
+				break;
+			}
+			if (nShown > 0)
+			{
+				List.Append (" ");
+			}
+			List.Append (pLabel);
+			nShown++;
+		}
+
+		// el nombre a 13 caracteres, no bytes («Investrónica» lleva una ó de
+		// dos; el Format de Circle no tiene %*s)
+		CString Item (ModelFamilyName[f]);
+		for (unsigned n = UTF8Length (ModelFamilyName[f]); n < 13; n++)
+		{
+			Item.Append (" ");
+		}
+		CString Models;
+		if (nShown < nModels)
+		{
+			Models.Format (" |%s| ~+%u~", (const char *) List, nModels - nShown);
+		}
+		else
+		{
+			Models.Format (" |%s|", (const char *) List);
+		}
+		Item.Append (Models);
+		m_ModelRow[nItem] = f;
+		if (   (m_nModelCurrent < ModelCount && ModelList[m_nModelCurrent].Family == (TModelFamily) f)
+		    || (m_nModelCurrent >= ModelCount && f == ModelFamilyZX8x))
+		{
+			SetChoiceItem (nItem, Item);
+			SetChoiceSelected (nItem);
+		}
+		else
+		{
+			SetChoiceItem (nItem, Item);
+		}
+		nItem++;
+	}
+}
+
+// Los modelos de una familia, con el actual marcado y "(falta la ROM)" en rojo
+void CMenu::ModelFamily (unsigned nFamily)
+{
+	m_nModelFamily = (int) nFamily;
+	CString Title;
+	Title.Format ("%s > %s", m_ModelTitle, ModelFamilyName[nFamily]);
+	OpenChoice (Title);
+	SetChoiceMarked ();
+
+	unsigned Rows[ModelCount + OtherModelCount];
+	unsigned nRows = ModelFamilyRows (nFamily, Rows);
+	for (unsigned nItem = 0; nItem < nRows; nItem++)
+	{
+		unsigned i = Rows[nItem];
+		const char *pName = ModelName (i);
+		if (!(m_nModelAvailable & (1U << i)))
+		{
+			// si no cabe con el aviso (38 letras tras el número), sin "ZX "
+			const char *pMissing = T ("(falta la ROM)");
+			if (   UTF8Length (pName) + 1 + UTF8Length (pMissing) > 38
+			    && strncmp (pName, "ZX ", 3) == 0)
+			{
+				pName += 3;
+			}
+			CString Item (pName);
+			Item.Append (" ^");
+			Item.Append (pMissing);
+			Item.Append ("^");
+			SetChoiceItem (nItem, Item);
+		}
+		else
+		{
+			SetChoiceItem (nItem, pName);
+		}
+		m_ModelRow[nItem] = i;
+		if (i == m_nModelCurrent)
+		{
+			SetChoiceSelected (nItem);
+		}
+	}
+}
+
+// Fin del selector: nRow = fila del registro (ModelCount + n: los otros) o -1 (ESC)
+TMenuResult CMenu::ModelChosen (int nRow)
+{
+	m_bModelChoice = FALSE;
+	m_nModelFamily = -1;
+	m_bModelDirect = FALSE;
+
+	if (m_nModelSetting >= 0)			// desde la configuración
+	{
+		m_Mode = ModeSettings;
+		if (nRow < 0)
+		{
+			return MenuResultNone;
+		}
+		int nItem = m_pSettings->FindValueItem ((unsigned) m_nModelSetting,
+							nRow < (int) ModelCount ? ModelList[nRow].pKey
+										: OtherModelList[nRow - ModelCount].pKey);
+		if (nItem < 0)
+		{
+			return MenuResultNone;
+		}
+		m_nChangedSetting = (unsigned) m_nModelSetting;
+		m_pSettings->ChooseValue ((unsigned) m_nModelSetting, (unsigned) nItem);
+		return MenuResultSetting;
+	}
+
+	if (nRow < 0)
+	{
+		return MenuResultChoiceCancel;
+	}
+	m_nChoiceSelected = (unsigned) nRow;		// F7: GetChoice () da la fila
+	return MenuResultChoice;
+}
+
 void CMenu::OpenChoice (const char *pTitle)
 {
 	m_nScrollTick = 0;			// el nombre elegido, desde el principio
@@ -323,7 +611,15 @@ void CMenu::OpenChoice (const char *pTitle)
 	m_nChoiceSelected = 0;
 	m_nChoiceTop = 0;
 	m_bChoiceInfo = FALSE;
+	m_ChoiceNote[0] = '\0';
+	m_bChoiceMarked = FALSE;
 	m_Mode = ModeChoice;
+}
+
+void CMenu::SetChoiceNote (const char *pNote)
+{
+	strncpy (m_ChoiceNote, pNote != 0 ? pNote : "", sizeof m_ChoiceNote - 1);
+	m_ChoiceNote[sizeof m_ChoiceNote - 1] = '\0';
 }
 
 void CMenu::OpenInput (const char *pTitle, const char *pHelp1, const char *pHelp2, const char *pFooter)
@@ -339,6 +635,7 @@ void CMenu::OpenInput (const char *pTitle, const char *pHelp1, const char *pHelp
 	m_InputBuf[0] = '\0';
 	m_nInputMax = 19;		// como siempre: títulos de ZXDB, pokes, teclas...
 	m_bInputText = FALSE;
+	m_bInputPassword = m_bInputHidden = FALSE;
 	m_Mode = ModeInput;
 }
 
@@ -357,8 +654,24 @@ void CMenu::OpenText (const char *pTitle, const char *pHelp1, const char *pHelp2
 // La letra o el símbolo de una tecla en la línea de texto libre (0 si no es
 // para escribir). Con Ctrl o SYMBOL SHIFT, los símbolos de las teclas del
 // Spectrum que valen en un nombre de fichero
-static char TextChar (u8 nKey, boolean bShift, boolean bSymbol)
+static char TextChar (u8 nKey, boolean bShift, boolean bSymbol, boolean bPassword)
 {
+	if (bSymbol && bPassword)
+	{
+		// los que no valen en un nombre de fichero, pero sí en una contraseña
+		static const struct { u8 nKey; char c; } Extra[] =
+		{
+			{0x05, '*'}, {0x06, '?'}, {0x19, '/'}, {0x1D, ':'}, {0x15, '<'}, {0x17, '>'},	// B C V Z R T
+			{0x16, '|'}, {0x07, '\\'}							// S D (modo extendido)
+		};
+		for (unsigned i = 0; i < sizeof Extra / sizeof Extra[0]; i++)
+		{
+			if (Extra[i].nKey == nKey)
+			{
+				return Extra[i].c;
+			}
+		}
+	}
 	if (bSymbol)
 	{
 		static const struct { u8 nKey; char c; } Symbols[] =
@@ -461,9 +774,9 @@ void CMenu::SetChoiceSelected (unsigned nItem)
 	{
 		m_nChoiceTop = nItem;
 	}
-	else if (nItem >= m_nChoiceTop + MENU_CHOICE_ROWS)
+	else if (nItem >= m_nChoiceTop + ChoiceRows ())
 	{
-		m_nChoiceTop = nItem - MENU_CHOICE_ROWS + 1;
+		m_nChoiceTop = nItem - ChoiceRows () + 1;
 	}
 }
 
@@ -484,6 +797,11 @@ void CMenu::OpenSettings (void)
 {
 	m_bEditing = FALSE;
 	m_bSettingsTitle = FALSE;
+	if (m_nSettingsPage == SETTINGS_MODEL_PAGE)
+	{
+		m_nSettingsPage = 0;		// se cerró en las opciones del modelo
+		m_nSettingsRow = m_nModelOptionsRow;
+	}
 	if (m_pSettings != 0)
 	{
 		m_Mode = ModeSettings;
@@ -529,9 +847,10 @@ unsigned CMenu::SettingsOnPage (unsigned *pIndex, unsigned nMax) const
 	unsigned n = 0;
 	for (unsigned i = 0; i < m_pSettings->GetCount () && n < nMax; i++)
 	{
-		if (m_pSettings->GetDef (i).nPage == m_nSettingsPage)
+		if (   m_pSettings->GetDef (i).nPage == m_nSettingsPage
+		    && (m_nSettingsPage != SETTINGS_MODEL_PAGE || m_pSettings->IsApplicable (i)))
 		{
-			pIndex[n++] = i;
+			pIndex[n++] = i;	// (en la del modelo, solo las del modelo elegido)
 		}
 	}
 	return n;
@@ -563,8 +882,10 @@ boolean CMenu::OpenBrowser (void)
 	unsigned nLastRow = 0;
 	if (m_nEntries > 0 && m_nSelected < m_nEntries)
 	{
-		strncpy (LastName, m_pEntries[m_Order[m_nSelected]].Name, sizeof LastName - 1);
-		LastName[sizeof LastName - 1] = '\0';
+		const char *pName = m_pEntries[m_Order[m_nSelected]].Name;
+		size_t nLen = strnlen (pName, sizeof LastName - 1);
+		memcpy (LastName, pName, nLen);
+		LastName[nLen] = '\0';
 		nLastRow = m_nSelected >= m_nTop ? m_nSelected - m_nTop : 0;
 	}
 	if (m_PendingSelect[0] != '\0')	// ReturnToBrowser: otro nombre (renombrado, nuevo)
@@ -729,27 +1050,12 @@ void CMenu::OpenHelp (void)
 	m_bSettingsFromShortcut = FALSE;
 }
 
-void CMenu::OpenKeyHelp (boolean bZX81)
+void CMenu::OpenKeyHelp (boolean bZX81, boolean b2068, boolean bRealZX81)
 {
 	m_Mode = ModeKeyHelp;
-	m_bKeyHelpZX81 = bZX81;
-}
-
-static boolean IsLoadableName (const char *pName)
-{
-	static const char *Ext[] = {".tap", ".tzx", ".pzx", ".z80", ".sna", ".szx", ".csw", ".rom", ".mdr",
-				    ".mdv", ".dsk", ".vhd", ".img", ".raw", ".hdf", ".zip",
-				    ".p",	// programas del ZX81
-				    ".sp",	// snapshots de Pedro Gimeno
-				    ".pok"};	// pokes (abre su pantalla)
-	for (unsigned i = 0; i < sizeof Ext / sizeof Ext[0]; i++)
-	{
-		if (HasExtension (pName, Ext[i]))
-		{
-			return TRUE;
-		}
-	}
-	return FALSE;
+	m_bKeyHelpRealZX81 = bRealZX81;
+	m_bKeyHelpZX81 = bZX81 && !bRealZX81;
+	m_bKeyHelp2068 = b2068 && !bZX81 && !bRealZX81;
 }
 
 #define NET_ROOT	"NET:"
@@ -762,23 +1068,11 @@ boolean CMenu::IsRemote (void) const
 // Extensiones de cada unidad (pantalla de unidades)
 static boolean IsUnitName (int nUnit, const char *pName)
 {
-	static const char *Tape[] = {".tap", ".tzx", ".pzx", ".csw", 0};
-	static const char *Disk[] = {".dsk", 0};
-	static const char *Hard[] = {".vhd", ".img", ".raw", ".hdf", 0};
-	static const char *Cart[] = {".rom", 0};
-	static const char *Mdr[] = {".mdr", ".mdv", 0};
-	const char **pExt =   nUnit == UNIT_TAPE ? Tape
-			    : (nUnit == UNIT_DISK_A || nUnit == UNIT_DISK_B) ? Disk
-			    : nUnit == UNIT_HARDDISK ? Hard
-			    : nUnit == UNIT_CARTRIDGE ? Cart : Mdr;
-	for (; *pExt != 0; pExt++)
-	{
-		if (HasExtension (pName, *pExt))
-		{
-			return TRUE;
-		}
-	}
-	return FALSE;
+	TFileKind Kind =   nUnit == UNIT_TAPE ? FileTape
+			 : (nUnit == UNIT_DISK_A || nUnit == UNIT_DISK_B) ? FileDisk
+			 : nUnit == UNIT_HARDDISK ? FileHardDisk
+			 : nUnit == UNIT_CARTRIDGE ? FileCartridge : FileMicrodrive;
+	return GetFileKind (pName) == Kind;
 }
 
 void CMenu::OnEntry (const char *pName, boolean bDir)
@@ -787,7 +1081,7 @@ void CMenu::OnEntry (const char *pName, boolean bDir)
 	{
 		return;
 	}
-	if (!bDir && !(m_nUnitTarget >= 0 ? IsUnitName (m_nUnitTarget, pName) : IsLoadableName (pName)))
+	if (!bDir && !(m_nUnitTarget >= 0 ? IsUnitName (m_nUnitTarget, pName) : IsBrowserFile (pName)))
 	{
 		return;
 	}
@@ -798,6 +1092,8 @@ void CMenu::OnEntry (const char *pName, boolean bDir)
 	pEntry->bDir = bDir;
 	pEntry->bRemoteRoot = FALSE;
 	pEntry->bZXDB = FALSE;
+	pEntry->nSize = 0;
+	pEntry->nDate = pEntry->nTime = 0;
 }
 
 // "NET:" = lista de servidores; "NET:servidor/ruta" = carpeta remota
@@ -813,6 +1109,8 @@ boolean CMenu::ReadRemoteDirectory (void)
 	m_pEntries[0].bDir = TRUE;
 	m_pEntries[0].bRemoteRoot = FALSE;
 	m_pEntries[0].bZXDB = FALSE;
+	m_pEntries[0].nSize = 0;
+	m_pEntries[0].nDate = m_pEntries[0].nTime = 0;
 	m_nEntries = 1;
 
 	if (strcmp (m_CurrentDir, NET_ROOT) == 0)
@@ -870,6 +1168,8 @@ boolean CMenu::ReadDirectory (void)
 		m_pEntries[0].bDir = TRUE;
 		m_pEntries[0].bRemoteRoot = FALSE;
 		m_pEntries[0].bZXDB = FALSE;
+	m_pEntries[0].nSize = 0;
+	m_pEntries[0].nDate = m_pEntries[0].nTime = 0;
 		m_nEntries = 1;
 	}
 
@@ -894,7 +1194,7 @@ boolean CMenu::ReadDirectory (void)
 		}
 		if (   !bDir
 		    && !(m_nUnitTarget >= 0 ? IsUnitName (m_nUnitTarget, FileInfo.fname)
-					    : IsLoadableName (FileInfo.fname)))
+					    : IsBrowserFile (FileInfo.fname)))
 		{
 			continue;
 		}
@@ -904,7 +1204,10 @@ boolean CMenu::ReadDirectory (void)
 		pEntry->Name[MENU_NAME_LEN - 1] = '\0';
 		pEntry->bDir = bDir;
 		pEntry->bRemoteRoot = FALSE;
-	pEntry->bZXDB = FALSE;
+		pEntry->bZXDB = FALSE;
+		pEntry->nSize = (u32) FileInfo.fsize;
+		pEntry->nDate = FileInfo.fdate;
+		pEntry->nTime = FileInfo.ftime;
 	}
 
 	f_closedir (&Directory);
@@ -919,6 +1222,8 @@ boolean CMenu::ReadDirectory (void)
 		pEntry->bDir = TRUE;
 		pEntry->bRemoteRoot = TRUE;
 		pEntry->bZXDB = FALSE;
+		pEntry->nSize = 0;
+		pEntry->nDate = pEntry->nTime = 0;
 	}
 	boolean bZXDB =    m_nUnitTarget < 0 && strcmp (m_CurrentDir, ROOT_DIR) == 0
 			 && CNetworkManager::IsNetRunning () && m_nEntries < MENU_MAX_ENTRIES;
@@ -930,6 +1235,8 @@ boolean CMenu::ReadDirectory (void)
 		pEntry->bDir = TRUE;
 		pEntry->bRemoteRoot = FALSE;
 		pEntry->bZXDB = TRUE;
+		pEntry->nSize = 0;
+		pEntry->nDate = pEntry->nTime = 0;
 	}
 
 	SortEntries ();
@@ -1211,6 +1518,11 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			m_nAboutTop = 0;
 			m_Mode = ModeAbout;
 		}
+		else if (nKey == 0x16)		// S: sistema (las líneas las rellena el kernel)
+		{
+			m_Mode = ModeSystem;
+			Result = MenuResultOpenSystem;
+		}
 		else if (nKey == 0x18)		// U: unidades (las líneas las rellena el kernel)
 		{
 			Result = MenuResultOpenUnits;
@@ -1322,6 +1634,20 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		return Result;
 	}
 
+	if (m_Mode == ModeSystem)
+	{
+		if (nKey == HID_KEY_ESC || nKey == HID_KEY_BACKSPACE || nKey == HID_KEY_ENTER || nKey == 0x58)
+		{
+			m_Mode = ModeHelp;
+		}
+		else if (nKey == HID_KEY_F1)
+		{
+			m_Mode = ModeClosed;
+			Result = MenuResultClose;
+		}
+		return Result;
+	}
+
 	if (m_Mode == ModeAbout)
 	{
 		unsigned nMaxTop = ABOUT_LINES > ABOUT_VISIBLE ? ABOUT_LINES - ABOUT_VISIBLE : 0;
@@ -1367,7 +1693,7 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		unsigned nLen = strlen (m_InputBuf);
 		boolean bShift = (rEvent.nModifiers & (HID_MOD_LSHIFT | HID_MOD_RSHIFT)) != 0;
 		boolean bSymbol = (rEvent.nModifiers & (HID_MOD_LCTRL | HID_MOD_RCTRL)) != 0;
-		char c = TextChar (nKey, bShift, bSymbol);
+		char c = TextChar (nKey, bShift, bSymbol, m_bInputPassword);
 		if (c != 0)
 		{
 			if (nLen < m_nInputMax)
@@ -1383,6 +1709,13 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		case HID_KEY_RIGHT:	if (m_nInputCursor < nLen) m_nInputCursor++;	break;
 		case HID_KEY_HOME:	m_nInputCursor = 0;				break;
 		case HID_KEY_END:	m_nInputCursor = nLen;				break;
+
+		case 0x2B:			// TAB: ocultar o mostrar la contraseña
+			if (m_bInputPassword)
+			{
+				m_bInputHidden = !m_bInputHidden;
+			}
+			break;
 
 		case HID_KEY_BACKSPACE:		// el de antes del cursor
 			if (m_nInputCursor > 0)
@@ -1514,11 +1847,11 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		}
 		else if (nKey == 0x4B && m_nChoices > 0)		// RePág
 		{
-			SetChoiceSelected (m_nChoiceSelected > MENU_CHOICE_ROWS ? m_nChoiceSelected - MENU_CHOICE_ROWS : 0);
+			SetChoiceSelected (m_nChoiceSelected > ChoiceRows () ? m_nChoiceSelected - ChoiceRows () : 0);
 		}
 		else if (nKey == 0x4E && m_nChoices > 0)		// AvPág
 		{
-			unsigned n = m_nChoiceSelected + MENU_CHOICE_ROWS;
+			unsigned n = m_nChoiceSelected + ChoiceRows ();
 			SetChoiceSelected (n < m_nChoices ? n : m_nChoices - 1);
 		}
 		else if (nKey == 0x4A && m_nChoices > 0)		// Inicio
@@ -1528,6 +1861,12 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		else if (nKey == 0x4D && m_nChoices > 0)		// Fin
 		{
 			SetChoiceSelected (m_nChoices - 1);
+		}
+		else if (m_bModelChoice && m_nModelFamily >= 0 && nKey == 0x27)
+		{
+			m_bModelDirect = FALSE;			// 0 en los modelos: las marcas
+			ModelFamilies ();
+			return MenuResultNone;
 		}
 		else if (   ((nKey >= 0x1E && nKey <= 0x27) || (nKey >= 0x04 && nKey <= 0x1D))
 			 && m_nChoices <= MENU_CHOICE_KEYS && (rEvent.nModifiers & (HID_MOD_LALT | HID_MOD_RALT)) == 0
@@ -1548,6 +1887,37 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		{
 			m_Mode = ModeClosed;
 			Result = MenuResultChoiceCancel;
+		}
+
+		// El selector de modelo: familias, sus modelos y vuelta atrás
+		if (m_bModelChoice && (Result == MenuResultChoice || Result == MenuResultChoiceCancel))
+		{
+			if (m_nModelFamily >= 0)			// en una familia
+			{
+				if (Result == MenuResultChoiceCancel)
+				{
+					if (m_bModelDirect)
+					{
+						return ModelChosen (-1);	// abierto aquí: ESC sale
+					}
+					ModelFamilies ();		// ESC: a las familias
+					return MenuResultNone;
+				}
+				return ModelChosen ((int) m_ModelRow[m_nChoiceSelected]);
+			}
+
+			if (Result == MenuResultChoiceCancel)
+			{
+				return ModelChosen (-1);
+			}
+			unsigned nFamily = m_ModelRow[m_nChoiceSelected];
+			unsigned Rows[ModelCount + OtherModelCount];
+			if (ModelFamilyRows (nFamily, Rows) == 1)
+			{
+				return ModelChosen ((int) Rows[0]);	// un solo modelo: ya está
+			}
+			ModelFamily (nFamily);
+			return MenuResultNone;
 		}
 
 		// La lista de páginas (ENTER en el título de la configuración): se
@@ -1695,7 +2065,7 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 					break;
 				}
 			}
-			if (!bMoved)
+			if (!bMoved && m_nSettingsPage != SETTINGS_MODEL_PAGE)
 			{
 				m_bSettingsTitle = TRUE;	// desde la primera opción, al título
 			}
@@ -1710,6 +2080,27 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 					break;
 				}
 			}
+		}
+		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58) && m_nSettingsRow < nRows
+			 && strcmp (m_pSettings->GetDef (Index[m_nSettingsRow]).pKey, "_modelopts") == 0)
+		{
+			// las opciones propias del modelo elegido, en su pantalla
+			if (bApplies)
+			{
+				m_nModelOptionsRow = m_nSettingsRow;
+				m_nSettingsPage = SETTINGS_MODEL_PAGE;
+				m_nSettingsRow = 0;
+			}
+		}
+		else if (m_nSettingsPage == SETTINGS_MODEL_PAGE && (nKey == HID_KEY_ESC || nKey == HID_KEY_BACKSPACE))
+		{
+			m_nSettingsPage = 0;		// de vuelta a «Máquina», en su fila
+			m_nSettingsRow = m_nModelOptionsRow;
+		}
+		else if (   m_nSettingsPage == SETTINGS_MODEL_PAGE
+			 && (nKey == 0x4E || nKey == HID_KEY_TAB || nKey == 0x4B))
+		{
+			// RePág/AvPág: no es una página más
 		}
 		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58)
 			 && CSettings::IsAction (Index[m_nSettingsRow]))
@@ -1731,6 +2122,21 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			m_EditBuf[sizeof m_EditBuf - 1] = '\0';
 			m_bEditing = TRUE;
 			m_bEditBad = FALSE;
+		}
+		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58) && bApplies
+			 && (   strcmp (m_pSettings->GetDef (Index[m_nSettingsRow]).pKey, "model") == 0
+			     || strcmp (m_pSettings->GetDef (Index[m_nSettingsRow]).pKey, "_marca") == 0))
+		{
+			// la marca: el mismo selector que F7 (marcas y modelos); el
+			// modelo: directamente los de su marca (con 0, las marcas)
+			boolean bModels = strcmp (m_pSettings->GetDef (Index[m_nSettingsRow]).pKey, "model") == 0;
+			unsigned nIndex = (unsigned) m_pSettings->Find ("model");
+			const char *pValue = m_pSettings->GetValue (nIndex);
+			const TModelInfo *pInfo = FindModel (pValue);
+			unsigned nOther = FindOtherModel (pValue);
+			unsigned nCurrent = pInfo != 0 ? ModelRow[pInfo->Model]
+						       : ModelCount + (nOther < OtherModelCount ? nOther : 0);
+			OpenModelChoice (T (m_pSettings->GetDef (nIndex).pLabel), nCurrent, (int) nIndex, bModels);
 		}
 		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58) && bApplies
 			 && CSettings::GetValueCount (Index[m_nSettingsRow]) > SETTING_LIST_MIN)
@@ -1770,6 +2176,10 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		{
 			m_nChangedSetting = Index[m_nSettingsRow];
 			m_pSettings->Step (m_nChangedSetting, nKey == HID_KEY_LEFT ? -1 : 1);
+			if (strcmp (m_pSettings->GetDef (m_nChangedSetting).pKey, "_marca") == 0)
+			{
+				m_nChangedSetting = (unsigned) m_pSettings->Find ("model");	// cambia el modelo
+			}
 			Result = MenuResultSetting;
 		}
 		else if (nKey == 0x4E || nKey == HID_KEY_TAB)		// AvPág o Tab: página siguiente
@@ -2046,7 +2456,7 @@ void CMenu::Draw (TPixel *pScreen)
 		// ESC a la izquierda y A a la derecha
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2), T ("ESC volver"),
 				    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
-		const char *pAbout = T ("A Acerca del proyecto");
+		const char *pAbout = T ("S Sistema   A Acerca de");
 		unsigned nAboutCols = UTF8Length (pAbout);
 		if (nAboutCols > TEXT_COLS)
 		{
@@ -2088,7 +2498,7 @@ void CMenu::Draw (TPixel *pScreen)
 	if (m_Mode == ModeUnits)
 	{
 		static const char *Labels[UNIT_MICRODRIVE] =
-			{N_("Cinta"), N_("Disco A:"), N_("Disco B:"), N_("Disco duro"), N_("Cartucho IF2")};
+			{N_("Cinta"), N_("Disquete A:"), N_("Disquete B:"), N_("Disco duro"), N_("Cartucho IF2")};
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), T ("Unidades"), COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		for (unsigned i = 0; i < UNIT_COUNT; i++)
 		{
@@ -2155,6 +2565,12 @@ void CMenu::Draw (TPixel *pScreen)
 			Title.Append (" *");		// cambios sin guardar
 		}
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), Title, COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+		char Now[20];
+		if (m_TapeMessage[0] == '\0' && FormatNow (Now, sizeof Now))	// fecha y hora a la derecha
+		{
+			m_pVideo->DrawText (pScreen, tx + (TEXT_COLS - NOW_COLS) * 8, ROW_Y (2), Now,
+					    COLOR_UI_VALUE, COLOR_UI_PANEL, NOW_COLS);
+		}
 		if (m_TapeMessage[0] != '\0')
 		{
 			m_pVideo->DrawText (pScreen, tx, ROW_Y (2), m_TapeMessage, COLOR_UI_HILITE, COLOR_UI_PANEL, TEXT_COLS);
@@ -2210,6 +2626,29 @@ void CMenu::Draw (TPixel *pScreen)
 					    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		}
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2), T ("ENTER poner aquí  Inicio/Fin  ESC volver"),
+				    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+		return;
+	}
+
+	if (m_Mode == ModeSystem)
+	{
+		CString Title;
+		Title.Format ("ZXMetalCircle %s - %s", ZXCIRCLE_VERSION, T ("Sistema"));
+		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), Title, COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+		for (unsigned i = 0; i < MENU_SYSTEM_LINES && 3 + i < PANEL_ROWS - 3; i++)
+		{
+			if (m_System[i][0] == '#')		// título de un grupo
+			{
+				m_pVideo->DrawText (pScreen, tx, ROW_Y (3 + i), m_System[i] + 1,
+						    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+			}
+			else if (m_System[i][0] != '\0')
+			{
+				DrawMarked (pScreen, tx, ROW_Y (3 + i), m_System[i],
+					    COLOR_UI_TEXT, COLOR_UI_VALUE, COLOR_UI_PANEL, TEXT_COLS);
+			}
+		}
+		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2), T ("ESC volver"),
 				    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		return;
 	}
@@ -2288,7 +2727,7 @@ void CMenu::Draw (TPixel *pScreen)
 			unsigned n = 0;
 			for (unsigned i = nFirst; i < nLen && n < nCols; i++)
 			{
-				Visible[n++] = m_InputBuf[i];
+				Visible[n++] = m_bInputHidden ? '*' : m_InputBuf[i];
 			}
 			Visible[n] = '\0';
 			char UTF8[TEXT_COLS * 3 + 8] = "> ";
@@ -2361,7 +2800,9 @@ void CMenu::Draw (TPixel *pScreen)
 
 	if (m_Mode == ModeChoice)
 	{
-		boolean bLong = m_nChoices > MENU_CHOICE_ROWS;
+		boolean bLong = m_nChoices > ChoiceRows ();
+		const unsigned nFirstRow = m_ChoiceNote[0] != '\0' ? 5 : 3;	// con aviso, debajo de él
+		m_pVideo->DrawText (pScreen, tx, ROW_Y (3), m_ChoiceNote, COLOR_UI_VALUE, COLOR_UI_PANEL, TEXT_COLS);
 		CString Pos;
 		if (bLong)
 		{
@@ -2376,12 +2817,12 @@ void CMenu::Draw (TPixel *pScreen)
 					    COLOR_UI_VALUE, COLOR_UI_PANEL, nPosCols);
 		}
 		const unsigned nNameCols = TEXT_COLS - 2;	// tras el número y el espacio
-		for (unsigned i = m_nChoiceTop; i < m_nChoices && i < m_nChoiceTop + MENU_CHOICE_ROWS; i++)
+		for (unsigned i = m_nChoiceTop; i < m_nChoices && i < m_nChoiceTop + ChoiceRows (); i++)
 		{
 			boolean bSel = i == m_nChoiceSelected;
 			u8 nInk = bSel ? COLOR_UI_PANEL : COLOR_UI_TEXT;
 			u8 nPaper = bSel ? COLOR_UI_HILITE : COLOR_UI_PANEL;
-			int y = ROW_Y (3 + 2 * (i - m_nChoiceTop));
+			int y = ROW_Y (nFirstRow + 2 * (i - m_nChoiceTop));
 			if (bSel)
 			{
 				m_pVideo->FillRect (pScreen, tx - 2, y - 1, TEXT_COLS * 8 + 4, 10, COLOR_UI_HILITE);
@@ -2395,9 +2836,30 @@ void CMenu::Draw (TPixel *pScreen)
 			}
 			m_pVideo->DrawText (pScreen, tx, y, Number, nInk, nPaper, 2);
 
+			// Con partes de color: las demás, con DrawMarked; la elegida, sin las marcas
+			char Plain[sizeof m_Choice[i]];
+			const char *pName = m_Choice[i];
+			if (m_bChoiceMarked)
+			{
+				if (!bSel)
+				{
+					DrawMarked (pScreen, tx + 2 * 8, y, pName, nInk, COLOR_UI_VALUE, nPaper, nNameCols);
+					continue;
+				}
+				unsigned n = 0;
+				for (const char *p = pName; *p != '\0'; p++)
+				{
+					if (*p != '|' && *p != '~' && *p != '^')
+					{
+						Plain[n++] = *p;
+					}
+				}
+				Plain[n] = '\0';
+				pName = Plain;
+			}
+
 			// Si el nombre no cabe, el de la opción elegida se desplaza poco a
 			// poco (como en el selector de ficheros) y los demás acaban en '>'
-			const char *pName = m_Choice[i];
 			unsigned nLen = UTF8Length (pName);
 			if (nLen > nNameCols)
 			{
@@ -2425,8 +2887,9 @@ void CMenu::Draw (TPixel *pScreen)
 		if (!m_bChoiceInfo)
 		{
 			m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2),
-					      m_nChoices > MENU_CHOICE_KEYS ? T ("ENTER: elegir  RePág/AvPág  ESC: seguir")
-					    : m_nChoices > MENU_CHOICE_ROWS ? T ("0-9 A-Z ENTER  RePág/AvPág  ESC: seguir")
+					      m_bModelChoice && m_nModelFamily >= 0 ? T ("1-9: elegir  0: otra marca  ESC: volver")
+					    : m_nChoices > MENU_CHOICE_KEYS ? T ("ENTER: elegir  RePág/AvPág  ESC: seguir")
+					    : m_nChoices > ChoiceRows () ? T ("0-9 A-Z ENTER  RePág/AvPág  ESC: seguir")
 					    : m_nChoices > 10 ? T ("ENTER, 0-9, A-Z: elegir   ESC: seguir")
 					    : m_nChoices == 10 ? T ("ENTER o 0-9: elegir   ESC: seguir")
 							       : T ("ENTER o 1-9: elegir   ESC: seguir"),
@@ -2438,8 +2901,15 @@ void CMenu::Draw (TPixel *pScreen)
 	if (m_Mode == ModeSettings)
 	{
 		CString Title;
-		Title.Format (T ("Configuración %u/%u: %s"), m_nSettingsPage + 1, CSettings::GetPageCount (),
-			      CSettings::GetPageTitle (m_nSettingsPage));
+		if (m_nSettingsPage == SETTINGS_MODEL_PAGE)
+		{
+			Title.Format (T ("Opciones del %s"), m_pSettings->GetModelName ());
+		}
+		else
+		{
+			Title.Format (T ("Configuración %u/%u: %s"), m_nSettingsPage + 1, CSettings::GetPageCount (),
+				      CSettings::GetPageTitle (m_nSettingsPage));
+		}
 		if (m_bSettingsTitle && !m_bEditing)
 		{
 			// la barra en el título, de borde a borde, con < y > en los
@@ -2526,21 +2996,42 @@ void CMenu::Draw (TPixel *pScreen)
 			}
 		}
 
-		unsigned nRow = 4 + 2 * nRows;
-		if (bRestart)
+		// Las líneas de estado, cada una en su sitio (cada dos filas desde la
+		// segunda libre); si no caben así, solo las que salen, una tras otra
+		// (y si tampoco, desde la primera libre y, si hace falta, sin hueco);
+		// las que no quepan encima del pie (o de la ayuda de lo que se
+		// escribe), fuera
+		struct { boolean bShow; const char *pText; u32 nColor; } Status[] =
 		{
-			m_pVideo->DrawText (pScreen, tx, ROW_Y (nRow), T ("* se aplica al reiniciar la Pi"),
-					    COLOR_UI_TEXT, COLOR_UI_PANEL, TEXT_COLS);
+			{bRestart,				T ("* se aplica al reiniciar la Pi"),	COLOR_UI_TEXT},
+			{m_pSettings->IsDirty (),		T ("Hay cambios sin guardar (G)"),	COLOR_UI_HILITE},
+			{!bSelApplies && !m_bEditing,		T ("No se usa con lo elegido ahora"),	COLOR_UI_DIM}
+		};
+		const unsigned nStatus = sizeof Status / sizeof Status[0];
+		unsigned nShown = 0;
+		for (unsigned i = 0; i < nStatus; i++)
+		{
+			nShown += Status[i].bShow ? 1 : 0;
 		}
-		if (m_pSettings->IsDirty ())
+		unsigned nLast = m_bEditing ? PANEL_ROWS - 8 : PANEL_ROWS - 5;
+		unsigned nRow = 4 + 2 * nRows, nStep = 2;
+		boolean bFixed = nRow + 2 * (nStatus - 1) <= nLast;	// cada una en su sitio
+		if (!bFixed && nShown > 0 && nRow + 2 * (nShown - 1) > nLast)
 		{
-			m_pVideo->DrawText (pScreen, tx, ROW_Y (nRow + 2), T ("Hay cambios sin guardar (G)"),
-					    COLOR_UI_HILITE, COLOR_UI_PANEL, TEXT_COLS);
+			nRow = 2 + 2 * nRows;
+			nStep = nRow + 2 * (nShown - 1) > nLast ? 1 : 2;
 		}
-		if (!bSelApplies && !m_bEditing)
+		for (unsigned i = 0; i < nStatus; i++)
 		{
-			m_pVideo->DrawText (pScreen, tx, ROW_Y (nRow + 4), T ("No se usa con lo elegido ahora"),
-					    COLOR_UI_DIM, COLOR_UI_PANEL, TEXT_COLS);
+			if (bFixed || Status[i].bShow)		// si no, seguidas: sin huecos
+			{
+				if (Status[i].bShow && nRow <= nLast)
+				{
+					m_pVideo->DrawText (pScreen, tx, ROW_Y (nRow), Status[i].pText,
+							    Status[i].nColor, COLOR_UI_PANEL, TEXT_COLS);
+				}
+				nRow += nStep;
+			}
 		}
 
 		if (m_bEditing)
@@ -2557,6 +3048,7 @@ void CMenu::Draw (TPixel *pScreen)
 		else
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 4),
 				    m_bSettingsTitle ? T ("<- -> página   ENTER lista de páginas")
+				    : m_nSettingsPage == SETTINGS_MODEL_PAGE ? T ("<- -> cambiar   ESC volver a Máquina")
 						     : T ("<- -> cambiar   RePág/AvPág página"),
 				    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2), T ("G guardar  R reiniciar la Pi  ESC volver"),
@@ -2623,12 +3115,82 @@ void CMenu::Draw (TPixel *pScreen)
 			"www.fruitcake.plus.com",
 		};
 
+		// Con el ZX81 de verdad: su teclado
+		static const char *RealZX81Lines[] =
+		{
+			N_("Teclado del PC     ZX81 y ZX80"),
+			"",
+			N_("Mayúsculas         SHIFT"),
+			"Enter              NEWLINE",
+			N_("Retroceso          RUBOUT (SHIFT+0)"),
+			N_("Cursores           SHIFT + 5-8"),
+			N_("Esc                BREAK (SPACE)"),
+			N_("Ctrl               . (punto)"),
+			"",
+			N_("Las palabras, en sus teclas, como en"),
+			N_("el ZX81 (K = LIST, P = PRINT...);"),
+			N_("signos: SHIFT + tecla, o los del PC"),
+			N_("(, ; : + - * / < > ? y ' como \")"),
+			N_("funciones: FUNCTION (SHIFT+NEWLINE)"),
+			N_("y la tecla; gráficos: SHIFT+9"),
+			N_("Joystick Kempston, Fuller o Timex:"),
+			N_("a las teclas 5-8 y 0 (como Cursor)"),
+			"",
+			N_("Teclado real (GPIO) o Recreated ZX:"),
+			N_("el mismo de 40 teclas; SYMBOL SHIFT"),
+			N_("es el . del ZX81"),
+			"",
+			N_("ZX80 de 4K: otras palabras en otras"),
+			N_("teclas (las de su teclado), sin"),
+			N_("FUNCTION ni GRAPHICS"),
+			"",
+			N_("Volver al Spectrum: F7 (elegir un"),
+			N_("modelo)"),
+		};
+
+		// Con la ROM del TC2068/TS2068: sus seis palabras nuevas (las demás,
+		// en las mismas teclas que el 48K). Van en los códigos de los signos
+		// que sustituyen (~ | { } ©) y DELETE en el del Retroceso (0x0C)
+		static const char *Timex2068Lines[] =
+		{
+			N_("Palabras del 2068: modo extendido"),
+			N_("+ SYMBOL SHIFT + A FREE, F ON ERR,"),
+			N_("G SOUND, P RESET, S STICK; DELETE:"),
+			N_("Retroceso con el cursor K"),
+			"",
+		};
+		const unsigned n2068 = sizeof Timex2068Lines / sizeof Timex2068Lines[0];
+		const unsigned nInsert = 12;		// detrás de las teclas del PC
+		const char *Lines2068[sizeof KeyHelpLines / sizeof KeyHelpLines[0] + n2068];
 		const char **ppLines = m_bKeyHelpZX81 ? ZX81HelpLines : KeyHelpLines;
 		unsigned nLines = m_bKeyHelpZX81 ? sizeof ZX81HelpLines / sizeof ZX81HelpLines[0]
 						 : sizeof KeyHelpLines / sizeof KeyHelpLines[0];
+		if (m_bKeyHelpRealZX81)
+		{
+			ppLines = RealZX81Lines;
+			nLines = sizeof RealZX81Lines / sizeof RealZX81Lines[0];
+		}
+		if (m_bKeyHelp2068)
+		{
+			unsigned n = 0;
+			for (unsigned i = 0; i < nLines; i++)
+			{
+				if (i == nInsert)
+				{
+					for (unsigned j = 0; j < n2068; j++)
+					{
+						Lines2068[n++] = Timex2068Lines[j];
+					}
+				}
+				Lines2068[n++] = i == 0 ? N_("Teclado del PC     TC2068/TS2068") : KeyHelpLines[i];
+			}
+			ppLines = Lines2068;
+			nLines = n;
+		}
 
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (1),
-				    m_bKeyHelpZX81 ? T ("ZXMetalCircle - Teclado del ZX81") : T ("ZXMetalCircle - Ayuda de teclado"),
+				    m_bKeyHelpZX81 || m_bKeyHelpRealZX81 ? T ("ZXMetalCircle - Teclado del ZX81")
+									 : T ("ZXMetalCircle - Ayuda de teclado"),
 				    COLOR_UI_TITLE, COLOR_UI_PANEL);
 
 		unsigned nRow = 3;
@@ -2647,7 +3209,7 @@ void CMenu::Draw (TPixel *pScreen)
 	if (m_nUnitTarget >= 0)
 	{
 		static const char *Titles[UNIT_MICRODRIVE + 1] =
-			{N_("Elige una cinta"), N_("Elige un disco para A:"), N_("Elige un disco para B:"),
+			{N_("Elige una cinta"), N_("Elige un disquete para A:"), N_("Elige un disquete para B:"),
 			 N_("Elige una imagen de disco duro"), N_("Elige un cartucho del IF2"),
 			 N_("Elige un cartucho de microdrive")};
 		unsigned n = m_nUnitTarget < UNIT_MICRODRIVE ? m_nUnitTarget : UNIT_MICRODRIVE;
@@ -2659,12 +3221,23 @@ void CMenu::Draw (TPixel *pScreen)
 				    COLOR_UI_TITLE, COLOR_UI_PANEL);
 	}
 
+	// Fecha y hora a la derecha de la ruta, si la Pi ya la tiene (no con un
+	// mensaje, que va en lugar de la ruta y necesita toda la fila)
+	char Now[20];
+	unsigned nDirCols = TEXT_COLS;
+	if (m_Error[0] == '\0' && FormatNow (Now, sizeof Now))
+	{
+		nDirCols = TEXT_COLS - NOW_COLS - 1;
+		m_pVideo->DrawText (pScreen, tx + (TEXT_COLS - NOW_COLS) * 8, ROW_Y (2), Now,
+				    COLOR_UI_VALUE, COLOR_UI_PANEL, NOW_COLS);
+	}
+
 	// Ruta actual (se recorta por la izquierda si es larga)
 	const char *pDir = m_CurrentDir;
 	size_t nDirLen = strlen (pDir);
-	if (nDirLen > TEXT_COLS)
+	if (nDirLen > nDirCols)
 	{
-		pDir += nDirLen - TEXT_COLS;
+		pDir += nDirLen - nDirCols;
 	}
 	// los errores (de la SD o de un servidor TNFS) se muestran en lugar de la ruta
 	if (m_Error[0] != '\0')
@@ -2675,7 +3248,7 @@ void CMenu::Draw (TPixel *pScreen)
 	{
 		char DirUTF8[MENU_PATH_LEN * 2];
 		CP850ToUTF8 (pDir, DirUTF8, sizeof DirUTF8);
-		m_pVideo->DrawText (pScreen, tx, ROW_Y (2), DirUTF8, COLOR_UI_DIM, COLOR_UI_PANEL, TEXT_COLS);
+		m_pVideo->DrawText (pScreen, tx, ROW_Y (2), DirUTF8, COLOR_UI_DIM, COLOR_UI_PANEL, nDirCols);
 	}
 
 	if (m_nEntries == 0)
@@ -2751,7 +3324,8 @@ void CMenu::Draw (TPixel *pScreen)
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (LIST_ROW + nLine), UTF8, nInk, nPaper);
 	}
 
-	// Barra de posición
+	// Barra de posición (abajo, a la derecha de la línea de datos del fichero)
+	unsigned nPosCols = 0;
 	if (m_nEntries > LIST_LINES)
 	{
 		char Pos[16];
@@ -2767,8 +3341,9 @@ void CMenu::Draw (TPixel *pScreen)
 		while (nDigits > 0) Pos[nLen++] = Digits[--nDigits];
 		Pos[nLen] = '\0';
 
-		m_pVideo->DrawText (pScreen, x0 + (PANEL_COLS - 1 - nLen) * 8, ROW_Y (2), Pos,
+		m_pVideo->DrawText (pScreen, tx + (TEXT_COLS - nLen) * 8, ROW_Y (PANEL_ROWS - 5), Pos,
 				    COLOR_UI_DIM, COLOR_UI_PANEL);
+		nPosCols = nLen + 1;
 	}
 
 	// con F2 (no al elegir para una unidad ni en TNFS), una línea más
@@ -2784,7 +3359,17 @@ void CMenu::Draw (TPixel *pScreen)
 		if (bClip)
 		{
 			m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 5), m_BrowserClip, COLOR_UI_HILITE,
-					    COLOR_UI_PANEL, TEXT_COLS);
+					    COLOR_UI_PANEL, TEXT_COLS - nPosCols);
+		}
+	}
+	// tamaño, fecha y hora del fichero seleccionado (en lugar de lo que se va a copiar)
+	if ((!bF2 || m_BrowserClip[0] == '\0') && m_nSelected < m_nEntries)
+	{
+		char Info[40];
+		if (FormatFileInfo (&m_pEntries[m_Order[m_nSelected]], Info, sizeof Info))
+		{
+			m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 5), Info, COLOR_UI_DIM,
+					    COLOR_UI_PANEL, TEXT_COLS - nPosCols);
 		}
 	}
 	// con red, la tecla de la búsqueda en ZXDB (F3)

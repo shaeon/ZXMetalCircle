@@ -8,6 +8,7 @@
 //
 #include "optcheck.h"
 #include "i18n.h"
+#include "machine.h"
 #include <circle/util.h>
 
 struct TOptionDef
@@ -19,12 +20,13 @@ struct TOptionDef
 // Opciones del emulador (cmdline.hlp) y de Circle
 static const TOptionDef Options[] =
 {
-	{"model",	"16k|48k|128k|plus2|+2|plus2a|+2a|plus3|+3|plus3e|+3e|tk90x|tk95|zx81"},
+	{"model",	0},		// los del registro de modelos (ver FindModel)
 	{"tape",	"flash|fast|normal"},
 	{"tapeaccel",	"0|1"},
 	{"diskaccel",	"0|1"},
-	{"joystick",	"none|kempston|fuller|sinclair1|sinclair2|cursor|qaop"},
-	{"joystick2",	"none|kempston|fuller|sinclair1|sinclair2|cursor|qaop"},
+	{"joystick",	"none|kempston|fuller|sinclair1|sinclair2|cursor|qaop|timex"},
+	{"mousesens",	"10|20|30|40|50|60|70|80|90|100|110|120|130|140|150|160|170|180|190|200"},
+	{"joystick2",	"none|kempston|fuller|sinclair1|sinclair2|cursor|qaop|timex"},
 	{"pad1",	0},
 	{"pad2",	0},
 	{"padextra",	"menu|p1|p2"},
@@ -36,10 +38,18 @@ static const TOptionDef Options[] =
 	{"multiface",	"0|1"},
 	{"gpiokbd",	"0|off|1|48|128|plus3|plus2a|+3|+2a"},
 	{"zx81kbd",	"zx81|128"},
+	{"zx81rom",	"3|2|1"},
+	{"zx81ram",	"16|1|2|3|4|32|48"},
+	{"zx81hz",	"50|60"},
+	{"zx81fps",	"smooth|exact"},
 	{"gpioaudio",	"0|1"},
 	{"ulaplus",	"0|1"},
 	{"snow",	"0|1"},
+	{"bench",	"0|1"},
+	{"test512",	"0|1"},
 	{"pureblack",	"0|1"},
+	{"invesbright",	"0|1"},
+	{"spectrumcart", "0|1"},
 	{"aystereo",	"abc|acb|bac|mono"},
 	{"tapesound",	"0|1"},
 	{"volume",	"0|10|20|30|40|50|60|70|80|90|100"},
@@ -64,8 +74,11 @@ static const TOptionDef Options[] =
 	{"gw",		0},
 	{"dns",		0},
 	{"tlsverify",	"0|1"},
+	{"wifilog",	"0|1|2"},
 	{"hdd",		0},
 	{"p3elang",	"es|en"},
+	{"plus2aver",	"41|40|es"},
+	{"plus3ver",	"41|40|es"},
 	{"tkula",	"50|60|ferranti"},
 	{"tkrom",	"v3|v1|v2"},
 	{"tklang",	"auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl"},
@@ -86,10 +99,15 @@ static const TOptionDef Options[] =
 	{"earinvert",	"0|1"},
 	{"rom48",	0},
 	{"rom128",	0},
+	{"rom128es",	0},
 	{"romplus2",	0},
 	{"romplus2a",	0},
 	{"romplus3",	0},
 	{"romplus3e",	0},
+	{"rominves",	0},
+	{"romtc2048",	0},
+	{"romts2068",	0},
+	{"romuk2086",	0},
 	{"romif1",	0},
 	{"romesx",	0},
 	{"sounddev",	"sndhdmi|sndpwm|sndusb|none"},
@@ -111,6 +129,21 @@ static const TOptionDef Options[] =
 	{"touchscreen",	0},
 	{"backlight",	0},
 };
+
+// model=: un nombre o un alias del registro de modelos, o uno de los otros
+// (zx81, zx81plus)
+static boolean ModelAllowed (const char *pValue, unsigned nLen)
+{
+	char Name[16];
+	if (nLen >= sizeof Name)
+	{
+		return FALSE;
+	}
+	memcpy (Name, pValue, nLen);
+	Name[nLen] = '\0';
+
+	return FindModel (Name) != 0 || FindOtherModel (Name) < OtherModelCount;
+}
 
 static boolean ValueAllowed (const char *pValues, const char *pValue, unsigned nLen)
 {
@@ -208,7 +241,8 @@ unsigned CheckOptions (const char *pCmdLine, char *pMessage, unsigned nSize, TOp
 			strcpy (Problem, T ("opción desconocida: "));
 			strncat (Problem, Token, sizeof Problem - strlen (Problem) - 1);
 		}
-		else if (pDef->pValues != 0 && !ValueAllowed (pDef->pValues, pValue, nValue))
+		else if (   (pDef->pValues != 0 && !ValueAllowed (pDef->pValues, pValue, nValue))
+			 || (strcmp (pDef->pName, "model") == 0 && !ModelAllowed (pValue, nValue)))
 		{
 			strcpy (Problem, Token);
 			strncat (Problem, T (" no válido"), sizeof Problem - strlen (Problem) - 1);

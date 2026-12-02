@@ -39,8 +39,7 @@ enum
 	PadEditInputAlias	// A: el alias del mando
 };
 
-static const char *JoyTypes[JoystickModeCount] =		// como joystick=
-	{"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"};
+static const char *const *JoyTypes = JoystickKeys;		// como joystick=
 
 static const char *SimpleActions[] =
 	{"ninguno", "disparo", "disparo 2", "arriba", "abajo", "izquierda", "derecha", "joystick", "ayuda",

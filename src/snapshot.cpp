@@ -46,9 +46,33 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	{
 		Model = ModelPlus3E;
 	}
+	// y uno de 128K en el 128K español, en el español (los formatos no lo
+	// distinguen: se graba como 128K)
+	if (Model == Model128K && pSpectrum->m_Model == Model128KEs)
+	{
+		Model = Model128KEs;
+	}
+	// y uno de 48K en el Inves o el TC2048, en él (es lo que se quiere probar)
+	if (Model == Model48K && (pSpectrum->m_Model == ModelInves || pSpectrum->m_Model == ModelTC2048))
+	{
+		Model = pSpectrum->m_Model;
+	}
+	// y uno del TC2068 en el UK2086, en él (los formatos no lo distinguen: se
+	// graba como TC2068, con su ROM en el .SZX)
+	if (Model == ModelTC2068 && pSpectrum->m_Model == ModelUK2086)
+	{
+		Model = ModelUK2086;
+	}
+	// uno del TC2048 sin su ROM, en el 48K (sus modos de vídeo se pierden)
+	if (Model == ModelTC2048 && !pSpectrum->IsModelAvailable (ModelTC2048))
+	{
+		Model = Model48K;
+	}
 
-	pSpectrum->m_bIF2Inserted = FALSE;	// el snapshot trae su propia memoria
-	pSpectrum->SetModel (Model);		// incluye reset
+	pSpectrum->m_IF2.m_bInserted = FALSE;	// el snapshot trae su propia memoria
+	pSpectrum->m_Dock.Eject ();		// (y el .SZX, su .DCK si lo tenía)
+	pSpectrum->m_bBuiltInDock = FALSE;
+	pSpectrum->SetModel (Model);		// incluye reset (y pone el «Cartucho Spectrum», si está elegido)
 	pSpectrum->UnpageMultiface ();
 
 	// El reset deja paginada la Spectranet para que arranque su firmware; el
@@ -57,10 +81,21 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	pSpectrum->m_Snet.Unpage ();
 }
 
+// .SZX con su cartucho: el «Cartucho Spectrum» que puso SetModel, fuera
+void CSnapshot::ClearBuiltInDock (CSpectrum *pSpectrum)
+{
+	if (pSpectrum->m_bBuiltInDock)
+	{
+		pSpectrum->m_Dock.Eject ();
+		pSpectrum->m_bBuiltInDock = FALSE;
+	}
+}
+
 void CSnapshot::Finish (CSpectrum *pSpectrum)
 {
 	u8 nIssueMask = (pSpectrum->m_bIssue2 && pSpectrum->m_pTiming->CodeModel == CodeModel48K) ? 0x18 : 0x10;
 	pSpectrum->m_bEarOut = (pSpectrum->m_nPortFE & nIssueMask) != 0;
+	pSpectrum->DockChanged ();		// (el cartucho del .SZX)
 	pSpectrum->UpdatePaging ();
 	pSpectrum->m_Audio.Reset ();
 	pSpectrum->m_CPU.setHalted (false);
@@ -128,15 +163,15 @@ const char *CSnapshot::LoadSP (CSpectrum *p, const u8 *pData, unsigned nSize)
 	const u8 *pMem = pData + SP_HEADER_SIZE;
 	if (bROM)
 	{
-		memcpy (p->m_IF2ROM, pMem, 0x4000);	// (SetModel ha quitado el cartucho)
-		p->m_bIF2Inserted = TRUE;
+		memcpy (p->m_IF2.m_ROM, pMem, 0x4000);	// (SetModel ha quitado el cartucho)
+		p->m_IF2.m_bInserted = TRUE;
 		pMem += 0x4000;
 	}
 	for (unsigned i = 0; i < nLength; i++)
 	{
 		unsigned nAddress = nStart + i;		// 0x4000-0xFFFF
 		static const unsigned Banks[4] = {0, 5, 2, 0};
-		p->m_RAM[Banks[nAddress >> 14]][nAddress & 0x3FFF] = pMem[i];
+		p->m_Mem.m_RAM[Banks[nAddress >> 14]][nAddress & 0x3FFF] = pMem[i];
 	}
 
 	Z80 &CPU = p->m_CPU;
@@ -161,7 +196,7 @@ const char *CSnapshot::LoadSP (CSpectrum *p, const u8 *pData, unsigned nSize)
 	CPU.setIFF2 ((nStatus & 0x04) != 0);
 	CPU.setIM ((nStatus & 0x02) ? Z80::IM2 : Z80::IM1);
 
-	p->m_nPort7FFD = 0;
+	p->m_Mem.m_nPort7FFD = 0;
 	Finish (p);
 
 	return 0;
@@ -226,38 +261,38 @@ const char *CSnapshot::LoadSNA (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 	if (!b128K)
 	{
-		memcpy (p->m_RAM[5], pRAM, 0x4000);
-		memcpy (p->m_RAM[2], pRAM + 0x4000, 0x4000);
-		memcpy (p->m_RAM[0], pRAM + 0x8000, 0x4000);
+		memcpy (p->m_Mem.m_RAM[5], pRAM, 0x4000);
+		memcpy (p->m_Mem.m_RAM[2], pRAM + 0x4000, 0x4000);
+		memcpy (p->m_Mem.m_RAM[0], pRAM + 0x8000, 0x4000);
 
 		// El PC está en la pila
 		u16 nSP = CPU.getRegSP ();
 		u8 nLow = 0, nHigh = 0;
 		if (nSP >= 0x4000)
 		{
-			nLow = p->m_RAM[nSP < 0x8000 ? 5 : (nSP < 0xC000 ? 2 : 0)][nSP & 0x3FFF];
+			nLow = p->m_Mem.m_RAM[nSP < 0x8000 ? 5 : (nSP < 0xC000 ? 2 : 0)][nSP & 0x3FFF];
 		}
 		u16 nSP1 = nSP + 1;
 		if (nSP1 >= 0x4000)
 		{
-			nHigh = p->m_RAM[nSP1 < 0x8000 ? 5 : (nSP1 < 0xC000 ? 2 : 0)][nSP1 & 0x3FFF];
+			nHigh = p->m_Mem.m_RAM[nSP1 < 0x8000 ? 5 : (nSP1 < 0xC000 ? 2 : 0)][nSP1 & 0x3FFF];
 		}
 		CPU.setRegPC (nLow | (nHigh << 8));
 		CPU.setRegSP (nSP + 2);
 
-		p->m_nPort7FFD = 0;
+		p->m_Mem.m_nPort7FFD = 0;
 	}
 	else
 	{
 		const u8 *pExtra = pData + 27 + 0xC000;
 		CPU.setRegPC (Word (pExtra));
-		p->m_nPort7FFD = pExtra[2];
+		p->m_Mem.m_nPort7FFD = pExtra[2];
 		// pExtra[3]: TR-DOS (se ignora)
 
-		unsigned nPaged = p->m_nPort7FFD & 0x07;
-		memcpy (p->m_RAM[5], pRAM, 0x4000);
-		memcpy (p->m_RAM[2], pRAM + 0x4000, 0x4000);
-		memcpy (p->m_RAM[nPaged], pRAM + 0x8000, 0x4000);
+		unsigned nPaged = p->m_Mem.m_nPort7FFD & 0x07;
+		memcpy (p->m_Mem.m_RAM[5], pRAM, 0x4000);
+		memcpy (p->m_Mem.m_RAM[2], pRAM + 0x4000, 0x4000);
+		memcpy (p->m_Mem.m_RAM[nPaged], pRAM + 0x8000, 0x4000);
 
 		const u8 *pBank = pExtra + 4;
 		for (unsigned nBank = 0; nBank < 8; nBank++)
@@ -266,7 +301,7 @@ const char *CSnapshot::LoadSNA (CSpectrum *p, const u8 *pData, unsigned nSize)
 			{
 				continue;
 			}
-			memcpy (p->m_RAM[nBank], pBank, 0x4000);
+			memcpy (p->m_Mem.m_RAM[nBank], pBank, 0x4000);
 			pBank += 0x4000;
 		}
 	}
@@ -367,7 +402,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 	TModel Model = Model48K;
 	unsigned nHeaderLen = 30;
-	u8 n7FFD = 0, n1FFD = 0;
+	u8 n7FFD = 0, n1FFD = 0, nSCLD = 0, nHSR = 0;
 	unsigned nTstates = 0;
 	boolean bHasTstates = FALSE;
 	boolean bAY = FALSE;
@@ -406,6 +441,9 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 			case 12:			Model = ModelPlus2;	break;
 			case 7: case 8:			Model = ModelPlus3;	break;
 			case 13:			Model = ModelPlus2A;	break;
+			case 14:			Model = ModelTC2048;	break;
+			case 15:			Model = ModelTC2068;	break;
+			case 128:			Model = ModelTS2068;	break;
 			default: return N_("Hardware del .Z80 no soportado");
 			}
 		}
@@ -419,6 +457,14 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 		n7FFD = pData[35];
 		bAY = !Is48 (Model);
+		if (!bV2 && (nHardware == 14 || nHardware == 15 || nHardware == 128))
+		{
+			nSCLD = pData[36];	// Timex: el último OUT al puerto FF (en
+		}				// los demás, 0xFF es el Interface 1 paginado)
+		if (!bV2 && (nHardware == 15 || nHardware == 128))
+		{
+			nHSR = pData[35];	// TC2068: el F4 (en los demás, el 7FFD)
+		}
 
 		if (!bV2)
 		{
@@ -492,9 +538,9 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 			memcpy (Buffer, pMem, sizeof Buffer);
 		}
 
-		memcpy (p->m_RAM[5], Buffer, 0x4000);
-		memcpy (p->m_RAM[2], Buffer + 0x4000, 0x4000);
-		memcpy (p->m_RAM[0], Buffer + 0x8000, 0x4000);
+		memcpy (p->m_Mem.m_RAM[5], Buffer, 0x4000);
+		memcpy (p->m_Mem.m_RAM[2], Buffer + 0x4000, 0x4000);
+		memcpy (p->m_Mem.m_RAM[0], Buffer + 0x8000, 0x4000);
 	}
 	else
 	{
@@ -531,14 +577,14 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 			{
 				if (bCompressed)
 				{
-					if (!DecompressZ80 (pData + nPos, nLen, p->m_RAM[nBank], 0x4000, FALSE))
+					if (!DecompressZ80 (pData + nPos, nLen, p->m_Mem.m_RAM[nBank], 0x4000, FALSE))
 					{
 						return N_("Datos del .Z80 corruptos");
 					}
 				}
 				else
 				{
-					memcpy (p->m_RAM[nBank], pData + nPos, 0x4000);
+					memcpy (p->m_Mem.m_RAM[nBank], pData + nPos, 0x4000);
 				}
 			}
 
@@ -547,8 +593,8 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 		if (!Is48 (Model))
 		{
-			p->m_nPort7FFD = n7FFD;
-			p->m_nPort1FFD = MachineTiming[Model].CodeModel == CodeModelPlus3 ? n1FFD : 0;
+			p->m_Mem.m_nPort7FFD = n7FFD;
+			p->m_Mem.m_nPort1FFD = MachineTiming[Model].CodeModel == CodeModelPlus3 ? n1FFD : 0;
 		}
 
 		if (bAY && nHeaderLen >= 55)
@@ -562,6 +608,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 		}
 	}
 
+	p->SetSCLD (nSCLD, nHSR);	// (solo en los Timex; el F4, en el TC2068)
 	p->m_nTstates = bHasTstates ? nTstates : 0;
 	Finish (p);
 
@@ -607,17 +654,24 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	switch (p->m_Model)
 	{
 	case Model48K:
+	case ModelInves:
 	case ModelTK90X:
 	case ModelTK95:
 	case Model16K:		pBuffer[34] = 0;	break;
-	case Model128K:		pBuffer[34] = 4;	break;
+	case Model128K:
+	case Model128KEs:	pBuffer[34] = 4;	break;
 	case ModelPlus2:	pBuffer[34] = 12;	break;
 	case ModelPlus2A:	pBuffer[34] = 13;	break;
 	case ModelPlus3:
 	case ModelPlus3E:	pBuffer[34] = 7;	break;
+	case ModelTC2048:	pBuffer[34] = 14;	break;
+	case ModelTC2068:	pBuffer[34] = 15;	break;	// (el .DCK no cabe: F8 graba en SZX)
+	case ModelUK2086:	pBuffer[34] = 15;	break;	// (como el TC2068)
+	case ModelTS2068:	pBuffer[34] = 128;	break;
 	default:					break;
 	}
-	pBuffer[35] = Is48 (p->m_Model) ? 0 : p->m_nPort7FFD;
+	pBuffer[35] = Is48 (p->m_Model) ? (p->m_bTimexDock ? p->m_nHSR : 0) : p->m_Mem.m_nPort7FFD;
+	pBuffer[36] = p->m_bTimex ? p->m_nSCLD : 0;	// Timex: el último OUT al puerto FF
 	pBuffer[37] = 0x03 | (p->m_pTiming->bHasAY ? 0x04 : 0)
 		      | (p->m_Model == Model16K ? 0x80 : 0);	// 16K: 48K con hardware modificado
 	pBuffer[38] = p->m_AY.GetAddressLatch ();
@@ -639,7 +693,7 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	pBuffer[62] = 0xFF;	// 0x2000-0x3FFF es ROM
 	if (nExtra == 55)
 	{
-		pBuffer[86] = p->m_nPort1FFD;
+		pBuffer[86] = p->m_Mem.m_nPort1FFD;
 	}
 
 	unsigned nPos = nHeaderLen;
@@ -671,12 +725,12 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 			return 0;
 		}
 
-		unsigned nLen = CompressZ80 (p->m_RAM[nBank], 0x4000, pBuffer + nPos + 3, 0x4000 - 1);
+		unsigned nLen = CompressZ80 (p->m_Mem.m_RAM[nBank], 0x4000, pBuffer + nPos + 3, 0x4000 - 1);
 		if (nLen == 0)
 		{
 			// no merece la pena comprimir
 			PutWord (pBuffer + nPos, 0xFFFF);
-			memcpy (pBuffer + nPos + 3, p->m_RAM[nBank], 0x4000);
+			memcpy (pBuffer + nPos + 3, p->m_Mem.m_RAM[nBank], 0x4000);
 			nLen = 0x4000;
 		}
 		else
@@ -711,6 +765,9 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 	case 4:			Model = ModelPlus2A;	break;
 	case 5:			Model = ModelPlus3;	break;
 	case 7:			Model = Model128K;	break;	// Pentagon: lo más parecido
+	case 8:			Model = ModelTC2048;	break;
+	case 9:			Model = ModelTC2068;	break;
+	case 12:		Model = ModelTS2068;	break;
 	default:		return N_("Modelo del .SZX no soportado");
 	}
 
@@ -769,11 +826,11 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			p->m_nPortFE = (pBlock[3] & 0x18) | (pBlock[0] & 0x07);
 			if (!Is48 (Model))
 			{
-				p->m_nPort7FFD = pBlock[1];
+				p->m_Mem.m_nPort7FFD = pBlock[1];
 			}
 			if (MachineTiming[Model].CodeModel == CodeModelPlus3)
 			{
-				p->m_nPort1FFD = pBlock[2];
+				p->m_Mem.m_nPort1FFD = pBlock[2];
 			}
 		}
 		else if (memcmp (pID, "RAMP", 4) == 0 && nLen >= 3)
@@ -791,11 +848,11 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 					{
 						return N_("Datos del .SZX corruptos");
 					}
-					memcpy (p->m_RAM[nPage], PageBuffer, 0x4000);
+					memcpy (p->m_Mem.m_RAM[nPage], PageBuffer, 0x4000);
 				}
 				else if (nDataLen >= 0x4000)
 				{
-					memcpy (p->m_RAM[nPage], pPageData, 0x4000);
+					memcpy (p->m_Mem.m_RAM[nPage], pPageData, 0x4000);
 				}
 			}
 		}
@@ -808,18 +865,19 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			}
 			p->m_AY.SetAddressLatch (pBlock[1]);
 		}
-		else if (memcmp (pID, "PLTT", 4) == 0 && nLen >= 66 && p->m_bULAplusEnabled)
+		else if (memcmp (pID, "PLTT", 4) == 0 && nLen >= 66 && p->m_ULA.m_bULAplusEnabled)
 		{
 			// ULAplus: flags (bit 0 = activa), registro actual y 64 colores
 			for (unsigned i = 0; i < 64; i++)
 			{
-				p->SetULAplusColor (i, pBlock[2 + i]);
+				p->m_ULA.SetULAplusColor (i, pBlock[2 + i]);
 			}
-			p->m_bULAplusActive = (pBlock[0] & 0x01) != 0;
-			p->m_nULAplusRegister = pBlock[1] & 0x7F;
-			if (p->m_nULAplusRegister > 0x40)
+			p->m_ULA.m_bULAplusActive = (pBlock[0] & 0x01) != 0;
+			p->m_ULA.m_bULAplusUsed = TRUE;
+			p->m_ULA.m_nULAplusRegister = pBlock[1] & 0x7F;
+			if (p->m_ULA.m_nULAplusRegister > 0x40)
 			{
-				p->m_nULAplusRegister = 0x40;
+				p->m_ULA.m_nULAplusRegister = 0x40;
 			}
 		}
 		else if (memcmp (pID, "IF2R", 4) == 0 && nLen >= 4)
@@ -830,8 +888,66 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			if (   nCompressed <= nLen - 4
 			    && ZlibInflate (pBlock + 4, nCompressed, CartBuffer, sizeof CartBuffer) == 0x4000)
 			{
-				memcpy (p->m_IF2ROM, CartBuffer, 0x4000);
-				p->m_bIF2Inserted = MachineTiming[Model].CodeModel != CodeModelPlus3;
+				memcpy (p->m_IF2.m_ROM, CartBuffer, 0x4000);
+				p->m_IF2.m_bInserted = MachineTiming[Model].CodeModel != CodeModelPlus3;
+			}
+		}
+		else if (memcmp (pID, "SCLD", 4) == 0 && nLen >= 2)
+		{
+			p->SetSCLD (pBlock[1], pBlock[0]);	// Timex: puertos FF y F4
+		}
+		else if (memcmp (pID, "DOCK", 4) == 0 && nLen >= 3 && p->m_bTimexDock)
+		{
+			// TC2068: un trozo de 8 KB del cartucho. Flags: bit 0 comprimido,
+			// bit 1 RAM, bit 2 DOCK (si no, EXROM)
+			static u8 ChunkBuffer[DOCK_CHUNK_SIZE];
+			u16 nFlags = Word (pBlock);
+			u8 nChunk = pBlock[2];
+			const u8 *pChunk = pBlock + 3;
+			if (nFlags & 0x01)
+			{
+				if (ZlibInflate (pBlock + 3, nLen - 3, ChunkBuffer, sizeof ChunkBuffer) != DOCK_CHUNK_SIZE)
+				{
+					return N_("Datos del .SZX corruptos");
+				}
+				pChunk = ChunkBuffer;
+			}
+			else if (nLen - 3 < DOCK_CHUNK_SIZE)
+			{
+				return N_("Fichero .SZX truncado");
+			}
+			ClearBuiltInDock (p);
+			p->m_Dock.SetChunk ((nFlags & 0x04) ? DockBankDock : DockBankEXROM, nChunk, pChunk, (nFlags & 0x02) != 0);
+		}
+		else if (memcmp (pID, "ROM\0", 4) == 0 && nLen >= 6 && p->m_bTimexDock)
+		{
+			// TC2068: una ROM distinta de la de la máquina es un cartucho de
+			// HOME (Time Word, el emulador del Spectrum...): sus 16 KB de HOME
+			static u8 ROMBuffer[0x6000];
+			u32 nROMSize = DWord (pBlock + 2);
+			const u8 *pROM = pBlock + 6;
+			if (nROMSize < 0x4000 || nROMSize > sizeof ROMBuffer)
+			{
+				return N_("Datos del .SZX corruptos");
+			}
+			if (Word (pBlock) & 0x01)
+			{
+				if (ZlibInflate (pBlock + 6, nLen - 6, ROMBuffer, nROMSize) != (int) nROMSize)
+				{
+					return N_("Datos del .SZX corruptos");
+				}
+				pROM = ROMBuffer;
+			}
+			else if (nLen - 6 < nROMSize)
+			{
+				return N_("Fichero .SZX truncado");
+			}
+			const u8 *pMachineROM = p->m_pModelROM[p->m_Model];	// (el puesto: UK2086)
+			if (pMachineROM == 0 || memcmp (pROM, pMachineROM, 0x4000) != 0)
+			{
+				ClearBuiltInDock (p);
+				p->m_Dock.SetChunk (DockBankHome, 0, pROM, FALSE);
+				p->m_Dock.SetChunk (DockBankHome, 1, pROM + DOCK_CHUNK_SIZE, FALSE);
 			}
 		}
 		// el resto de bloques (teclado, joystick, etc.) se ignoran
@@ -856,7 +972,7 @@ unsigned CSnapshot::SaveSNA (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 {
 	Z80 &CPU = p->m_CPU;
 	boolean b48 = Is48 (p->m_Model);
-	unsigned nPaged = p->m_nPort7FFD & 0x07;
+	unsigned nPaged = p->m_Mem.m_nPort7FFD & 0x07;
 
 	unsigned nSize = 27 + 0xC000;
 	if (!b48)
@@ -894,9 +1010,9 @@ unsigned CSnapshot::SaveSNA (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	pBuffer[26] = p->m_nPortFE & 0x07;
 
 	u8 *pRAM = pBuffer + 27;
-	memcpy (pRAM, p->m_RAM[5], 0x4000);
-	memcpy (pRAM + 0x4000, p->m_RAM[2], 0x4000);
-	memcpy (pRAM + 0x8000, p->m_RAM[b48 ? 0 : nPaged], 0x4000);
+	memcpy (pRAM, p->m_Mem.m_RAM[5], 0x4000);
+	memcpy (pRAM + 0x4000, p->m_Mem.m_RAM[2], 0x4000);
+	memcpy (pRAM + 0x8000, p->m_Mem.m_RAM[b48 ? 0 : nPaged], 0x4000);
 
 	if (b48)
 	{
@@ -919,7 +1035,7 @@ unsigned CSnapshot::SaveSNA (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 
 		u8 *pExtra = pBuffer + 27 + 0xC000;
 		PutWord (pExtra, CPU.getRegPC ());
-		pExtra[2] = p->m_nPort7FFD;
+		pExtra[2] = p->m_Mem.m_nPort7FFD;
 		pExtra[3] = 0;			// TR-DOS no paginada
 
 		u8 *pBank = pExtra + 4;
@@ -927,7 +1043,7 @@ unsigned CSnapshot::SaveSNA (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 		{
 			if (nBank != 2 && nBank != 5 && nBank != nPaged)
 			{
-				memcpy (pBank, p->m_RAM[nBank], 0x4000);
+				memcpy (pBank, p->m_Mem.m_RAM[nBank], 0x4000);
 				pBank += 0x4000;
 			}
 		}
@@ -954,11 +1070,16 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	{
 	case Model16K:		pBuffer[6] = 0;	break;
 	case Model48K:		pBuffer[6] = 1;	break;
-	case Model128K:		pBuffer[6] = 2;	break;
+	case Model128K:
+	case Model128KEs:	pBuffer[6] = 2;	break;
 	case ModelPlus2:	pBuffer[6] = 3;	break;
 	case ModelPlus2A:	pBuffer[6] = 4;	break;
 	case ModelPlus3:
 	case ModelPlus3E:	pBuffer[6] = 5;	break;
+	case ModelTC2048:	pBuffer[6] = 8;	break;
+	case ModelTC2068:	pBuffer[6] = 9;	break;
+	case ModelUK2086:	pBuffer[6] = 9;	break;		// (como el TC2068, con su ROM)
+	case ModelTS2068:	pBuffer[6] = 12;	break;
 	default:		pBuffer[6] = 1;	break;
 	}
 	pBuffer[7] = 0;
@@ -1007,10 +1128,66 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	q = pBuffer + nPos + 8;
 	memset (q, 0, 8);
 	q[0] = p->m_nPortFE & 0x07;
-	q[1] = Is48 (p->m_Model) ? 0 : p->m_nPort7FFD;
-	q[2] = MachineTiming[p->m_Model].CodeModel == CodeModelPlus3 ? p->m_nPort1FFD : 0;
+	q[1] = Is48 (p->m_Model) ? 0 : p->m_Mem.m_nPort7FFD;
+	q[2] = MachineTiming[p->m_Model].CodeModel == CodeModelPlus3 ? p->m_Mem.m_nPort1FFD : 0;
 	q[3] = p->m_nPortFE;
 	nPos += 8 + 8;
+
+	// Timex: puertos F4 (HSR) y FF (modo de vídeo)
+	if (p->m_bTimex)
+	{
+		NEED (8 + 2);
+		memcpy (pBuffer + nPos, "SCLD", 4);
+		PutDWord (pBuffer + nPos + 4, 2);
+		pBuffer[nPos + 8] = p->m_nHSR;
+		pBuffer[nPos + 9] = p->m_nSCLD;
+		nPos += 8 + 2;
+	}
+
+	// TC2068: el cartucho. DOCK y EXROM, trozo a trozo (bloques DOCK, como
+	// Fuse); lo de HOME, como una ROM distinta (bloque ROM: HOME + EXROM)
+	if (p->m_Dock.IsInserted ())
+	{
+		for (unsigned nBank = DockBankDock; nBank <= DockBankEXROM; nBank++)
+		{
+			for (unsigned c = 0; c < 8; c++)
+			{
+				const u8 *pChunk = p->m_Dock.GetChunk (nBank, c);
+				if (pChunk == 0)
+				{
+					continue;
+				}
+				NEED (8 + 3 + DOCK_CHUNK_SIZE);
+				memcpy (pBuffer + nPos, "DOCK", 4);
+				PutDWord (pBuffer + nPos + 4, 3 + DOCK_CHUNK_SIZE);
+				q = pBuffer + nPos + 8;
+				PutWord (q, (p->m_Dock.IsRAM (nBank, c) ? 0x02 : 0) | (nBank == DockBankDock ? 0x04 : 0));
+				q[2] = c;
+				memcpy (q + 3, pChunk, DOCK_CHUNK_SIZE);
+				nPos += 8 + 3 + DOCK_CHUNK_SIZE;
+			}
+		}
+	}
+	// (el UK2086 se graba como TC2068: siempre con su ROM)
+	if (p->m_Dock.IsInserted () || p->m_Model == ModelUK2086)
+	{
+		const u8 *pHome0 = p->m_Dock.GetChunk (DockBankHome, 0);
+		const u8 *pHome1 = p->m_Dock.GetChunk (DockBankHome, 1);
+		const u8 *pMachineROM = p->m_pModelROM[p->m_Model];
+		if ((pHome0 != 0 || pHome1 != 0 || p->m_Model == ModelUK2086) && pMachineROM != 0)
+		{
+			NEED (8 + 6 + 0x6000);
+			memcpy (pBuffer + nPos, "ROM\0", 4);
+			PutDWord (pBuffer + nPos + 4, 6 + 0x6000);
+			q = pBuffer + nPos + 8;
+			PutWord (q, 0);			// sin comprimir
+			PutDWord (q + 2, 0x6000);
+			memcpy (q + 6, pHome0 != 0 ? pHome0 : pMachineROM, DOCK_CHUNK_SIZE);
+			memcpy (q + 6 + DOCK_CHUNK_SIZE, pHome1 != 0 ? pHome1 : pMachineROM + DOCK_CHUNK_SIZE, DOCK_CHUNK_SIZE);
+			memcpy (q + 6 + 0x4000, pMachineROM + 0x4000, 0x2000);	// la EXROM
+			nPos += 8 + 6 + 0x6000;
+		}
+	}
 
 	// AY
 	if (p->m_pTiming->bHasAY)
@@ -1029,15 +1206,15 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	}
 
 	// ULAplus
-	if (p->m_bULAplusEnabled)
+	if (p->m_ULA.m_bULAplusEnabled)
 	{
 		NEED (8 + 66);
 		memcpy (pBuffer + nPos, "PLTT", 4);
 		PutDWord (pBuffer + nPos + 4, 66);
 		q = pBuffer + nPos + 8;
-		q[0] = p->m_bULAplusActive ? 1 : 0;
-		q[1] = p->m_nULAplusRegister;
-		memcpy (q + 2, p->m_ULAplusPalette, 64);
+		q[0] = p->m_ULA.m_bULAplusActive ? 1 : 0;
+		q[1] = p->m_ULA.m_nULAplusRegister;
+		memcpy (q + 2, p->m_ULA.m_ULAplusPalette, 64);
 		nPos += 8 + 66;
 	}
 
@@ -1059,11 +1236,44 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 		q = pBuffer + nPos + 8;
 		PutWord (q, 0);			// sin comprimir
 		q[2] = pPages[i];
-		memcpy (q + 3, p->m_RAM[pPages[i]], 0x4000);
+		memcpy (q + 3, p->m_Mem.m_RAM[pPages[i]], 0x4000);
 		nPos += 8 + 3 + 0x4000;
 	}
 
 	#undef NEED
 
 	return nPos;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// CSpectrum: el estado de la máquina (CMachine, ver machinebase.h)
+
+const char *CSpectrum::GetStateExt (unsigned nFormat) const
+{
+	static const char *Ext[3] = {"z80", "sna", "szx"};
+	return Ext[nFormat < 3 ? nFormat : 0];
+}
+
+const char *CSpectrum::LoadState (const u8 *pData, unsigned nSize, const char *pFileName)
+{
+	return CSnapshot::Load (this, pData, nSize, pFileName);
+}
+
+const char *CSpectrum::CanSaveState (void) const
+{
+	if (IsLECPaged ())
+	{
+		return N_("Con la memoria LEC en uso no se graban snapshots");
+	}
+	return 0;
+}
+
+unsigned CSpectrum::SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBufferSize)
+{
+	switch (nFormat)
+	{
+	case 1:  return CSnapshot::SaveSNA (this, pBuffer, nBufferSize);
+	case 2:  return CSnapshot::SaveSZX (this, pBuffer, nBufferSize);
+	default: return CSnapshot::SaveZ80 (this, pBuffer, nBufferSize);
+	}
 }

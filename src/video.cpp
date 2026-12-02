@@ -40,6 +40,7 @@
 #include <circle/bcmpropertytags.h>
 #include <circle/util.h>
 #include <circle/logger.h>
+#include <circle/timer.h>
 
 // Colores de la interfaz (después de los 16 del Spectrum)
 static const u32 UIPaletteRGB[COLOR_COUNT - 16] =
@@ -52,6 +53,7 @@ static const u32 UIPaletteRGB[COLOR_COUNT - 16] =
 	0x8A8CA0,	// COLOR_UI_DIM
 	0x7FD6FF,	// COLOR_UI_DIR
 	0x8CE678,	// COLOR_UI_VALUE (verde claro)
+	0xFF5A50,	// COLOR_UI_ALERT (rojo)
 };
 
 // Parte visible de la imagen generada para cada tamaño de borde
@@ -86,6 +88,9 @@ CVideo::CVideo (void)
 	m_pYDim (0),
 	m_pRowBuf (0),
 	m_pDimBuf (0),
+	m_bWideMode (FALSE),
+	m_pXMap2 (0),
+	m_pWideLine (0),
 	m_nPage (0),
 	m_nPages (1),
 	m_pFont (0)
@@ -113,6 +118,8 @@ CVideo::~CVideo (void)
 	delete [] m_pYDim;
 	delete [] m_pRowBuf;
 	delete [] m_pDimBuf;
+	delete [] m_pXMap2;
+	delete [] m_pWideLine;
 }
 
 const char *CVideo::GetBorderName (TBorderSize Border)
@@ -133,6 +140,30 @@ boolean CVideo::Initialize (TBorderSize Border, boolean bScanlines)
 	}
 
 	return SetMode (Border, bScanlines);
+}
+
+// Frecuencia de la pantalla: tiempo de cinco refrescos (PROPTAG_WAIT_FOR_VSYNC).
+// Si el firmware no espera de verdad (QEMU) o la medida no tiene sentido, 0.
+unsigned CVideo::MeasureRefresh (void)
+{
+	if (m_pFrameBuffer == 0 || !m_pFrameBuffer->WaitForVerticalSync ())
+	{
+		return 0;
+	}
+	unsigned nStart = CTimer::Get ()->GetClockTicks ();
+	for (unsigned i = 0; i < 5; i++)
+	{
+		if (!m_pFrameBuffer->WaitForVerticalSync ())
+		{
+			return 0;
+		}
+	}
+	unsigned nMicros = CTimer::Get ()->GetClockTicks () - nStart;
+	if (nMicros < 5 * 1000000 / 150 || nMicros > 5 * 1000000 / 20)
+	{
+		return 0;			// más de 150 Hz o menos de 20 Hz: no ha esperado
+	}
+	return (5 * 1000000 + nMicros / 2) / nMicros;
 }
 
 boolean CVideo::ScanlinesAvailable (void) const
@@ -210,11 +241,41 @@ boolean CVideo::CreateFrameBuffer (void)
 		}
 	}
 
+	if (m_bWideMode && m_nRepeat == 1)
+	{
+		// Líneas de 512 sin scanlines: un píxel del Spectrum no puede ser uno
+		// del framebuffer. Framebuffer al doble de ancho y de alto (el alto,
+		// para que la GPU siga conservando la proporción): un píxel normal
+		// ocupa 2 x 2 y uno de 512, 1 x 2
+		m_nRepeat = 2;
+		m_nFBHeight = nHeight * 2;
+		m_nFBWidth = (m_nFBHeight * m_nDisplayWidth + m_nDisplayHeight - 1) / m_nDisplayHeight;
+		m_nFBWidth = (m_nFBWidth + 15) & ~15;
+		if (m_nFBWidth < nWidth * 2)
+		{
+			m_nFBWidth = (nWidth * 2 + 15) & ~15;
+		}
+	}
+	else if (m_bWideMode && m_nRepeat >= 3 && (m_nRepeat & 1))
+	{
+		// Aumento impar: un píxel de 512 tendría r/2 columnas. Se usa el camino
+		// del aumento fraccionario, con el mismo tamaño y las mismas scanlines
+		Layout.nOutWidth = nWidth * m_nRepeat;
+		Layout.nOutHeight = nHeight * m_nRepeat;
+		m_nRepeat = 0;
+	}
+
 	delete [] m_pXMap;	m_pXMap = 0;
 	delete [] m_pYMap;	m_pYMap = 0;
 	delete [] m_pYDim;	m_pYDim = 0;
 	delete [] m_pRowBuf;	m_pRowBuf = 0;
 	delete [] m_pDimBuf;	m_pDimBuf = 0;
+	delete [] m_pXMap2;	m_pXMap2 = 0;
+	delete [] m_pWideLine;	m_pWideLine = 0;
+	if (m_bWideMode)
+	{
+		m_pWideLine = new TPixel[nWidth * 2 + 4];
+	}
 
 	if (m_nRepeat == 0)
 	{
@@ -229,6 +290,14 @@ boolean CVideo::CreateFrameBuffer (void)
 		for (unsigned x = 0; x < m_nOutWidth; x++)
 		{
 			m_pXMap[x] = x * nWidth / m_nOutWidth;
+		}
+		if (m_bWideMode)
+		{
+			m_pXMap2 = new u16[m_nOutWidth];
+			for (unsigned x = 0; x < m_nOutWidth; x++)
+			{
+				m_pXMap2[x] = x * nWidth * 2 / m_nOutWidth;
+			}
 		}
 		for (unsigned y = 0; y < m_nOutHeight; y++)
 		{
@@ -297,10 +366,20 @@ boolean CVideo::CreateFrameBuffer (void)
 	return TRUE;
 }
 
-void CVideo::Present (const TPixel *pScreen)
+void CVideo::Present (const TPixel *pScreen, const TWideLines *pWide)
 {
-	Render (pScreen);
+	Render (pScreen, pWide);
 	Flip ();
+}
+
+boolean CVideo::SetWideMode (boolean bWide)
+{
+	if (bWide == m_bWideMode)
+	{
+		return TRUE;
+	}
+	m_bWideMode = bWide;
+	return SetMode (m_Border, m_bScanlines);
 }
 
 // Muestra la página en la que acaba de dibujar Render
@@ -388,15 +467,39 @@ static void DimPixels (TPixel *pDest, const TPixel *pSrc, unsigned nPixels)
 	}
 }
 
+// Una línea de 512 con su borde, al doble (2 x nWidth píxeles): el borde de la
+// imagen normal, cada píxel dos veces, y el papel de las líneas de 512
+static void ComposeWide (TPixel *pDest, const TPixel *pLine, const TPixel *pWide, int x0, int nWidth)
+{
+	for (int x = x0; x < x0 + nWidth; x++)
+	{
+		if (x >= BORDER_LEFT && x < BORDER_LEFT + 256)
+		{
+			*pDest++ = pWide[(x - BORDER_LEFT) * 2];
+			*pDest++ = pWide[(x - BORDER_LEFT) * 2 + 1];
+		}
+		else
+		{
+			*pDest++ = pLine[x];
+			*pDest++ = pLine[x];
+		}
+	}
+}
+
 // Amplía la pantalla del Spectrum a la página oculta (puede ir en otro núcleo:
-// solo lee pScreen y escribe en la página oculta). Cada línea se prepara en
-// RAM normal (m_pRowBuf, m_pDimBuf) y al framebuffer solo se escribe, nunca
-// se lee.
-void CVideo::Render (const TPixel *pScreen)
+// solo lee pScreen y pWide y escribe en la página oculta). Cada línea se
+// prepara en RAM normal (m_pRowBuf, m_pDimBuf) y al framebuffer solo se
+// escribe, nunca se lee. Las líneas de 512 (pWide, ver widelines.h) solo
+// cuando el framebuffer está preparado para ellas (SetWideMode).
+void CVideo::Render (const TPixel *pScreen, const TWideLines *pWide)
 {
 	if (m_pFrameBuffer == 0)
 	{
 		return;
+	}
+	if (!m_bWideMode)
+	{
+		pWide = 0;
 	}
 
 	unsigned nPitch = m_pFrameBuffer->GetPitch ();
@@ -426,12 +529,28 @@ void CVideo::Render (const TPixel *pScreen)
 			int nSrc = m_pYMap[y];
 			if (nSrc != nLastSrc)
 			{
-				const TPixel *pSrc = pScreen + (m_Visible.y + nSrc) * SCREEN_WIDTH + m_Visible.x;
-				for (unsigned x = 0; x < m_nOutWidth; x++)
+				int nLine = m_Visible.y + nSrc;
+				const TPixel *pSrc = pScreen + nLine * SCREEN_WIDTH + m_Visible.x;
+				if (pWide != 0 && pWide->Wide[nLine])
 				{
-					m_pRowBuf[x] = pSrc[m_pXMap[x]];
+					ComposeWide (m_pWideLine, pScreen + nLine * SCREEN_WIDTH,
+						     pWide->Pixels[nLine - BORDER_TOP], m_Visible.x, nWidth);
+					for (unsigned x = 0; x < m_nOutWidth; x++)
+					{
+						m_pRowBuf[x] = m_pWideLine[m_pXMap2[x]];
+					}
 				}
-				DimPixels (m_pDimBuf, m_pRowBuf, m_nOutWidth);
+				else
+				{
+					for (unsigned x = 0; x < m_nOutWidth; x++)
+					{
+						m_pRowBuf[x] = pSrc[m_pXMap[x]];
+					}
+				}
+				if (m_bScanlines)
+				{
+					DimPixels (m_pDimBuf, m_pRowBuf, m_nOutWidth);
+				}
 				nLastSrc = nSrc;
 			}
 
@@ -441,30 +560,68 @@ void CVideo::Render (const TPixel *pScreen)
 	else
 	{
 		// Cada píxel se repite r veces en horizontal; la línea se repite r veces
-		// y la última copia va a la mitad de brillo (scanline)
+		// y la última copia va a la mitad de brillo (scanline). Las líneas de
+		// 512 (r siempre par): cada píxel al doble, r / 2 veces
 		unsigned nOutWidth = nWidth * m_nRepeat;
 		unsigned nLineBytes = nOutWidth * sizeof (TPixel);
 
 		for (int y = 0; y < m_Visible.nHeight; y++)
 		{
-			const TPixel *pSrc = pScreen + (m_Visible.y + y) * SCREEN_WIDTH + m_Visible.x;
+			int nLine = m_Visible.y + y;
+			const TPixel *pSrc = pScreen + nLine * SCREEN_WIDTH + m_Visible.x;
 
+			const TPixel *pRow = m_pRowBuf;
 			TPixel *pOut = m_pRowBuf;
-			for (unsigned x = 0; x < nWidth; x++)
+			if (pWide != 0 && pWide->Wide[nLine])
 			{
-				for (unsigned r = 0; r < m_nRepeat; r++)
+				ComposeWide (m_pWideLine, pScreen + nLine * SCREEN_WIDTH,
+					     pWide->Pixels[nLine - BORDER_TOP], m_Visible.x, nWidth);
+				unsigned nHalf = m_nRepeat / 2;
+				if (nHalf == 1)
 				{
-					*pOut++ = pSrc[x];
+					pRow = m_pWideLine;		// ya está al doble
+				}
+				else
+				{
+					for (unsigned x = 0; x < nWidth * 2; x++)
+					{
+						for (unsigned r = 0; r < nHalf; r++)
+						{
+							*pOut++ = m_pWideLine[x];
+						}
+					}
 				}
 			}
-			DimPixels (m_pDimBuf, m_pRowBuf, nOutWidth);
+			else if (m_nRepeat == 2)
+			{
+				// cada píxel dos veces, de una escritura
+				u32 *pOut32 = (u32 *) m_pRowBuf;
+				for (unsigned x = 0; x < nWidth; x++)
+				{
+					pOut32[x] = pSrc[x] * 0x10001U;
+				}
+			}
+			else
+			{
+				for (unsigned x = 0; x < nWidth; x++)
+				{
+					for (unsigned r = 0; r < m_nRepeat; r++)
+					{
+						*pOut++ = pSrc[x];
+					}
+				}
+			}
+			if (m_bScanlines)
+			{
+				DimPixels (m_pDimBuf, pRow, nOutWidth);
+			}
 
 			u8 *pDest = pBase + y * m_nRepeat * nPitch;
 			for (unsigned r = 0; r < m_nRepeat - 1; r++, pDest += nPitch)
 			{
-				CopyPixels (pDest, m_pRowBuf, nLineBytes);
+				CopyPixels (pDest, pRow, nLineBytes);
 			}
-			CopyPixels (pDest, m_bScanlines ? m_pDimBuf : m_pRowBuf, nLineBytes);
+			CopyPixels (pDest, m_bScanlines ? m_pDimBuf : pRow, nLineBytes);
 		}
 	}
 }

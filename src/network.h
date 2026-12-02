@@ -20,8 +20,19 @@
 #include <circle/net/httpdaemon.h>
 #include <circle/string.h>
 #include <circle/types.h>
+#include "wificonfig.h"
+#include <fatfs/ff.h>
 
 class CBcm4343Device;
+
+// Una red vista al buscar (ScanWiFi)
+struct TWiFiScanEntry
+{
+	char SSID[WIFI_SSID_MAX + 1];
+	int nRSSI;		// dBm
+	boolean bOpen;		// sin cifrado
+};
+#define WIFI_SCAN_MAX	32
 class CWPASupplicant;
 class CmDNSPublisher;
 
@@ -54,6 +65,22 @@ public:
 	enum TSummerTime { SummerTimeOff, SummerTimeEU, SummerTimeAlways };
 	static TSummerTime ParseSummerTime (const char *pValue);
 
+	// Las redes WiFi guardadas (SD:/wpa_supplicant.conf, ver wificonfig.h).
+	// Load: sin fichero, una configuración vacía y TRUE; FALSE si el fichero
+	// no se entiende (entonces no hay que guardar encima). Save: escribe uno
+	// temporal y lo pone en su sitio; el anterior queda como .bak.
+	static boolean LoadWiFiConfig (CWiFiConfig *pConfig);
+	static boolean ModelHasWiFi (void);	// la Pi lleva WiFi
+
+	// Busca redes WiFi de 2,4 GHz (esperando unos segundos, con la red y sus
+	// tareas en marcha): con la WiFi ya arrancada, se lo pide a wpa_supplicant;
+	// si no (arrancó por cable o sin red), arranca solo el chip y busca con él.
+	// Una entrada por nombre (la de más señal), sin las ocultas, de más a
+	// menos señal. FALSE si no se puede (*ppError: por qué, sin traducir).
+	boolean ScanWiFi (TWiFiScanEntry *pEntries, unsigned nMax, unsigned *pCount,
+			  const char *pCountry, const char **ppError);
+	static boolean SaveWiFiConfig (const CWiFiConfig &Config);
+
 	void Start (TNetMode Mode, const char *pHostname, int nTimeZoneMinutes, TSummerTime SummerTime,
 		    const u8 *pIP = 0, const u8 *pMask = 0, const u8 *pGateway = 0, const u8 *pDNS = 0);
 
@@ -65,7 +92,12 @@ public:
 	boolean IsWiFi (void) const		{ return m_bWiFi; }
 	const char *GetIPAddress (void) const	{ return m_IPAddress; }
 	const char *GetStateText (void) const;	// para la ayuda (F1)
+	// Un aviso de la WiFi para enseñar una vez abajo (contraseña rechazada,
+	// o sin conectar tras dos minutos)
+	boolean TakeWarning (CString *pText);
 	boolean HasTime (void) const;		// hora puesta por NTP
+	int GetTimeZone (void) const		{ return m_nTimeZone; }		// tz= (minutos)
+	TSummerTime GetSummerTime (void) const	{ return m_SummerTime; }	// dst=
 
 	// Estado del emulador para la web (lo actualiza el kernel)
 	void SetEmulatorStatus (const char *pText)	{ m_EmulatorStatus = pText; }
@@ -95,6 +127,10 @@ public:
 		{ if (m_pBusyHandler != 0) m_pBusyHandler (pText, m_pBusyParam); }
 
 	void SetTLSVerify (boolean bVerify)	{ m_bTLSVerify = bVerify; }
+	// Registro de la WiFi en SD:/wifi-diag.txt (wifilog=): 0 = no, 1 = lo que
+	// cuenta wpa_supplicant (intentos, cortes y su motivo) y el estado que ve
+	// el emulador, 2 = también los detalles de wpa_supplicant. Antes de Start.
+	void SetWiFiLog (unsigned nLevel)	{ m_nWiFiLog = nLevel; }
 	void SetTimeZone (int nMinutes, TSummerTime SummerTime);	// tz= y dst=, en marcha
 	// Servidor web: 0 = apagado, 1 = completo, 2 = solo lectura; contraseña ("" = sin)
 	void SetWebOptions (unsigned nMode, const char *pPassword);
@@ -106,6 +142,11 @@ public:
 
 private:
 	void UpdateSummerTime (void);
+	void CheckWiFiProgress (void);
+	void WiFiLog (const char *pFormat, ...);	// una línea, con la hora (wifilog=)
+	void FlushWiFiLog (void);			// lo de wpa_supplicant y el estado, al fichero
+	void WriteWiFiLogBuffer (FIL *pFile);	// lo de wpa_supplicant y el chip, al fichero
+	const char *GetWiFiStepText (void) const;
 
 private:
 	TNetState m_State;
@@ -133,6 +174,20 @@ private:
 	TBusyHandler *m_pBusyHandler;
 	void *m_pBusyParam;
 	CString m_LoadPath;
+
+	boolean m_bNoFirmware;			// NetStateNoConfig: hay redes, falta el firmware
+	unsigned m_nWiFiNetworks;		// redes guardadas al arrancar
+	char m_WiFiFirst[WIFI_SSID_MAX + 1];	// la de más prioridad
+	unsigned m_nConnectStart;		// cuándo empezó a conectar (s)
+	boolean m_bSlowWarned;
+	int m_nPSKWarned;			// contraseñas rechazadas ya avisadas
+	unsigned m_nWiFiLog;			// wifilog=
+	unsigned m_nWiFiLogBytes;		// escritos (hasta WIFI_LOG_MAX)
+	unsigned m_nWiFiLogNext;		// próxima vez que se pasa al fichero (s)
+	CString m_WiFiLogState;			// el último estado apuntado
+	boolean m_bWiFiLogTime;			// la hora (NTP) ya apuntada
+	CString m_Warning;
+	boolean m_bWarningPending;
 
 	static CNetworkManager *s_pThis;
 };
