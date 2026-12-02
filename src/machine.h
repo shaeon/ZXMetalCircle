@@ -12,6 +12,12 @@
 #ifndef _zx_machine_h
 #define _zx_machine_h
 
+#include <circle/util.h>
+
+#ifndef N_
+#define N_(text)	(text)		// (como en i18n.h: se traduce donde se use, con T)
+#endif
+
 enum TCodeModel
 {
 	CodeModel48K,
@@ -20,7 +26,7 @@ enum TCodeModel
 };
 
 // El orden de los valores se mantiene por compatibilidad; el orden en que se
-// recorren con F7 está en ModelCycle
+// recorren con F7 está en ModelList (más abajo)
 enum TModel
 {
 	Model48K = 0,
@@ -28,10 +34,16 @@ enum TModel
 	ModelPlus2A,
 	Model16K,
 	ModelPlus2,		// +2 gris (Amstrad), electrónicamente un 128K
-	ModelPlus3,		// +3: el +2A con disquetera (ROMs 4.0)
+	ModelPlus3,		// +3: el +2A con disquetera
 	ModelPlus3E,		// +3e: el +3 con las ROMs de Garry Lancaster y una ZXMMC
 	ModelTK90X,		// Microdigital TK90X (clon brasileño del 48K)
 	ModelTK95,		// Microdigital TK95 (sucesor del TK90X)
+	Model128KEs,		// 128K español (Investrónica, 1985): el 128K con sus ROMs
+	ModelInves,		// Inves Spectrum+ (Investrónica, 1986): un 48K con el TAHC10 de TI
+	ModelTC2048,		// Timex Computer 2048 (Portugal, 1984): un 48K con el SCLD
+	ModelTC2068,		// Timex Computer 2068 (Portugal, 1985): SCLD, ROM de 24K, DOCK/EXROM
+	ModelTS2068,		// Timex Sinclair 2068 (EE. UU., 1983): el TC2068 a 60 Hz
+	ModelUK2086,		// Unipolbrit Komputer 2086 (Polonia, 1986): el TC2068 con su ROM
 	ModelCount
 };
 
@@ -42,11 +54,225 @@ enum TTKULA
 	TKULAFerranti		// Ferranti (los primeros de exportación): tiempos del 48K
 };
 
-static const TModel ModelCycle[ModelCount] =
+// Registro de modelos: lo que distingue a cada uno fuera de sus tiempos (que
+// están en MachineTiming). De aquí salen la lista de F7 (en este orden), el
+// nombre en cmdline.txt (model=) y en la configuración, y las preguntas «¿tiene
+// disquetera?», «¿es un TK?»... Un modelo nuevo se añade aquí (y sus tiempos
+// en MachineTiming) en vez de en cada sitio que repasa los modelos.
+enum TModelFamily
 {
-	Model16K, Model48K, Model128K, ModelPlus2, ModelPlus2A, ModelPlus3, ModelPlus3E,
-	ModelTK90X, ModelTK95
+	ModelFamilySinclair,		// 16K, 48K, 128K, 128K español
+	ModelFamilyAmstrad,		// +2, +2A, +3 (y el +3e, que usa su hardware)
+	ModelFamilyMicrodigital,	// TK90X, TK95
+	ModelFamilyInvestronica,	// Inves Spectrum+
+	ModelFamilyTimex,		// TC2048, TC2068, TS2068
+	ModelFamilyZX8x,		// ZX81 y la ZX81+ (no están en ModelList: ver OtherModelList)
+	ModelFamilyCount
 };
+
+// Nombre de cada familia en F7 (nombres propios: no se traducen)
+static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica", "Timex", "ZX80/ZX81"};
+
+#define MODEL_DISK	(1 << 0)	// disquetera del +3
+#define MODEL_ZXMMC	(1 << 1)	// ZXMMC (+3e): su disco duro, sin la DivMMC
+#define MODEL_TK	(1 << 2)	// ULA y ROMs de Microdigital (tkula=, tkrom=)
+#define MODEL_48K	(1 << 3)	// 16K o 48K de Sinclair: Issue 2/3, su paleta
+#define MODEL_SNOW	(1 << 4)	// ULA de Sinclair: el efecto nieve (no el +2A/+3 ni los TK)
+#define MODEL_INVES	(1 << 5)	// TAHC10 del Inves: OUT al FE con AND de la RAM, RAM bajo
+					// la ROM, FF en I:R en cada INT, sin bus flotante
+#define MODEL_TIMEX	(1 << 6)	// SCLD de los Timex: puertos FF y F4, FE decodificado
+					// entero, sin bus flotante, sin ULAplus (guia-timex.md)
+#define MODEL_DOCK	(1 << 7)	// TC2068/TS2068: ROM de 24K (HOME + EXROM), paginación
+					// de 8 KB con el puerto F4 y el bit 7 del FF (DOCK/EXROM)
+#define MODEL_ONEJOY	(1 << 8)	// UK2086: un solo puerto de joystick Timex (en el sitio
+					// del otro lleva el de impresora)
+
+// «Versión de la ROM» del +2A y el +3 (plus2aver=, plus3ver=): 41 (4.1 inglés),
+// 40 (4.0 inglés) o es (española), de roms/plus3-41.rom, plus3-40.rom o
+// plus3-es.rom (las del +2A y el +3 son las mismas). 0: el modelo no la tiene
+static constexpr const char *ModelROMVersionOption (TModel Model)
+{
+	return Model == ModelPlus2A ? "plus2aver" : Model == ModelPlus3 ? "plus3ver" : 0;
+}
+
+// La que se usa si no se dice otra (la de los nombres de antes: plus2a.rom era
+// la 4.1 y plus3.rom la 4.0)
+static constexpr const char *ModelROMVersionDefault (TModel Model)
+{
+	return Model == ModelPlus2A ? "41" : "40";
+}
+
+struct TModelInfo
+{
+	TModel Model;
+	const char *pKey;		// en cmdline.txt (model=) y en la configuración
+	const char *pAlias;		// otro nombre que se acepta en model= (0 si no hay)
+	TModelFamily Family;
+	unsigned nFlags;		// MODEL_*
+	const char *pLabel;		// corto, para la línea de su familia en F7
+
+	// Su ROM en SD:/roms (fase 3e): la opción de la configuración que la
+	// elige, el fichero por defecto (0: según el idioma, el +3e), el tamaño y
+	// el nombre para el aviso de las que faltan (0: hay una incluida en el
+	// kernel, la del 48K y la del 128K). pROMOption = 0: no tiene una propia
+	// (el 16K usa la del 48K; los TK, las de tkrom= y tklang=)
+	const char *pROMOption;
+	const char *pROMFile;
+	unsigned nROMSize;
+	const char *pROMShort;
+};
+
+static constexpr TModelInfo ModelList[ModelCount] =
+{
+	{Model16K,    "16k",    0,     ModelFamilySinclair,     MODEL_48K | MODEL_SNOW, "16K",
+	 0,           0,            0,       0},
+	{Model48K,    "48k",    0,     ModelFamilySinclair,     MODEL_48K | MODEL_SNOW, "48K",
+	 "rom48",     "48.rom",     0x4000,  0},
+	{Model128K,   "128k",   0,     ModelFamilySinclair,     MODEL_SNOW, "128K",
+	 "rom128",    "128.rom",    0x8000,  0},
+	{Model128KEs, "128kes", "128es", ModelFamilySinclair,   MODEL_SNOW, "128K ES",
+	 "rom128es",  "128es.rom",  0x8000,  "128K ES"},
+	{ModelPlus2,  "plus2",  "+2",  ModelFamilyAmstrad,      MODEL_SNOW, "+2",
+	 "romplus2",  "plus2.rom",  0x8000,  "+2"},
+	{ModelPlus2A, "plus2a", "+2a", ModelFamilyAmstrad,      0, "+2A",
+	 "romplus2a", "plus2a.rom", 0x10000, "+2A"},
+	{ModelPlus3,  "plus3",  "+3",  ModelFamilyAmstrad,      MODEL_DISK, "+3",
+	 "romplus3",  "plus3.rom",  0x10000, "+3"},
+	{ModelPlus3E, "plus3e", "+3e", ModelFamilyAmstrad,      MODEL_DISK | MODEL_ZXMMC, "+3e",
+	 "romplus3e", 0,            0x10000, "+3e"},
+	{ModelTK90X,  "tk90x",  0,     ModelFamilyMicrodigital, MODEL_TK, "TK90X",
+	 0,           0,            0,       0},
+	{ModelTK95,   "tk95",   0,     ModelFamilyMicrodigital, MODEL_TK, "TK95",
+	 0,           0,            0,       0},
+	{ModelInves,  "inves",  0,     ModelFamilyInvestronica, MODEL_INVES, "Inves",
+	 "rominves",  "inves.rom",  0x4000,  "Inves"},
+	{ModelTC2048, "tc2048", 0,     ModelFamilyTimex, MODEL_TIMEX, "TC2048",
+	 "romtc2048", "tc2048.rom", 0x4000,  "TC2048"},
+	{ModelTC2068, "tc2068", 0,     ModelFamilyTimex, MODEL_TIMEX | MODEL_DOCK, "TC2068",
+	 "romts2068", "ts2068.rom", 0x6000,  "TS2068"},
+	// (la misma ROM que el TC2068, como el 16K con la del 48K)
+	{ModelTS2068, "ts2068", 0,     ModelFamilyTimex, MODEL_TIMEX | MODEL_DOCK, "TS2068",
+	 0,           0,            0,       0},
+	// su ROM: la de MAME (uk2086_h.rom, 16 KB de HOME) con la EXROM del
+	// TS2068 detrás; también vale solo con los 16 KB
+	{ModelUK2086, "uk2086", 0,     ModelFamilyTimex, MODEL_TIMEX | MODEL_DOCK | MODEL_ONEJOY, "UK2086",
+	 "romuk2086", "uk2086.rom", 0x6000,  "UK2086"}
+};
+
+// Fila de ModelList de cada TModel (el valor de TModel no es el orden de F7),
+// para no recorrer la tabla en cada pregunta
+static constexpr unsigned char ModelRow[ModelCount] =
+{
+	1,	// Model48K
+	2,	// Model128K
+	5,	// ModelPlus2A
+	0,	// Model16K
+	4,	// ModelPlus2
+	6,	// ModelPlus3
+	7,	// ModelPlus3E
+	8,	// ModelTK90X
+	9,	// ModelTK95
+	3,	// Model128KEs
+	10,	// ModelInves
+	11,	// ModelTC2048
+	12,	// ModelTC2068
+	13,	// ModelTS2068
+	14	// ModelUK2086
+};
+
+static constexpr bool ModelRowsMatch (unsigned i = 0)
+{
+	return i == ModelCount || (ModelList[ModelRow[i]].Model == (TModel) i && ModelRowsMatch (i + 1));
+}
+static_assert (ModelRowsMatch (), "ModelRow no lleva a la fila de cada modelo");
+
+static inline const TModelInfo &GetModelInfo (TModel Model)
+{
+	return ModelList[ModelRow[Model]];
+}
+
+// Los modelos con ROM propia en SD:/roms, en el orden de F7 (de ahí salen la
+// carga de ROMs y sus listas en la configuración)
+static constexpr unsigned CountModelROMs (unsigned i = 0)
+{
+	return i >= ModelCount ? 0 : (ModelList[i].pROMOption != 0 ? 1 : 0) + CountModelROMs (i + 1);
+}
+static constexpr unsigned ModelROMCount = CountModelROMs ();
+
+// El n-ésimo de ellos
+static inline const TModelInfo &GetModelROMInfo (unsigned nROM)
+{
+	for (unsigned i = 0; i < ModelCount; i++)
+	{
+		if (ModelList[i].pROMOption != 0 && nROM-- == 0)
+		{
+			return ModelList[i];
+		}
+	}
+	return ModelList[0];
+}
+
+static inline bool ModelHas (TModel Model, unsigned nFlag)
+{
+	return (GetModelInfo (Model).nFlags & nFlag) != 0;
+}
+
+// El modelo de un nombre de cmdline.txt o de la configuración ("plus2a" o
+// "+2a", sin mirar mayúsculas); 0 si no es ninguno
+static inline const TModelInfo *FindModel (const char *pName)
+{
+	for (unsigned i = 0; i < ModelCount; i++)
+	{
+		if (   strcasecmp (pName, ModelList[i].pKey) == 0
+		    || (ModelList[i].pAlias != 0 && strcasecmp (pName, ModelList[i].pAlias) == 0))
+		{
+			return &ModelList[i];
+		}
+	}
+	return 0;
+}
+
+// Los modelos que no son un Spectrum (fases Z1 y Z2, ver guia-zx81.md): la
+// marca ZX80/ZX81 de F7, por orden de salida. En F7 y en la configuración van
+// detrás de los del registro: su fila es ModelCount + n. La ZX81+ de Paul
+// Farrow es un cartucho del 128K (kernelzx81.cpp); los demás, su propia
+// máquina (zx81machine.h), en el orden de TZX8xBoard
+enum TOtherModel
+{
+	OtherZX80,		// con su ROM de 4K
+	OtherZX80ROM8K,		// con la de 8K (la del ZX81)
+	OtherZX81,
+	OtherZX81Plus,
+	OtherModelCount
+};
+
+struct TOtherModelInfo
+{
+	const char *pKey;		// en cmdline.txt (model=) y en la configuración
+	const char *pLabel;		// corto, para la línea de su marca en F7
+	const char *pName;		// en F7 (se traduce con T)
+};
+
+static constexpr TOtherModelInfo OtherModelList[OtherModelCount] =
+{
+	{"zx80",     "ZX80",  "Sinclair ZX80"},
+	{"zx80-8k",  "ZX80/8K", "Sinclair ZX80 (ROM 8K)"},
+	{"zx81",     "ZX81",  "Sinclair ZX81"},
+	{"zx81plus", "ZX81+", N_("ZX81+ en el 128K (Paul Farrow)")},
+};
+
+// El modelo de los otros (OtherZX81...) por su nombre, o OtherModelCount
+static inline unsigned FindOtherModel (const char *pName)
+{
+	for (unsigned i = 0; i < OtherModelCount; i++)
+	{
+		if (strcasecmp (pName, OtherModelList[i].pKey) == 0)
+		{
+			return i;
+		}
+	}
+	return OtherModelCount;
+}
 
 struct TMachineTiming
 {
@@ -66,6 +292,10 @@ struct TMachineTiming
 	bool bHasAY;
 	int nPaperCol;		// columna de la línea en la que empieza el papel (0 si no se
 				// indica; 96 en la ULA de Microdigital de los TK)
+	bool bNoContention;	// sin contención (el Inves)
+	int nTopBorderEnd;	// líneas de borde de arriba que van al final del cuadro,
+				// antes de la INT (0 si no; 59 en el Inves, cuya INT
+				// llega 212 T antes del papel)
 };
 
 static const TMachineTiming MachineTiming[ModelCount] =
@@ -97,7 +327,37 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	{"Microdigital TK90X", "tk90x", CodeModel48K, 3500000, 69888, 224, 64, 312,
 	 14336, 57246, 3, 0, 32, false},
 	{"Microdigital TK95", "tk95", CodeModel48K, 3500000, 69888, 224, 64, 312,
-	 14336, 57246, 3, 0, 32, false}
+	 14336, 57246, 3, 0, 32, false},
+	// 128K español (mismo hardware y temporizaciones que el 128K inglés)
+	{"ZX Spectrum 128K español", "128K ES", CodeModel128K, 3546900, 70908, 228, 63, 311,
+	 14362, 58040, 1, 2, 36, true},
+	// Inves Spectrum+: el TAHC10 de Texas Instruments en vez de la ULA. Reloj
+	// de 17,7345 MHz / 5, 228 T por línea y 311 líneas (como el 128K), sin
+	// contención; la INT llega 212 T antes de que lea el primer byte de la
+	// pantalla (medido con analizador lógico, imd.guru), así que las 59
+	// líneas del borde de arriba son las últimas del cuadro. Pulso de INT de
+	// 36 T, como pico-spec-inves (nadie lo ha medido).
+	{"Inves Spectrum+", "Inves", CodeModel48K, 3546900, 70908, 228, 0, 311,
+	 212, 212 + 191 * 228 + 126, 1, 2, 36, false, 212, true, 59},
+	// Timex Computer 2048: los tiempos del 48K, pero el SCLD empieza a leer
+	// la pantalla 15 t-states antes (Fuse/libspectrum: primer píxel en
+	// 14321, contención desde 14320); INT de 32 T. El papel empieza en la
+	// columna -15 de cada línea (14321 = 64 x 224 - 15)
+	{"Timex Computer 2048", "TC2048", CodeModel48K, 3500000, 69888, 224, 64, 312,
+	 14321, 57246 - 15, 3, 0, 32, false, -15},
+	// Timex Computer 2068: los mismos tiempos que el TC2048 (Fuse/libspectrum),
+	// con el AY en los puertos F5 y F6 (a la mitad del reloj: 1,75 MHz)
+	{"Timex Computer 2068", "TC2068", CodeModel48K, 3500000, 69888, 224, 64, 312,
+	 14321, 57246 - 15, 3, 0, 32, true, -15},
+	// Timex Sinclair 2068: el SCLD a 60 Hz (Fuse/libspectrum): reloj de
+	// 3,528 MHz, 224 T por línea y 262 líneas (24 de borde arriba, 192 de
+	// papel, 25 abajo y 21 de retrazado), primer píxel en 9169 (= 41 x 224
+	// - 15) e INT de 32 T. El AY, a la mitad: 1,764 MHz
+	{"Timex Sinclair 2068", "TS2068", CodeModel48K, 3528000, 58688, 224, 41, 262,
+	 9169, 9169 + 191 * 224 + 126, 3, 0, 32, true, -15},
+	// Unipolbrit Komputer 2086: PAL a 3,5 MHz, como el TC2068
+	{"Unipolbrit Komputer 2086", "UK2086", CodeModel48K, 3500000, 69888, 224, 64, 312,
+	 14321, 57246 - 15, 3, 0, 32, true, -15}
 };
 // TK90X y TK95 con la ULA de Microdigital (la que hicieron clonando la de
 // Ferranti; funciona a 50 y a 60 Hz). Tiempos de ESPectrum: 228 T-states por

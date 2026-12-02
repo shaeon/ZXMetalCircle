@@ -387,9 +387,7 @@ public:
     void setBreakpoint(bool state) { breakpointEnabled = state; }
 #endif
 
-#ifdef WITH_EXEC_DONE
     void setExecDone(bool status) { execDone = status; }
-#endif
 
 private:
     // Rota a la izquierda el valor del argumento

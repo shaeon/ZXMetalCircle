@@ -77,21 +77,62 @@ static const TSymbolKey SymbolKeys[] =
 	{0x63, ZX_M, ZX_M},	// keypad .
 };
 
+// Los mismos signos en el ZX81 y el ZX80: con SHIFT (ZX8X_SHIFT) o sin él
+// (el «.», que está donde el SYMBOL SHIFT). ROM del ZX81: la tabla de 0x00A5;
+// del ZX80, la de 0x0093
+#define ZX8X_SHIFT	0x40
+#define ZX8X_DOT	ZX_SS
+#define S8X(nKey)	((nKey) | ZX8X_SHIFT)
+
+struct TZX8xSymbolKey
+{
+	u8 nHID;
+	u8 nNormal;
+	u8 nShifted;
+};
+
+static const TZX8xSymbolKey ZX81SymbolKeys[] =
+{
+	{0x2D, S8X (ZX_P), S8X (ZX_C)},		// ' (como ") ?
+	{0x30, S8X (ZX_K), S8X (ZX_B)},		// + *
+	{0x36, S8X (ZX8X_DOT), S8X (K(0,2))},	// , ;
+	{0x37, ZX8X_DOT, S8X (ZX_Z)},		// . :
+	{0x38, S8X (ZX_J), S8X (ZX_J)},		// - _ (como -)
+	{0x64, S8X (ZX_N), S8X (ZX_M)},		// < >
+	{0x54, S8X (ZX_V), S8X (ZX_V)},		// keypad /
+	{0x55, S8X (ZX_B), S8X (ZX_B)},		// keypad *
+	{0x56, S8X (ZX_J), S8X (ZX_J)},		// keypad -
+	{0x57, S8X (ZX_K), S8X (ZX_K)},		// keypad +
+	{0x63, ZX8X_DOT, ZX8X_DOT},		// keypad .
+};
+
+// el ZX80: " con SHIFT + Y y * con SHIFT + P; lo demás, como el ZX81
+static const TZX8xSymbolKey ZX80SymbolKeys[] =
+{
+	{0x2D, S8X (K(5,4)), S8X (ZX_C)},	// ' (como ") ?
+	{0x30, S8X (ZX_K), S8X (ZX_P)},		// + *
+	{0x36, S8X (ZX8X_DOT), S8X (K(0,2))},	// , ;
+	{0x37, ZX8X_DOT, S8X (ZX_Z)},		// . :
+	{0x38, S8X (ZX_J), S8X (ZX_J)},		// - _
+	{0x64, S8X (ZX_N), S8X (ZX_M)},		// < >
+	{0x54, S8X (ZX_V), S8X (ZX_V)},		// keypad /
+	{0x55, S8X (ZX_P), S8X (ZX_P)},		// keypad *
+	{0x56, S8X (ZX_J), S8X (ZX_J)},		// keypad -
+	{0x57, S8X (ZX_K), S8X (ZX_K)},		// keypad +
+	{0x63, ZX8X_DOT, ZX8X_DOT},		// keypad .
+};
+
 CZXKeyboard::CZXKeyboard (void)
 :	m_nKeyJoy (0),
+	m_KeyLayout (KeyLayoutSpectrum),
 	m_JoystickMode (JoystickKempston),
 	m_JoystickMode2 (JoystickNone),
 	m_CursorMode (CursorBoth),
 	m_KbdFire (KbdFireWindows),
 	m_bBackspaceAsLeft (FALSE),
-	m_bCaptured (FALSE),
-	m_nEventIn (0),
-	m_nEventOut (0)
+	m_bCaptured (FALSE)
 {
 	ReleaseAll ();
-	memset (m_PrevKeys, 0, sizeof m_PrevKeys);
-	memset (m_KbdModifiers, 0, sizeof m_KbdModifiers);
-	memset (m_KbdKeys, 0, sizeof m_KbdKeys);
 	m_nHeldFrames = 0;
 	for (unsigned i = 0; i < 8; i++)
 	{
@@ -110,6 +151,8 @@ CZXKeyboard::CZXKeyboard (void)
 
 	m_bMousePresent = FALSE;
 	m_nMouseX = m_nMouseY = 0;
+	m_nMouseSens = 100;
+	m_nMouseRestX = m_nMouseRestY = 0;
 	m_nMouseWheel = 0x0F;
 	m_nMouseButtons = 0;
 }
@@ -160,6 +203,16 @@ u8 CZXKeyboard::MatrixKeyToHID (unsigned nRow, unsigned nBit)
 	return 0;
 }
 
+// Con Alt pulsado las teclas son atajos del emulador: no llegan al Spectrum
+void CZXKeyboard::ReleasePCKeys (void)
+{
+	for (unsigned i = 0; i < 8; i++)
+	{
+		m_Matrix[i] = 0;
+	}
+	m_nKeyJoy = 0;
+}
+
 void CZXKeyboard::ReleaseAll (void)
 {
 	for (unsigned i = 0; i < 8; i++)
@@ -182,6 +235,11 @@ void CZXKeyboard::SetJoystickMode2 (TJoystickMode Mode)
 	ReleaseAll ();
 }
 
+const char *const JoystickKeys[JoystickModeCount] =
+{
+	"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop", "timex"
+};
+
 boolean CZXKeyboard::CanCombine (TJoystickMode Mode1, TJoystickMode Mode2)
 {
 	if (Mode1 == JoystickNone || Mode2 == JoystickNone)
@@ -190,7 +248,7 @@ boolean CZXKeyboard::CanCombine (TJoystickMode Mode1, TJoystickMode Mode2)
 	}
 	if (Mode1 == Mode2)
 	{
-		return FALSE;
+		return Mode1 == JoystickTimex;		// el Timex tiene dos puertos
 	}
 	// Cursor (5-8, 0) y Sinclair 1 (6-9, 0) comparten las teclas 6, 7, 8 y 0
 	if (   (Mode1 == JoystickCursor && Mode2 == JoystickSinclair1)
@@ -230,175 +288,10 @@ static inline void Press (u8 Matrix[8], u8 nPos)
 	}
 }
 
-u8 CZXKeyboard::GetHeldNavKey (void) const
+// Las teclas del PC que van al Spectrum (CHostInput ya ha quitado las del
+// emulador y los informes de error): su matriz y el joystick de los cursores
+void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 {
-	for (unsigned i = 0; i < 6; i++)
-	{
-		u8 nKey = m_PrevKeys[i];
-		if (   nKey == HID_KEY_UP || nKey == HID_KEY_DOWN || nKey == HID_KEY_LEFT
-		    || nKey == HID_KEY_RIGHT || nKey == HID_KEY_PAGEUP || nKey == HID_KEY_PAGEDOWN)
-		{
-			return nKey;
-		}
-	}
-	return 0;
-}
-
-void CZXKeyboard::PushEvent (u8 nKey, u8 nModifiers)
-{
-	unsigned nNext = (m_nEventIn + 1) % (sizeof m_Events / sizeof m_Events[0]);
-	if (nNext == m_nEventOut)
-	{
-		return;		// cola llena
-	}
-
-	m_Events[m_nEventIn].nKey = nKey;
-	m_Events[m_nEventIn].nModifiers = nModifiers;
-	m_nEventIn = nNext;
-}
-
-boolean CZXKeyboard::GetKeyEvent (TKeyEvent *pEvent)
-{
-	if (m_nEventOut == m_nEventIn)
-	{
-		return FALSE;
-	}
-
-	*pEvent = m_Events[m_nEventOut];
-	m_nEventOut = (m_nEventOut + 1) % (sizeof m_Events / sizeof m_Events[0]);
-
-	return TRUE;
-}
-
-void CZXKeyboard::UpdateFromKeyboard (unsigned nKeyboard, u8 nModifiers, const u8 RawKeys[6])
-{
-	if (nKeyboard >= ZXKBD_KEYBOARDS)
-	{
-		UpdateFromReport (nModifiers, RawKeys);
-		return;
-	}
-
-	// informe de error (demasiadas teclas): se mantiene lo que tenía ese teclado
-	for (unsigned i = 0; i < 6; i++)
-	{
-		if (RawKeys[i] >= 0x01 && RawKeys[i] <= 0x03)
-		{
-			return;
-		}
-	}
-
-	m_KbdModifiers[nKeyboard] = nModifiers;
-	memcpy (m_KbdKeys[nKeyboard], RawKeys, 6);
-	UpdateMerged ();
-}
-
-void CZXKeyboard::ForgetKeyboard (unsigned nKeyboard)
-{
-	if (nKeyboard < ZXKBD_KEYBOARDS)
-	{
-		m_KbdModifiers[nKeyboard] = 0;
-		memset (m_KbdKeys[nKeyboard], 0, 6);
-	}
-	UpdateMerged ();
-}
-
-// Las teclas de todos los teclados juntas: los modificadores de cualquiera y
-// hasta 6 teclas (las primeras que haya, sin repetir)
-void CZXKeyboard::UpdateMerged (void)
-{
-	u8 nModifiers = 0;
-	u8 Keys[6] = {0, 0, 0, 0, 0, 0};
-	unsigned nKeys = 0;
-	for (unsigned k = 0; k < ZXKBD_KEYBOARDS; k++)
-	{
-		nModifiers |= m_KbdModifiers[k];
-		for (unsigned i = 0; i < 6 && nKeys < 6; i++)
-		{
-			u8 nKey = m_KbdKeys[k][i];
-			if (nKey < 4)
-			{
-				continue;
-			}
-			boolean bDup = FALSE;
-			for (unsigned j = 0; j < nKeys; j++)
-			{
-				if (Keys[j] == nKey)
-				{
-					bDup = TRUE;
-				}
-			}
-			if (!bDup)
-			{
-				Keys[nKeys++] = nKey;
-			}
-		}
-	}
-	UpdateFromReport (nModifiers, Keys);
-}
-
-void CZXKeyboard::UpdateFromReport (u8 nModifiers, const u8 RawKeys[6])
-{
-	// Con demasiadas teclas a la vez (o una combinación que su matriz no
-	// distingue), el teclado manda un informe de error: ErrorRollOver (0x01)
-	// en todas las posiciones. Según la norma HID se mantiene el estado
-	// anterior hasta el siguiente informe válido; antes se soltaba todo y el
-	// juego veía de golpe que no había ninguna tecla pulsada (p. ej. al
-	// teclear a la vez VICTOR en Profanation).
-	for (unsigned i = 0; i < 6; i++)
-	{
-		if (RawKeys[i] >= 0x01 && RawKeys[i] <= 0x03)
-		{
-			return;
-		}
-	}
-
-	// Eventos para el emulador: teclas recién pulsadas
-	for (unsigned i = 0; i < 6; i++)
-	{
-		u8 nKey = RawKeys[i];
-		if (nKey < 4)
-		{
-			continue;	// 0 = nada, 1-3 = errores
-		}
-
-		boolean bNew = TRUE;
-		for (unsigned j = 0; j < 6; j++)
-		{
-			if (m_PrevKeys[j] == nKey)
-			{
-				bNew = FALSE;
-				break;
-			}
-		}
-
-		if (   bNew
-		    && (   m_bCaptured
-			|| (nKey >= HID_KEY_F1 && nKey <= HID_KEY_F12)
-			|| nKey == HID_KEY_PAUSE
-			|| (nModifiers & (HID_MOD_LALT | HID_MOD_RALT))))
-		{
-			PushEvent (nKey, nModifiers);
-		}
-	}
-	memcpy (m_PrevKeys, RawKeys, 6);
-
-	if (m_bCaptured)
-	{
-		ReleaseAll ();
-		return;
-	}
-
-	// Con Alt pulsado las teclas son atajos del emulador: no llegan al Spectrum
-	if (nModifiers & (HID_MOD_LALT | HID_MOD_RALT))
-	{
-		for (unsigned i = 0; i < 8; i++)
-		{
-			m_Matrix[i] = 0;
-		}
-		m_nKeyJoy = 0;
-		return;
-	}
-
 	u8 Matrix[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 	boolean bShift = (nModifiers & (HID_MOD_LSHIFT | HID_MOD_RSHIFT)) != 0;
 	boolean bSuppressCS = FALSE;
@@ -461,13 +354,19 @@ void CZXKeyboard::UpdateFromReport (u8 nModifiers, const u8 RawKeys[6])
 			break;
 
 		case HID_KEY_TAB:		// EXTENDED MODE
-			Press (Matrix, ZX_CS);
-			Press (Matrix, ZX_SS);
+			if (m_KeyLayout == KeyLayoutSpectrum)	// (el ZX81 no tiene)
+			{
+				Press (Matrix, ZX_CS);
+				Press (Matrix, ZX_SS);
+			}
 			break;
 
 		case 0x39:			// Bloq Mayús -> CAPS LOCK
-			Press (Matrix, ZX_CS);
-			Press (Matrix, ZX_2);
+			if (m_KeyLayout == KeyLayoutSpectrum)
+			{
+				Press (Matrix, ZX_CS);
+				Press (Matrix, ZX_2);
+			}
 			break;
 
 		case 0x62:			// 0 del teclado numérico
@@ -506,6 +405,25 @@ void CZXKeyboard::UpdateFromReport (u8 nModifiers, const u8 RawKeys[6])
 		}
 
 		default:
+			if (m_KeyLayout != KeyLayoutSpectrum)
+			{
+				const TZX8xSymbolKey *pKeys = m_KeyLayout == KeyLayoutZX80 ? ZX80SymbolKeys : ZX81SymbolKeys;
+				for (unsigned j = 0; j < sizeof ZX81SymbolKeys / sizeof ZX81SymbolKeys[0]; j++)
+				{
+					if (pKeys[j].nHID == nKey)
+					{
+						u8 nPos = bShift ? pKeys[j].nShifted : pKeys[j].nNormal;
+						if (nPos & ZX8X_SHIFT)
+						{
+							Press (Matrix, ZX_CS);
+						}
+						Press (Matrix, nPos & ~ZX8X_SHIFT);
+						bSuppressCS = TRUE;	// (el SHIFT del PC no cuenta)
+						break;
+					}
+				}
+				break;
+			}
 			for (unsigned j = 0; j < sizeof SymbolKeys / sizeof SymbolKeys[0]; j++)
 			{
 				if (SymbolKeys[j].nHID == nKey)
@@ -560,6 +478,12 @@ void CZXKeyboard::SetPadKeys (unsigned nIndex, const u8 Matrix[8])
 	}
 }
 
+void CZXKeyboard::SetMouseSensitivity (unsigned nPercent)
+{
+	m_nMouseSens = nPercent < 10 ? 10 : (nPercent > 200 ? 200 : nPercent);
+	m_nMouseRestX = m_nMouseRestY = 0;
+}
+
 void CZXKeyboard::SetMousePresent (boolean bPresent)
 {
 	m_bMousePresent = bPresent;
@@ -572,6 +496,18 @@ void CZXKeyboard::MouseUpdate (unsigned nButtons, int nDX, int nDY, int nWheel)
 	{
 		m_nMouseButtons = 0;
 		return;
+	}
+
+	// Sensibilidad: el movimiento se multiplica por m_nMouseSens %; lo que
+	// sobra se guarda para el siguiente, así que despacio también avanza
+	if (m_nMouseSens != 100)
+	{
+		m_nMouseRestX += nDX * (int) m_nMouseSens;
+		m_nMouseRestY += nDY * (int) m_nMouseSens;
+		nDX = m_nMouseRestX / 100;
+		nDY = m_nMouseRestY / 100;
+		m_nMouseRestX -= nDX * 100;
+		m_nMouseRestY -= nDY * 100;
 	}
 
 	// X crece hacia la derecha; Y crece hacia arriba (en USB crece hacia abajo)
@@ -629,6 +565,33 @@ u8 CZXKeyboard::ReadFuller (void) const
 	return nValue;
 }
 
+u8 CZXKeyboard::ReadTimex (unsigned nPort) const
+{
+	boolean b1 = m_JoystickMode == JoystickTimex, b2 = m_JoystickMode2 == JoystickTimex;
+	int nPlayer = -1;
+	if (nPort == 0)
+	{
+		nPlayer = b1 ? 0 : (b2 ? 1 : -1);
+	}
+	else if (b1 && b2)
+	{
+		nPlayer = 1;
+	}
+	if (nPlayer < 0)
+	{
+		return 0;
+	}
+
+	u8 nJoy = GetJoystickState (nPlayer);
+	u8 nValue = 0;
+	if (nJoy & JOY_UP)			nValue |= 0x01;
+	if (nJoy & JOY_DOWN)			nValue |= 0x02;
+	if (nJoy & JOY_LEFT)			nValue |= 0x04;
+	if (nJoy & JOY_RIGHT)			nValue |= 0x08;
+	if (nJoy & (JOY_FIRE | JOY_FIRE2))	nValue |= 0x80;
+	return nValue;
+}
+
 u8 CZXKeyboard::ReadPort (u8 nHighByte) const
 {
 	u8 Matrix[8];
@@ -672,9 +635,16 @@ u8 CZXKeyboard::ReadPort (u8 nHighByte) const
 			{K(3,1), K(3,0), K(3,2), K(3,3), K(3,4), ZX_Z},	// Sinclair 2, Z
 			{ZX_8, ZX_5, ZX_6, ZX_7, ZX_0, ZX_9},		// Cursor, 9
 			{ZX_P, ZX_O, K(1,0), K(2,0), ZX_SPACE, ZX_M},	// QAOP, SPACE, M
+			{NK, NK, NK, NK, NK, NK},				// Timex (AY)
 		};
 
-		const u8 *pKeys = JoyKeys[nPlayer == 0 ? m_JoystickMode : m_JoystickMode2];
+		TJoystickMode Mode = nPlayer == 0 ? m_JoystickMode : m_JoystickMode2;
+		if (   m_KeyLayout != KeyLayoutSpectrum	// (el ZX81 no tiene puertos de joystick)
+		    && (Mode == JoystickKempston || Mode == JoystickFuller || Mode == JoystickTimex))
+		{
+			Mode = JoystickCursor;
+		}
+		const u8 *pKeys = JoyKeys[Mode];
 		for (unsigned i = 0; i < 6; i++)
 		{
 			if (nJoy & (1 << i))

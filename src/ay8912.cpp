@@ -47,6 +47,7 @@ CAY8912::CAY8912 (void)
 		m_VolumeLevel[i] = MAX_AMPLITUDE * VolumeRate[i] / 1000;
 	}
 
+	m_nClockShift = 0;
 	Reset ();
 }
 
@@ -94,19 +95,19 @@ void CAY8912::WriteRegister (u8 nValue)
 	case FineToneA:
 	case CoarseToneA:
 		m_Reg[m_nAddressLatch] = nValue & (m_nAddressLatch == FineToneA ? 0xFF : 0x0F);
-		m_nPeriodA = (m_Reg[CoarseToneA] << 8) | m_Reg[FineToneA];
+		m_nPeriodA = Period ((m_Reg[CoarseToneA] << 8) | m_Reg[FineToneA]);
 		break;
 
 	case FineToneB:
 	case CoarseToneB:
 		m_Reg[m_nAddressLatch] = nValue & (m_nAddressLatch == FineToneB ? 0xFF : 0x0F);
-		m_nPeriodB = (m_Reg[CoarseToneB] << 8) | m_Reg[FineToneB];
+		m_nPeriodB = Period ((m_Reg[CoarseToneB] << 8) | m_Reg[FineToneB]);
 		break;
 
 	case FineToneC:
 	case CoarseToneC:
 		m_Reg[m_nAddressLatch] = nValue & (m_nAddressLatch == FineToneC ? 0xFF : 0x0F);
-		m_nPeriodC = (m_Reg[CoarseToneC] << 8) | m_Reg[FineToneC];
+		m_nPeriodC = Period ((m_Reg[CoarseToneC] << 8) | m_Reg[FineToneC]);
 		break;
 
 	case NoisePeriod:
@@ -145,7 +146,7 @@ void CAY8912::WriteRegister (u8 nValue)
 	case CoarseEnvelope:
 		m_Reg[m_nAddressLatch] = nValue;
 		m_nEnvelopePeriod = (m_Reg[CoarseEnvelope] << 8) | m_Reg[FineEnvelope];
-		m_nEnvelopePeriod = m_nEnvelopePeriod == 0 ? 2 : m_nEnvelopePeriod << 1;
+		m_nEnvelopePeriod = (m_nEnvelopePeriod == 0 ? 2 : m_nEnvelopePeriod << 1) << m_nClockShift;
 		break;
 
 	case EnvelopeShapeCycle:
@@ -180,7 +181,7 @@ void CAY8912::Tick (int *pLeft, int *pRight)
 		{
 			m_nPeriodN = 1;
 		}
-		m_nPeriodN <<= 1;
+		m_nPeriodN <<= 1 + m_nClockShift;
 
 		// ¿Va a cambiar la salida del ruido? (bit0 ^ bit1)
 		if (((m_nRng + 1) & 0x02) != 0)

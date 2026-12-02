@@ -40,6 +40,7 @@ La licencia y los créditos también se ven en el propio emulador: F1 y luego **
 - **Mbed TLS** 3.6 (Apache-2.0), **jsmn** (MIT, Serge Zaitsev), **ZXInfo API** (api.zxinfo.dk) y **Spectrum Computing** (ZXDB). Lista de certificados raíz de **Mozilla** (MPL-2.0).
 
 - **ROMs del Multiface** © Romantic Robot UK Ltd (`roms/mf1.rom`, `mf128.rom`, `mfplus3.rom`).
+- **ZX81 y ZX80**: la ULA (la imagen que hace la CPU, la NMI con sus estados de espera y el televisor que busca las sincronías) es la de picozx81 (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 o posterior), que viene de sz81/z81 (Russell Marks y otros) y de EightyOne (Michael D. Wynne y otros); pasada a z80cpp. Las ROMs del ZX81 (1.ª, 2.ª y 3.ª edición) y la del ZX80 (© Sinclair Research, escritas por Nine Tiles) se incluyen como en esos emuladores.
 - **ZX81+** © Paul Farrow (http://www.fruitcake.plus.com): emulador de ZX81 para el Spectrum 128 como cartucho del Interface 2, versión 3.13 (`roms/zx81.rom`), sin modificar, incluido con su permiso; la forma de cargar los .P sigue a ESPectrum.
 
 - **ROMs del +3e** de Garry Lancaster (https://worldofspectrum.org/zxplus3e/), versión 1.43 para ZXMMC; distribución gratuita con permiso de Amstrad.
@@ -47,9 +48,9 @@ La licencia y los créditos también se ven en el propio emulador: F1 y luego **
 
 - **MAME** (https://github.com/mamedev/mame): controlador uPD765 y PLL de disquete (BSD-3-Clause, Olivier Galibert); la lectura de .DSK y la generación de pistas MFM siguen su código. Texto de la licencia en `third_party/mame/LICENSE`.
 
-- **CPU Z80**: [z80cpp](https://github.com/jsanchezv/z80cpp) de José Luis Sánchez (GPL 3), sin modificaciones, en `third_party/z80cpp`.
+- **CPU Z80**: [z80cpp](https://github.com/jsanchezv/z80cpp) de José Luis Sánchez (GPL 3), en `third_party/z80cpp`, con un arreglo de su autor (el registro Q tras los prefijos DD y FD).
 - **ULA, contención, bus flotante, paginación y AY-3-8912**: portados a C++ desde [JSpeccy](https://github.com/jsanchezv/JSpeccy), de José Luis Sánchez.
-- **ROMs**: las de JSpeccy (Spectrum e Interface 1). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
+- **ROMs**: las de JSpeccy (Spectrum e Interface 1); las del 128K español, el +2A/+3 español y el Inves Spectrum+, las de ZEsarUX (César Hernández). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
 - **Circle**: Rene Stange (GPL 3).
 
 ## Asistencia de IA y recursos
@@ -72,15 +73,17 @@ Este proyecto se ofrece **"tal cual", sin garantía de ningún tipo**, expresa o
 
 ZX Spectrum y Sinclair son marcas de sus respectivos propietarios; Raspberry Pi es una marca de Raspberry Pi Ltd. Este proyecto no está afiliado a ellos ni cuenta con su respaldo.
 
-## Estado (versión 1.12)
+## Estado (versión 1.13)
 
 Hecho:
 
-- Modelos 16K, 48K, 128K, +2 (gris), +2A, +3 y +3e con las temporizaciones de JSpeccy.
-- Contención de memoria y de E/S, bus flotante y lectura de 0x7FFD en el 128K.
+- Modelos 16K, 48K, 128K, 128K español, +2 (gris), +2A, +3 y +3e con las temporizaciones de JSpeccy.
+- Inves Spectrum+ de Investrónica: sin contención, con los tiempos de su imagen (medidos con analizador lógico por imd.guru), RAM debajo de la ROM, el OUT al puerto 254 con AND de la memoria y las demás rarezas de su chip TAHC10 (ver la guía 12).
+- Timex TC2048, TC2068, Timex Sinclair 2068 y Unipolbrit Komputer 2086: los modos de vídeo del SCLD (segunda pantalla, color de 8×1 y alta resolución de 512 puntos), el AY y los joysticks Timex del 2068, cartuchos .DCK (DOCK, EXROM y HOME), snapshots con su modo de vídeo, carga en silencio como los de verdad y el teclado propio del 2068 (ver la guía 12).
+- Contención de memoria y de E/S, bus flotante y lectura de 0x7FFD en el 128K (inglés y español).
 - Borde completo y pantalla redibujados según el t-state, de modo que funcionan los efectos multicolor y del borde.
 - ULAplus: modo de 64 colores, incluidos los cambios de paleta en mitad del cuadro.
-- **Efecto nieve** en el 16K, 48K, 128K y +2 gris, como en la máquina real (tabla de fases de Weiv): con el registro I en memoria lenta, el refresco del Z80 estorba la lectura de la pantalla de la ULA. `snow=0` lo quita.
+- **Efecto nieve** en el 16K, 48K, 128K (inglés y español) y +2 gris, como en la máquina real (tabla de fases de Weiv): con el registro I en memoria lenta, el refresco del Z80 estorba la lectura de la pantalla de la ULA. `snow=0` lo quita.
 - Tamaño de borde seleccionable (sin borde, estándar, completo, enorme) y scanlines.
 - Beeper y AY-3-8912 a 48 kHz, por HDMI o por el jack de 3,5 mm (PWM). El AY tiene reparto estéreo seleccionable (ABC, ACB, BAC o mono). El beeper pasa por un modelo del altavoz tomado de Fuse.
 - Sonido de la carga: la señal de la cinta se oye por el altavoz, como en el Spectrum real.
@@ -108,7 +111,15 @@ Hecho:
 - **Polaridad**: en el navegador de bloques (F3), la tecla **P** invierte la señal de la cinta. Sirve para los TZX que la tienen al revés (con el de Forbidden Planet, el cargador desajusta medio bit y no termina nunca). Vuelve a la normal al poner otra cinta.
 - **Editar los bloques de una cinta**: en el navegador de bloques (F3), F2 copia, mueve, borra y renombra bloques (una cabecera va con sus datos), también a otra cinta (TAP y TZX se convierten solo si no se pierde nada). Los cambios quedan en memoria hasta guardar; al guardar en el mismo fichero, el original queda como `.bak`. No en TZX con saltos o bucles, CSW ni PZX.
 - Cartuchos del Interface 2 (.ROM).
-- ZX81, con el emulador ZX81+ de Paul Farrow (en el 128K): F7, o cargando un programa .P desde el navegador o la web.
+- **Sinclair ZX81 y ZX80** (ROM de 4K y de 8K), emulados de verdad (no sobre un Spectrum), con la ULA de picozx81 (F7, marca ZX80/ZX81; ver la guía 12):
+  - las tres ediciones de la ROM del ZX81, de 1K a 48K de RAM, 50 o 60 Hz;
+  - programas .P, .81, .P81, .O y .80 desde el navegador, la web o un ZIP, con carga instantánea o real, y SAVE a la SD;
+  - snapshots .Z81 (el formato de EightyOne) con F8;
+  - alta resolución (WRX, LowRAM, CHR$128, UDG de Quicksilva) y color con el Chroma 81 / Chroma 80 de Paul Farrow;
+  - sonido: tarjetas ZON X-81 y Quicksilva, o el sonido de la tele por el VSYNC;
+  - impresora ZX Printer: F11 arranca el papel y lo graba como PNG y como texto;
+  - los signos del teclado USB se escriben como en el ZX81 y el ZX80, y la pantalla se queda gris en modo FAST, como en un televisor.
+- ZX81+, el emulador de ZX81 de Paul Farrow (en el 128K): F7, o cargando un programa .P desde el navegador o la web.
 - Interface 1 con hasta 8 microdrives (cartuchos .MDR y .MDV, lectura y escritura), RS232 y red ZX Net.
 - Ampliación de memoria LEC de 528 KB (48K, y en los 128K desde 48 BASIC), con la que funciona el CP/M 2.2 de LEC sobre microdrives (incluido en `cpm/`).
 - Grabación con SAVE: los bloques que graba la ROM van a ficheros .TAP en la carpeta `saves` de la SD.
@@ -120,7 +131,9 @@ Hecho:
 - Tarjeta de red Spectranet, con el firmware oficial.
 - ROMs propias para cualquier máquina (carpeta `roms` de la SD).
 - Red por WiFi o cable: servidor web para gestionar la SD desde el navegador (se puede apagar, dejar en solo lectura o proteger con contraseña), hora por NTP y búsqueda y descarga de programas de ZXDB por HTTPS, desde la web o desde el navegador de ficheros del propio emulador (F3).
-- Configuración desde el emulador (F1, C), con guardado en `cmdline.txt` y reinicio de la Pi.
+- Configuración desde el emulador (F1, C), con guardado en `cmdline.txt` y reinicio de la Pi. F7 elige el modelo por marcas (Sinclair, Amstrad, Investrónica, Timex, Microdigital...) y cada modelo tiene sus opciones (entre ellas, su ROM).
+- Red WiFi elegida desde la propia Pi (configuración, página 7), con la lista de las redes de alrededor por intensidad de la señal y el paso de la conexión en pantalla.
+- Pantalla Sistema (F1, S): modelo de Pi y RAM, CPU y temperatura (con los avisos de bajo voltaje y CPU frenada), pantalla, sonido, versión y tarjeta. La hora lleva ahora los segundos en todas partes.
 - Menús y página web en español e inglés (se pueden añadir más idiomas sin recompilar).
 - En las Pi de 4 núcleos, la ampliación de la imagen va en el núcleo 1.
 - Navegador de ficheros de la SD con directorios y salto por letra; al volver a abrirlo, el cursor sigue en el último fichero elegido. Con F2: renombrar, borrar, crear carpetas, copiar y mover (con barra de progreso), con las mismas protecciones que la web (`filechanges=0` lo quita).
@@ -202,7 +215,7 @@ Todo lo que explica cómo usar el emulador está en la carpeta [`docs`](docs/REA
 | 09 | [Periféricos](docs/09_peripherals_es.md) | Spectranet, Interface 1 y Microdrives, LEC y CP/M, Multiface, ULAplus |
 | 10 | [Red](docs/10_network_es.md) | WiFi, servidor web y hora, buscar y descargar programas, TNFS |
 | 11 | [Imagen y sonido](docs/11_picture_and_sound_es.md) | borde y scanlines, sonido, Issue 2/3 y velocidad, varios núcleos |
-| 12 | [Modelos y ROM](docs/12_models_and_roms_es.md) | TK90X y TK95, ZX81, las ROM |
+| 12 | [Modelos y ROM](docs/12_models_and_roms_es.md) | 128K español, Inves, Timex, TK90X y TK95, ZX81 y ZX80, las ROM |
 | 13 | [Actualizar el emulador](docs/13_updating_es.md) | la actualización desde GitHub (página 10 de la configuración) |
 
 ## Estructura

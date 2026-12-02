@@ -49,6 +49,7 @@
 #include "i18n.h"
 #include "videocore.h"
 #include "zx81.h"
+#include "zx81machine.h"
 #include "pokfile.h"
 #include <circle/gpiomanager.h>
 #include <circle/sched/scheduler.h>
@@ -63,6 +64,8 @@ enum TShutdownMode
 };
 
 extern const char *JoystickNames[JoystickModeCount];	// sus nombres (N_), en kernel.cpp
+extern const char *AYStereoNames[AYStereoModeCount];	// ídem
+extern const char *TapeModeNames[TapeModeCount];
 
 // Resultado de la búsqueda de al arrancar (la escribe una tarea aparte)
 struct TUpdateBootResult
@@ -72,6 +75,10 @@ struct TUpdateBootResult
 	char Version[16];
 	char URL[600];
 };
+
+// La CPU de la Pi ahora (kernelsystem.cpp): MHz y temperatura (0 si no se sabe)
+unsigned GetCPUMHz (void);
+unsigned GetCelsius (void);
 
 class CKernel : public CTapeSaveHandler
 {
@@ -102,11 +109,39 @@ private:
 	void ExtractZipToTmp (unsigned nEntry, boolean bOverwrite);
 	int SourceSize (const char *pPath);		// SD o "ZIP:nombre"
 	boolean ReadSource (const char *pPath, u8 *pBuffer, unsigned nSize);
-	boolean SaveSnapshot (void);
+	// F8; nFormat: 0 Z80, 1 SNA, 2 SZX (-1 = el de snapformat, preguntando si
+	// se perdería algo, como la paleta de la ULAplus)
+	boolean SaveSnapshot (int nFormat = -1);
+	boolean SnapMenuResult (TMenuResult Result);
 	boolean LoadCartridge (const char *pPath);
+	boolean LoadDock (const char *pPath);
+	boolean LoadScreen (const char *pPath);
 	// ZX81 con el emulador de Paul Farrow (kernelzx81.cpp)
 	boolean StartZX81 (const char *pProgram);	// 0: solo arrancarlo; si no, un .P
+	// El ZX81 de verdad (kernelzx81.cpp, zx81machine.h): otra máquina
+	boolean StartRealZX81 (TOtherModel Model = OtherZX81);	// el ZX81 o un ZX80
+	boolean SnapshotMachine (const char *pPath, const u8 *pData, unsigned nSize);
+	boolean LoadZX8xProgram (const char *pPath);	// un .p o un .o (navegador, web)
+	void StopRealZX81 (void);			// vuelve al Spectrum (si no lo estaba)
+	boolean IsRealZX81Active (void) const		{ return m_pMachine == m_pZX81Machine && m_pZX81Machine != 0; }
+	boolean IsRealZX81ROMPresent (TOtherModel Model = OtherZX81);
+	boolean IsSpectrumActive (void) const		{ return m_pMachine == m_pSpectrum; }
+	boolean SpectrumOnly (void);			// con otra máquina, avisa y da FALSE
+	void SetMachine (CMachine *pMachine);
+	void ConfigureZX81 (void);			// sus opciones (zx81rom=...), con reset
+	void ConfigureZX81Edition (void);		// (su ROM, según zx81rom=)
+	void ConfigureZX81Sound (void);		// (zx81sound=, zx81tv= y zx81printer=)
+	boolean TearPrinterPaper (void);		// F11: graba el papel de la ZX Printer
 	void ZX81Frame (void);				// tras cada cuadro: la carga del .P
+	// Lo propio de la máquina en el bucle principal (kernelspectrum.cpp)
+	void MachineFrame (void);			// tras emular cada cuadro
+	void MachineHousekeeping (void);		// una vez por vuelta del bucle
+	boolean MachineAskStateFormat (unsigned nFormat);	// F8: TRUE si pregunta antes
+	unsigned MachineStateFormat (unsigned nFormat);		// F8: el que se usa con el elegido
+	boolean MachineStateLoaded (CString *pMessage);	// TRUE si da otro mensaje
+	void MachineStatusLines (void);			// F1: las líneas 0-6 del estado
+	void ZX81StatusLines (void);			// (las del ZX81)
+	void UpdateModelAvailable (void);		// para el selector de modelo
 	void StopZX81 (void);				// fuera el cartucho del ZX81
 	boolean IsZX81Active (void) const;
 	boolean IsZX81ROMPresent (void);
@@ -152,11 +187,13 @@ private:
 	const char *CurrentOption (const char *pKey, const char *pDefault);
 	static int ParseTimeZone (const char *pTZ);
 	// ROMs que se cambian en marcha desde la configuración (sin reiniciar la Pi)
-	const u8 *LoadModelROM (unsigned nROM);		// devuelve la anterior
+	const u8 *LoadModelROM (unsigned nROM);
+	const u8 *LoadUK2086ROM (const char *pName);		// devuelve la anterior
 	void ReloadModelROM (unsigned nROM);
+	boolean IsSettingsModel (TModel Model);
 	void ReloadPeripheralROM (const char *pKey);
 	void ShowROMChanged (const char *pKey, boolean bReset);
-#define ROM_LISTS 9
+#define ROM_LISTS 14
 	CString			m_ROMValues[ROM_LISTS];	// ROMs de SD:/roms para la configuración
 	CString			m_ROMNames[ROM_LISTS];
 	CString			m_EsxDirValues;		// carpetas para esxdir=
@@ -168,12 +205,16 @@ private:
 	void UpdateUnitLines (void);
 	void MountUnit (unsigned nUnit, const char *pPath);
 	void EjectUnit (unsigned nUnit);
-	void ShowFrame (const TPixel *pScreen);
+	void ShowFrame (const TPixel *pScreen, const TWideLines *pWide = 0);
 	void SetVideoMode (TBorderSize Border, boolean bScanlines);
+	void SetWideMode (boolean bWide);	// imagen preparada para las líneas de 512
+	static void FillWideTest (TWideLines *pWide);	// test512=1 (kernelbench.cpp)
 	void PollVideo (void);
 	void CheckTapeModel (void);
 	void OpenTapeSelect (void);
 	void UpdateRTC (void);
+	void UpdateSystemLines (boolean bOpening);	// pantalla Sistema (kernelsystem.cpp)
+	void CheckPowerWarning (void);			// bajo voltaje: aviso la primera vez
 	void RebootPi (boolean bSaveSettings);
 	void LoadPadAlias (unsigned nPad);		// joysticks/VVVV-PPPP/alias.txt
 	unsigned PadInstance (unsigned nPad) const;	// 1 = el primero de su modelo, 2 = el segundo...
@@ -259,6 +300,22 @@ private:
 	void UpdateConfirm (void);
 	void UpdateAction (const char *pKey);
 	boolean UpdateMenuResult (TMenuResult Result);
+
+	// Red WiFi y País WiFi en la configuración (kernelwifi.cpp)
+	enum TWiFiStep { WiFiStepNone, WiFiStepList, WiFiStepSaved, WiFiStepName, WiFiStepPassword,
+			 WiFiStepReboot, WiFiStepCountry };
+	void RunBenchmark (void);		// bench=1 (kernelbench.cpp)
+	void RunRenderBenchmark (CString *pReport);
+
+	void WiFiRows (void);
+	boolean WiFiLoad (void);
+	void WiFiAction (const char *pKey);
+	void WiFiScan (void);
+	void WiFiOpenList (void);
+	void WiFiAskName (const char *pInitial, const char *pError);
+	void WiFiAskPassword (const char *pInitial, const char *pError);
+	void WiFiSaveAndAsk (void);
+	boolean WiFiMenuResult (TMenuResult Result);
 	void UpdateRun (void);
 	void UpdatePrune (void);
 	unsigned UpdateScanPackages (void);
@@ -327,12 +384,23 @@ private:
 	CEMMCDevice		m_EMMC;
 	FATFS			m_FileSystem;
 	boolean			m_bSDMounted;
+	boolean			m_bSDOnUSB;		// SD: es un pincho USB (sin microSD)
+	unsigned		m_nSystemLast;		// pantalla Sistema: segundo de la última vez
+	CString			m_SystemSD;		// su línea de la tarjeta (al abrirla)
+	unsigned		m_nDisplayHz;		// frecuencia de la pantalla (0 = no se sabe)
+	int			m_nSystemRSSI;		// señal de la WiFi (dBm) y cuándo se midió
+	unsigned		m_nSystemRSSITime;
+	boolean			m_bPowerWarned;		// ya se avisó del bajo voltaje
+	unsigned		m_nPowerCheckTime;
 	boolean			m_bUSBRescan;		// mirar los aparatos USB aunque no haya cambios
 
 	CVideo			m_Video;
-	CZXKeyboard		m_Keyboard;
+	CHostInput		m_Input;		// teclados USB, cola de teclas y menús (hostinput.h)
+	CZXKeyboard		m_Keyboard;		// lo del Spectrum: matriz, joysticks, ratón
 	CTape			m_Tape;
 	CSpectrum		*m_pSpectrum;
+	CMachine		*m_pMachine;	// la misma máquina, por lo que vale para cualquiera
+					// (cuadro, imagen, sonido, reset, memoria): ver machinebase.h
 	CMenu			m_Menu;
 	CNetworkManager		m_Network;
 	CSoundBaseDevice	*m_pSound;
@@ -398,6 +466,7 @@ private:
 	// pasar de 2 MB en Circle, y CKernel tampoco debe vivir en la pila
 	TPixel			*m_pFrozen;		// imagen bajo el menú
 	TPixel			*m_pOverlay;
+	TWideLines		*m_pTestWide;		// test512=1: líneas de 512 de prueba
 	u8			*m_pWork;		// ficheros: snapshots, microdrives
 #define WORK_BUFFER_SIZE	(2 * 1024 * 1024)
 	boolean			m_bPaused;
@@ -466,13 +535,34 @@ private:
 	unsigned		m_nZipChoices;
 	const u8		*m_pTKROM;		// ROMs del TK cargadas (LoadTKROMs)
 	const u8		*m_pTK95ROM;
-	const u8		*m_pModelROMFile[6];	// ROMs de modelo cargadas de roms/ (LoadModelROM)
+	const u8		*m_pModelROMFile[ModelROMCount];	// ROMs de modelo cargadas de roms/ (LoadModelROM)
 	boolean			m_bSettingsLoaded;	// desde entonces, las ROMs según la configuración
 	boolean			m_bModelList;		// pregunta: F7, lista de modelos
 	// ZX81 (kernelzx81.cpp)
 	const u8		*m_pZX81ROM;		// roms/zx81.rom, al usarlo la primera vez
 	boolean			m_bZX81;		// el cartucho puesto es el del ZX81
-	boolean			m_bStartZX81;		// model=zx81: arrancar el ZX81 al empezar
+	boolean			m_bStartZX81;		// model=zx81plus: arrancar la ZX81+ al empezar
+	CZX81Machine		*m_pZX81Machine;	// el ZX81 de verdad (al usarlo la primera vez)
+	const u8		*m_pZX81EdROM[3];	// roms/zx81-ed1.rom, -ed2 y -ed3 (al usarlas)
+	unsigned		m_nStartOther;		// model=zx81 (o zx80...): arrancarlo al empezar
+	const u8		*m_pZX80ROM;		// roms/zx80.rom (al usarla)
+	// LOAD y SAVE del ZX81 y el ZX80 (kernelzx81.cpp): la «cinta» es el
+	// último programa cargado desde el navegador o la web
+	class CZX8xSD : public CZX8xFiles
+	{
+	public:
+		CZX8xSD (void) : m_pKernel (0), m_nTapeSize (0), m_bTapeP81 (FALSE) {}
+		int Load (const char *pName, u8 *pBuffer, unsigned nMax) override;
+		int LoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81) override;
+		boolean Save (const char *pName, const u8 *pData, unsigned nSize) override;
+
+		CKernel *m_pKernel;
+		CString m_TapeDir;		// su carpeta (para LOAD "nombre")
+		unsigned m_nTapeSize;
+		boolean m_bTapeP81;
+		u8 m_Tape[0x10000];
+	};
+	CZX8xSD			m_ZX8xSD;
 	CZX81Loader		m_ZX81Loader;		// carga de un .P
 	char			m_UpdateVersion[16];	// versión nueva que hay en GitHub ("" = no se sabe)
 	char			m_UpdateURL[600];	// y la dirección de su paquete
@@ -487,6 +577,22 @@ private:
 	boolean			m_bUpdateBootChecked;
 	boolean			m_bUpdateBootRunning;	// la tarea de al arrancar está buscando
 	TUpdateBootResult	m_UpdateBootResult;
+
+	TWiFiStep		m_WiFiStep;		// la pantalla de la WiFi abierta
+	CWiFiConfig		*m_pWiFiConfig;		// las redes guardadas (al abrir la lista)
+	char			m_WiFiSSID[WIFI_SSID_MAX + 1];	// la que se está cambiando
+	boolean			m_bWiFiHidden;		// escrita a mano: scan_ssid=1
+	char			m_WiFiCountry[3];	// país elegido sin redes guardadas aún
+	TWiFiScanEntry		m_WiFiScan[WIFI_SCAN_MAX];	// las redes que se ven (WiFiScan)
+	unsigned		m_nWiFiScan;
+	boolean			m_bWiFiScanOK;
+	const char		*m_pWiFiScanError;
+	enum TWiFiRowType { WiFiRowScan, WiFiRowSaved, WiFiRowOther, WiFiRowRescan };
+	struct
+	{
+		TWiFiRowType	nType;
+		unsigned	nIndex;			// en m_WiFiScan o en las guardadas
+	}			m_WiFiRow[WIFI_SCAN_MAX + WIFI_MAX_NETWORKS + 2];	// filas de la lista
 	boolean			m_bZipChoice;		// pregunta: qué fichero del ZIP
 	boolean			m_bZXDBInput;		// la línea de texto es el título para ZXDB
 	// F2 en el navegador (kernelfiles.cpp)
@@ -503,6 +609,7 @@ private:
 	boolean			m_bPasteCanReplace;
 	unsigned		m_nFileOptions;
 	unsigned		m_nTapeStage;		// F2 en la cinta
+	unsigned		m_nSnapStage;		// F8: ¿grabar en SZX?
 	unsigned		m_nTapeEditBlock;	// el bloque elegido
 	boolean			m_bTapeSingle;		// solo ese bloque (no con sus datos)
 	unsigned		m_TapeOption[8];

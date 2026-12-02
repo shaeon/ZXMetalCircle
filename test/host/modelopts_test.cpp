@@ -1,0 +1,151 @@
+// «Marca», «Modelo» y «Opciones del modelo» de la configuración (CSettings):
+// la ROM de cada modelo, la versión de la ROM del +2A y el +3 y «Acelerar
+// disquetes» están en las opciones de su modelo; la marca sale del registro;
+// izquierda/derecha en «Marca» pasa a la siguiente con su primer modelo y en
+// «Modelo» se mueve solo entre los de la marca (el ZX81, con los de Sinclair).
+// La página 8 se queda con las ROMs de los periféricos.
+//
+//   g++ -O2 -std=c++17 -I. -I$S -o modelopts_test modelopts_test.cpp $S/settings.cpp t_stub.cpp
+#include "settings.h"
+#include <stdio.h>
+#include <string.h>
+
+static int fails = 0;
+static void chk (const char *pWhat, bool bOK)
+{
+	printf ("%s  %s\n", bOK ? "ok   " : "FALLO", pWhat);
+	if (!bOK) fails++;
+}
+
+static CSettings S;
+
+static void Model (const char *pKey)	{ S.SetValue ("model", pKey); }
+static bool Shows (const char *pKey)	{ int n = S.Find (pKey); return n >= 0 && S.IsApplicable (n); }
+static bool ModelIs (const char *pKey)	{ return strcmp (S.GetValue (S.Find ("model")), pKey) == 0; }
+static const char *Brand (void)		{ return S.GetValueName (S.Find ("_marca")); }
+
+int main (void)
+{
+	// En las opciones del modelo
+	const char *ModelKeys[] = {"rom48", "rom128", "rom128es", "romplus2", "romplus2a", "romplus3",
+				   "romplus3e", "rominves", "plus2aver", "plus3ver", "diskaccel"};
+	bool bPage = true;
+	for (const char *pKey : ModelKeys)
+	{
+		bPage = bPage && S.GetDef (S.Find (pKey)).nPage == SETTINGS_MODEL_PAGE;
+	}
+	chk ("las ROMs de los modelos, sus versiones y «Acelerar disquetes», en las opciones del modelo", bPage);
+
+	Model ("48k");
+	chk ("48K: su ROM, y no las de los demás", Shows ("rom48") && !Shows ("rom128") && !Shows ("romplus3"));
+	Model ("16k");
+	chk ("16K: la ROM del 48K", Shows ("rom48"));
+	Model ("plus2a");
+	chk ("+2A: su ROM y su versión, sin «Acelerar disquetes»",
+	     Shows ("romplus2a") && Shows ("plus2aver") && !Shows ("plus3ver") && !Shows ("diskaccel"));
+	Model ("plus3");
+	chk ("+3: su ROM, su versión y «Acelerar disquetes»",
+	     Shows ("romplus3") && Shows ("plus3ver") && !Shows ("plus2aver") && Shows ("diskaccel"));
+	chk ("versión por defecto: 4.1 en el +2A y 4.0 en el +3 (las de antes)",
+	     strcmp (S.GetValue (S.Find ("plus2aver")), "41") == 0 && strcmp (S.GetValue (S.Find ("plus3ver")), "40") == 0);
+	Model ("plus3e");
+	chk ("+3e: su ROM, idioma, disco duro y «Acelerar disquetes»",
+	     Shows ("romplus3e") && Shows ("p3elang") && Shows ("hdd") && Shows ("diskaccel") && !Shows ("plus3ver"));
+	Model ("inves");
+	chk ("Inves: su ROM y el error de brillo", Shows ("rominves") && Shows ("invesbright"));
+
+	const char *All[] = {"16k", "48k", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048", "tc2068", "ts2068", "uk2086"};
+	bool bAll = true;
+	for (const char *pKey : All)
+	{
+		Model (pKey);
+		bAll = bAll && S.HasModelOptions ();
+	}
+	chk ("todos los modelos del registro tienen opciones", bAll);
+	Model ("zx81plus");
+	chk ("la ZX81+, «sin opciones»", !S.HasModelOptions ()
+	     && strcmp (S.GetValueName (S.Find ("_modelopts")), "sin opciones") == 0);
+
+	// Marca
+	Model ("tk95");
+	chk ("marca del TK95: Microdigital", strcmp (Brand (), "Microdigital") == 0);
+	Model ("zx81");
+	chk ("marca del ZX81: ZX80/ZX81", strcmp (Brand (), "ZX80/ZX81") == 0);
+	Model ("zx81plus");
+	chk ("marca de la ZX81+: ZX80/ZX81", strcmp (Brand (), "ZX80/ZX81") == 0);
+	Model ("zx81");
+	chk ("ZX81: los periféricos y la ULAplus del Spectrum, en gris",
+	     !Shows ("divmmc") && !Shows ("spectranet") && !Shows ("if1") && !Shows ("multiface") && !Shows ("ulaplus")
+	     && !Shows ("zx81kbd"));
+	chk ("ZX81: sus opciones (ROM, memoria, 50/60 Hz, ritmo)",
+	     S.HasModelOptions () && Shows ("_modelopts") && Shows ("zx81rom") && Shows ("zx81ram") && Shows ("zx81hz")
+	     && Shows ("zx81fps") && !Shows ("issue") && !Shows ("snow")
+	     && strcmp (S.GetValueName (S.Find ("_modelopts")), "ENTER: ZX81") == 0
+	     && strcmp (S.GetModelName (), "Sinclair ZX81") == 0);
+	Model ("zx81plus");
+	chk ("ZX81+ (en el 128K): sí, y su teclado; sin opciones del modelo",
+	     Shows ("divmmc") && Shows ("ulaplus") && Shows ("zx81kbd") && !Shows ("zx81ram") && !S.HasModelOptions ());
+	Model ("48k");
+	S.Step (S.Find ("_marca"), 1);
+	chk ("Marca ->: Amstrad, con su primer modelo (+2)", ModelIs ("plus2") && strcmp (Brand (), "Amstrad") == 0);
+	Model ("48k");
+	S.Step (S.Find ("_marca"), -1);
+	chk ("Marca <- desde Sinclair: ZX80/ZX81, con su primer modelo (ZX80)", ModelIs ("zx80"));
+	S.Step (S.Find ("_marca"), -1);
+	chk ("Marca <- desde ZX80/ZX81: Timex, con su primer modelo (TC2048)", ModelIs ("tc2048"));
+	S.Step (S.Find ("_marca"), -1);
+	chk ("Marca <- desde Timex: Investrónica (Inves)", ModelIs ("inves"));
+	Model ("uk2086");
+	S.Step (S.Find ("_marca"), 1);
+	chk ("Marca -> desde Timex: ZX80/ZX81 (el ZX80)", ModelIs ("zx80"));
+	S.Step (S.Find ("_marca"), 1);
+	chk ("Marca -> desde ZX80/ZX81: Sinclair (el 16K)", ModelIs ("16k"));
+
+	// Modelo, dentro de su marca
+	int nModel = S.Find ("model");
+	Model ("128kes");
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el 128K ES: el 16K (la vuelta, en Sinclair)", ModelIs ("16k"));
+	Model ("zx81");
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el ZX81: la ZX81+", ModelIs ("zx81plus"));
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde la ZX81+: el ZX80 (la vuelta)", ModelIs ("zx80"));
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el ZX80: el ZX80 con la ROM de 8K", ModelIs ("zx80-8k"));
+	chk ("ZX80/8K: sus opciones, con la edición de la ROM (la del ZX81)", Shows ("zx81rom") && Shows ("zx81ram"));
+	Model ("zx80");
+	chk ("ZX80 (4K): sus opciones, sin la edición de la ROM; sin periféricos",
+	     !Shows ("zx81rom") && Shows ("zx81ram") && Shows ("zx81hz") && !Shows ("divmmc") && !Shows ("ulaplus"));
+	Model ("plus3e");
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el +3e: el +2 (la vuelta, en Amstrad)", ModelIs ("plus2"));
+	Model ("inves");
+	S.Step (nModel, 1);
+	chk ("Modelo -> en Investrónica: sigue el Inves", ModelIs ("inves"));
+	Model ("tc2048");
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el TC2048: el TC2068", ModelIs ("tc2068"));
+	chk ("TC2068: su ROM (ts2068.rom)", Shows ("romts2068") && !Shows ("romtc2048"));
+	chk ("TC2068: y el Cartucho Spectrum", Shows ("spectrumcart"));
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el TC2068: el TS2068", ModelIs ("ts2068"));
+	chk ("TS2068: la ROM del TC2068 (ts2068.rom) y el Cartucho Spectrum", Shows ("romts2068") && Shows ("spectrumcart"));
+	chk ("Timex: «Oír la carga» en gris (cargan en silencio)", !Shows ("tapesound"));
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el TS2068: el UK2086", ModelIs ("uk2086"));
+	chk ("UK2086: su ROM (uk2086.rom) y el Cartucho Spectrum", Shows ("romuk2086") && !Shows ("romts2068") && Shows ("spectrumcart"));
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el UK2086: el TC2048 (la vuelta, en Timex)", ModelIs ("tc2048"));
+
+	// Página 8
+	unsigned nPage8 = 0;
+	for (unsigned i = 0; i < S.GetCount (); i++)
+	{
+		nPage8 += S.GetDef (i).nPage == 7;
+	}
+	chk ("«ROMs de periféricos»: 4 opciones", nPage8 == 4 && strcmp (CSettings::GetPageTitle (7), "ROMs de periféricos") == 0);
+
+	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
+	return fails != 0;
+}

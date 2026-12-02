@@ -24,6 +24,7 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                     16k     ZX Spectrum 16K
                     48k     ZX Spectrum 48K
                     128k    ZX Spectrum 128K                (default)
+                    128kes  Spanish ZX Spectrum 128K (Investronica, 1985)
                     plus2   ZX Spectrum +2 (grey)
                     plus2a  ZX Spectrum +2A
                     plus3   ZX Spectrum +3 (with disk drive, .DSK disks)
@@ -31,6 +32,8 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                             ROMs and a hard disk on a ZXMMC card)
                     tk90x   Microdigital TK90X (Brazilian 48K clone)
                     tk95    Microdigital TK95
+                    inves   Inves Spectrum+ (Investronica, 1986; Spanish
+                            48K without contention)
                     zx81    ZX81 with Paul Farrow's emulator (on the 128K;
                             needs roms/zx81.rom)
 
@@ -64,21 +67,36 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                   screen (Alt+U) or with "load" in the web page.
                   hdd=none: none.
 
- rom48=  rom128=  romplus2=  romplus2a=  romplus3=  romplus3e=  romif1=
-                  (default = the usual one; also in the settings, page 7
-                  "ROMs and folders")
+ rom48=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=  romplus3e=
+ rominves=  romif1=
+                  (default = the usual one; also in the settings: each
+                  machine's in its options, F1, C, "Model options", and the
+                  Interface 1's on page 8 "Peripheral ROMs")
                   Another file name (in the roms folder of the SD card) for
                   each machine's ROM or the Interface 1's. Without the
-                  option, 48.rom, 128.rom, plus2.rom, plus2a.rom, plus3.rom,
-                  plus3e.rom (or plus3e-es.rom / plus3e-en.rom) and if1.rom
+                  option, 48.rom, 128.rom, 128es.rom, plus2.rom, the one of
+                  the +2A and +3 version (plus2aver=, plus3ver=), plus3e.rom
+                  (or plus3e-es.rom / plus3e-en.rom), inves.rom and if1.rom
                   are used. Only the 48K and 128K have their ROM inside the
                   emulator: if another machine's ROM is missing, that
                   machine is not available (see roms/README.txt).
                   Example: romplus3e=zxp3.rom
 
+ plus2aver=41  plus3ver=40
+                  +2A and +3 ROM version (also in their model options): 41 =
+                  4.1 English (plus3-41.rom), 40 = 4.0 English
+                  (plus3-40.rom), es = Spanish (plus3-es.rom). If the default
+                  version's one is missing, plus2a.rom / plus3.rom is used.
+
  issue=3          16K/48K keyboard board (also in F1, C):
                     3   Issue 3 (default)
                     2   Issue 2 (some old programs need it)
+
+ invesbright=0    Inves bright error (also in F1, C, Model options): on the
+                  real machine, a cell with bright black to the right of one
+                  without bright starts with a blue pixel. Emulated
+                  approximately.
+                    0 = off (default),  1 = on
 
  speed=1          Emulation speed at boot (F10 changes it):
                     1, 2, 4 or 10 (x1 = real speed; faster ones are silent)
@@ -113,9 +131,10 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                   It also works with many turbo loaders. 0 = no (if a game
                   fails to load)
  diskaccel=0      +3 and +3e: emulate as fast as possible while the disk
-                  drive is in use (1 = yes). The disk and the controller stay
-                  in Spectrum time, so copy protections are not affected; it
-                  just loads sooner. Music during loading is sped up.
+                  drive is in use (1 = yes; also in their model options).
+                  The disk and the controller stay in Spectrum time, so copy
+                  protections are not affected; it just loads sooner. Music
+                  during loading is sped up.
 
 
  tapesound=1      Hear the tape signal while loading: 1 = yes, 0 = no
@@ -188,6 +207,9 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                     zx81   the original ZX81 one (default)
                     128    the one in Paul Farrow's ROM, with symbols and
                            graphics moved to look like the 128's
+ mousesens=100    USB mouse sensitivity (Kempston Mouse), from 10 to 200 in
+                  steps of 10 (%). 100 = movement as is; lower, slower
+                  (useful with high-DPI mice)
                   With the ZX81 running: PRINT USR 8255 (ZX81 layout) and
                   PRINT USR 8252 (128 layout)
 
@@ -298,8 +320,8 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
  NETWORK (WiFi or cable)
 ------------------------------------------------------------------------------
  net=auto         Network:
-                    auto  WiFi if wpa_supplicant.conf exists and the model
-                          has WiFi; otherwise cable         (default)
+                    auto  WiFi if wpa_supplicant.conf has networks and
+                          the model has WiFi; otherwise cable (default)
                     wifi  WiFi only
                     eth   cable only (or USB network adapter)
                     0     no network
@@ -317,6 +339,14 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                     1  yes (default)
                     0  no (only if it fails because of a certificate and
                        you trust the network)
+
+ wifilog=0        WiFi log in SD:/wifi-diag.txt, to see where it gets stuck
+                  when it does not connect (appended; never over 4 MB):
+                    0  no (default)
+                    1  attempts, disconnections and their reason, and the
+                       connection state
+                    2  also wpa_supplicant's details (much longer)
+                  Also in the settings: page 7, "WiFi log".
 
  web=1            The emulator's web page:
                     1   full (default)
@@ -350,8 +380,18 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
 ------------------------------------------------------------------------------
  logdev=ttyS1     Diagnostic messages through the serial port (GPIO14/15,
                   115200 baud). Only useful for debugging.
+ bench=1          Measure the speed at boot: a test program on the 48K, the
+                  128K and the +3 (about 35 s); the result is shown at the
+                  bottom and appended to medida.txt. To compare versions;
+                  remove it afterwards. Best with force_turbo=1 in config.txt.
+                  It also measures drawing the picture on the screen, normal
+                  and with the Timex 512-pixel lines.
+ test512=1        512-pixel test stripes in the top half of the paper (the
+                  Timex 64-column mode), to see how they look on the screen.
+                  Only for testing.
 
 ==============================================================================
- The WiFi settings go separately, in wpa_supplicant.conf (see
+ The WiFi settings go separately, in wpa_supplicant.conf: chosen from the
+ Pi (Alt+F1, page 7, "WiFi network") or by hand (see
  wpa_supplicant.conf.ejemplo). The function keys are in the help (F1).
 ==============================================================================

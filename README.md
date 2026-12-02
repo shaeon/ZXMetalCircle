@@ -41,9 +41,10 @@ The licence and the credits can also be seen in the emulator itself: F1 and then
 - **+3e ROMs** by Garry Lancaster (https://worldofspectrum.org/zxplus3e/), version 1.43 for the ZXMMC; free distribution with Amstrad's permission.
 - **zxp3** by Kyp (https://github.com/Kyp069/zxp3) and **MiST** (`sd_card.v`): reference for the ZXMMC and the SD card.
 - **MAME** (https://github.com/mamedev/mame): uPD765 controller and floppy PLL (BSD-3-Clause, Olivier Galibert); the .DSK reading and the MFM track generation follow its code. Licence text in `third_party/mame/LICENSE`.
-- **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), unmodified, in `third_party/z80cpp`.
+- **ZX81 and ZX80**: the ULA (the picture made by the CPU, the NMI and its wait states, and the TV that looks for the syncs) is picozx81's (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 or later), which comes from sz81/z81 (Russell Marks and others) and EightyOne (Michael D. Wynne and others); ported to z80cpp. The ZX81 ROMs (1st, 2nd and 3rd edition) and the ZX80 one (© Sinclair Research, written by Nine Tiles) are included as in those emulators.
+- **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, with a fix by its author (the Q register after the DD and FD prefixes).
 - **ULA, contention, floating bus, paging and AY-3-8912**: ported to C++ from José Luis Sánchez's [JSpeccy](https://github.com/jsanchezv/JSpeccy).
-- **ROMs**: JSpeccy's (Spectrum and Interface 1). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
+- **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish 128K, Spanish +2A/+3 and Inves Spectrum+ ones, ZEsarUX's (César Hernández). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
 - **Circle**: Rene Stange (GPL 3).
 
 ## AI assistance and resources
@@ -66,15 +67,17 @@ This project is provided **"as is", without warranty of any kind**, express or i
 
 ZX Spectrum and Sinclair are trademarks of their respective owners; Raspberry Pi is a trademark of Raspberry Pi Ltd. This project is not affiliated with or endorsed by them.
 
-## Status (version 1.12)
+## Status (version 1.13)
 
 Done:
 
-- 16K, 48K, 128K, +2 (grey), +2A, +3 and +3e models, with JSpeccy's timings.
-- Memory and I/O contention, floating bus and 0x7FFD reads on the 128K.
+- 16K, 48K, 128K, Spanish 128K, +2 (grey), +2A, +3 and +3e models, with JSpeccy's timings.
+- Investrónica's Inves Spectrum+: no contention, its own frame timings (imd.guru's logic analyser measurements), RAM under the ROM, the OUT to port 254 ANDed with memory and the other quirks of its TAHC10 chip (see guide 12).
+- Timex TC2048, TC2068, Timex Sinclair 2068 and Unipolbrit Komputer 2086: the SCLD's video modes (second screen, 8×1 colour and 512-pixel high resolution), the AY and Timex joysticks of the 2068, .DCK cartridges (DOCK, EXROM and HOME), snapshots with their video mode, silent loading as on the real machines and the 2068's own keyboard (see guide 12).
+- Memory and I/O contention, floating bus and 0x7FFD reads on the 128K (English and Spanish).
 - Full border and screen redrawn according to the t-state, so multicolour and border effects work.
 - ULAplus: 64-colour mode, including palette changes in mid-frame.
-- **Snow effect** on the 16K, 48K, 128K and grey +2, as on the real machine (Weiv's phase table): with the I register in slow memory, the Z80's refresh disturbs the ULA's screen fetch. `snow=0` turns it off.
+- **Snow effect** on the 16K, 48K, 128K (English and Spanish) and grey +2, as on the real machine (Weiv's phase table): with the I register in slow memory, the Z80's refresh disturbs the ULA's screen fetch. `snow=0` turns it off.
 - Selectable border size (none, standard, full, huge) and scanlines.
 - Beeper and AY-3-8912 at 48 kHz, through HDMI or the 3.5 mm jack (PWM). The AY has selectable stereo (ABC, ACB, BAC or mono). The beeper goes through a speaker model taken from Fuse.
 - Loading sound: the tape signal is heard through the speaker, as on the real Spectrum.
@@ -102,7 +105,15 @@ Done:
 - **Polarity**: in the block browser (F3), the **P** key inverts the tape signal. It is for TZX files that have it the wrong way round (with Forbidden Planet's, the loader slips half a bit and never finishes). It goes back to normal when another tape is inserted.
 - **Tape block editing**: in the block browser (F3), F2 copies, moves, deletes and renames blocks (a header goes with its data), also into another tape (TAP and TZX are converted only when nothing is lost). Changes stay in memory until saved; saving over the same file keeps the original as `.bak`. Not for TZX files with jumps or loops, CSW or PZX.
 - Interface 2 cartridges (.ROM).
-- ZX81, with Paul Farrow's ZX81+ emulator (on the 128K): F7, or loading a .P program from the browser or the web page.
+- **Sinclair ZX81 and ZX80** (4K and 8K ROM), emulated for real (not on a Spectrum), with picozx81's ULA (F7, brand ZX80/ZX81; see guide 12):
+  - the three ZX81 ROM editions, 1K to 48K of RAM, 50 or 60 Hz;
+  - .P, .81, .P81, .O and .80 programs from the browser, the web page or a ZIP, with instant or real loading, and SAVE to the SD card;
+  - .Z81 snapshots (EightyOne's format) with F8;
+  - high resolution (WRX, LowRAM, CHR$128, Quicksilva UDG) and colour with Paul Farrow's Chroma 81 / Chroma 80;
+  - sound: ZON X-81 and Quicksilva cards, or the TV sound of the VSYNC;
+  - ZX Printer: F11 tears off the paper and saves it as PNG and text;
+  - the USB keyboard's symbols typed as on the ZX81 and ZX80, and a grey screen in FAST mode, as on a TV set.
+- ZX81+, Paul Farrow's ZX81 emulator (on the 128K): F7, or loading a .P program from the browser or the web page.
 - Interface 1 with up to 8 microdrives (.MDR and .MDV cartridges, read and write), RS232 and ZX Net network.
 - 528 KB LEC memory expansion (48K, and from 48 BASIC on the 128K models), with which LEC's CP/M 2.2 on microdrives works (included in `cpm/`).
 - Saving with SAVE: the blocks saved by the ROM go to .TAP files in the SD card's `saves` folder.
@@ -114,7 +125,9 @@ Done:
 - Spectranet network card, with the official firmware.
 - Your own ROMs for any machine (`roms` folder of the SD card).
 - Network over WiFi or cable: web server to manage the SD card from a browser (it can be turned off, made read-only or protected with a password), time by NTP, and search and download of programs from ZXDB over HTTPS, from the web page or from the emulator's own file browser (F3).
-- Settings screens in the emulator (F1, C), with saving to `cmdline.txt` and Pi restart.
+- Settings screens in the emulator (F1, C), with saving to `cmdline.txt` and Pi restart. F7 chooses the model by brand (Sinclair, Amstrad, Investrónica, Timex, Microdigital...), and each model has its own options (its ROM, among them).
+- WiFi network chosen from the Pi itself (settings, page 7), with a list of the nearby networks by signal strength and the connection step on screen.
+- System screen (F1, S): Pi model and RAM, CPU and temperature (with undervoltage and throttling warnings), screen, sound, version and SD card. The time now shows the seconds everywhere.
 - Menus and web page in Spanish and English (more languages can be added without recompiling).
 - On the 4-core Pis, the image scaling runs on core 1.
 - SD card file browser with folders and jump by letter; when reopened, the cursor stays on the last file chosen. With F2: rename, delete, create folders, copy and move (with a progress bar), protected like the web page (`filechanges=0` turns it off).
@@ -196,7 +209,7 @@ Everything about how to use the emulator is in the [`docs`](docs/README.md) fold
 | 09 | [Peripherals](docs/09_peripherals.md) | Spectranet, Interface 1 and Microdrives, LEC and CP/M, Multiface, ULAplus |
 | 10 | [Network](docs/10_network.md) | WiFi, web server and time, searching and downloading programs, TNFS |
 | 11 | [Picture and sound](docs/11_picture_and_sound.md) | border and scanlines, sound, Issue 2/3 and speed, several cores |
-| 12 | [Models and ROMs](docs/12_models_and_roms.md) | TK90X and TK95, ZX81, the ROMs |
+| 12 | [Models and ROMs](docs/12_models_and_roms.md) | Spanish 128K, Inves, Timex, TK90X and TK95, ZX81 and ZX80, the ROMs |
 | 13 | [Updating the emulator](docs/13_updating.md) | updating from GitHub (page 10 of the settings) |
 
 ## Structure

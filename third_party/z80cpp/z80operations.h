@@ -38,10 +38,10 @@ public:
     virtual uint8_t breakpoint(uint16_t address, uint8_t opcode) = 0;
 #endif
 
-#ifdef WITH_EXEC_DONE
-    /* Callback to notify that one instruction has ended */
-    virtual void execDone(void) = 0;
-#endif
+    /* Callback to notify that one instruction has ended (ZXMetalCircle:
+       siempre está, vacío por defecto; solo lo pide el ZX81, con
+       setExecDone, para su ULA) */
+    virtual void execDone(void) {}
 };
 
 #endif // Z80OPERATIONS_H

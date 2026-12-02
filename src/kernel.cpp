@@ -9,7 +9,6 @@
 #include "kernel.h"
 #include "webserver.h"
 #include "webfiles.h"
-#include "snapshot.h"
 #include <circle/sound/pwmsoundbasedevice.h>
 #include <circle/sound/hdmisoundbasedevice.h>
 #include <circle/string.h>
@@ -48,7 +47,7 @@ static const char FromKernel[] = "zxcircle";
 
 const char *JoystickNames[JoystickModeCount] =
 {
-	N_("ninguno"), "Kempston", "Fuller", "Sinclair 1", "Sinclair 2", "Cursor/AGF/Protek", "QAOPSpaceM"
+	N_("ninguno"), "Kempston", "Fuller", "Sinclair 1", "Sinclair 2", "Cursor/AGF/Protek", "QAOPSpaceM", "Timex"
 };
 
 // Pseudotecla generada por el botón Select/Share/View/Capture de los mandos
@@ -57,12 +56,12 @@ const char *JoystickNames[JoystickModeCount] =
 #define KEY_PAD_FILES	0xF4		// acción "ficheros" de un mando (Select por defecto)
 #define KEY_PAD_SETTINGS	0xF5		// acción "configuracion" de un mando (Start por defecto)
 
-static const char *AYStereoNames[AYStereoModeCount] =
+const char *AYStereoNames[AYStereoModeCount] =
 {
 	"ABC", "ACB", "BAC", "mono"
 };
 
-static const char *TapeModeNames[TapeModeCount] =
+const char *TapeModeNames[TapeModeCount] =
 {
 	N_("instantánea"), N_("rápida"), N_("real")
 };
@@ -166,7 +165,7 @@ struct TKeyBinding
 static const TKeyBinding KeyBindings[] =
 {
 	// Cintas
-	{0,              FALSE, ActionListOnly,         "F1 ENTER",  GroupTape,  N_("Elegir cinta, disco...")},
+	{0,              FALSE, ActionListOnly,         "F1 ENTER",  GroupTape,  N_("Elegir cinta, disquete...")},
 	{HID_KEY_F1 + 1, FALSE, ActionTapePlayStop, "F2",        GroupTape,  N_("Cinta: play / stop")},
 	{HID_KEY_F1 + 2, FALSE, ActionTapeRewind,   "F3",        GroupTape,  N_("Cinta: lista de bloques")},
 	{HID_KEY_F1 + 5, FALSE, ActionTapeMode,     "F6",        GroupTape,  N_("Velocidad de carga")},
@@ -175,14 +174,14 @@ static const TKeyBinding KeyBindings[] =
 	// Unidades
 	{0x18,           TRUE,  ActionUnits,        "Alt+U",     GroupUnits, N_("Ver, montar y vaciar")},
 	{HID_KEY_F1 + 4, TRUE,  ActionFiles,        "Alt+F5",    GroupUnits, N_("Navegador de ficheros")},	// ver f5=
-	{0x09,           TRUE,  ActionBlankDisk,    "Alt+F",     GroupUnits, N_("Disco +3: nuevo")},
-	{0x08,           TRUE,  ActionEjectDisks,   "Alt+E",     GroupUnits, N_("Disco +3: expulsar")},
+	{0x09,           TRUE,  ActionBlankDisk,    "Alt+F",     GroupUnits, N_("Disquete +3: nuevo")},
+	{0x08,           TRUE,  ActionEjectDisks,   "Alt+E",     GroupUnits, N_("Disquete +3: expulsar")},
 	{0x11,           TRUE,  ActionBlankMicrodrive, "Alt+N",  GroupUnits, N_("Microdrive: cartucho nuevo")},
 	{0x10,           TRUE,  ActionEjectMicrodrives, "Alt+M", GroupUnits, N_("Microdrives: grabar y sacar")},
-	{HID_KEY_F1 + 10, FALSE, ActionEjectCartridge, "F11",    GroupUnits, N_("Quitar cartucho (IF2)")},
+	{HID_KEY_F1 + 10, FALSE, ActionEjectCartridge, "F11",    GroupUnits, N_("Quitar cartucho (IF2/DCK)")},
 	{HID_KEY_F1 + 7, FALSE, ActionSaveSnapshot, "F8",        GroupUnits, N_("Grabar snapshot")},
 	// Máquina
-	{HID_KEY_F1 + 6, FALSE, ActionModel,        "F7",        GroupMachine, N_("Lista de modelos (y ZX81)")},
+	{HID_KEY_F1 + 6, FALSE, ActionModel,        "F7",        GroupMachine, N_("Lista de modelos")},
 	{HID_KEY_F1 + 6, TRUE,  ActionModelNext,    "Alt+F7",    GroupMachine, N_("Siguiente modelo")},
 	{HID_KEY_F1 + 9, FALSE, ActionSpeed,        "F10",       GroupMachine, N_("Velocidad x1/x2/x4/x10")},
 	{HID_KEY_F12,    FALSE, ActionReset,        "F12/Alt+R", GroupMachine, N_("Reset")},
@@ -236,31 +235,14 @@ static const struct { const char *pKey; const char *pDescription; } ShortHelp[] 
 	{"F8",      N_("Grabar snapshot")},
 	{"F9",      N_("Sonido AY: ABC/ACB/BAC/mono")},
 	{"F10",     N_("Velocidad x1/x2/x4/x10")},
-	{"F11",     N_("Quitar cartucho (IF2)")},
+	{"F11",     N_("Quitar cartucho (IF2/DCK)")},
 	{"F12",     N_("Reset")},
 	{N_("Pausa"), N_("Pausa")},
 };
 
-// ROMs de los modelos: opción de la configuración, fichero por defecto, tamaño
-// y modelo. Las del 48K y el 128K, si no están en roms/, van en el kernel.
-static const struct
-{
-	const char *pOption;
-	const char *pDefault;
-	unsigned nSize;
-	TModel Model;
-	const char *pShort;	// nombre para el aviso (0 = ROM opcional)
-}
-s_ModelROMs[] =
-{
-	{"rom48",     "48.rom",     0x4000,  Model48K,    0},
-	{"rom128",    "128.rom",    0x8000,  Model128K,   0},
-	{"romplus2",  "plus2.rom",  0x8000,  ModelPlus2,  "+2"},
-	{"romplus2a", "plus2a.rom", 0x10000, ModelPlus2A, "+2A"},
-	{"romplus3",  "plus3.rom",  0x10000, ModelPlus3,  "+3"},
-	{"romplus3e", 0,            0x10000, ModelPlus3E, "+3e"},
-};
-#define MODEL_ROMS	(sizeof s_ModelROMs / sizeof s_ModelROMs[0])
+// ROMs de los modelos: salen del registro (machine.h, GetModelROMInfo). Las
+// del 48K y el 128K, si no están en roms/, van en el kernel.
+static_assert (ModelROMCount + 3 == ROM_LISTS, "listas de ROMs: las de los modelos y IF1, esxDOS y Spectranet");
 
 CKernel *CKernel::s_pThis = 0;
 
@@ -273,6 +255,7 @@ CKernel::CKernel (void)
 	m_bSDMounted (FALSE),
 	m_bUSBRescan (FALSE),
 	m_pSpectrum (0),
+	m_pMachine (0),
 	m_Menu (&m_Video),
 	m_pSound (0),
 	m_pSoundName (N_("ninguno")),
@@ -324,6 +307,11 @@ CKernel::CKernel (void)
 	m_pZX81ROM = 0;
 	m_bZX81 = FALSE;
 	m_bStartZX81 = FALSE;
+	m_pZX81Machine = 0;
+	m_pZX81EdROM[0] = m_pZX81EdROM[1] = m_pZX81EdROM[2] = 0;
+	m_nStartOther = OtherModelCount;
+	m_pZX80ROM = 0;
+	m_ZX8xSD.m_pKernel = this;
 	m_bIndicators = TRUE;
 	m_pZipData = 0;
 	m_pZipEntry = 0;
@@ -348,6 +336,7 @@ CKernel::CKernel (void)
 	m_nPokeResets = 0;
 	m_nPokeStage = 0;
 	m_nTapeStage = 0;
+	m_nSnapStage = 0;
 	m_nTapeEditBlock = 0;
 	m_bTapeSingle = FALSE;
 	m_nTapeOptions = 0;
@@ -383,10 +372,25 @@ CKernel::CKernel (void)
 	m_nRepeatKey = 0;
 	m_nRepeatNext = 0;
 	m_nWarningFrames = 0;
+	m_bSDOnUSB = FALSE;
+	m_nSystemLast = 0;
+	m_nDisplayHz = 0;
+	m_nSystemRSSI = 0;
+	m_nSystemRSSITime = 0;
+	m_bPowerWarned = FALSE;
+	m_nPowerCheckTime = 0;
 	m_OptionWarning[0] = '\0';
 	m_nSnetSaveFrames = 0;
 	m_nRTCLast = 0;
 	m_bRebootChoice = FALSE;
+	m_WiFiStep = WiFiStepNone;
+	m_pWiFiConfig = 0;
+	m_WiFiSSID[0] = '\0';
+	m_bWiFiHidden = FALSE;
+	m_WiFiCountry[0] = '\0';
+	m_nWiFiScan = 0;
+	m_bWiFiScanOK = FALSE;
+	m_pWiFiScanError = "";
 	m_bModelChoice = FALSE;
 	m_SuggestedModel = Model48K;
 	m_bDiskChoice = FALSE;
@@ -437,6 +441,7 @@ CKernel::CKernel (void)
 
 	m_pFrozen = new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT];
 	m_pOverlay = new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT];
+	m_pTestWide = 0;
 	m_pWork = new u8[WORK_BUFFER_SIZE];
 
 	m_Message[0] = '\0';
@@ -541,13 +546,21 @@ boolean CKernel::Initialize (void)
 		{
 			m_Logger.Write (FromKernel, LogWarning, "Cannot mount SD card");
 			m_bSDMounted = MountUSBAsSD ();
+			m_bSDOnUSB = m_bSDMounted;
 		}
 	}
 
 	if (bOK)
 	{
 		m_pSpectrum = new CSpectrum (&m_Keyboard, &m_Tape);
+		m_pMachine = m_pSpectrum;
 		bOK = m_pSpectrum != 0;
+	}
+
+	if (bOK)
+	{
+		SetFileTypes (m_pMachine->GetFileTypes ());	// navegador, web y ZIP
+		m_Input.SetMachineInput (m_pMachine->GetInput ());
 	}
 
 	if (bOK)
@@ -601,45 +614,18 @@ void CKernel::ParseOptions (void)
 {
 	const char *pModel = m_Options.GetAppOptionString ("model", "128k");
 	TModel Model = Model128K;
-	if (strcasecmp (pModel, "16k") == 0)
+	const TModelInfo *pInfo = FindModel (pModel);
+	if (pInfo != 0)
 	{
-		Model = Model16K;
+		Model = pInfo->Model;
 	}
-	else if (strcasecmp (pModel, "48k") == 0)
+	else if (FindOtherModel (pModel) == OtherZX81Plus)
 	{
-		Model = Model48K;
+		m_bStartZX81 = TRUE;		// el 128K, y la ZX81+ al empezar (Run)
 	}
-	else if (strcasecmp (pModel, "128k") == 0)
+	else if (FindOtherModel (pModel) < OtherModelCount)
 	{
-		Model = Model128K;
-	}
-	else if (strcasecmp (pModel, "plus2") == 0 || strcasecmp (pModel, "+2") == 0)
-	{
-		Model = ModelPlus2;
-	}
-	else if (strcasecmp (pModel, "plus2a") == 0 || strcasecmp (pModel, "+2a") == 0)
-	{
-		Model = ModelPlus2A;
-	}
-	else if (strcasecmp (pModel, "plus3") == 0 || strcasecmp (pModel, "+3") == 0)
-	{
-		Model = ModelPlus3;
-	}
-	else if (strcasecmp (pModel, "plus3e") == 0 || strcasecmp (pModel, "+3e") == 0)
-	{
-		Model = ModelPlus3E;
-	}
-	else if (strcasecmp (pModel, "tk90x") == 0)
-	{
-		Model = ModelTK90X;
-	}
-	else if (strcasecmp (pModel, "tk95") == 0)
-	{
-		Model = ModelTK95;
-	}
-	else if (strcasecmp (pModel, "zx81") == 0)
-	{
-		m_bStartZX81 = TRUE;		// el 128K, y el ZX81 al empezar (Run)
+		m_nStartOther = FindOtherModel (pModel);	// el ZX81 o el ZX80, al empezar (Run)
 	}
 
 	// Idioma (lang=, SD:/locales): antes de los avisos de las opciones
@@ -739,10 +725,7 @@ void CKernel::ParseOptions (void)
 		m_pSpectrum->SetTapeMode (TapeModeFast);
 	}
 
-	static const char *JoyOptions[JoystickModeCount] =
-	{
-		"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"
-	};
+	const char *const *JoyOptions = JoystickKeys;
 	// Sonido: reparto estéreo del AY y sonido de la carga
 	static const char *StereoOptions[AYStereoModeCount] = {"abc", "acb", "bac", "mono"};
 	const char *pStereo = m_Options.GetAppOptionString ("aystereo", "abc");
@@ -753,9 +736,9 @@ void CKernel::ParseOptions (void)
 			m_pSpectrum->GetAY ()->SetStereoMode ((TAYStereoMode) i);
 		}
 	}
-	m_pSpectrum->GetAudio ()->SetTapeSound (m_Options.GetAppOptionDecimal ("tapesound", 1) != 0);
+	m_pMachine->GetAudio ()->SetTapeSound (m_Options.GetAppOptionDecimal ("tapesound", 1) != 0);
 	SetVolume (m_Options.GetAppOptionDecimal ("volume", 100));
-	m_pSpectrum->GetAudio ()->SetBeeperFilter (m_Options.GetAppOptionDecimal ("beeperfilter", 1) != 0);
+	m_pMachine->GetAudio ()->SetBeeperFilter (m_Options.GetAppOptionDecimal ("beeperfilter", 1) != 0);
 	strncpy (m_Speaker, m_Options.GetAppOptionString ("speaker", "auto"), sizeof m_Speaker - 1);
 	m_Speaker[sizeof m_Speaker - 1] = '\0';
 	ApplySpeaker ();
@@ -765,6 +748,9 @@ void CKernel::ParseOptions (void)
 
 	// F5: NMI (por defecto) o navegador de ficheros; Alt+F5 hace lo otro
 	m_bF5Files = strcasecmp (m_Options.GetAppOptionString ("f5", "nmi"), "files") == 0;
+
+	// Sensibilidad del ratón (Kempston Mouse): 10-200 %
+	m_Keyboard.SetMouseSensitivity (m_Options.GetAppOptionDecimal ("mousesens", 100));
 
 	// Cursores del PC: both (por defecto), keys o joystick
 	const char *pCursors = m_Options.GetAppOptionString ("cursors", "both");
@@ -792,6 +778,8 @@ void CKernel::ParseOptions (void)
 	// efecto nieve del 16K, 48K, 128K y +2; snow=0 lo quita
 	m_pSpectrum->SetSnowEnabled (m_Options.GetAppOptionDecimal ("snow", 1) != 0);
 	m_pSpectrum->SetPureBlack (m_Options.GetAppOptionDecimal ("pureblack", 0) != 0);
+	m_pSpectrum->SetInvesBrightError (m_Options.GetAppOptionDecimal ("invesbright", 0) != 0);
+	m_pSpectrum->SetSpectrumCartridge (m_Options.GetAppOptionDecimal ("spectrumcart", 0) != 0);
 
 	// Recreated ZX: recreated=0 (por defecto: teclado normal sin ningún retardo),
 	// auto (detección automática) o 1 (todos los teclados USB son Recreated)
@@ -981,7 +969,7 @@ void CKernel::KeyStatusHandlerRaw (unsigned char ucModifiers, const unsigned cha
 	// Teclas para el Spectrum (letras, números, ENTER, espacio, símbolos y
 	// cursores; no las de función del emulador ni con un menú abierto): ver
 	// IsTyping
-	if (!s_pThis->m_Keyboard.IsCaptured ())
+	if (!s_pThis->m_Input.IsCaptured ())
 	{
 		for (unsigned i = 0; i < 6; i++)
 		{
@@ -997,7 +985,7 @@ void CKernel::KeyStatusHandlerRaw (unsigned char ucModifiers, const unsigned cha
 	unsigned nIndex = (unsigned) (uintptr) pArg;
 	if (nIndex >= MAX_KEYBOARDS)
 	{
-		s_pThis->m_Keyboard.UpdateFromReport (ucModifiers, RawKeys);
+		s_pThis->m_Input.UpdateFromReport (ucModifiers, RawKeys);
 		return;
 	}
 
@@ -1007,7 +995,7 @@ void CKernel::KeyStatusHandlerRaw (unsigned char ucModifiers, const unsigned cha
 	s_pThis->m_Recreated[nIndex].ProcessReport (ucModifiers, RawKeys, CTimer::GetClockTicks (), &Out);
 	for (unsigned i = 0; i < Out.nCount; i++)
 	{
-		s_pThis->m_Keyboard.UpdateFromKeyboard (nIndex, Out.Modifiers[i], Out.Keys[i]);
+		s_pThis->m_Input.UpdateFromKeyboard (nIndex, Out.Modifiers[i], Out.Keys[i]);
 	}
 }
 
@@ -1025,7 +1013,7 @@ void CKernel::KeyboardRemovedHandler (CDevice *pDevice, void *pContext)
 		s_pThis->m_Recreated[nIndex].Reset (s_pThis->m_RecreatedMode);
 	}
 
-	s_pThis->m_Keyboard.ForgetKeyboard (nIndex);	// sus teclas se sueltan; las de los demás, no
+	s_pThis->m_Input.ForgetKeyboard (nIndex);	// sus teclas se sueltan; las de los demás, no
 }
 
 void CKernel::UpdateUSB (void)
@@ -1124,6 +1112,7 @@ void CKernel::UpdateUSB (void)
 			pMouse->RegisterRemovedHandler (MouseRemovedHandler, 0);
 			pMouse->RegisterStatusHandler (MouseStatusHandler);
 			m_Keyboard.SetMousePresent (TRUE);
+			m_Settings.SetMousePresent (TRUE);
 
 			m_Logger.Write (FromKernel, LogNotice, "Mouse attached");
 			ShowMessage (m_Keyboard.GetJoystickMode () == JoystickKempston
@@ -1147,6 +1136,7 @@ void CKernel::MouseRemovedHandler (CDevice *pDevice, void *pContext)
 	{
 		s_pThis->m_pMouse = 0;
 		s_pThis->m_Keyboard.SetMousePresent (FALSE);
+		s_pThis->m_Settings.SetMousePresent (FALSE);
 	}
 }
 
@@ -1236,13 +1226,13 @@ void CKernel::GamePadStatusHandler (unsigned nDeviceIndex, const TGamePadState *
 	u32 nL = bKnown ? GamePadButtonLB : BIT (4);
 	u32 nR = bKnown ? GamePadButtonRB : BIT (5);
 	u8 nNavJoy = nJoy;
-	if (pThis->m_Keyboard.IsCaptured ())
+	if (pThis->m_Input.IsCaptured ())
 	{
 		TPadOutput Nav;
 		pThis->m_PadProfile[nDeviceIndex].Evaluate (nButtons & ~(nL | nR), nOldButtons & ~(nL | nR), &Nav);
 		nNavJoy = nStick | Nav.nJoy;
-		if ((nButtons & nL) && !(nOldButtons & nL))	pThis->m_Keyboard.InjectKeyEvent (0x4B, 0);	// RePág
-		if ((nButtons & nR) && !(nOldButtons & nR))	pThis->m_Keyboard.InjectKeyEvent (0x4E, 0);	// AvPág
+		if ((nButtons & nL) && !(nOldButtons & nL))	pThis->m_Input.InjectKeyEvent (0x4B, 0);	// RePág
+		if ((nButtons & nR) && !(nOldButtons & nR))	pThis->m_Input.InjectKeyEvent (0x4E, 0);	// AvPág
 	}
 
 	pThis->m_Keyboard.SetGamePadState (nDeviceIndex, nJoy);
@@ -1250,45 +1240,45 @@ void CKernel::GamePadStatusHandler (unsigned nDeviceIndex, const TGamePadState *
 
 	for (unsigned i = 0; i < Out.nPCKeys; i++)
 	{
-		pThis->m_Keyboard.InjectKeyEvent (Out.PCKey[i], Out.PCMods[i]);	// teclas del emulador
+		pThis->m_Input.InjectKeyEvent (Out.PCKey[i], Out.PCMods[i]);	// teclas del emulador
 	}
 
 	// Pulsaciones nuevas
 	u8 nOldJoy = pThis->m_PrevPadJoy[nDeviceIndex];
 	if (Out.bNextJoy)
 	{
-		pThis->m_Keyboard.InjectKeyEvent (pThis->m_Keyboard.GetPadPlayer (nDeviceIndex) == 1 ? KEY_PAD_SELECT2 : KEY_PAD_SELECT, 0);
+		pThis->m_Input.InjectKeyEvent (pThis->m_Keyboard.GetPadPlayer (nDeviceIndex) == 1 ? KEY_PAD_SELECT2 : KEY_PAD_SELECT, 0);
 	}
 
-	if (pThis->m_Keyboard.IsCaptured ())
+	if (pThis->m_Input.IsCaptured ())
 	{
 		// En los menús: cruceta = cursores, disparo = ENTER, disparo 2 = ESC
 		u8 nNew = nNavJoy & ~nOldJoy;
-		if (nNew & JOY_UP)	pThis->m_Keyboard.InjectKeyEvent (HID_KEY_UP, 0);
-		if (nNew & JOY_DOWN)	pThis->m_Keyboard.InjectKeyEvent (HID_KEY_DOWN, 0);
-		if (nNew & JOY_LEFT)	pThis->m_Keyboard.InjectKeyEvent (HID_KEY_LEFT, 0);
-		if (nNew & JOY_RIGHT)	pThis->m_Keyboard.InjectKeyEvent (HID_KEY_RIGHT, 0);
-		if (nNew & JOY_FIRE)	pThis->m_Keyboard.InjectKeyEvent (HID_KEY_ENTER, 0);
-		if (nNew & JOY_FIRE2)	pThis->m_Keyboard.InjectKeyEvent (HID_KEY_ESC, 0);
+		if (nNew & JOY_UP)	pThis->m_Input.InjectKeyEvent (HID_KEY_UP, 0);
+		if (nNew & JOY_DOWN)	pThis->m_Input.InjectKeyEvent (HID_KEY_DOWN, 0);
+		if (nNew & JOY_LEFT)	pThis->m_Input.InjectKeyEvent (HID_KEY_LEFT, 0);
+		if (nNew & JOY_RIGHT)	pThis->m_Input.InjectKeyEvent (HID_KEY_RIGHT, 0);
+		if (nNew & JOY_FIRE)	pThis->m_Input.InjectKeyEvent (HID_KEY_ENTER, 0);
+		if (nNew & JOY_FIRE2)	pThis->m_Input.InjectKeyEvent (HID_KEY_ESC, 0);
 	}
 	else
 	{
 		if (Out.bMenu)
 		{
-			pThis->m_Keyboard.InjectKeyEvent (HID_KEY_F1, 0);		// la ayuda
+			pThis->m_Input.InjectKeyEvent (HID_KEY_F1, 0);		// la ayuda
 		}
 		if (Out.bSettings)
 		{
-			pThis->m_Keyboard.InjectKeyEvent (KEY_PAD_SETTINGS, 0);	// la configuración (Start)
+			pThis->m_Input.InjectKeyEvent (KEY_PAD_SETTINGS, 0);	// la configuración (Start)
 		}
 		if (Out.bFiles)
 		{
-			pThis->m_Keyboard.InjectKeyEvent (KEY_PAD_FILES, 0);	// los ficheros (Select)
+			pThis->m_Input.InjectKeyEvent (KEY_PAD_FILES, 0);	// los ficheros (Select)
 		}
 	}
 
 	pThis->m_PrevPadButtons[nDeviceIndex] = nButtons;
-	pThis->m_PrevPadJoy[nDeviceIndex] = pThis->m_Keyboard.IsCaptured () ? nNavJoy : nJoy;
+	pThis->m_PrevPadJoy[nDeviceIndex] = pThis->m_Input.IsCaptured () ? nNavJoy : nJoy;
 }
 
 void CKernel::GamePadRemovedHandler (CDevice *pDevice, void *pContext)
@@ -1321,8 +1311,7 @@ void CKernel::LoadPadProfile (unsigned nPad, TJoystickMode Mode)
 
 	CString Dir;
 	Dir.Format ("SD:/joysticks/%04x-%04x", m_PadVID[nPad], m_PadPID[nPad]);
-	static const char *Types[JoystickModeCount] =		// como joystick=
-		{"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"};
+	const char *const *Types = JoystickKeys;		// como joystick=
 	const char *pType = Types[Mode % JoystickModeCount];
 
 	// el perfil activo de este tipo (activo.txt)
@@ -1556,12 +1545,30 @@ void CKernel::UpdateStatusLines (void)
 
 	// ayuda corta (F1)
 	unsigned nHelpLine = 0;
+	CString NotHere;
+	NotHere.Format (T ("(no con el %s)"), m_pMachine->GetShortName ());
 	for (unsigned i = 0; i < sizeof ShortHelp / sizeof ShortHelp[0]; i++)
 	{
 		const char *pDescription = T (ShortHelp[i].pDescription);
 		if (strcmp (ShortHelp[i].pKey, "F5") == 0 && m_bF5Files)
 		{
 			pDescription = T ("Navegador de ficheros");	// f5=files
+		}
+		if (!IsSpectrumActive ())
+		{
+			// el ZX81 y el ZX80: F5, el navegador; sin AY ni cartuchos
+			if (strcmp (ShortHelp[i].pKey, "F5") == 0)
+			{
+				pDescription = T ("Navegador de ficheros");
+			}
+			else if (strcmp (ShortHelp[i].pKey, "F11") == 0)
+			{
+				pDescription = T ("Arrancar el papel (impresora)");
+			}
+			else if (strcmp (ShortHelp[i].pKey, "F9") == 0)
+			{
+				pDescription = NotHere;
+			}
 		}
 		Line.Format ("%-7s %s", T (ShortHelp[i].pKey), pDescription);
 		m_Menu.SetHelpLine (nHelpLine++, Line);
@@ -1597,101 +1604,7 @@ void CKernel::UpdateStatusLines (void)
 		}
 	}
 
-	Line.Format (T ("Modelo: |%s%s|  Vel. |x%u|"), m_pSpectrum->GetTiming ()->pName,
-		     (m_pSpectrum->IsIssue2 () && m_pSpectrum->GetTiming ()->CodeModel == CodeModel48K)
-		     ? (m_pSpectrum->IsLECConnected () ? " +LEC" : " (Issue 2)")
-		     : (m_pSpectrum->IsLECConnected () && m_pSpectrum->GetModel () == Model48K ? " +LEC" : ""),
-		     m_nSpeed);
-	m_Menu.SetStatusLine (0, Line);
-
-	CString Joy (T (JoystickNames[m_Keyboard.GetJoystickMode ()]));
-	if (m_Keyboard.GetJoystickMode2 () != JoystickNone)
-	{
-		Joy.Append (" + ");			// el del jugador 2
-		Joy.Append (T (JoystickNames[m_Keyboard.GetJoystickMode2 ()]));
-	}
-	Line.Format (T ("Joystick: |%s%s|  |%u.%02u c/s|"), (const char *) Joy,
-		     m_Keyboard.IsMouseActive () ? T (" +ratón") : "", m_nFPSx100 / 100, m_nFPSx100 % 100);
-	m_Menu.SetStatusLine (1, Line);
-
-	if (m_pSpectrum->IsIF1Connected ())
-	{
-		Line.Format (T ("Carga: |%s|  Microdrives: |%u|"), T (TapeModeNames[m_pSpectrum->GetTapeMode ()]),
-			     CountMicrodrives ());
-	}
-	else if (m_pSpectrum->HasDiskDrive ())
-	{
-		CPlus3Disk *pDisk = m_pSpectrum->GetDisk ();
-		Line.Format (T ("Carga: |%s|  Discos A:|%s| B:|%s%s|"), T (TapeModeNames[m_pSpectrum->GetTapeMode ()]),
-			     pDisk->HasDisk (0) ? T ("sí") : "-", pDisk->HasDisk (1) ? T ("sí") : "-",
-			     m_pSpectrum->HasZXMMC () && m_HardDisk.IsOpen () ? T (" HD:sí") : "");
-	}
-	else if (m_pEarSource != 0)
-	{
-		Line.Format (T ("Carga: |%s|  Casete: |%s|"), T (TapeModeNames[m_pSpectrum->GetTapeMode ()]),
-			     m_pSpectrum->IsEarInputActive () ? T ("con señal") : T ("sin señal"));
-	}
-	else
-	{
-		Line.Format (T ("Carga: |%s|"), T (TapeModeNames[m_pSpectrum->GetTapeMode ()]));
-	}
-	m_Menu.SetStatusLine (2, Line);
-
-	if (m_Tape.IsInserted ())
-	{
-		Line.Format (T ("Cinta: |%s|"), m_Tape.GetName ());
-		m_Menu.SetStatusLine (3, Line);
-		Line.Format (T ("|Bloque %u de %u%s|%s"), m_Tape.GetBlock () + 1 > m_Tape.GetBlockCount ()
-						? m_Tape.GetBlockCount () : m_Tape.GetBlock () + 1,
-			     m_Tape.GetBlockCount (), m_Tape.IsPlaying () ? T (" (en marcha)") : "",
-			     m_Tape.GetUnsupportedBlocks () > 0 ? T (" *no soportados") : "");
-		m_Menu.SetStatusLine (4, Line);
-	}
-	else
-	{
-		m_Menu.SetStatusLine (3, T ("Cinta: |(ninguna)|"));
-		m_Menu.SetStatusLine (4, "");
-	}
-
-	CString Volume;
-	if (m_bMute)
-	{
-		Volume = T ("silencio");
-	}
-	else
-	{
-		Volume.Format ("%u%%", m_nVolume);
-	}
-	Line.Format (T ("Sonido: |%s|, AY |%s|, vol. |%s|"), T (m_pSoundName),
-		     AYStereoNames[m_pSpectrum->GetAY ()->GetStereoMode ()], (const char *) Volume);
-	m_Menu.SetStatusLine (5, Line);
-
-	if (m_pSpectrum->IsCartridgeInserted ())
-	{
-		Line.Format (T ("Cartucho: |%s|"), m_CartridgeName[0] != '\0' ? m_CartridgeName : T ("(snapshot)"));
-	}
-	else
-	{
-		if (m_pSpectrum->IsSpectranetEnabled ())
-		{
-			Line.Format (T ("Spectranet: |sí|  ULAplus: |%s|"), m_pSpectrum->IsULAplusActive () ? T ("activo") : T ("no"));
-		}
-		else if (m_pSpectrum->IsDivMMCActive ())
-		{
-			Line.Format (T ("divMMC: |esxDOS|  ULAplus: |%s|"), m_pSpectrum->IsULAplusActive () ? T ("activo") : T ("no"));
-		}
-		else
-		{
-			Line.Format (T ("Multiface: |%s|  ULAplus: |%s|"),
-				     m_pSpectrum->IsMultifaceAvailable () ? T ("sí") : T ("no"),
-				     m_pSpectrum->IsULAplusActive () ? T ("activo") : T ("no"));
-		}
-	}
-	m_Menu.SetStatusLine (6, Line);
-
-	Line.Format (T ("Borde: |%s|, scanlines: |%s|"), T (CVideo::GetBorderName (m_BorderSize)),
-		     m_bScanlines ? T ("sí") : T ("no"));
-	m_Menu.SetStatusLine (7, Line);
+	MachineStatusLines ();		// líneas 0-7, lo de la máquina (kernelspectrum.cpp)
 
 	if (m_UpdateVersion[0] != '\0')
 	{
@@ -1702,6 +1615,17 @@ void CKernel::UpdateStatusLines (void)
 		Line.Format (T ("Red: |%s|"), m_Network.GetStateText ());
 	}
 	m_Menu.SetStatusLine (8, Line);
+
+	char Now[20];
+	if (CMenu::FormatNow (Now, sizeof Now))
+	{
+		Line.Format (T ("Hora: |%s|"), Now);
+	}
+	else
+	{
+		Line = T ("Hora: |sin hora (se toma de internet)|");
+	}
+	m_Menu.SetStatusLine (9, Line);
 }
 
 boolean CKernel::LoadFile (const char *pPath, u8 *pBuffer, unsigned nSize)
@@ -2054,6 +1978,7 @@ void CKernel::StartNetwork (void)
 	}
 
 	m_Network.SetTLSVerify (m_Options.GetAppOptionDecimal ("tlsverify", 1) != 0);
+	m_Network.SetWiFiLog (m_Options.GetAppOptionDecimal ("wifilog", 0));
 	// web=1 (completa), ro (solo lectura) o 0 (apagada); webpass= contraseña
 	const char *pWeb = m_Options.GetAppOptionString ("web", "1");
 	WebSetInUseCheck (WebInUse, this);
@@ -2133,50 +2058,29 @@ void CKernel::LoadAnyFile (const char *pPath)
 		return;
 	}
 
-	size_t nLen = strlen (pPath);
-	const char *pExt = nLen > 4 ? pPath + nLen - 4 : "";
-	if (strcasecmp (pExt, ".pok") == 0)
+	switch (GetFileKind (pPath))		// la lista de la máquina (filetypes.h)
 	{
+	case FilePokes:
 		// pokes: los del juego que hay cargado, en su pantalla
 		if (PokeAvailable () && PokeLoadFile (pPath, FALSE))
 		{
 			PokeShowList (0);
 		}
-	}
-	else if (nLen > 2 && strcasecmp (pPath + nLen - 2, ".p") == 0)
-	{
-		StartZX81 (pPath);		// programa del ZX81
-	}
-	else if (   strcasecmp (pExt, ".z80") == 0 || strcasecmp (pExt, ".sna") == 0
-		 || strcasecmp (pExt, ".szx") == 0
-		 || (nLen > 3 && strcasecmp (pPath + nLen - 3, ".sp") == 0))	// .SP de Pedro Gimeno
-	{
-		LoadSnapshot (pPath);
-	}
-	else if (strcasecmp (pExt, ".rom") == 0)
-	{
-		LoadCartridge (pPath);
-	}
-	else if (strcasecmp (pExt, ".mdr") == 0 || strcasecmp (pExt, ".mdv") == 0)
-	{
-		InsertMicrodrive (pPath);
-	}
-	else if (strcasecmp (pExt, ".dsk") == 0)
-	{
-		InsertDisk (pPath);
-	}
-	else if (strcasecmp (pExt, ".zip") == 0)
-	{
-		OpenZip (pPath);
-	}
-	else if (   strcasecmp (pExt, ".vhd") == 0 || strcasecmp (pExt, ".img") == 0
-		 || strcasecmp (pExt, ".raw") == 0 || strcasecmp (pExt, ".hdf") == 0)
-	{
-		MountHardDisk (pPath);
-	}
-	else
-	{
+		break;
+
+	case FileProgramZX81:	LoadZX8xProgram (pPath);	break;
+	case FileSnapshot:	LoadSnapshot (pPath);		break;
+	case FileCartridge:	LoadCartridge (pPath);		break;
+	case FileMicrodrive:	InsertMicrodrive (pPath);	break;
+	case FileDisk:		InsertDisk (pPath);		break;
+	case FileZip:		OpenZip (pPath);		break;
+	case FileHardDisk:	MountHardDisk (pPath);		break;
+	case FileScreen:	LoadScreen (pPath);		break;
+
+	case FileTape:
+	case FileUnknown:	// lo demás, como cinta (ella dice si no la entiende)
 		LoadTape (pPath);
+		break;
 	}
 }
 
@@ -2190,34 +2094,6 @@ void CKernel::LoadAnyFile (const char *pPath)
 #define ZIP_MAX_SIZE		(32 * 1024 * 1024)
 #define ZIP_TMP_DIR		"SD:/tmp"
 #define ZIP_PREFIX		"ZIP:"
-
-static boolean ZipLoadable (const char *pName, boolean *pWritable)
-{
-	static const char *Ext[] = {".tap", ".tzx", ".pzx", ".csw", ".z80", ".sna", ".szx", ".rom",
-				    ".dsk", ".mdr", ".mdv"};
-	unsigned nLen = strlen (pName);
-	if (   (nLen > 2 && strcasecmp (pName + nLen - 2, ".p") == 0)	// programa del ZX81
-	    || (nLen > 3 && strcasecmp (pName + nLen - 3, ".sp") == 0))	// snapshot .SP
-	{
-		if (pWritable != 0)
-		{
-			*pWritable = FALSE;
-		}
-		return TRUE;
-	}
-	for (unsigned i = 0; i < sizeof Ext / sizeof Ext[0]; i++)
-	{
-		if (nLen > 4 && strcasecmp (pName + nLen - 4, Ext[i]) == 0)
-		{
-			if (pWritable != 0)
-			{
-				*pWritable = i >= 8;		// .dsk, .mdr, .mdv
-			}
-			return TRUE;
-		}
-	}
-	return FALSE;
-}
 
 // Tamaño de un fichero de la SD o de la entrada del ZIP ya descomprimida
 int CKernel::SourceSize (const char *pPath)
@@ -2292,7 +2168,7 @@ void CKernel::OpenZip (const char *pPath, const char *pEntry)
 		{
 			if (!m_Zip.IsDirectory (i) && strcmp (m_Zip.GetName (i), pEntry) == 0)
 			{
-				if (!ZipLoadable (m_Zip.GetBaseName (i), 0))
+				if (!IsZipLoadable (m_Zip.GetBaseName (i), 0))
 				{
 					break;
 				}
@@ -2311,7 +2187,7 @@ void CKernel::OpenZip (const char *pPath, const char *pEntry)
 		const char *pName = m_Zip.GetName (i);
 		const char *pBase = m_Zip.GetBaseName (i);
 		if (   m_Zip.IsDirectory (i) || strncmp (pName, "__MACOSX", 8) == 0
-		    || pBase[0] == '.' || !ZipLoadable (pBase, 0))
+		    || pBase[0] == '.' || !IsZipLoadable (pBase, 0))
 		{
 			continue;
 		}
@@ -2332,9 +2208,9 @@ void CKernel::OpenZip (const char *pPath, const char *pEntry)
 	// varios: se elige en una lista
 	if (!m_Menu.IsOpen ())
 	{
-		memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 		OpenMenu ();
-		m_Keyboard.SetCaptured (TRUE);
+		m_Input.SetCaptured (TRUE);
 	}
 	m_bZipChoice = TRUE;
 	m_Menu.OpenChoice (T ("Elige el fichero del ZIP"));
@@ -2439,7 +2315,7 @@ void CKernel::LoadZipEntry (unsigned nEntry)
 {
 	const char *pBase = m_Zip.GetBaseName (nEntry);
 	boolean bWritable = FALSE;
-	if (!ZipLoadable (pBase, &bWritable))
+	if (!IsZipLoadable (pBase, &bWritable))
 	{
 		return;
 	}
@@ -2455,9 +2331,9 @@ void CKernel::LoadZipEntry (unsigned nEntry)
 		{
 			if (!m_Menu.IsOpen ())
 			{
-				memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+				memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 				OpenMenu ();
-				m_Keyboard.SetCaptured (TRUE);
+				m_Input.SetCaptured (TRUE);
 			}
 			m_nZipPending = nEntry;
 			m_bZipOverwriteChoice = TRUE;
@@ -2604,7 +2480,7 @@ void CKernel::ToggleSpectranet (void)
 			SaveSpectranetFlash ();
 		}
 		m_pSpectrum->SetSpectranetEnabled (FALSE);
-		m_pSpectrum->Reset ();
+		m_pMachine->Reset ();
 		ShowMessage (T ("Spectranet desconectada"));
 		SyncPeripheralSettings ();
 		return;
@@ -2621,7 +2497,7 @@ void CKernel::ToggleSpectranet (void)
 	m_pSpectrum->SetLECConnected (FALSE);
 	m_pSpectrum->SetIF1Connected (FALSE);
 	m_pSpectrum->SetSpectranetEnabled (TRUE);
-	m_pSpectrum->Reset ();
+	m_pMachine->Reset ();
 	ShowMessage (CNetworkManager::IsNetRunning () ? T ("Spectranet conectada")
 						      : T ("Spectranet conectada (sin red)"));
 	SyncPeripheralSettings ();
@@ -2632,7 +2508,7 @@ void CKernel::ToggleDivMMC (void)
 	if (m_pSpectrum->IsDivMMCActive ())
 	{
 		m_pSpectrum->SetDivMMCEnabled (FALSE);
-		m_pSpectrum->Reset ();
+		m_pMachine->Reset ();
 		ShowMessage (T ("divMMC desconectada"));
 		SyncPeripheralSettings ();
 		return;
@@ -2680,7 +2556,7 @@ void CKernel::ToggleDivMMC (void)
 		}
 	}
 
-	m_pSpectrum->Reset ();
+	m_pMachine->Reset ();
 	ShowMessage (m_HDDPath[0] != '\0' ? T ("divMMC conectada") : T ("divMMC conectada (sin tarjeta)"));
 	SyncPeripheralSettings ();
 }
@@ -2690,7 +2566,7 @@ void CKernel::ToggleLEC (void)
 	if (m_pSpectrum->IsLECConnected ())
 	{
 		m_pSpectrum->SetLECConnected (FALSE);
-		m_pSpectrum->Reset ();
+		m_pMachine->Reset ();
 		ShowMessage (T ("Memoria LEC desconectada"));
 		SyncPeripheralSettings ();
 		return;
@@ -2711,7 +2587,7 @@ void CKernel::ToggleLEC (void)
 
 	if (m_pSpectrum->SetLECConnected (TRUE))
 	{
-		m_pSpectrum->Reset ();
+		m_pMachine->Reset ();
 		ShowMessage (m_pSpectrum->GetModel () == Model48K ? T ("Memoria LEC conectada (528 KB)")
 				 : T ("Memoria LEC conectada: úsala desde 48 BASIC"));
 	}
@@ -2818,18 +2694,14 @@ void CKernel::SyncSetting (const char *pKey)
 
 	if (strcmp (pKey, "model") == 0)
 	{
-		static const char *Models[] = {"16k", "48k", "128k", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95"};
-		static const TModel ModelIDs[] = {Model16K, Model48K, Model128K, ModelPlus2, ModelPlus2A, ModelPlus3, ModelPlus3E, ModelTK90X, ModelTK95};
-		for (unsigned i = 0; i < sizeof Models / sizeof Models[0]; i++)
-		{
-			if (m_pSpectrum->GetModel () == ModelIDs[i])
-			{
-				pValue = Models[i];
-			}
-		}
+		pValue = GetModelInfo (m_pSpectrum->GetModel ()).pKey;
 		if (IsZX81Active ())
 		{
-			pValue = "zx81";
+			pValue = OtherModelList[OtherZX81Plus].pKey;
+		}
+		if (IsRealZX81Active ())
+		{
+			pValue = OtherModelList[m_pZX81Machine->GetBoard ()].pKey;	// (en el orden de TZX8xBoard)
 		}
 	}
 	else if (strcmp (pKey, "issue") == 0)		pValue = m_pSpectrum->IsIssue2 () ? "2" : "3";
@@ -2845,6 +2717,8 @@ void CKernel::SyncSetting (const char *pKey)
 	}
 	else if (strcmp (pKey, "scanlines") == 0)	pValue = m_bScanlines ? "1" : "0";
 	else if (strcmp (pKey, "pureblack") == 0)	pValue = m_pSpectrum->IsPureBlack () ? "1" : "0";
+	else if (strcmp (pKey, "invesbright") == 0)	pValue = m_pSpectrum->IsInvesBrightError () ? "1" : "0";
+	else if (strcmp (pKey, "spectrumcart") == 0)	pValue = m_pSpectrum->IsSpectrumCartridge () ? "1" : "0";
 	else if (strcmp (pKey, "indicators") == 0)	pValue = m_bIndicators ? "1" : "0";
 	else if (strcmp (pKey, "volume") == 0)
 	{
@@ -2870,12 +2744,12 @@ void CKernel::SyncSetting (const char *pKey)
 	}
 	else if (strcmp (pKey, "joystick") == 0)
 	{
-		static const char *Joy[] = {"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"};
+		const char *const *Joy = JoystickKeys;
 		pValue = Joy[m_Keyboard.GetJoystickMode () % JoystickModeCount];
 	}
 	else if (strcmp (pKey, "joystick2") == 0)
 	{
-		static const char *Joy[] = {"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"};
+		const char *const *Joy = JoystickKeys;
 		pValue = Joy[m_Keyboard.GetJoystickMode2 () % JoystickModeCount];
 	}
 	else if (strcmp (pKey, "spectranet") == 0)	pValue = m_pSpectrum->IsSpectranetEnabled () ? "1" : "0";
@@ -2926,25 +2800,27 @@ void CKernel::ApplySetting (unsigned nIndex)
 	}
 	else if (strcmp (pKey, "model") == 0)
 	{
-		static const char *Models[] = {"16k", "48k", "128k", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95"};
-		static const TModel ModelIDs[] = {Model16K, Model48K, Model128K, ModelPlus2, ModelPlus2A, ModelPlus3, ModelPlus3E, ModelTK90X, ModelTK95};
-		for (unsigned i = 0; i < sizeof Models / sizeof Models[0]; i++)
+		const TModelInfo *pInfo = FindModel (pValue);
+		if (pInfo != 0)
 		{
-			if (strcmp (pValue, Models[i]) == 0)
+			if (m_pSpectrum->IsModelAvailable (pInfo->Model))
 			{
-				if (m_pSpectrum->IsModelAvailable (ModelIDs[i]))
-				{
-					SetModel (ModelIDs[i]);
-				}
-				else
-				{
-					ShowMessage (T ("Falta la ROM de ese modelo (se guarda igual)"));
-				}
+				SetModel (pInfo->Model);
+			}
+			else
+			{
+				ShowMessage (T ("Falta la ROM de ese modelo (se guarda igual)"));
 			}
 		}
-		if (strcmp (pValue, "zx81") == 0 && !IsZX81Active ())
+		if (FindOtherModel (pValue) == OtherZX81Plus && !IsZX81Active ())
 		{
 			StartZX81 (0);		// (si falta la ROM, lo avisa)
+		}
+		unsigned nOther = FindOtherModel (pValue);
+		if (   nOther < OtherZX81Plus
+		    && (!IsRealZX81Active () || m_pZX81Machine->GetBoard () != (TZX8xBoard) nOther))
+		{
+			StartRealZX81 ((TOtherModel) nOther);
 		}
 	}
 	else if (strcmp (pKey, "issue") == 0)		m_pSpectrum->SetIssue2 (strcmp (pValue, "2") == 0);
@@ -2952,6 +2828,15 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "ulaplus") == 0)		m_pSpectrum->SetULAplusEnabled (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "snow") == 0)		m_pSpectrum->SetSnowEnabled (strcmp (pValue, "0") != 0);
 	else if (strcmp (pKey, "pureblack") == 0)	m_pSpectrum->SetPureBlack (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "invesbright") == 0)	m_pSpectrum->SetInvesBrightError (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "spectrumcart") == 0)
+	{
+		m_pSpectrum->SetSpectrumCartridge (strcmp (pValue, "1") == 0);
+		if (strcmp (pValue, "1") == 0 && !m_pSpectrum->IsModelAvailable (ModelTC2048))
+		{
+			ShowMessage (T ("Falta roms/tc2048.rom (ver LEEME)"));
+		}
+	}
 	else if (strcmp (pKey, "indicators") == 0)	m_bIndicators = strcmp (pValue, "1") == 0;
 	else if (strcmp (pKey, "border") == 0 || strcmp (pKey, "scanlines") == 0)
 	{
@@ -2988,20 +2873,30 @@ void CKernel::ApplySetting (unsigned nIndex)
 			}
 		}
 	}
-	else if (strcmp (pKey, "tapesound") == 0)	m_pSpectrum->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "tapesound") == 0)
+	{
+		m_pSpectrum->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
+		if (m_pZX81Machine != 0)
+		{
+			m_pZX81Machine->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
+		}
+	}
 	else if (strcmp (pKey, "tapeaccel") == 0)	m_pSpectrum->SetLoaderAcceleration (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "diskaccel") == 0)	m_pSpectrum->SetDiskAcceleration (strcmp (pValue, "1") == 0);
-	else if (strcmp (pKey, "p3elang") == 0 || strncmp (pKey, "rom", 3) == 0)
+	else if (   strcmp (pKey, "p3elang") == 0 || strncmp (pKey, "rom", 3) == 0
+		 || strcmp (pKey, "plus2aver") == 0 || strcmp (pKey, "plus3ver") == 0)
 	{
 		// ROMs: se cargan ya; la del modelo en uso reinicia el Spectrum
 		if (strcmp (pKey, "romif1") == 0 || strcmp (pKey, "romesx") == 0)
 		{
 			ReloadPeripheralROM (pKey);
 		}
-		for (unsigned i = 0; i < MODEL_ROMS; i++)
+		for (unsigned i = 0; i < ModelROMCount; i++)
 		{
-			if (   strcmp (pKey, s_ModelROMs[i].pOption) == 0
-			    || (strcmp (pKey, "p3elang") == 0 && s_ModelROMs[i].Model == ModelPlus3E))
+			const char *pVersionKey = ModelROMVersionOption (GetModelROMInfo (i).Model);
+			if (   strcmp (pKey, GetModelROMInfo (i).pROMOption) == 0
+			    || (strcmp (pKey, "p3elang") == 0 && GetModelROMInfo (i).Model == ModelPlus3E)
+			    || (pVersionKey != 0 && strcmp (pKey, pVersionKey) == 0))
 			{
 				ReloadModelROM (i);
 			}
@@ -3046,17 +2941,31 @@ void CKernel::ApplySetting (unsigned nIndex)
 		const char *pLang = strcmp (pKey, "tklang") == 0 ? pValue : m_Settings.GetValue (m_Settings.Find ("tklang"));
 		LoadTKROMs (pROM, pLang, m_Settings.GetValue (m_Settings.Find ("lang")), TRUE);
 	}
+	else if (strcmp (pKey, "zx81sound") == 0 || strcmp (pKey, "zx81tv") == 0 || strcmp (pKey, "zx81printer") == 0)
+	{
+		if (m_pZX81Machine != 0)
+		{
+			ConfigureZX81Sound ();	// (sin reset)
+		}
+	}
+	else if (strncmp (pKey, "zx81", 4) == 0 && strcmp (pKey, "zx81kbd") != 0)
+	{
+		if (m_pZX81Machine != 0)
+		{
+			ConfigureZX81 ();	// (la placa cambia: con reset)
+		}
+	}
 	else if (strcmp (pKey, "tkula") == 0)
 	{
 		m_pSpectrum->SetTKULA (strcmp (pValue, "60") == 0 ? TKULA60Hz
 				       : strcmp (pValue, "ferranti") == 0 ? TKULAFerranti : TKULA50Hz);
 		TModel Current = m_pSpectrum->GetModel ();
-		if (Current == ModelTK90X || Current == ModelTK95)
+		if (ModelHas (Current, MODEL_TK))
 		{
 			SetModel (Current);		// con los tiempos de la ULA nueva
 		}
 	}
-	else if (strcmp (pKey, "beeperfilter") == 0)	m_pSpectrum->GetAudio ()->SetBeeperFilter (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "beeperfilter") == 0)	m_pMachine->GetAudio ()->SetBeeperFilter (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "speaker") == 0)
 	{
 		strncpy (m_Speaker, pValue, sizeof m_Speaker - 1);
@@ -3067,6 +2976,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	{
 		m_pSpectrum->SetTapeMode (strcmp (pValue, "flash") == 0 ? TapeModeFlash
 					  : (strcmp (pValue, "normal") == 0 ? TapeModeNormal : TapeModeFast));
+		if (m_pZX81Machine != 0)
+		{
+			m_pZX81Machine->SetRealLoad (strcmp (pValue, "normal") == 0);
+		}
 	}
 	else if (strcmp (pKey, "savetrap") == 0)
 	{
@@ -3079,7 +2992,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	}
 	else if (strcmp (pKey, "joystick") == 0)
 	{
-		static const char *Joy[] = {"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"};
+		const char *const *Joy = JoystickKeys;
 		for (unsigned i = 0; i < JoystickModeCount; i++)
 		{
 			if (strcmp (pValue, Joy[i]) == 0)
@@ -3092,7 +3005,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	}
 	else if (strcmp (pKey, "joystick2") == 0)
 	{
-		static const char *Joy[] = {"none", "kempston", "fuller", "sinclair1", "sinclair2", "cursor", "qaop"};
+		const char *const *Joy = JoystickKeys;
 		for (unsigned i = 0; i < JoystickModeCount; i++)
 		{
 			if (strcmp (pValue, Joy[i]) == 0)
@@ -3118,6 +3031,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 		{
 			ShowMessage (T ("Teclado del ZX81: al volver a arrancarlo"));
 		}
+	}
+	else if (strcmp (pKey, "mousesens") == 0)
+	{
+		m_Keyboard.SetMouseSensitivity (atoi (pValue));
 	}
 	else if (strcmp (pKey, "cursors") == 0)
 	{
@@ -3175,7 +3092,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	UpdateStatusLines ();
 }
 
-// Escribe los valores en cmdline.txt (con copia en cmdline.bak)
+// Escribe los valores en cmdline.txt (con copia en cmdline.bak). Si no se
+// puede, dice por qué (antes solo «No se ha podido guardar»); si cmdline.txt es de solo lectura (copiado de un ZIP,
+// marcado en Windows...), se le quita el atributo, porque guardar es
+// justo lo que se ha pedido.
 void CKernel::SaveSettings (void)
 {
 	static char Old[1024];
@@ -3190,6 +3110,7 @@ void CKernel::SaveSettings (void)
 		f_close (&File);
 		Old[nBytes] = '\0';
 
+		f_chmod ("SD:/cmdline.bak", 0, AM_RDO);
 		if (f_open (&File, "SD:/cmdline.bak", FA_WRITE | FA_CREATE_ALWAYS) == FR_OK)
 		{
 			f_write (&File, Old, nBytes, &nBytes);
@@ -3198,14 +3119,49 @@ void CKernel::SaveSettings (void)
 	}
 
 	m_Settings.Merge (Old, New, sizeof New);
+	unsigned nLength = strlen (New);
 
-	if (   f_open (&File, "SD:/cmdline.txt", FA_WRITE | FA_CREATE_ALWAYS) != FR_OK
-	    || f_write (&File, New, strlen (New), &nBytes) != FR_OK)
+	FRESULT Result = f_open (&File, "SD:/cmdline.txt", FA_WRITE | FA_CREATE_ALWAYS);
+	if (Result == FR_DENIED)
 	{
-		ShowMessage (T ("No se ha podido guardar cmdline.txt"));
+		// de solo lectura: se quita el atributo y se vuelve a intentar
+		m_Logger.Write (FromKernel, LogNotice, "cmdline.txt is read-only: clearing the attribute");
+		if (f_chmod ("SD:/cmdline.txt", 0, AM_RDO) == FR_OK)
+		{
+			Result = f_open (&File, "SD:/cmdline.txt", FA_WRITE | FA_CREATE_ALWAYS);
+		}
+	}
+	boolean bFull = FALSE;
+	if (Result == FR_OK)
+	{
+		Result = f_write (&File, New, nLength, &nBytes);
+		bFull = Result == FR_OK && nBytes < nLength;
+		FRESULT CloseResult = f_close (&File);	// aquí se escribe de verdad
+		if (Result == FR_OK)
+		{
+			Result = CloseResult;
+		}
+	}
+
+	if (Result != FR_OK || bFull)
+	{
+		// por qué, en pocas palabras (el aviso de abajo no da para más de 31
+		// caracteres con el borde quitado); el número de FatFs, en el registro
+		m_Logger.Write (FromKernel, LogWarning, "Cannot write cmdline.txt (FatFs error %d%s)",
+				(int) Result, bFull ? ", disk full" : "");
+		CString Message;
+		switch (bFull ? FR_OK : Result)
+		{
+		case FR_OK:			Message = T ("La SD está llena");			break;
+		case FR_DENIED:			Message = T ("cmdline.txt es de solo lectura");	break;
+		case FR_WRITE_PROTECTED:	Message = T ("La tarjeta está protegida");		break;
+		case FR_DISK_ERR:
+		case FR_NOT_READY:		Message = T ("No se puede escribir en la SD");	break;
+		default:			Message.Format (T ("Error %d al guardar cmdline.txt"), (int) Result); break;
+		}
+		ShowMessage (Message);
 		return;
 	}
-	f_close (&File);
 
 	m_Settings.ClearDirty ();
 	ShowMessage (T ("Guardado en cmdline.txt (copia: cmdline.bak)"));
@@ -3277,7 +3233,7 @@ void CKernel::UpdateRTC (void)
 // del juego que se quiere cargar)
 void CKernel::OpenTapeSelect (void)
 {
-	memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+	memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 	OpenMenu ();
 	m_Menu.OpenChoice (T ("La cinta pide elegir qué cargar:"));
 	for (unsigned i = 0; i < m_Tape.GetSelectCount () && i < MENU_CHOICE_ITEMS; i++)
@@ -3289,7 +3245,7 @@ void CKernel::OpenTapeSelect (void)
 		}
 		m_Menu.SetChoiceItem (i, Text);
 	}
-	m_Keyboard.SetCaptured (TRUE);
+	m_Input.SetCaptured (TRUE);
 }
 
 // Nombre de la ROM de una opción (rom...=): "default" (o nada) es la de siempre
@@ -3368,18 +3324,21 @@ static void SortValueList (CString &rValues, CString &rNames, unsigned nFirst, u
 
 void CKernel::SetupROMLists (void)
 {
-	static const struct { const char *pKey; unsigned nSize; const char *pDefaultName; } ROMs[] =
+	// las de los modelos (del registro: la incluida, según el idioma o su
+	// fichero) y las de los periféricos
+	struct TROMList { const char *pKey; unsigned nSize; const char *pDefaultName; };
+	static TROMList ROMs[ModelROMCount + 3];
+	for (unsigned i = 0; i < ModelROMCount; i++)
 	{
-		{"rom48",     0x4000,  N_("la incluida")},
-		{"rom128",    0x8000,  N_("la incluida")},
-		{"romplus2",  0x8000,  "plus2.rom"},
-		{"romplus2a", 0x10000, "plus2a.rom"},
-		{"romplus3",  0x10000, "plus3.rom"},
-		{"romplus3e", 0x10000, N_("según el idioma")},
-		{"romif1",    0x2000,  "if1.rom"},
-		{"romesx",    0x2000,  "esxmmc.bin"},
-		{"romsnet",   0x20000, "spectranet.rom"},
-	};
+		const TModelInfo &Info = GetModelROMInfo (i);
+		ROMs[i] = {Info.pROMOption, Info.nROMSize,
+			   Info.pROMShort == 0 ? N_("la incluida")
+			   : Info.pROMFile == 0 ? N_("según el idioma")
+			   : ModelROMVersionOption (Info.Model) != 0 ? N_("según la versión") : Info.pROMFile};
+	}
+	ROMs[ModelROMCount + 0] = {"romif1",  0x2000,  "if1.rom"};
+	ROMs[ModelROMCount + 1] = {"romesx",  0x2000,  "esxmmc.bin"};
+	ROMs[ModelROMCount + 2] = {"romsnet", 0x20000, "spectranet.rom"};
 	for (unsigned i = 0; i < sizeof ROMs / sizeof ROMs[0] && i < ROM_LISTS; i++)
 	{
 		m_ROMValues[i] = "default";
@@ -3541,9 +3500,9 @@ void CKernel::OpenUnitsScreen (void)
 {
 	if (!m_Menu.IsOpen ())
 	{
-		memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 		OpenMenu ();
-		m_Keyboard.SetCaptured (TRUE);
+		m_Input.SetCaptured (TRUE);
 	}
 	UpdateUnitLines ();
 	m_Menu.OpenUnits ();
@@ -3560,7 +3519,7 @@ void CKernel::UpdateUnitLines (void)
 		CString Line;
 		if (pDisk->HasDisk (i))
 		{
-			pName = m_DSKPath[i][0] != '\0' ? m_DSKPath[i] : T ("disco nuevo");
+			pName = m_DSKPath[i][0] != '\0' ? m_DSKPath[i] : T ("disquete nuevo");
 			if (pDisk->Is35 (i))
 			{
 				Line.Format ("%s%s", pName, T (" (unidad de 3,5\")"));
@@ -3632,7 +3591,7 @@ void CKernel::EjectUnit (unsigned nUnit)
 			SaveDisks (TRUE);
 			pDisk->Eject (i);
 			m_DSKPath[i][0] = '\0';
-			ShowMessage (i == 0 ? T ("Disco A: expulsado") : T ("Disco B: expulsado"));
+			ShowMessage (i == 0 ? T ("Disquete A: expulsado") : T ("Disquete B: expulsado"));
 		}
 	}
 	else if (nUnit == UNIT_HARDDISK)
@@ -3976,7 +3935,7 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 		m_pSpectrum->SetModelROM (ModelTK95, m_pTK95ROM);
 
 		TModel Current = m_pSpectrum->GetModel ();
-		if (bReset && (Current == ModelTK90X || Current == ModelTK95))
+		if (bReset && ModelHas (Current, MODEL_TK))
 		{
 			if (m_pSpectrum->IsModelAvailable (Current))
 			{
@@ -3998,13 +3957,20 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 // periférico que la necesita no está disponible (ver roms/LEEME.txt):
 //   48.rom      16 KB  opcional, sustituye a la del 16K/48K incluida
 //   128.rom     32 KB  opcional, sustituye a la del 128K incluida
+//   128es.rom   32 KB  128K español
+//   inves.rom   16 KB  Inves Spectrum+
+//   tc2048.rom  16 KB  Timex TC2048
+//   ts2068.rom  24 KB  Timex TC2068 (y TS2068): HOME (16 KB) + EXROM (8 KB)
 //   plus2.rom   32 KB  +2 gris
-//   plus2a.rom  64 KB  +2A
-//   plus3.rom   64 KB  +3 (y discos .DSK)
+//   plus3-41.rom / plus3-40.rom / plus3-es.rom  64 KB  +2A y +3 (y discos
+//               .DSK), según su «Versión de la ROM» (plus2aver=, plus3ver=). Si
+//               falta la de la versión por defecto, plus2a.rom / plus3.rom (los
+//               nombres de antes).
 //   plus3e-es.rom / plus3e-en.rom  64 KB  +3e (y disco duro); p3elang=es|en.
 //               Si existe plus3e.rom, tiene preferencia.
 //   if1.rom      8 KB  Interface 1 (microdrives y CP/M de LEC)
-// Con rom48=, rom128=, romplus2=, romplus2a=, romplus3=, romplus3e= y romif1=
+// Con rom48=, rom128=, rom128es=, romplus2=, romplus2a=, romplus3=, romplus3e=,
+// rominves=, romtc2048=, romts2068= y romif1=
 // se puede indicar otro fichero de la carpeta roms.
 const u8 *CKernel::LoadROMFile (const char *pName, unsigned nSize)
 {
@@ -4033,38 +3999,92 @@ const u8 *CKernel::LoadROMFile (const char *pName, unsigned nSize)
 	return pROM;
 }
 
+// UK2086 con solo los 16 KB de HOME (uk2086_h.rom de MAME): la EXROM es la
+// del TS2068, que va detrás en ts2068.rom (se carga antes: va antes en el
+// registro). 0 si falta alguna
+const u8 *CKernel::LoadUK2086ROM (const char *pName)
+{
+	const u8 *pHome = LoadROMFile (pName, 0x4000);
+	const u8 *pTS = 0;
+	for (unsigned i = 0; i < ModelROMCount; i++)
+	{
+		if (GetModelROMInfo (i).Model == ModelTC2068)
+		{
+			pTS = m_pModelROMFile[i];
+		}
+	}
+	if (pHome == 0 || pTS == 0)
+	{
+		delete [] pHome;
+		return 0;
+	}
+	u8 *pROM = new u8[0x6000];
+	memcpy (pROM, pHome, 0x4000);
+	memcpy (pROM + 0x4000, pTS + 0x4000, 0x2000);
+	delete [] pHome;
+	return pROM;
+}
+
 // Carga la ROM de un modelo según la configuración y se la da al Spectrum (0 si
 // no está: el 48K y el 128K usan entonces la incluida). Devuelve la anterior,
 // para liberarla cuando el Spectrum ya no la use.
 const u8 *CKernel::LoadModelROM (unsigned nROM)
 {
-	const char *pName = CurrentOption (s_ModelROMs[nROM].pOption, s_ModelROMs[nROM].pDefault);
+	const TModelInfo &Info = GetModelROMInfo (nROM);
+	const char *pName = CurrentOption (Info.pROMOption, Info.pROMFile);
 	if (   pName != 0
 	    && (   strcasecmp (pName, "default") == 0
 		|| strcasecmp (pName, ZX81_ROM_NAME) == 0))	// (el ZX81 no es una ROM de Spectrum)
 	{
-		pName = s_ModelROMs[nROM].pDefault;	// "la incluida" en la configuración
+		pName = Info.pROMFile;			// "la incluida" en la configuración
 	}
 	const u8 *pROM = 0;
 
-	if (pName != 0)
+	const char *pVersionKey = ModelROMVersionOption (Info.Model);
+	if (pName != 0 && pVersionKey != 0 && pName == Info.pROMFile)
 	{
-		pROM = LoadROMFile (pName, s_ModelROMs[nROM].nSize);
+		// +2A y +3: la de su versión; si falta la de la versión por defecto,
+		// la del nombre de antes (plus2a.rom, plus3.rom)
+		const char *pDefault = ModelROMVersionDefault (Info.Model);
+		const char *pVersion = CurrentOption (pVersionKey, pDefault);
+		CString File;
+		File.Format ("plus3-%s.rom", pVersion);
+		pROM = LoadROMFile (File, Info.nROMSize);
+		if (pROM == 0 && strcasecmp (pVersion, pDefault) == 0)
+		{
+			pROM = LoadROMFile (Info.pROMFile, Info.nROMSize);
+		}
+	}
+	else if (pName != 0)
+	{
+		// (el UK2086, también con solo los 16 KB de HOME)
+		CString Path;
+		Path.Format ("SD:/roms/%s", pName);
+		FILINFO FileInfo;
+		if (   Info.Model == ModelUK2086 && f_stat (Path, &FileInfo) == FR_OK
+		    && FileInfo.fsize == 0x4000)
+		{
+			pROM = LoadUK2086ROM (pName);
+		}
+		else
+		{
+			pROM = LoadROMFile (pName, Info.nROMSize);
+		}
 	}
 	else
 	{
 		// +3e: plus3e.rom si existe; si no, la del idioma elegido
-		pROM = LoadROMFile ("plus3e.rom", s_ModelROMs[nROM].nSize);
+		pROM = LoadROMFile ("plus3e.rom", Info.nROMSize);
 		if (pROM == 0)
 		{
 			boolean bEnglish = strcasecmp (CurrentOption ("p3elang", "es"), "en") == 0;
-			pROM = LoadROMFile (bEnglish ? "plus3e-en.rom" : "plus3e-es.rom", s_ModelROMs[nROM].nSize);
+			pROM = LoadROMFile (bEnglish ? "plus3e-en.rom" : "plus3e-es.rom", Info.nROMSize);
 		}
 	}
 
 	const u8 *pOld = m_pModelROMFile[nROM];
 	m_pModelROMFile[nROM] = pROM;
-	m_pSpectrum->SetModelROM (s_ModelROMs[nROM].Model, pROM);
+	m_pSpectrum->SetModelROM (Info.Model, pROM);
 	return pOld;
 }
 
@@ -4073,17 +4093,17 @@ void CKernel::LoadROMs (void)
 	m_MissingROMs = "";
 	if (!m_bSDMounted)
 	{
-		m_MissingROMs = "+2 +2A +3 +3e IF1";
+		m_MissingROMs = "128K ES +2 +2A +3 +3e Inves IF1";
 		return;
 	}
 
-	for (unsigned i = 0; i < MODEL_ROMS; i++)
+	for (unsigned i = 0; i < ModelROMCount; i++)
 	{
 		LoadModelROM (i);
-		if (m_pModelROMFile[i] == 0 && s_ModelROMs[i].pShort != 0)
+		if (m_pModelROMFile[i] == 0 && GetModelROMInfo (i).pROMShort != 0)
 		{
 			m_MissingROMs.Append (m_MissingROMs.GetLength () > 0 ? " " : "");
-			m_MissingROMs.Append (s_ModelROMs[i].pShort);
+			m_MissingROMs.Append (GetModelROMInfo (i).pROMShort);
 		}
 	}
 
@@ -4114,15 +4134,16 @@ void CKernel::ReloadModelROM (unsigned nROM)
 {
 	const u8 *pOld = LoadModelROM (nROM);
 
-	TModel Model = s_ModelROMs[nROM].Model;
+	TModel Model = GetModelROMInfo (nROM).Model;
 	TModel Current = m_pSpectrum->GetModel ();
-	boolean bInUse = Current == Model || (Model == Model48K && Current == Model16K);
+	boolean bInUse =    Current == Model || (Model == Model48K && Current == Model16K)
+			 || (Model == ModelTC2068 && Current == ModelTS2068);
 	if (bInUse)
 	{
 		if (m_pSpectrum->IsModelAvailable (Current))
 		{
 			SetModel (Current);		// con la ROM nueva
-			ShowROMChanged (s_ModelROMs[nROM].pOption, TRUE);
+			ShowROMChanged (GetModelROMInfo (nROM).pROMOption, TRUE);
 		}
 		else
 		{
@@ -4134,9 +4155,16 @@ void CKernel::ReloadModelROM (unsigned nROM)
 	{
 		ShowMessage (T ("Falta la ROM de ese modelo (mira el README)"));
 	}
+	else if (IsSettingsModel (Model))
+	{
+		// el modelo elegido en la configuración, que no arrancó porque le
+		// faltaba la ROM: ya la tiene, se pasa a él
+		SetModel (Model);
+		ShowROMChanged (GetModelROMInfo (nROM).pROMOption, TRUE);
+	}
 	else
 	{
-		ShowROMChanged (s_ModelROMs[nROM].pOption, FALSE);
+		ShowROMChanged (GetModelROMInfo (nROM).pROMOption, FALSE);
 	}
 
 	delete [] pOld;				// el Spectrum ya no la usa
@@ -4190,10 +4218,36 @@ void CKernel::ShowROMChanged (const char *pKey, boolean bReset)
 	{
 		return;
 	}
+	// las de los modelos se llaman «ROM» en sus opciones: aquí, «ROM +3»; y
+	// la del +2A y el +3 «según la versión» dice cuál
+	CString Label (T (m_Settings.GetDef (nIndex).pLabel));
+	const char *pName = m_Settings.GetValueName (nIndex);
+	for (unsigned i = 0; i < ModelROMCount; i++)
+	{
+		if (strcmp (pKey, GetModelROMInfo (i).pROMOption) == 0)
+		{
+			Label.Format ("ROM %s", GetModelROMInfo (i).pLabel);
+			const char *pVersionKey = ModelROMVersionOption (GetModelROMInfo (i).Model);
+			int nVersion = pVersionKey != 0 ? m_Settings.Find (pVersionKey) : -1;
+			if (nVersion >= 0 && strcmp (m_Settings.GetValue (nIndex), "default") == 0)
+			{
+				pName = m_Settings.GetValueName ((unsigned) nVersion);
+			}
+		}
+	}
 	CString Message;
 	Message.Format (bReset ? T ("%s: %s (Spectrum reiniciado)") : "%s: %s",
-			T (m_Settings.GetDef (nIndex).pLabel), m_Settings.GetValueName (nIndex));
+			(const char *) Label, pName);
 	ShowMessage (Message);
+}
+
+// ¿Es el modelo elegido en la configuración? (el 16K usa la ROM del 48K)
+boolean CKernel::IsSettingsModel (TModel Model)
+{
+	int nIndex = m_Settings.Find ("model");
+	const TModelInfo *pInfo = nIndex >= 0 ? FindModel (m_Settings.GetValue ((unsigned) nIndex)) : 0;
+	return pInfo != 0 && (   pInfo->Model == Model || (Model == Model48K && pInfo->Model == Model16K)
+			      || (Model == ModelTC2068 && pInfo->Model == ModelTS2068));
 }
 
 // Disco duro del +3e (tarjeta de la ZXMMC): abre la imagen y arranca el +3e
@@ -4258,6 +4312,10 @@ void CKernel::BusyHandler (const char *pText, void *pParam)
 	{
 		pThis->m_Menu.Draw (Overlay);
 	}
+	else
+	{
+		pThis->MenuClosed ();		// ver NetBusyHandler
+	}
 	strncpy (pThis->m_Message, pText, sizeof pThis->m_Message - 1);
 	pThis->m_Message[sizeof pThis->m_Message - 1] = '\0';
 	pThis->m_nMessageFrames = 1;
@@ -4282,7 +4340,13 @@ void CKernel::NetBusyHandler (const char *pText, void *pParam)
 	}
 	else
 	{
-		memcpy (Overlay, pThis->m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		// Recién cerrado el menú (al elegir algo que se descarga y se carga),
+		// el borde sigue siendo el de los menús hasta que vuelve el bucle
+		// principal: con "sin borde" o "estándar", la imagen se veía un
+		// momento más pequeña, con el borde completo. Se vuelve ya al del
+		// usuario (si ya está, no hace nada).
+		pThis->MenuClosed ();
+		memcpy (Overlay, pThis->m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 	}
 	pThis->ShowMessage (pText);
 	pThis->DrawMessage (Overlay);
@@ -4368,7 +4432,7 @@ void CKernel::InsertDisk (const char *pPath, int nForceUnit)
 {
 	if (!m_pSpectrum->HasDiskDrive () && !m_pSpectrum->IsModelAvailable (ModelPlus3))
 	{
-		ShowMessage (T ("Falta roms/plus3.rom (ver LEEME)"));
+		ShowMessage (T ("Falta la ROM del +3 (ver LEEME)"));
 		return;
 	}
 
@@ -4383,7 +4447,7 @@ void CKernel::InsertDisk (const char *pPath, int nForceUnit)
 		nSize = ReadWholeFile (pPath, m_pWork, WORK_BUFFER_SIZE);
 		if (nSize == 0)
 		{
-			ShowMessage (T ("No se pudo leer el disco"));
+			ShowMessage (T ("No se pudo leer el disquete"));
 			return;
 		}
 	}
@@ -4405,7 +4469,7 @@ void CKernel::InsertDisk (const char *pPath, int nForceUnit)
 	boolean bOK = pPath != 0 ? pDisk->InsertDSK (nUnit, m_pWork, nSize) : pDisk->InsertBlank (nUnit, m_bNewDisk720);
 	if (!bOK)
 	{
-		ShowMessage (pPath != 0 ? T ("El fichero no es un disco .DSK válido") : T ("No se pudo crear el disco"));
+		ShowMessage (pPath != 0 ? T ("El fichero no es un disquete .DSK válido") : T ("No se pudo crear el disquete"));
 		return;
 	}
 
@@ -4425,7 +4489,7 @@ void CKernel::InsertDisk (const char *pPath, int nForceUnit)
 	}
 
 	CString Message;
-	const char *pName = pPath != 0 ? pPath : T ("disco nuevo");
+	const char *pName = pPath != 0 ? pPath : T ("disquete nuevo");
 	for (const char *p = pName; *p != '\0'; p++)
 	{
 		if (*p == '/')
@@ -4446,7 +4510,7 @@ void CKernel::EjectDisks (void)
 	pDisk->Eject (0);
 	pDisk->Eject (1);
 	m_DSKPath[0][0] = m_DSKPath[1][0] = '\0';
-	ShowMessage (T ("Discos expulsados"));
+	ShowMessage (T ("Disquetes expulsados"));
 }
 
 // Graba los discos modificados en su fichero (los nuevos, en saves/disk_NNN.dsk)
@@ -4489,11 +4553,11 @@ void CKernel::SaveDisks (boolean bForce)
 		if (WriteFile (m_DSKPath[i], m_pWork, nSize, FALSE))
 		{
 			pDisk->ClearModified (i);
-			Message.Format (T ("Disco %c: grabado en %s"), 'A' + i, m_DSKPath[i] + 4);
+			Message.Format (T ("Disquete %c: grabado en %s"), 'A' + i, m_DSKPath[i] + 4);
 		}
 		else
 		{
-			Message.Format (T ("Error al grabar el disco %c:"), 'A' + i);
+			Message.Format (T ("Error al grabar el disquete %c:"), 'A' + i);
 		}
 		ShowMessage (Message);
 	}
@@ -4511,16 +4575,16 @@ void CKernel::YieldDelay (unsigned nMilliseconds)
 }
 
 // Muestra un cuadro: en la Pi 2-4 lo amplía el núcleo 1; si no, aquí mismo
-void CKernel::ShowFrame (const TPixel *pScreen)
+void CKernel::ShowFrame (const TPixel *pScreen, const TWideLines *pWide)
 {
 #ifdef ARM_ALLOW_MULTI_CORE
 	if (m_pVideoCore != 0)
 	{
-		m_pVideoCore->Submit (pScreen);
+		m_pVideoCore->Submit (pScreen, pWide);
 		return;
 	}
 #endif
-	m_Video.Present (pScreen);
+	m_Video.Present (pScreen, pWide);
 }
 
 void CKernel::PollVideo (void)
@@ -4546,6 +4610,20 @@ void CKernel::SetVideoMode (TBorderSize Border, boolean bScanlines)
 	}
 #endif
 	m_Video.SetMode (Border, bScanlines);
+}
+
+void CKernel::SetWideMode (boolean bWide)
+{
+#ifdef ARM_ALLOW_MULTI_CORE
+	if (m_pVideoCore != 0)
+	{
+		m_pVideoCore->Pause ();
+		m_Video.SetWideMode (bWide);
+		m_pVideoCore->Resume ();
+		return;
+	}
+#endif
+	m_Video.SetWideMode (bWide);
 }
 
 boolean CKernel::WriteFile (const char *pPath, const u8 *pData, unsigned nSize, boolean bAppend)
@@ -4882,6 +4960,17 @@ boolean CKernel::LoadCartridge (const char *pPath)
 {
 	static u8 Buffer[0x4000];
 
+	unsigned nLen = strlen (pPath);
+	if (nLen >= 4 && strcasecmp (pPath + nLen - 4, ".dck") == 0)
+	{
+		return LoadDock (pPath);
+	}
+	if (ModelHas (m_pSpectrum->GetModel (), MODEL_DOCK))
+	{
+		ShowMessage (T ("El TC2068 usa cartuchos .DCK"));
+		return FALSE;
+	}
+
 	if (m_pSpectrum->GetTiming ()->CodeModel == CodeModelPlus3)
 	{
 		ShowMessage (T ("El +2A no admite cartuchos"));
@@ -4928,6 +5017,105 @@ boolean CKernel::LoadCartridge (const char *pPath)
 	return TRUE;
 }
 
+// Cartucho .DCK del TC2068/TS2068 (timexdock.h). Con otro modelo, se pasa al
+// TC2068 si está su ROM. Se hace reset y arranca lo que traiga.
+// Una pantalla .SCR, a la memoria de vídeo (ver CSpectrum::LoadScreen)
+boolean CKernel::LoadScreen (const char *pPath)
+{
+	int nSourceSize = SourceSize (pPath);
+	if (nSourceSize < 0)
+	{
+		ShowMessage (T ("No se puede abrir el fichero"));
+		return FALSE;
+	}
+	unsigned nSize = (unsigned) nSourceSize;
+	if (nSize > 12289 || !ReadSource (pPath, m_pWork, nSize))
+	{
+		ShowMessage (T ("No es una pantalla .SCR"));
+		return FALSE;
+	}
+	if (IsZX81Active ())
+	{
+		ShowMessage (T ("Pantallas .SCR: no con el ZX81"));
+		return FALSE;
+	}
+
+	boolean bError;
+	const char *pWarning = m_pSpectrum->LoadScreen (m_pWork, nSize, &bError);
+	if (pWarning != 0)
+	{
+		ShowMessage (T (pWarning));
+		return !bError;
+	}
+
+	const char *pName = pPath;
+	for (const char *p = pPath; *p != '\0'; p++)
+	{
+		if (*p == '/')
+		{
+			pName = p + 1;
+		}
+	}
+	CString Message;
+	Message.Format (T ("Pantalla: %s"), pName);
+	ShowMessage (Message);
+	return TRUE;
+}
+
+boolean CKernel::LoadDock (const char *pPath)
+{
+	int nSourceSize = SourceSize (pPath);
+	if (nSourceSize < 0)
+	{
+		ShowMessage (T ("No se puede abrir el fichero"));
+		return FALSE;
+	}
+	unsigned nSize = (unsigned) nSourceSize;
+	if (nSize == 0 || nSize > DOCK_MAX_FILE || !ReadSource (pPath, m_pWork, nSize))
+	{
+		ShowMessage (T ("Cartucho .DCK no válido"));
+		return FALSE;
+	}
+
+	if (!ModelHas (m_pSpectrum->GetModel (), MODEL_DOCK))
+	{
+		if (!m_pSpectrum->IsModelAvailable (ModelTC2068))
+		{
+			ShowMessage (T ("Los .DCK necesitan el TC2068: falta roms/ts2068.rom"));
+			return FALSE;
+		}
+		SetModel (ModelTC2068);
+		SyncSetting ("model");
+	}
+
+	const char *pError = m_pSpectrum->InsertDock (m_pWork, nSize);
+	if (pError != 0)
+	{
+		ShowMessage (T (pError));
+		return FALSE;
+	}
+	StopZX81 ();
+
+	const char *pName = pPath;
+	for (const char *p = pPath; *p != '\0'; p++)
+	{
+		if (*p == '/')
+		{
+			pName = p + 1;
+		}
+	}
+	strncpy (m_CartridgeName, pName, sizeof m_CartridgeName - 1);
+	m_CartridgeName[sizeof m_CartridgeName - 1] = '\0';
+	PokeSetGame (pPath, PokeGameCartridge);
+	m_nNextFrameTime = 0;
+
+	CString Message;
+	Message.Format (T ("Cartucho: %s"), pName);
+	ShowMessage (Message);
+
+	return TRUE;
+}
+
 boolean CKernel::LoadSnapshot (const char *pPath)
 {
 	u8 *Buffer = m_pWork;	// SNAPSHOT_MAX_SIZE < WORK_BUFFER_SIZE
@@ -4949,7 +5137,12 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 		return FALSE;
 	}
 
-	const char *pError = CSnapshot::Load (m_pSpectrum, Buffer, nSize, pPath);
+	if (!SnapshotMachine (pPath, Buffer, nSize))	// el .z81 pasa al ZX81 o al ZX80 (kernelzx81.cpp)
+	{
+		return FALSE;
+	}
+
+	const char *pError = m_pMachine->LoadState (Buffer, nSize, pPath);
 	if (pError != 0)
 	{
 		pError = T (pError);
@@ -4960,14 +5153,6 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	ApplySpeaker ();		// el snapshot puede haber cambiado de máquina
 	PokeSetGame (pPath, PokeGameSnapshot);
 	m_nNextFrameTime = 0;
-	if (m_pSpectrum->IsCartridgeInserted ())
-	{
-		strcpy (m_CartridgeName, ".SP (ROM)");	// un .SP con su propia ROM
-	}
-	else
-	{
-		m_CartridgeName[0] = '\0';
-	}
 
 	const char *pName = pPath;
 	for (const char *p = pPath; *p != '\0'; p++)
@@ -4979,15 +5164,9 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	}
 
 	CString Message;
-	TModel Missing = m_pSpectrum->TakeFallback ();
-	if (Missing != ModelCount)
+	if (!MachineStateLoaded (&Message))	// lo propio de la máquina (kernelspectrum.cpp)
 	{
-		// el snapshot pedía una máquina sin ROM: se ha cargado en el 128K
-		Message.Format (T ("Falta la ROM de %s: cargado en 128K"), MachineTiming[Missing].pShortName);
-	}
-	else
-	{
-		Message.Format ("%s (%s)", pName, m_pSpectrum->GetTiming ()->pShortName);
+		Message.Format ("%s (%s)", pName, m_pMachine->GetShortName ());
 	}
 	ShowMessage (Message);
 
@@ -4996,7 +5175,7 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 
 // F8: graba el estado en SD:/snaps/<nombre>_NNN.z80, con el nombre de la cinta
 // actual (o "snap" si no hay ninguna)
-boolean CKernel::SaveSnapshot (void)
+boolean CKernel::SaveSnapshot (int nFormat)
 {
 	if (!m_bSDMounted)
 	{
@@ -5004,21 +5183,29 @@ boolean CKernel::SaveSnapshot (void)
 		return FALSE;
 	}
 
-	u8 *Buffer = m_pWork;	// SNAPSHOT_MAX_SIZE < WORK_BUFFER_SIZE
-	if (m_pSpectrum->IsLECPaged ())
+	if (nFormat < 0)
 	{
-		ShowMessage (T ("Con la memoria LEC en uso no se graban snapshots"));
+		nFormat = MachineStateFormat (m_nSnapFormat);
+		// el formato elegido pierde algo: se pregunta (kernelspectrum.cpp)
+		if (MachineAskStateFormat ((unsigned) nFormat))
+		{
+			return TRUE;
+		}
+	}
+
+	u8 *Buffer = m_pWork;	// SNAPSHOT_MAX_SIZE < WORK_BUFFER_SIZE
+	const char *pWhyNot = m_pMachine->CanSaveState ();
+	if (pWhyNot != 0)
+	{
+		ShowMessage (T (pWhyNot));
 		return FALSE;
 	}
 
-	static const char *SnapExt[3] = {"z80", "sna", "szx"};
-	unsigned nSize;
-	switch (m_nSnapFormat)
+	if ((unsigned) nFormat >= m_pMachine->GetStateFormats ())
 	{
-	case 1:  nSize = CSnapshot::SaveSNA (m_pSpectrum, Buffer, SNAPSHOT_MAX_SIZE);	break;
-	case 2:  nSize = CSnapshot::SaveSZX (m_pSpectrum, Buffer, SNAPSHOT_MAX_SIZE);	break;
-	default: nSize = CSnapshot::SaveZ80 (m_pSpectrum, Buffer, SNAPSHOT_MAX_SIZE);	break;
+		nFormat = 0;
 	}
+	unsigned nSize = m_pMachine->SaveState ((unsigned) nFormat, Buffer, SNAPSHOT_MAX_SIZE);
 	if (nSize == 0)
 	{
 		ShowMessage (T ("Error al crear el snapshot"));
@@ -5055,7 +5242,7 @@ boolean CKernel::SaveSnapshot (void)
 	unsigned nNumber = 1;
 	do
 	{
-		Path.Format ("SD:/snaps/%s_%03u.%s", Base, nNumber++, SnapExt[m_nSnapFormat]);
+		Path.Format ("SD:/snaps/%s_%03u.%s", Base, nNumber++, m_pMachine->GetStateExt ((unsigned) nFormat));
 	}
 	while (f_stat (Path, &Info) == FR_OK && nNumber < 1000);
 
@@ -5079,6 +5266,7 @@ boolean CKernel::SaveSnapshot (void)
 	return TRUE;
 }
 
+// La pregunta de F8 con la ULAplus en uso
 boolean CKernel::LoadTape (const char *pPath)
 {
 	int nSourceSize = SourceSize (pPath);
@@ -5180,6 +5368,12 @@ static const struct { TModel Model; u8 nId; } TZXMachines[] =
 {
 	{Model48K,	0x01},		// en este orden se busca uno en el que funcione
 	{Model128K,	0x03},
+	{Model128KEs,	0x0E},		// 128K español
+	{ModelInves,	0x1E},		// Inves Spectrum+
+	{ModelTC2048,	0x06},		// Timex TC2048
+	{ModelTC2068,	0x07},		// Timex TS2068 (el TC2068 no tiene código propio)
+	{ModelTS2068,	0x07},
+	{ModelUK2086,	0x07},
 	{ModelPlus2,	0x04},
 	{ModelPlus3,	0x05},		// +2A/+3
 	{ModelPlus2A,	0x05},
@@ -5231,14 +5425,14 @@ void CKernel::CheckTapeModel (void)
 	m_bModelChoice = TRUE;
 	if (!m_Menu.IsOpen ())
 	{
-		memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 		OpenMenu ();
-		m_Keyboard.SetCaptured (TRUE);
+		m_Input.SetCaptured (TRUE);
 	}
 	CString Title, Change, Keep;
-	Title.Format (T ("Esta cinta no va en el %s"), m_pSpectrum->GetTiming ()->pName);
+	Title.Format (T ("Esta cinta no va en el %s"), m_pMachine->GetName ());
 	Change.Format (T ("Cambiar al %s"), MachineTiming[Suggested].pName);
-	Keep.Format (T ("Seguir con el %s"), m_pSpectrum->GetTiming ()->pName);
+	Keep.Format (T ("Seguir con el %s"), m_pMachine->GetName ());
 	m_Menu.OpenChoice (Title);
 	m_Menu.SetChoiceItem (0, Change);
 	m_Menu.SetChoiceItem (1, Keep);
@@ -5259,19 +5453,20 @@ void CKernel::ApplySpeaker (void)
 		Speaker = Model == Model16K || Model == Model48K ? CAudioMixer::SpeakerBeeper
 								  : CAudioMixer::SpeakerTV;
 	}
-	m_pSpectrum->GetAudio ()->SetSpeaker (Speaker);
+	m_pMachine->GetAudio ()->SetSpeaker (Speaker);
 }
 
 void CKernel::SetModel (TModel Model)
 {
 	StopZX81 ();			// cambiar de modelo vuelve al Spectrum
+	StopRealZX81 ();
 	EsxFolderToImage (TRUE);
 	m_pSpectrum->SetModel (Model);
 	ApplySpeaker ();
 	m_nNextFrameTime = 0;
 
 	CString Message;
-	Message.Format (T ("Modelo: %s"), m_pSpectrum->GetTiming ()->pName);
+	Message.Format (T ("Modelo: %s"), m_pMachine->GetName ());
 	ShowMessage (Message);
 }
 
@@ -5289,7 +5484,7 @@ void CKernel::UpdateKeyRepeat (void)
 		return;
 	}
 
-	u8 nHeld = m_Keyboard.GetHeldNavKey ();
+	u8 nHeld = m_Input.GetHeldNavKey ();
 
 	// teclado GPIO (en el menú las teclas van capturadas): CAPS SHIFT + 5..8
 	if (nHeld == 0 && m_bGPIOKeyboard && (m_PrevGPIOMatrix[0] & 0x01))
@@ -5352,6 +5547,19 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		else if (TapeMenuResult (Result))
 		{
 			// F2 en el navegador de la cinta: copiar, mover, borrar bloques
+		}
+		else if (SnapMenuResult (Result))
+		{
+			// F8 con la ULAplus en uso: ¿en SZX?
+		}
+		else if (WiFiMenuResult (Result))
+		{
+			// página 7: Red WiFi, País WiFi y sus pantallas (listas y
+			// líneas de texto)
+		}
+		else if (Result == MenuResultOpenSystem)
+		{
+			UpdateSystemLines (TRUE);		// S en la ayuda
 		}
 		else if (Result == MenuResultFileSelected)
 		{
@@ -5435,7 +5643,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		else if ((Result == MenuResultChoice || Result == MenuResultChoiceCancel) && m_bModelList)
 		{
 			m_bModelList = FALSE;
-			if (Result == MenuResultChoice && m_Menu.GetChoice () == ModelCount)
+			if (Result == MenuResultChoice && m_Menu.GetChoice () == ModelCount + OtherZX81Plus)
 			{
 				m_Menu.Close ();
 				if (StartZX81 (0))
@@ -5443,15 +5651,24 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 					SyncSetting ("model");
 				}
 			}
+			else if (   Result == MenuResultChoice && m_Menu.GetChoice () >= ModelCount
+				 && m_Menu.GetChoice () < ModelCount + OtherZX81Plus)
+			{
+				m_Menu.Close ();
+				if (StartRealZX81 ((TOtherModel) (m_Menu.GetChoice () - ModelCount)))
+				{
+					SyncSetting ("model");
+				}
+			}
 			else if (Result == MenuResultChoice && m_Menu.GetChoice () < ModelCount)
 			{
-				TModel Model = ModelCycle[m_Menu.GetChoice ()];
+				TModel Model = ModelList[m_Menu.GetChoice ()].Model;
 				m_Menu.Close ();
 				if (!m_pSpectrum->IsModelAvailable (Model))
 				{
 					ShowMessage (T ("Falta la ROM de ese modelo (mira el README)"));
 				}
-				else if (Model != m_pSpectrum->GetModel () || IsZX81Active ())
+				else if (Model != m_pSpectrum->GetModel () || IsZX81Active () || !IsSpectrumActive ())
 				{
 					SetModel (Model);
 					SyncSetting ("model");
@@ -5561,6 +5778,8 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 			{
 				LoadSettings ();
 			}
+			WiFiRows ();
+			UpdateModelAvailable ();		// el selector de "Modelo"
 			m_Menu.OpenSettings ();
 		}
 		else if (Result == MenuResultSetting)
@@ -5577,8 +5796,9 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 			m_nPokeStage = 0;		// ninguna pantalla de pokes a medias
 			m_nFileStage = 0;		// ni de F2
 			m_nTapeStage = 0;		// ni de F2 en la cinta
+			m_nSnapStage = 0;		// ni de F8
 			MenuClosed ();
-			m_Keyboard.SetCaptured (FALSE);
+			m_Input.SetCaptured (FALSE);
 			m_Keyboard.ReleaseAll ();
 			m_nNextFrameTime = 0;
 		}
@@ -5609,7 +5829,45 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	TAction Action = pBinding->Action;
 	if (rEvent.nKey == HID_KEY_F1 + 4)
 	{
-		Action = (bAlt != m_bF5Files) ? ActionFiles : ActionNMI;
+		Action = (bAlt != m_bF5Files || !IsSpectrumActive ()) ? ActionFiles : ActionNMI;
+	}
+
+	// F11 con el ZX81 o el ZX80: arrancar el papel de la impresora
+	if (Action == ActionEjectCartridge && IsRealZX81Active ())
+	{
+		TearPrinterPaper ();
+		return;
+	}
+
+	// Con otra máquina (el ZX81), lo que solo es del Spectrum se avisa
+	switch (Action)
+	{
+	case ActionTapePlayStop:
+	case ActionTapeRewind:
+	case ActionNMI:
+	case ActionPokes:
+	case ActionPokeManual:
+	case ActionSpectranet:
+	case ActionDivMMC:
+	case ActionLEC:
+	case ActionBlankMicrodrive:
+	case ActionEjectMicrodrives:
+	case ActionRecord:
+	case ActionRecordEar:
+	case ActionBlankDisk:
+	case ActionEjectDisks:
+	case ActionUnits:
+	case ActionEjectCartridge:
+	case ActionIssue:
+	case ActionAYStereo:
+		if (!SpectrumOnly ())
+		{
+			return;
+		}
+		break;
+
+	default:
+		break;
 	}
 
 	switch (Action)
@@ -5618,32 +5876,36 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		break;
 
 	case ActionHelp:
-		memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 		UpdateStatusLines ();
 		OpenMenu ();
 		m_Menu.OpenHelp ();
-		m_Keyboard.SetCaptured (TRUE);
+		m_Input.SetCaptured (TRUE);
 		break;
 
 	case ActionSettings:
 		// Alt+F1: la configuración directamente; ESC vuelve al Spectrum
-		memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 		UpdateStatusLines ();
 		OpenMenu ();
 		if (!m_Settings.IsDirty ())
 		{
 			LoadSettings ();		// cmdline.txt puede haber cambiado desde la web
 		}
+		WiFiRows ();
 		m_Menu.OpenSettings ();
 		m_Menu.SetSettingsFromShortcut (TRUE);
-		m_Keyboard.SetCaptured (TRUE);
+		m_Input.SetCaptured (TRUE);
 		break;
 
 	case ActionKeyHelp:
-		memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 		OpenMenu ();
-		m_Menu.OpenKeyHelp (IsZX81Active ());
-		m_Keyboard.SetCaptured (TRUE);
+		// (con la ROM del 2068: sin ella, los periféricos del Spectrum)
+		m_Menu.OpenKeyHelp (IsZX81Active (),
+				    ModelHas (m_pSpectrum->GetModel (), MODEL_DOCK) && !m_pSpectrum->ArePeripheralsAllowed (),
+				    IsRealZX81Active ());
+		m_Input.SetCaptured (TRUE);
 		break;
 
 	case ActionTapePlayStop:
@@ -5671,9 +5933,9 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		}
 		if (!m_Menu.IsOpen ())
 		{
-			memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+			memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 			OpenMenu ();
-			m_Keyboard.SetCaptured (TRUE);
+			m_Input.SetCaptured (TRUE);
 		}
 		TapeUpdateClip ();		// lo marcado: de esta cinta o de otra
 		m_Menu.OpenTape (&m_Tape);
@@ -5689,11 +5951,11 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 
 	case ActionFiles:
 		// el navegador de ficheros directamente, como F1 y ENTER
-		memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 		UpdateStatusLines ();
 		OpenMenu ();
 		m_Menu.OpenBrowser ();
-		m_Keyboard.SetCaptured (TRUE);
+		m_Input.SetCaptured (TRUE);
 		break;
 
 	case ActionNMI:
@@ -5703,9 +5965,18 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 
 	case ActionTapeMode:
 		m_pSpectrum->SetTapeMode ((TTapeMode) ((m_pSpectrum->GetTapeMode () + 1) % TapeModeCount));
+		if (!IsSpectrumActive () && m_pSpectrum->GetTapeMode () == TapeModeFast)
+		{
+			// (el ZX81 y el ZX80: instantánea o real)
+			m_pSpectrum->SetTapeMode (TapeModeNormal);
+		}
 		Message.Format (T ("Carga: %s"), T (TapeModeNames[m_pSpectrum->GetTapeMode ()]));
 		ShowMessage (Message);
 		SyncSetting ("tape");
+		if (m_pZX81Machine != 0)
+		{
+			m_pZX81Machine->SetRealLoad (m_pSpectrum->GetTapeMode () == TapeModeNormal);
+		}
 		break;
 
 	case ActionModel:
@@ -5713,44 +5984,23 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		// salen con un aviso y no se pueden elegir
 		if (!m_Menu.IsOpen ())
 		{
-			memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+			memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 			OpenMenu ();
-			m_Keyboard.SetCaptured (TRUE);
+			m_Input.SetCaptured (TRUE);
 		}
 		m_bModelList = TRUE;
-		m_Menu.OpenChoice (T ("Elige el modelo"));
-		for (unsigned i = 0; i < ModelCount; i++)
+		UpdateModelAvailable ();
 		{
-			CString Item (MachineTiming[ModelCycle[i]].pName);
-			if (!m_pSpectrum->IsModelAvailable (ModelCycle[i]))
-			{
-				Item.Append (T (" (falta la ROM)"));
-			}
-			m_Menu.SetChoiceItem (i, Item);
-			if (ModelCycle[i] == m_pSpectrum->GetModel () && !IsZX81Active ())
-			{
-				m_Menu.SetChoiceSelected (i);
-			}
-		}
-		{
-			// el ZX81, con el emulador de Paul Farrow (cartucho del IF2 en el 128K)
-			CString Item (T ("ZX81 (emulador de Paul Farrow)"));
-			if (!IsZX81ROMPresent ())
-			{
-				Item.Append (T (" (falta la ROM)"));
-			}
-			m_Menu.SetChoiceItem (ModelCount, Item);
-			if (IsZX81Active ())
-			{
-				m_Menu.SetChoiceSelected (ModelCount);
-			}
+			unsigned nCurrent =   IsRealZX81Active () ? ModelCount + m_pZX81Machine->GetBoard ()
+					    : IsZX81Active () ? ModelCount + OtherZX81Plus : ModelRow[m_pSpectrum->GetModel ()];
+			m_Menu.OpenModelChoice (T ("Elige el modelo"), nCurrent);
 		}
 		break;
 
 	case ActionModelNext:
 	{
 		unsigned nIndex = 0;
-		while (nIndex < ModelCount && ModelCycle[nIndex] != m_pSpectrum->GetModel ())
+		while (nIndex < ModelCount && ModelList[nIndex].Model != m_pSpectrum->GetModel ())
 		{
 			nIndex++;
 		}
@@ -5759,8 +6009,8 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		{
 			nIndex = (nIndex + 1) % ModelCount;
 		}
-		while (!m_pSpectrum->IsModelAvailable (ModelCycle[nIndex]));
-		SetModel (ModelCycle[nIndex]);
+		while (!m_pSpectrum->IsModelAvailable (ModelList[nIndex].Model));
+		SetModel (ModelList[nIndex].Model);
 	}
 		SyncSetting ("model");
 		break;
@@ -5768,7 +6018,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	case ActionReset:
 		m_ZX81Loader.Cancel (&m_Keyboard);	// una carga de .P a medias se abandona
 		EsxFolderToImage (TRUE);	// esxDOS: lo nuevo de la carpeta, antes de arrancar
-		m_pSpectrum->Reset ();
+		m_pMachine->Reset ();
 		ShowMessage (T ("Reset"));
 		break;
 
@@ -5841,9 +6091,9 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		// VICTOR en Profanation, con teclados que no registran tantas juntas)
 		if (!m_Menu.IsOpen ())
 		{
-			memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+			memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 			OpenMenu ();
-			m_Keyboard.SetCaptured (TRUE);
+			m_Input.SetCaptured (TRUE);
 		}
 		m_Menu.OpenInput (T ("Pulsar teclas simultáneas"),
 				  T ("Teclas que se pulsan a la vez (1,5 s):"),
@@ -5854,12 +6104,12 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		// disco nuevo: se pregunta el formato (3" de siempre o 3,5" de 720K)
 		if (!m_Menu.IsOpen ())
 		{
-			memcpy (m_pFrozen, m_pSpectrum->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+			memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 			OpenMenu ();
-			m_Keyboard.SetCaptured (TRUE);
+			m_Input.SetCaptured (TRUE);
 		}
 		m_bDiskChoice = TRUE;
-		m_Menu.OpenChoice (T ("Disco nuevo del +3"));
+		m_Menu.OpenChoice (T ("Disquete nuevo del +3"));
 		m_Menu.SetChoiceItem (0, T ("180K (3\", una cara, 40 pistas)"));
 		m_Menu.SetChoiceItem (1, T ("720K (3,5\", dos caras, 80 pistas)"));
 		break;
@@ -6002,7 +6252,7 @@ void CKernel::HandleGPIOKeyboard (void)
 		m_Recreated[k].CheckTimeout (CTimer::GetClockTicks (), &Out);
 		for (unsigned i = 0; i < Out.nCount; i++)
 		{
-			m_Keyboard.UpdateFromKeyboard (k, Out.Modifiers[i], Out.Keys[i]);
+			m_Input.UpdateFromKeyboard (k, Out.Modifiers[i], Out.Keys[i]);
 		}
 		LeaveCritical ();
 
@@ -6082,12 +6332,12 @@ void CKernel::HandleGPIOKeyboard (void)
 		return;
 	}
 
-	if (bAnyKey && !m_Keyboard.IsCaptured ())
+	if (bAnyKey && !m_Input.IsCaptured ())
 	{
 		m_nLastKeyTime = CTimer::GetClockTicks64 ();		// ver IsTyping
 	}
 
-	boolean bCaptured = m_Keyboard.IsCaptured ();
+	boolean bCaptured = m_Input.IsCaptured ();
 	if (!m_bExtendedMode && !bCaptured)
 	{
 		m_Keyboard.SetGPIOMatrix (pMatrix);
@@ -6122,7 +6372,7 @@ void CKernel::HandleGPIOKeyboard (void)
 			// SHIFT + M es el punto, como en el Spectrum (no Alt+M)
 			if (bSS && nHID == 0x10 && m_Menu.IsOpen () && m_Menu.IsEditing ())
 			{
-				m_Keyboard.InjectKeyEvent (0x37, 0);	// '.'
+				m_Input.InjectKeyEvent (0x37, 0);	// '.'
 				continue;
 			}
 
@@ -6134,12 +6384,12 @@ void CKernel::HandleGPIOKeyboard (void)
 			{
 				if (bCS && nHID >= 0x04 && nHID <= 0x1D)
 				{
-					m_Keyboard.InjectKeyEvent (nHID, HID_MOD_LSHIFT);
+					m_Input.InjectKeyEvent (nHID, HID_MOD_LSHIFT);
 					continue;
 				}
 				if (bSS)
 				{
-					m_Keyboard.InjectKeyEvent (nHID, HID_MOD_LCTRL);
+					m_Input.InjectKeyEvent (nHID, HID_MOD_LCTRL);
 					continue;
 				}
 			}
@@ -6151,7 +6401,7 @@ void CKernel::HandleGPIOKeyboard (void)
 				nModifiers = HID_MOD_LALT;		// SYMBOL SHIFT = Alt
 			}
 
-			m_Keyboard.InjectKeyEvent (nHID, nModifiers);
+			m_Input.InjectKeyEvent (nHID, nModifiers);
 		}
 	}
 
@@ -6352,7 +6602,7 @@ void CKernel::DrawIndicators (TPixel *pScreen)
 
 void CKernel::OutputAudio (void)
 {
-	CAudioMixer *pAudio = m_pSpectrum->GetAudio ();
+	CAudioMixer *pAudio = m_pMachine->GetAudio ();
 
 	// Si la cola de audio va llena (la tarjeta consume algo más despacio que el
 	// emulador), se descarta este cuadro de sonido para no acumular retraso
@@ -6418,8 +6668,7 @@ boolean CKernel::IsTyping (void) const
 // disquetera en uso; salvo mientras se escribe (ver IsTyping)
 boolean CKernel::IsAccelerating (void) const
 {
-	return    (m_pSpectrum->IsTapeAccelerating () || m_pSpectrum->IsDiskAccelerating ())
-	       && !IsTyping ();
+	return m_pMachine->IsAccelerating () && !IsTyping ();
 }
 
 unsigned CKernel::GetEffectiveSpeed (void) const
@@ -6429,8 +6678,7 @@ unsigned CKernel::GetEffectiveSpeed (void) const
 
 void CKernel::WaitFrame (void)
 {
-	const TMachineTiming *T = m_pSpectrum->GetTiming ();
-	u64 nFrameNs = (u64) T->nTstatesFrame * 1000000000ULL / T->nClockFreq;
+	u64 nFrameNs = m_pMachine->GetFrameNs ();
 
 	u64 nNowNs = CTimer::GetClockTicks64 () * 1000;
 	if (m_nNextFrameTime == 0 || nNowNs > m_nNextFrameTime + 100000000ULL)
@@ -6501,7 +6749,11 @@ TShutdownMode CKernel::Run (void)
 
 	if (m_bStartZX81)
 	{
-		StartZX81 (0);			// model=zx81 (los avisos de abajo van después)
+		StartZX81 (0);			// model=zx81plus (los avisos de abajo van después)
+	}
+	if (m_nStartOther < OtherZX81Plus)
+	{
+		StartRealZX81 ((TOtherModel) m_nStartOther);	// model=zx81, zx80...
 	}
 
 	if (UpdateInit ())
@@ -6529,6 +6781,25 @@ TShutdownMode CKernel::Run (void)
 	}
 	}
 
+	// test512=1: líneas de 512 de prueba en la mitad de arriba del papel
+	// (para ver y medir el camino de las líneas de 512 sin los Timex)
+	if (m_Options.GetAppOptionDecimal ("test512", 0) != 0)
+	{
+		m_pTestWide = new TWideLines;
+		if (m_pTestWide != 0)
+		{
+			FillWideTest (m_pTestWide);
+			SetWideMode (TRUE);
+		}
+	}
+
+	// bench=1: medir la velocidad de la emulación (con la red aún parada,
+	// para que no moleste)
+	if (m_Options.GetAppOptionDecimal ("bench", 0) != 0)
+	{
+		RunBenchmark ();
+	}
+
 	StartNetwork ();
 
 	// Servidores TNFS en el selector
@@ -6543,7 +6814,7 @@ TShutdownMode CKernel::Run (void)
 		HandleGPIOKeyboard ();
 
 		TKeyEvent Event;
-		while (m_Keyboard.GetKeyEvent (&Event))
+		while (m_Input.GetKeyEvent (&Event))
 		{
 			HandleKeyEvent (Event);
 		}
@@ -6561,6 +6832,10 @@ TShutdownMode CKernel::Run (void)
 							// porque con el menú abierto el bucle no sigue)
 				FileCopyPoll ();	// copiar un fichero (F2), a trozos
 				UpdateStatusLines ();
+				if (m_Menu.IsSystemOpen ())
+				{
+					UpdateSystemLines (FALSE);	// una vez por segundo
+				}
 				memcpy (Overlay, m_pFrozen, nOverlayBytes);
 				m_Menu.Draw (Overlay);
 				DrawMessage (Overlay);		// los avisos también con el menú abierto
@@ -6571,7 +6846,7 @@ TShutdownMode CKernel::Run (void)
 			}
 			else
 			{
-				memcpy (Overlay, m_pSpectrum->GetScreenBuffer (), nOverlayBytes);
+				memcpy (Overlay, m_pMachine->GetScreenBuffer (), nOverlayBytes);
 				DrawMessage (Overlay);
 			}
 
@@ -6603,10 +6878,9 @@ TShutdownMode CKernel::Run (void)
 			{
 				if (nSpeed == 1 && !IsAccelerating ())
 				{
-					const TMachineTiming *T = m_pSpectrum->GetTiming ();
-					m_pEarSource->FillFrame (&m_EarInput,
-								 (u64) T->nTstatesFrame * 1000000000ULL / T->nClockFreq,
-								 T->nTstatesFrame, T->nClockFreq);
+					m_pEarSource->FillFrame (&m_EarInput, m_pMachine->GetFrameNs (),
+								 m_pMachine->GetFrameTstates (),
+								 m_pMachine->GetClockFreq ());
 				}
 				else
 				{
@@ -6614,43 +6888,11 @@ TShutdownMode CKernel::Run (void)
 				}
 			}
 
-			m_pSpectrum->RunFrame ();
+			m_pMachine->RunFrame ();
 			m_Keyboard.TickHeld ();			// Alt+V: teclas mantenidas
-			ZX81Frame ();				// la carga de un .P, si hay una en marcha
+			MachineFrame ();			// lo propio de la máquina (kernelspectrum.cpp)
 
-			// Reloj para esxDOS (RTC.SYS): la hora de la Pi, si ya la tiene (NTP)
-			if (m_pSpectrum->IsDivMMCActive ())
-			{
-				UpdateRTC ();
-			}
-
-			// Interface 1: RS232 y red ZX Net hacia la red de la Pi
-			if (m_pSpectrum->IsIF1Connected ())
-			{
-				m_IF1Link.Poll (m_pSpectrum->GetInterface1 ());
-			}
-
-			// Cinta con bloque de selección (0x28): se pregunta qué cargar
-			if (m_Tape.IsSelectPending () && !m_Menu.IsOpen ())
-			{
-				OpenTapeSelect ();
-			}
-
-			// Spectranet: atender sus sockets y guardar la flash cuando
-			// lleva 2 s sin cambios (la configuración, módulos nuevos...)
-			if (m_pSpectrum->IsSpectranetEnabled ())
-			{
-				CSpectranet *pSnet = m_pSpectrum->GetSpectranet ();
-				pSnet->Poll ();
-				if (pSnet->TakeFlashModified ())
-				{
-					m_nSnetSaveFrames = 100;
-				}
-				else if (m_nSnetSaveFrames > 0 && --m_nSnetSaveFrames == 0)
-				{
-					SaveSpectranetFlash ();
-				}
-			}
+			CheckPowerWarning ();			// bajo voltaje (cada pocos segundos)
 			m_nFrames++;
 
 			if (nSpeed == 1)
@@ -6659,29 +6901,13 @@ TShutdownMode CKernel::Run (void)
 			}
 			else
 			{
-				m_pSpectrum->GetAudio ()->ClearBuffer ();
+				m_pMachine->GetAudio ()->ClearBuffer ();
 			}
 		}
 
 		boolean bAccelerating = IsAccelerating ();
 
-		// Los cartuchos modificados se graban cuando el motor lleva al menos
-		// 2 s parado, y como mucho una vez cada 3 s: grabar cuesta (convertir
-		// y escribir ~200 KB) y el CP/M arranca y para el motor muy a menudo
-		if (m_pSpectrum->IsIF1Connected ())
-		{
-			u64 nNow = CTimer::GetClockTicks64 ();
-			if (m_pSpectrum->GetInterface1 ()->GetRunningDrive () >= 0)
-			{
-				m_nMotorStop = nNow;
-			}
-			else if (   nNow - m_nMotorStop >= 2000000
-				 && nNow - m_nLastMDRSave >= 3000000)
-			{
-				m_nLastMDRSave = nNow;
-				SaveMicrodrives (FALSE);
-			}
-		}
+		MachineHousekeeping ();		// lo propio de la máquina, una vez por vuelta
 
 		// Al menos una vez por cuadro se cede el control a las tareas de red,
 		// aunque la emulación vaya justa y WaitFrame no llegue a esperar
@@ -6695,6 +6921,19 @@ TShutdownMode CKernel::Run (void)
 			ShowMessage (Message);
 		}
 		{
+			// WiFi: contraseña rechazada o sin conectar tras dos minutos (unos 10 s)
+			CString Warning;
+			if (m_Network.TakeWarning (&Warning))
+			{
+				size_t nLen = strnlen (Warning, sizeof m_OptionWarning - 1);
+				memcpy (m_OptionWarning, (const char *) Warning, nLen);
+				m_OptionWarning[nLen] = '\0';
+				ShowMessage (m_OptionWarning);
+				m_nWarningFrames = 500;
+				m_nMessageFrames = m_nWarningFrames;
+			}
+		}
+		{
 			UpdateBootCheck ();		// "Buscar al arrancar", la primera vez que hay red
 			CString LoadPath;
 			if (m_Network.TakeLoadRequest (&LoadPath))
@@ -6706,7 +6945,7 @@ TShutdownMode CKernel::Run (void)
 		{
 			CString Status;
 			Status.Format (T ("%s | Cinta: %s | %u.%02u c/s"),
-				       m_pSpectrum->GetTiming ()->pName,
+				       m_pMachine->GetName (),
 				       m_Tape.IsInserted () ? m_Tape.GetName () : T ("(ninguna)"),
 				       m_nFPSx100 / 100, m_nFPSx100 % 100);
 			m_Network.SetEmulatorStatus (Status);
@@ -6767,8 +7006,7 @@ TShutdownMode CKernel::Run (void)
 		// la Pi no da abasto con las scanlines), no se muestra este cuadro: así la
 		// velocidad del Spectrum, y la del teclado, se mantienen
 		u64 nNowNs = CTimer::GetClockTicks64 () * 1000;
-		const TMachineTiming *T = m_pSpectrum->GetTiming ();
-		u64 nFrameNs = (u64) T->nTstatesFrame * 1000000000ULL / T->nClockFreq;
+		u64 nFrameNs = m_pMachine->GetFrameNs ();
 		boolean bLate =    !bAccelerating && m_nNextFrameTime != 0
 				&& nNowNs > m_nNextFrameTime + nFrameNs;
 
@@ -6786,7 +7024,7 @@ TShutdownMode CKernel::Run (void)
 			// pinta, se muestra (ShowFrame la copia o la escala al momento) y
 			// se reponen: solo esas líneas, no la imagen entera. Los indicadores
 			// (pequeños) siguen en la imagen, como siempre
-			TPixel *pScreen = m_pSpectrum->GetScreenBuffer ();
+			TPixel *pScreen = m_pMachine->GetScreenBuffer ();
 			DrawIndicators (pScreen);
 			int Band[2][2];
 			unsigned nBands = 0;
@@ -6815,7 +7053,27 @@ TShutdownMode CKernel::Run (void)
 			{
 				DrawKeyDebug (pScreen);
 			}
-			ShowFrame (pScreen);
+			// Las líneas de 512: las de los avisos se ven de la imagen normal
+			TWideLines *pWide = m_pTestWide != 0 ? m_pTestWide : m_pMachine->GetWideLines ();
+			if ((pWide != 0) != (m_Video.IsWideMode () != 0))
+			{
+				// la imagen, preparada para ellas solo con un Timex (o test512)
+				SetWideMode (pWide != 0);
+			}
+			u8 SavedWide[SCREEN_HEIGHT];
+			if (pWide != 0)
+			{
+				memcpy (SavedWide, pWide->Wide, sizeof SavedWide);
+				for (unsigned i = 0; i < nBands; i++)
+				{
+					memset (pWide->Wide + Band[i][0], 0, Band[i][1] - Band[i][0]);
+				}
+			}
+			ShowFrame (pScreen, pWide);
+			if (pWide != 0)
+			{
+				memcpy (pWide->Wide, SavedWide, sizeof SavedWide);
+			}
 			pSave = m_pOverlay;			// en el mismo orden en que se guardaron
 			for (unsigned i = 0; i < nBands; i++)
 			{

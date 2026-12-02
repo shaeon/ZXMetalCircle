@@ -912,11 +912,9 @@ void Z80::execute() {
 
         lastFlagQ = flagQ;
 
-#ifdef WITH_EXEC_DONE
         if (execDone) {
             Z80opsImpl->execDone();
         }
-#endif
     }
 
     // Primero se comprueba NMI
@@ -2254,6 +2252,7 @@ void Z80::decodeOpcode(uint8_t opCode) {
         { /* Subconjunto de instrucciones */
             opCode = Z80opsImpl->fetchOpcode(REG_PC++);
             regR++;
+            lastFlagQ = false;
             decodeDDFD(opCode, regIX);
             break;
         }
@@ -2449,6 +2448,7 @@ void Z80::decodeOpcode(uint8_t opCode) {
         case 0xFD: /* Subconjunto de instrucciones */
             opCode = Z80opsImpl->fetchOpcode(REG_PC++);
             regR++;
+            lastFlagQ = false;
             decodeDDFD(opCode, regIY);
             break;
         case 0xFE: /* CP n */

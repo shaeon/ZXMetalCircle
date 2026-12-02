@@ -7,7 +7,7 @@
 `.zip` files load straight from the file browser (F1) or the web page, without unzipping them first:
 
 - **If the ZIP holds a single loadable file**, it loads when you choose the ZIP. If it holds several (for example, both sides of a game), a list lets you choose; other files (texts, instructions) are not shown.
-- **Tapes, snapshots and cartridges** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.z80`, `.sna`, `.szx`, `.sp`, `.rom`) load on the fly, from memory, without writing anything to the card.
+- **Tapes, snapshots and cartridges** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.z80`, `.sna`, `.szx`, `.sp`, `.rom`, `.dck`, `.scr`) load on the fly, from memory, without writing anything to the card.
 - **Disks and Microdrive cartridges** (`.dsk`, `.mdr`, `.mdv`), which the program may write to, are extracted to the `tmp` folder on the card (created if missing) and loaded from there, so whatever is saved stays in that file. If it is already in `tmp`, you are asked whether to use the existing one (with its changes) or overwrite it with the one in the ZIP.
 - Normal ZIP files are supported (stored or deflate, which is almost all of them), up to 32 MB and 512 files. Not encrypted ones.
 - With many files to choose from, the list scrolls: cursor keys, PgUp/PgDn, Home and End; the top right shows where you are ("23/100").
@@ -18,7 +18,7 @@ A screen with what is inserted in each drive: **tape**, the +3 **disk A:** and *
 
 - **ENTER** opens the file browser with only the files for that drive (tapes, `.dsk`, hard disk images, `.rom`, `.mdr`/`.mdv`), and what you choose goes into that drive. So a disk can be inserted into drive **B:** or a cartridge into a given microdrive. After choosing, you go back to the drives screen; ESC in the browser also goes back.
 - **DEL** (or Backspace) empties the drive, saving whatever is pending first (disks, cartridges, what esxDOS wrote).
-- What is mounted here is **for this session only**. The hard disk the Pi boots with is chosen in the settings ("Boot hard disk", page 1), from the images in the `hdd` folder (those without spaces in their name: `cmdline.txt` separates options with spaces).
+- What is mounted here is **for this session only**. The hard disk the Pi boots with is chosen in the settings ("Boot hard disk", in the +3e options: page 1, "Model options"), from the images in the `hdd` folder (those without spaces in their name: `cmdline.txt` separates options with spaces).
 
 ## Interface 2 cartridges
 
@@ -29,6 +29,14 @@ The Sinclair Interface 2 had a slot for 16 KB ROM cartridges which, when plugged
 - It works on the 16K, 48K, 128K and +2. The +2A does not support it, as in JSpeccy.
 - The Interface 2 joysticks are the Sinclair 1 and Sinclair 2 modes.
 - Loading a snapshot removes the cartridge, unless it is a .SZX that includes it (IF2R block) or a .SP with its own ROM.
+
+## Screens (.SCR)
+
+Choosing a **.SCR** in the file browser (or the web, or inside a ZIP) puts it on the screen of the emulated machine, like Fuse; the program keeps running, so it stays there until something draws over it (BASIC, a game). Three sizes are understood:
+
+- **6912 bytes**, the normal Spectrum screen. It goes into the screen being shown (bank 5 or 7 on the 128K). A Timex in another video mode goes back to the normal one.
+- **12288 bytes**, a Timex **extended colour** screen (the picture and then its attributes, one per 8×1 cell). A Timex switches to that mode; on other models only the picture is loaded, without its colour (with a message).
+- **12289 bytes**, a Timex **512-pixel** screen (64 columns: the even columns, the odd ones and the port 255 byte with its ink). A Timex switches to the 512 mode with that colour and shows it at full resolution; on other models it is reduced to 256 (each pair of pixels becomes one) with the colours of the 512 mode (with a message).
 
 ## Snapshots
 
@@ -46,5 +54,7 @@ A snapshot is a "photo" of the whole Spectrum: Z80 registers, memory, paging, bo
   - **.SZX**: the most complete (it includes the ULAplus palette); pages are stored uncompressed.
 
   Both .Z80 and .SZX store the exact position within the frame.
+
+  .Z80 and .SNA have no room for the ULAplus palette: if the program uses it (since the last reset) and the format is .Z80 or .SNA, F8 asks **Save as SZX (with the palette)** (selected on entry), **Save as Z80/SNA anyway** or **Don't save**.
 - Pentagon 128 snapshots load as a 128K, the closest there is.
 - The state of the Multiface and the tape is not saved. Save the snapshot with the Multiface closed.

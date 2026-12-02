@@ -14,7 +14,9 @@ use in emulators; the +3e ones, with Garry Lancaster's permission. The
 Multiface ROMs are (c) Romantic Robot. esxDOS belongs to Papaya Dezign
 (https://esxdos.org), for non-commercial use. The Spectranet firmware is by Dylan Smith (MIT licence).
 The ZX81 emulator (ZX81+) is by Paul Farrow, www.fruitcake.plus.com, and is
-included with his permission.
+included with his permission. The ZX81 ROM (by Sinclair Research, written by
+Nine Tiles) is included as in EightyOne, sz81, ZEsarUX and the other ZX81
+emulators.
 
 
 1) ROMS THAT COME WITH ZXMETALCIRCLE
@@ -22,20 +24,27 @@ included with his permission.
 
  File            Size         What it is for       If it is missing...
  --------------  -----------  -------------------  ---------------------------
- plus2.rom       32768 bytes  Grey ZX Spectrum +2  F7 skips the +2.
+ 128es.rom       32768 bytes  Spanish ZX          F7: "(ROM missing)".
+                              Spectrum 128K        model=128kes: the 48K.
+                                                   Snapshots: on the 128K.
+
+ plus2.rom       32768 bytes  Grey ZX Spectrum +2  F7: "(ROM missing)".
                                                    model=plus2 boots the 48K.
                                                    +2 snapshots: on the 128K.
 
- plus2a.rom      65536 bytes  ZX Spectrum +2A      F7 skips the +2A.
-                                                   model=plus2a boots the 48K.
-                                                   +2A snapshots: on the 128K
-                                                   (they may not work).
-
- plus3.rom       65536 bytes  ZX Spectrum +3       No +3 and no .DSK disks
-                              (4.0 ROMs)           (the browser and the web
-                                                   warn "roms/plus3.rom is
-                                                   missing"). +3 snapshots:
-                                                   on the 128K.
+ plus3-41.rom    65536 bytes  ZX Spectrum +2A, +3  Without the one of its
+ plus3-40.rom                 (4.1 English, 4.0    version, F7 says "(ROM
+ plus3-es.rom                 English and Spanish  missing)", model= boots the
+                              ROMs; chosen in      48K, there are no .DSK
+                              each one's "ROM      disks (the browser and the
+                              version":            web warn "The +3 ROM is
+                              plus2aver=,          missing") and snapshots go
+                              plus3ver=)           to the 128K (+2A ones may
+                                                   not work). If the default
+                                                   version's one is missing
+                                                   (4.1 on the +2A, 4.0 on the
+                                                   +3), plus2a.rom / plus3.rom
+                                                   (the old names) are used.
 
  plus3e-es.rom   65536 bytes  ZX Spectrum +3e      No +3e and no hard disk
  plus3e-en.rom                (ZXMMC version,      (.vhd .img .raw .hdf).
@@ -52,6 +61,18 @@ included with his permission.
  tk95-es.rom     16384 bytes  Microdigital TK95    No TK95.
  tk95-br.rom
 
+ inves.rom       16384 bytes  Inves Spectrum+      F7: "(ROM missing)".
+                              (Investronica)       model=inves: the 48K.
+
+ tc2048.rom      16384 bytes  Timex TC2048         F7: "(ROM missing)".
+                                                   model=tc2048: the 48K.
+
+ ts2068.rom      24576 bytes  TC2068 and TS2068    F7: "(ROM missing)".
+                              (HOME + EXROM)       model=tc2068: the 48K.
+
+ uk2086.rom      24576 bytes  Unipolbrit           F7: "(ROM missing)".
+                              Komputer 2086        model=uk2086: the 48K.
+
  if1.rom          8192 bytes  Interface 1 (v2)     No Interface 1: no
                                                    microdrives (.mdr .mdv,
                                                    Alt+N), RS232, ZX Net or
@@ -67,9 +88,16 @@ included with his permission.
  spectranet.rom 131072 bytes  Spectranet flash     The Spectranet cannot be
                                                    connected.
 
- zx81.rom        16384 bytes  Paul Farrow's ZX81   No ZX81 (F7) and .P
+ zx81.rom        16384 bytes  Paul Farrow's ZX81   No ZX81+ (F7) and .P
                               emulator (ZX81+      programs cannot be loaded.
                               v3.13, on the 128K)
+
+ zx81-ed3.rom     8192 bytes  Sinclair ZX81        F7: "(ROM missing)".
+                              (3rd edition)
+ zx81-ed2.rom     8192 bytes  ZX81, 2nd and 1st    The 3rd is used.
+ zx81-ed1.rom                 edition (zx81rom=)
+
+ zx80.rom         4096 bytes  Sinclair ZX80        F7: "(ROM missing)".
 
 If you delete one by mistake, it is in the ZXMetalCircle zip (roms folder
 of zxcircle-sd.zip).
@@ -101,7 +129,8 @@ of zxcircle-sd.zip).
 --------------
 
 In cmdline.txt you can name another file in this folder for each machine:
-rom48=  rom128=  romplus2=  romplus2a=  romplus3=  romplus3e=  romif1=
+rom48=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=  romplus3e=
+rominves=  romif1=
 For example, to use the same ROM as in the zxp3 core for MiST:
 
    romplus3e=zxp3.rom
@@ -111,3 +140,29 @@ the one ZXMetalCircle emulates.
 
 The tape loading and saving traps (instant loading, SAVE to the SD card)
 only work if the ROM has the standard routines in place.
+
+
+4) WHERE THEY COME FROM
+-----------------------
+
+ plus3-es.rom  Spanish +2A/+3 ROM from ZEsarUX (p2as.rom). CRC32: 0ade13f8.
+             The 4.0 and 4.1 ones are the same as ZEsarUX's p2a40.rom and
+             p2a41.rom (CRC32: 96e3c17a and be0d9ec4).
+ 128es.rom   Spanish 128K ROMs 0 and 1 (V:2) from ZEsarUX (128s.rom), by
+             Cesar Hernandez. CRC32: 453d86b2 (ROM 0), 6010e796 (ROM 1).
+ inves.rom   Inves Spectrum+ ROM from ZEsarUX (inves.rom). CRC32: 8ff7a4d1.
+ tc2048.rom  Timex TC2048 ROM from Fuse (tc2048.rom). CRC32: f1b5fa67.
+ ts2068.rom  TS2068 ROM from Fuse: tc2068-0.rom (HOME, CRC32 bf44ec3f) and
+             tc2068-1.rom (EXROM, CRC32 ae16233a) one after the other. The
+             same in MAME, ZEsarUX and Kyp's core. CRC32: 48004230.
+ zx81-ed3.rom  ZX81 ROM, 3rd edition (the last one, the one almost all
+             machines have), as in EightyOne (zx81.edition3.rom), sz81 and
+             81-libretro (zx81.rom). CRC32: 4b1dd6eb. The 2nd and 1st,
+             from EightyOne (zx81.edition2.rom and zx81.edition1.rom):
+             CRC32 522c37b8 and fcbbd617.
+ zx80.rom    ZX80 ROM (4K) from EightyOne and sz81. CRC32: 4c7fc597.
+ uk2086.rom  Unipolbrit Komputer 2086 ROM from MAME: uk2086_h.rom (HOME,
+             CRC32 5ddc0ca2, "wersja 1.2") and ts2068_x.rom (the TS2068
+             EXROM, CRC32 ae16233a) one after the other. CRC32: 74cc2d78.
+             The HOME alone (16 KB) also works: the EXROM is taken from
+             ts2068.rom.

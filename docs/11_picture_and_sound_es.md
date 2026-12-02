@@ -40,7 +40,7 @@ La ayuda (F1) muestra también la velocidad real que mide el emulador, en cuadro
 
 ## Efecto nieve
 
-En el 16K, 48K, 128K y +2 gris, si un programa deja el registro I apuntando a memoria lenta (entre 0x40 y 0x7F; en el 128K y el +2 también entre 0xC0 y 0xFF con una página impar arriba), el refresco de memoria del Z80 choca con la lectura de la pantalla de la ULA y salen "copos" en la imagen, como en la máquina real. Se emula con la tabla de fases de Weiv (la misma que ESPectrum). Los +2A/+3 y los clónicos no tienen nieve. `snow=0` (o «Efecto nieve» en la configuración, página 1) lo quita. El cuelgue que la nieve provoca en algunos 128K reales no se emula.
+En el 16K, 48K, 128K y +2 gris, si un programa deja el registro I apuntando a memoria lenta (entre 0x40 y 0x7F; en el 128K y el +2 también entre 0xC0 y 0xFF con una página impar arriba), el refresco de memoria del Z80 choca con la lectura de la pantalla de la ULA y salen "copos" en la imagen, como en la máquina real. Se emula con la tabla de fases de Weiv (la misma que ESPectrum). Los +2A/+3 y los clónicos no tienen nieve. `snow=0` (o «Efecto nieve» en la configuración, página 1, «Opciones del modelo») lo quita. El cuelgue que la nieve provoca en algunos 128K reales no se emula.
 
 ## Imagen: borde y scanlines
 
@@ -90,7 +90,7 @@ En el 16K, 48K, 128K y +2 gris, si un programa deja el registro I apuntando a me
 - **Issue 2/3**:
   - en los 16K/48K de placa Issue 2, el bit EAR que se lee del puerto 0xFE se activa tanto con el bit EAR (4) como con el MIC (3) del último OUT. En las Issue 3 y posteriores, solo con el EAR;
   - algunos programas antiguos, escritos para placas Issue 2, solo leen bien el teclado en ese modo;
-  - por defecto es Issue 3. Se cambia con `issue=2` o en la configuración (F1, C, página 1), y solo afecta a los modelos 16K y 48K;
+  - por defecto es Issue 3. Se cambia con `issue=2` o en la configuración (F1, C, página 1, «Opciones del modelo»), y solo afecta a los modelos 16K y 48K;
   - los snapshots .Z80 guardan y recuperan este ajuste.
 - **Velocidad**:
   - F10 alterna entre x1, x2, x4 y x10;

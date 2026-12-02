@@ -7,7 +7,7 @@
 Los `.zip` se cargan directamente desde el selector (F1) o la web, sin descomprimirlos antes:
 
 - **Si el ZIP tiene un solo fichero que se pueda cargar**, se carga al elegir el ZIP. Si tiene varios (por ejemplo, las dos caras de un juego), sale una lista para elegir; los demás ficheros (textos, instrucciones) no aparecen.
-- **Cintas, snapshots y cartuchos** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.z80`, `.sna`, `.szx`, `.sp`, `.rom`) se cargan al vuelo, desde memoria, sin escribir nada en la tarjeta.
+- **Cintas, snapshots y cartuchos** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.z80`, `.sna`, `.szx`, `.sp`, `.rom`, `.dck`, `.scr`) se cargan al vuelo, desde memoria, sin escribir nada en la tarjeta.
 - **Discos y cartuchos de Microdrive** (`.dsk`, `.mdr`, `.mdv`), que el programa puede escribir, se sacan a la carpeta `tmp` de la tarjeta (se crea si no existe) y se cargan desde ahí, así que lo que se grabe queda en ese fichero. Si ya está en `tmp`, se pregunta si usar el que hay (con sus cambios) o sobrescribirlo con el del ZIP.
 - Se admiten los ZIP normales (sin comprimir o con deflate, que son casi todos), de hasta 32 MB y 512 ficheros. No los cifrados.
 - Si hay muchos ficheros para elegir, la lista se desplaza: cursores, RePág/AvPág, Inicio y Fin; arriba a la derecha se ve en cuál estás («23/100»).
@@ -18,7 +18,7 @@ Una pantalla con lo que hay metido en cada unidad: **cinta**, **disco A:** y **d
 
 - **ENTER** abre el selector solo con los ficheros de esa unidad (cintas, `.dsk`, imágenes de disco duro, `.rom`, `.mdr`/`.mdv`) y lo que eliges va a esa unidad. Así se puede meter un disco en la unidad **B:** o un cartucho en un microdrive concreto. Al elegir, se vuelve a la pantalla de unidades; ESC en el selector también vuelve.
 - **SUPR** (o Retroceso) vacía la unidad, grabando antes lo pendiente (discos, cartuchos, lo que haya escrito esxDOS).
-- Lo que se monta aquí vale **solo para esta sesión**. El disco duro con el que arranca la Pi se elige en la configuración ("Disco duro al inicio", página 1), con las imágenes de la carpeta `hdd` (las que no tienen espacios en el nombre: `cmdline.txt` separa las opciones con espacios).
+- Lo que se monta aquí vale **solo para esta sesión**. El disco duro con el que arranca la Pi se elige en la configuración ("Disco duro al inicio", en las opciones del +3e: página 1, «Opciones del modelo»), con las imágenes de la carpeta `hdd` (las que no tienen espacios en el nombre: `cmdline.txt` separa las opciones con espacios).
 
 ## Cartuchos del Interface 2
 
@@ -29,6 +29,14 @@ El Interface 2 de Sinclair tenía una ranura para cartuchos ROM de 16 KB que, al
 - Funciona en 16K, 48K, 128K y +2. El +2A no lo admite, igual que en JSpeccy.
 - Los joysticks del Interface 2 son los modos Sinclair 1 y Sinclair 2.
 - Cargar un snapshot retira el cartucho, salvo que sea un .SZX que lo incluya (bloque IF2R) o un .SP con su propia ROM.
+
+## Pantallas (.SCR)
+
+Al elegir un **.SCR** en el navegador (o en la web, o dentro de un ZIP) se pone en la pantalla de la máquina, como hace Fuse; el programa sigue funcionando, así que se queda hasta que algo dibuje encima (el BASIC, un juego). Se entienden tres tamaños:
+
+- **6912 bytes**, la pantalla normal del Spectrum. Va a la pantalla que se ve (el banco 5 o el 7 en el 128K). Un Timex en otro modo de vídeo vuelve al normal.
+- **12288 bytes**, una pantalla de **color extendido** de los Timex (el dibujo y luego sus atributos, uno por cada celda de 8×1). Un Timex pasa a ese modo; en los demás modelos se carga solo el dibujo, sin su color (con un aviso).
+- **12289 bytes**, una pantalla de **512 píxeles** de los Timex (64 columnas: las columnas pares, las impares y el byte del puerto 255 con su tinta). Un Timex pasa al modo de 512 con ese color y la muestra a resolución completa; en los demás modelos se reduce a 256 (cada pareja de píxeles, uno) con los colores del modo de 512 (con un aviso).
 
 ## Snapshots
 
@@ -46,5 +54,7 @@ Un snapshot es una "foto" del Spectrum entero: registros del Z80, memoria, pagin
   - **.SZX**: el más completo (incluye la paleta ULAplus); las páginas van sin comprimir.
 
   Tanto .Z80 como .SZX guardan la posición exacta dentro del cuadro.
+
+  .Z80 y .SNA no tienen sitio para la paleta ULAplus: si el programa la usa (desde el último reset) y el formato es .Z80 o .SNA, F8 pregunta **Grabar en SZX (con la paleta)** (elegido al entrar), **Grabar en Z80/SNA igualmente** o **No grabar**.
 - Los snapshots de Pentagon 128 se cargan como 128K, lo más parecido que hay.
 - No se guarda el estado del Multiface ni de la cinta. Graba el snapshot con el Multiface cerrado.

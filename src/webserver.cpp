@@ -9,6 +9,7 @@
 //
 #include "webserver.h"
 #include "webfiles.h"
+#include "filetypes.h"
 #include "zipfile.h"
 #include <circle/bcmrandom.h>
 #include "i18n.h"
@@ -217,23 +218,6 @@ static boolean HasExtension (const char *pName, const char *pExt)
 	return nLen > nExtLen && strcasecmp (pName + nLen - nExtLen, pExt) == 0;
 }
 
-static boolean IsLoadable (const char *pName)
-{
-	static const char *Ext[] = {".tap", ".tzx", ".pzx", ".csw", ".z80", ".sna", ".szx",
-				    ".rom", ".mdr", ".mdv", ".dsk",
-				    ".vhd", ".img", ".raw", ".hdf", ".zip",
-				    ".p",	// programas del ZX81
-				    ".sp"};	// snapshots de Pedro Gimeno
-	for (unsigned i = 0; i < sizeof Ext / sizeof Ext[0]; i++)
-	{
-		if (HasExtension (pName, Ext[i]))
-		{
-			return TRUE;
-		}
-	}
-	return FALSE;
-}
-
 static const char PageStyle[] =
 	"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
 	"<title>ZXMetalCircle</title><style>"
@@ -264,24 +248,9 @@ static const char PageStyle[] =
 	".acts a,.acts form.i button{text-decoration:underline}}"
 	"</style></head><body>";
 
-static bool IsZipEntryLoadable (const char *pName)
-{
-	static const char *Ext[] = {".tap", ".tzx", ".pzx", ".csw", ".z80", ".sna", ".szx", ".rom",
-				    ".dsk", ".mdr", ".mdv", ".p", ".sp"};
-	for (unsigned i = 0; i < sizeof Ext / sizeof Ext[0]; i++)
-	{
-		if (HasExtension (pName, Ext[i]))
-		{
-			return true;
-		}
-	}
-	return false;
-}
-
 static bool IsHardDisk (const char *pName)
 {
-	return    HasExtension (pName, ".vhd") || HasExtension (pName, ".img")
-	       || HasExtension (pName, ".raw") || HasExtension (pName, ".hdf");
+	return GetFileKind (pName) == FileHardDisk;
 }
 
 // Texto para JavaScript entre comillas simples: sin comillas simples ni '\'
@@ -762,8 +731,9 @@ static const char *LastSlash (const char *pPath)
 // La carpeta de una ruta ("juegos/a.tap" -> "juegos"; "a.tap" -> "")
 static void ParentOf (const char *pPath, char *pOut, unsigned nSize)
 {
-	strncpy (pOut, pPath, nSize - 1);
-	pOut[nSize - 1] = '\0';
+	size_t nLen = strnlen (pPath, nSize - 1);
+	memcpy (pOut, pPath, nLen);
+	pOut[nLen] = '\0';
 	const char *pSlash = LastSlash (pOut);
 	if (pSlash != 0)
 	{
@@ -1289,7 +1259,7 @@ THTTPStatus CZXWebServer::SendZip (const char *pDir, const char *pZip, u8 *pBuff
 			}
 			HTMLEscape (pName, &Esc);
 			CString NameCell;
-			if (IsZipEntryLoadable (pBase))
+			if (IsZipLoadable (pBase))
 			{
 				URLEncode (pName, &Enc);
 				NameCell.Format ("<a href=\"/load?d=%s&f=%s&e=%s\">%s</a>", (const char *) DirEnc,
@@ -1508,7 +1478,7 @@ THTTPStatus CZXWebServer::SendDirectory (const char *pDir, const char *pMessage,
 			Name.Format ("<a href=\"/zip?d=%s&f=%s\">%s</a>", (const char *) DirEnc, (const char *) Enc,
 				     (const char *) Esc);
 		}
-		else if (IsLoadable (pEntries[i].Name))
+		else if (IsWebLoadable (pEntries[i].Name))
 		{
 			CString Confirm;
 			if (IsHardDisk (pEntries[i].Name))
@@ -1788,17 +1758,41 @@ static void RunJob (TNetJob *pJob)
 	}
 }
 
+// Clientes HTTPS de las tareas de red: cada reintento (fallo pasajero, ver
+// CHTTPSClient) se ve en pantalla y queda en el registro con su causa
+static void OnHTTPRetry (void *pParam, unsigned nAttempt)
+{
+	CHTTPSClient *pClient = static_cast<CHTTPSClient *> (pParam);
+	CLogger::Get ()->Write ("web", LogNotice, "HTTP: retry %u/%u (status %d, %s)", nAttempt, HTTP_ATTEMPTS,
+				pClient->GetLastStatus (), pClient->GetError ());
+	CString Text;
+	Text.Format (T ("Red: reintentando (%u de %u)..."), nAttempt, HTTP_ATTEMPTS);
+	WebBusy (Text);
+}
+
+// Un fallo definitivo, al registro (lo que ve el usuario es el mensaje)
+static void LogHTTPFailure (const char *pWhat, CHTTPSClient *pClient)
+{
+	CLogger::Get ()->Write ("web", LogWarning, "%s failed after %u attempt(s): status %d, %s", pWhat,
+				pClient->GetAttempts (), pClient->GetLastStatus (), pClient->GetError ());
+}
+
 static void DoSearch (TNetJob *pJob)
 {
 	WebBusy (T ("Red: buscando en ZXDB..."));
 	u8 *pWork = new u8[DOWNLOAD_WORK_SIZE];
 	CCircleTransport Transport;
 	CHTTPSClient Client (&Transport);
+	Client.SetRetry (OnHTTPRetry, &Client);
 	const char *pError = N_("No hay memoria");
 	pJob->nCount = pWork != 0
 		       ? ZXInfoSearch (&Client, pJob->Arg, pJob->Results, ZXINFO_MAX_RESULTS, pWork,
 				       DOWNLOAD_WORK_SIZE, &pError)
 		       : -1;
+	if (pWork != 0 && pJob->nCount < 0)
+	{
+		LogHTTPFailure ("ZXDB search", &Client);
+	}
 	strncpy (pJob->Error, T (pError), sizeof pJob->Error - 1);
 	pJob->Error[sizeof pJob->Error - 1] = '\0';
 	delete [] pWork;
@@ -1985,6 +1979,7 @@ static void DoDownload (TNetJob *pJob)
 
 	CCircleTransport Transport;
 	CHTTPSClient Client (&Transport);
+	Client.SetRetry (OnHTTPRetry, &Client);
 	char Name[128];
 	const char *pError = "";
 	size_t nSize = ZXInfoDownload (&Client, pPath, pFile, DOWNLOAD_MAX_FILE, Name, sizeof Name,
@@ -1993,6 +1988,7 @@ static void DoDownload (TNetJob *pJob)
 
 	if (nSize == 0)
 	{
+		LogHTTPFailure ("ZXDB download", &Client);
 		Message.Format (T ("No se pudo descargar: %s"), T (pError));
 		delete [] pFile;
 		strncpy (pJob->Message, Message, sizeof pJob->Message - 1);
@@ -2092,6 +2088,7 @@ static void DoPokes (TNetJob *pJob)
 
 	CCircleTransport Transport;
 	CHTTPSClient Client (&Transport);
+	Client.SetRetry (OnHTTPRetry, &Client);
 	const char *pError = "";
 	char Title[64] = "";
 	CString Message;
@@ -2148,6 +2145,7 @@ static void DoPokes (TNetJob *pJob)
 	delete [] pWork;
 	if (nSize == 0)
 	{
+		LogHTTPFailure ("POK download", &Client);
 		delete [] pFile;
 		Message.Format (T ("No se pudo descargar: %s"), T (pError));
 		PokMessage (pJob, Message, -1);

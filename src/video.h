@@ -12,6 +12,7 @@
 
 #include "machine.h"
 #include "palette.h"
+#include "widelines.h"
 #include <circle/bcmframebuffer.h>
 #include <circle/types.h>
 
@@ -24,7 +25,8 @@
 #define COLOR_UI_DIM		21
 #define COLOR_UI_DIR		22
 #define COLOR_UI_VALUE		23		// valores (configuración, unidades, estado)
-#define COLOR_COUNT		24
+#define COLOR_UI_ALERT		24		// avisos graves (bajo voltaje, temperatura...)
+#define COLOR_COUNT		25
 
 // Tamaños de borde (los de JSpeccy)
 enum TBorderSize
@@ -56,12 +58,27 @@ public:
 	boolean GetScanlines (void) const	{ return m_bScanlines; }
 	boolean ScanlinesAvailable (void) const;	// la pantalla tiene resolución suficiente
 	const TVisibleRect &GetVisibleRect (void) const	{ return m_Visible; }
+	unsigned GetDisplayWidth (void) const	{ return m_nDisplayWidth; }	// la pantalla (HDMI)
+	unsigned GetDisplayHeight (void) const	{ return m_nDisplayHeight; }
+	unsigned MeasureRefresh (void);		// su frecuencia en Hz (0 = no se sabe); tarda ~0,1 s
 	static const char *GetBorderName (TBorderSize Border);
 
-	// Muestra la parte visible de la imagen (cambio de página en el siguiente refresco)
-	void Present (const TPixel *pScreen);		// Render + Flip
-	void Render (const TPixel *pScreen);		// a la página oculta
+	// Muestra la parte visible de la imagen (cambio de página en el siguiente
+	// refresco). pWide: las líneas de 512 (ver widelines.h), o 0
+	void Present (const TPixel *pScreen, const TWideLines *pWide = 0);	// Render + Flip
+	void Render (const TPixel *pScreen, const TWideLines *pWide = 0);	// a la página oculta
 	void Flip (void);				// muestra esa página
+
+	// Imagen preparada para las líneas de 512 (los Timex): cada píxel normal
+	// ocupa al menos 2 columnas del framebuffer, y con aumentos impares se
+	// usa el fraccionario (recrea el framebuffer)
+	boolean SetWideMode (boolean bWide);
+	boolean IsWideMode (void) const		{ return m_bWideMode; }
+	// Para la medida (bench=1): el framebuffer y cada cuánto se repite un
+	// píxel (0 = aumento fraccionario)
+	unsigned GetFBWidth (void) const	{ return m_nFBWidth; }
+	unsigned GetFBHeight (void) const	{ return m_nFBHeight; }
+	unsigned GetRepeat (void) const		{ return m_nRepeat; }
 
 	// Utilidades de dibujo sobre una imagen SCREEN_WIDTH x SCREEN_HEIGHT.
 	// Los colores son índices: 0-15 del Spectrum y COLOR_UI_* de la interfaz.
@@ -93,6 +110,9 @@ private:
 	u8 *m_pYDim;				// 1 = última línea de su línea de origen (oscura)
 	TPixel *m_pRowBuf;			// línea ya ampliada (en RAM normal, con caché)
 	TPixel *m_pDimBuf;			// la misma línea a la mitad de brillo
+	boolean m_bWideMode;			// ver SetWideMode
+	u16 *m_pXMap2;				// como m_pXMap, sobre una línea de 512 (al doble)
+	TPixel *m_pWideLine;			// una línea de 512 con su borde al doble
 	unsigned m_nPage;
 	unsigned	m_nPages;		// páginas del framebuffer (3, o menos si el firmware no las da)
 

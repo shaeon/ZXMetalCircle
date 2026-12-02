@@ -26,6 +26,7 @@ defecto.
                     16k     ZX Spectrum 16K
                     48k     ZX Spectrum 48K
                     128k    ZX Spectrum 128K                (por defecto)
+                    128kes  ZX Spectrum 128K espanol (Investronica, 1985)
                     plus2   ZX Spectrum +2 (gris)
                     plus2a  ZX Spectrum +2A
                     plus3   ZX Spectrum +3 (con disquetera, discos .DSK)
@@ -33,8 +34,23 @@ defecto.
                             Lancaster y disco duro en una tarjeta ZXMMC)
                     tk90x   Microdigital TK90X (clon brasileno del 48K)
                     tk95    Microdigital TK95
-                    zx81    ZX81 con el emulador de Paul Farrow (en el 128K;
-                            hace falta roms/zx81.rom)
+                    inves   Inves Spectrum+ (Investronica, 1986; 48K
+                            espanol sin contencion)
+                    tc2048  Timex TC2048 (48K con los modos de video del
+                            SCLD: 64 columnas, color extendido...)
+                    tc2068  Timex TC2068 (ROM de 24 KB, DOCK/EXROM, AY,
+                            cartuchos .DCK y Cartucho Spectrum)
+                    ts2068  Timex Sinclair 2068 (el TC2068 a 60 Hz, con
+                            su misma ROM)
+                    uk2086  Unipolbrit Komputer 2086 (el TC2068 polaco)
+                    zx80    Sinclair ZX80 (con su ROM de 4K; F7, marca
+                            ZX80/ZX81)
+                    zx80-8k Sinclair ZX80 con la ROM de 8K (la del ZX81)
+                    zx81    Sinclair ZX81 (su propia maquina, con la ROM de
+                            la 3.a edicion; F7, marca ZX80/ZX81)
+                    zx81plus  ZX81+ de Paul Farrow (el ZX81 emulado en el
+                            128K; hace falta roms/zx81.rom). Hasta ahora,
+                            zx81 era esta: ahora es el ZX81 de verdad
 
  p3elang=es       Idioma de las ROMs del +3e incluidas:  es  o  en
 
@@ -59,20 +75,46 @@ defecto.
                   sesion se monta desde el selector, la pantalla de
                   unidades (Alt+U) o con "cargar" en la web. hdd=none: ninguno.
 
- rom48=  rom128=  romplus2=  romplus2a=  romplus3=  romplus3e=  romif1=
-                  (default = la de siempre; tambien en la configuracion,
-                  pagina 7 "ROMs y carpetas")
+ rom48=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=  romplus3e=
+ rominves=  romtc2048=  romts2068=  romuk2086=  romif1=
+                  (default = la de siempre; tambien en la configuracion: la
+                  de cada maquina en sus opciones, F1, C, "Opciones del
+                  modelo", y la del Interface 1 en la pagina 8 "ROMs de
+                  perifericos")
                   Otro nombre de fichero (en la carpeta roms de la SD) para la
                   ROM de cada maquina o del Interface 1. Sin la opcion se usan
-                  48.rom, 128.rom, plus2.rom, plus2a.rom, plus3.rom,
-                  plus3e.rom (o plus3e-es.rom / plus3e-en.rom) e if1.rom.
+                  48.rom, 128.rom, 128es.rom, plus2.rom, la de la version
+                  del +2A y del +3 (plus2aver=, plus3ver=), plus3e.rom (o
+                  plus3e-es.rom / plus3e-en.rom), inves.rom, tc2048.rom,
+                  ts2068.rom (el TC2068 y el TS2068), uk2086.rom
+                  (el UK2086) e if1.rom.
                   Solo el 48K y el 128K tienen ROM dentro del emulador: si
                   falta la ROM de otra maquina, esa maquina no esta disponible
                   (ver roms/LEEME.txt). Ejemplo: romplus3e=zxp3.rom
 
+ plus2aver=41  plus3ver=40
+                  Version de la ROM del +2A y del +3 (tambien en sus opciones
+                  del modelo): 41 = 4.1 ingles (plus3-41.rom), 40 = 4.0 ingles
+                  (plus3-40.rom), es = espanola (plus3-es.rom). Si falta la
+                  de la version por defecto, se usa plus2a.rom / plus3.rom.
+
  issue=3          Placa del teclado del 16K/48K (tambien en F1, C):
                     3   Issue 3 (por defecto)
                     2   Issue 2 (algunos programas antiguos lo necesitan)
+
+ invesbright=0    Error de brillo del Inves (tambien en F1, C, Opciones del
+                  modelo): en la maquina real, una celda con negro brillante
+                  a la derecha de una sin brillo empieza con un pixel azul.
+                  Emulado de forma aproximada.
+                    0 = no (por defecto),  1 = si
+
+ spectrumcart=0   Cartucho Spectrum del TC2068 y el TS2068 (tambien en F1, C, Opciones
+                  del modelo): el de TMX, la ROM del TC2048 como cartucho;
+                  arranca como un Spectrum 48K, con divMMC, Interface 1,
+                  Multiface, LEC y Spectranet. Hace falta roms/tc2048.rom.
+                  Otro cartucho .DCK lo sustituye; al quitarlo con F11,
+                  vuelve.
+                    0 = no (por defecto),  1 = si
 
  speed=1          Velocidad de emulacion al arrancar (F10 la cambia):
                     1, 2, 4 o 10 (x1 = velocidad real; a mas, sin sonido)
@@ -108,9 +150,10 @@ defecto.
                   Vale tambien para muchos turbos. 0 = no (si algun juego
                   falla al cargar)
  diskaccel=0      +3 y +3e: emular tan deprisa como se pueda mientras se usa
-                  la disquetera (1 = si). El disco y el controlador siguen en
-                  tiempo del Spectrum, asi que las protecciones no cambian;
-                  solo carga antes. La musica de las cargas va acelerada.
+                  la disquetera (1 = si; tambien en sus opciones del modelo).
+                  El disco y el controlador siguen en tiempo del Spectrum,
+                  asi que las protecciones no cambian; solo carga antes. La
+                  musica de las cargas va acelerada.
 
 
  speaker=auto     Modelo del altavoz para el beeper (como en Fuse): auto (48K =
@@ -120,6 +163,8 @@ defecto.
                   pitido de las portadoras de 1 bit). 0 = sin filtro
 
  tapesound=1      Oir la señal de la cinta al cargar: 1 = si, 0 = no
+                  (en los Timex no se oye: cargan en silencio, como
+                  los de verdad)
 
  volume=100       Volumen, de 0 a 100 de 10 en 10 (Alt + + y Alt + - lo
                   cambian; Alt+0 silencia)
@@ -134,6 +179,7 @@ defecto.
 ------------------------------------------------------------------------------
  snapformat=z80   Formato al grabar con F8 (carpeta snaps):
                     z80  (por defecto),  sna  o  szx
+                  (con un cartucho .DCK puesto, siempre szx)
 
 ------------------------------------------------------------------------------
  TECLADO, JOYSTICK Y RATON
@@ -146,8 +192,11 @@ defecto.
                     sinclair2  Sinclair 2 (Interface 2, teclas 1-5)
                     cursor     Cursor / AGF / Protek (teclas 5-8 y 0)
                     qaop       Q A O P y espacio
+                    timex      Timex (TC2068: por el AY; con los dos
+                               jugadores en timex, el 1 y el 2)
  joystick2=none     Joystick del jugador 2, con los mismos valores. No puede
-                    ser el del jugador 1, ni Cursor con Sinclair 1
+                    ser el del jugador 1 (salvo timex), ni Cursor con
+                    Sinclair 1
  pad1=auto          Mando del jugador 1: auto (por orden de conexion) o un
                     mando concreto (fabricante:modelo, p. ej. 045e:028e)
  pad2=auto          Mando del jugador 2, igual
@@ -185,10 +234,37 @@ defecto.
                            cinta (ear=gpio) va entonces por el GPIO15
                     0      sin teclado GPIO (deja libres los pines)
 
- zx81kbd=zx81     Teclado del ZX81 (emulador de Paul Farrow, F7 o un .P):
+ zx81rom=3        ROM del ZX81 (y del ZX80 con la de 8K): 3 (la 3.a edicion,
+                  la habitual), 2 o 1
+zx81ram=16       Memoria del ZX81 y del ZX80: 16 (KB), 1, 2, 3, 4, 32 o 48
+zx81hz=50        Puente de 50/60 Hz del ZX81 y del ZX80: 50 (310 lineas) o
+                  60 (262, como el TS1000)
+zx81fps=smooth   Ritmo del ZX81 y del ZX80: smooth (a 50 o 60 Hz justos, sin tirones)
+                  o exact (a sus 3,25 MHz: 50,65 o 59,93 cuadros por segundo)
+zx81wrx=auto     Alta resolucion WRX del ZX81 y del ZX80 (el dibujo, de la RAM
+                  en I:R): auto (solo con 2K o menos), 1 o 0
+zx81lowram=0     RAM en 0x2000-0x3FFF (8K-16K): 0 o 1
+zx81m1not=0      M1NOT: codigo en 0x8000-0xBFFF (con 32K o 48K): 0 o 1
+zx81chr=none     Tarjeta de caracteres: none, chr128 (CHR$128: 128 caracteres
+                  en la RAM baja, que pone) o qsudg (QS UDG de Quicksilva, en
+                  0x8400: se enciende al escribir en ella)
+zx81sound=none   Tarjeta de sonido del ZX81 y del ZX80 (un AY): none, zonx
+                  (ZON X-81 de Bi-Pak, puertos 0xDF/0x0F) o qs (Quicksilva, en
+                  0x7FFF/0x7FFE)
+zx81tv=0         Sonido del televisor (la VSYNC; algunos programas hacen musica
+                  con ella): 0 o 1
+zx81printer=0    Impresora ZX Printer en el ZX81 y el ZX80 (puerto FB): 0 o 1.
+                  F11 «arranca el papel»: lo impreso, a SD:/printer/print_NNN.png
+                  (y .txt con el texto que se reconozca)
+zx81chroma=0     Chroma 81 (o 80) de Paul Farrow: color, por el puerto 7FEF.
+                  Lleva su memoria: 48K y RAM en 8K-16K. 0 o 1
+zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
                     zx81   el del ZX81 original (por defecto)
                     128    el de la ROM de Paul Farrow, con los signos y los
                            graficos movidos para parecerse al del 128
+ mousesens=100    Sensibilidad del raton USB (Kempston Mouse), de 10 a 200
+                  en pasos de 10 (%). 100 = el movimiento tal cual; menos,
+                  mas lento (util con ratones de muchos DPI)
                   Con el ZX81 en marcha: PRINT USR 8255 (el del ZX81) y
                   PRINT USR 8252 (el del 128)
 
@@ -296,8 +372,8 @@ defecto.
  RED (WiFi o cable)
 ------------------------------------------------------------------------------
  net=auto         Red:
-                    auto  WiFi si existe wpa_supplicant.conf y el modelo
-                          tiene WiFi; si no, cable        (por defecto)
+                    auto  WiFi si hay redes en wpa_supplicant.conf y el
+                          modelo tiene WiFi; si no, cable (por defecto)
                     wifi  solo WiFi
                     eth   solo cable (o adaptador de red USB)
                     0     sin red
@@ -314,6 +390,13 @@ defecto.
                   certificado del servidor con certs/cacert.pem
                     1  si (por defecto)
                     0  no (solo si falla por un certificado y te fias de la red)
+
+ wifilog=0        Registro de la WiFi en SD:/wifi-diag.txt, para ver donde se
+                  queda si no conecta (se añade a lo que haya; no pasa de 4 MB):
+                    0  no (por defecto)
+                    1  intentos, cortes y su motivo, y el estado de la conexion
+                    2  ademas, los detalles de wpa_supplicant (mucho mas largo)
+                  Tambien en la configuracion: pagina 7, "Registro WiFi".
 
  web=1            Pagina web del emulador:
                     1   completa (por defecto)
@@ -347,8 +430,19 @@ defecto.
 ------------------------------------------------------------------------------
  logdev=ttyS1     Mensajes de diagnostico por el puerto serie (GPIO14/15,
                   115200 baudios). Util solo para depurar.
+ bench=1          Medir la velocidad al arrancar: un programa de prueba en el
+                  48K, el 128K, el +3 y el TC2048 en el modo de 64 columnas
+                  (unos 45 s); el resultado sale abajo (en ms) y
+                  se anade a medida.txt. Para comparar versiones; quitarlo
+                  despues. Mejor con force_turbo=1 en config.txt. Mide
+                  tambien el paso de la imagen a la pantalla, normal y con
+                  las lineas de 512 de los Timex.
+ test512=1        Rayas de prueba de 512 pixeles en la mitad de arriba del
+                  papel (el modo de 64 columnas de los Timex), para ver como
+                  quedan en la pantalla. Solo para pruebas.
 
 ==============================================================================
- La configuracion de la WiFi va aparte, en wpa_supplicant.conf (ver
+ La configuracion de la WiFi va aparte, en wpa_supplicant.conf: se elige
+ desde la Pi (Alt+F1, pagina 7, "Red WiFi") o a mano (ver
  wpa_supplicant.conf.ejemplo). Las teclas de funcion estan en la ayuda (F1).
 ==============================================================================

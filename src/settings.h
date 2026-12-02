@@ -28,7 +28,11 @@ struct TSettingDef
 	boolean bLive;			// se aplica al momento (si no, al reiniciar)
 };
 
-#define SETTINGS_MAX		80
+#define SETTINGS_MAX		112
+// Página de las opciones propias del modelo elegido (Issue, nieve, ULA y ROM
+// del TK...): no es una página más (RePág/AvPág no llegan), se abre con ENTER
+// en «Opciones del modelo» de la página 1 y solo enseña las de ese modelo
+#define SETTINGS_MODEL_PAGE	100
 #define SETTING_NAME_LEN	32
 #define SETTING_VALUE_LEN	96	// (rutas de hdd=)
 #define SETTING_PAD_ID		16	// "045e:028e" o, el segundo igual, "045e:028e#2"
@@ -51,6 +55,12 @@ public:
 	// FALSE si la opción no se usa con lo elegido ahora (por ejemplo, el Issue 2/3
 	// en un +3): el menú la pinta en gris, pero se puede cambiar igual
 	boolean IsApplicable (unsigned nIndex) const;
+	// ¿Tiene el modelo elegido opciones propias? (si no, «Opciones del
+	// modelo» sale en gris con «sin opciones»)
+	boolean HasModelOptions (void) const;
+	void StepModel (boolean bBrand, int nDirection);
+	// Nombre del modelo elegido (para el título de sus opciones)
+	const char *GetModelName (void) const;
 	void SetValue (unsigned nIndex, const char *pValue);
 	void SetValue (const char *pKey, const char *pValue);
 	void Step (unsigned nIndex, int nDirection);		// siguiente o anterior valor
@@ -75,6 +85,7 @@ public:
 	boolean IsValueAllowed (unsigned nIndex, unsigned nItem) const;
 	int GetValueItem (unsigned nIndex) const;
 	void ChooseValue (unsigned nIndex, unsigned nItem);
+	int FindValueItem (unsigned nIndex, const char *pValue) const;	// -1 si no está
 	void SetPads (unsigned nCount, const char Ids[][SETTING_PAD_ID], const char Names[][SETTING_NAME_LEN]);
 	void SetActionText (const char *pKey, const char *pText);
 	static boolean IsValidIP (const char *p);
@@ -83,6 +94,8 @@ public:
 	static void SetValueList (const char *pKey, const char *pValues, const char *pNames);
 
 	boolean IsDirty (void) const			{ return m_bDirty; }
+	void SetMousePresent (boolean bPresent)		{ m_bMousePresent = bPresent; }	// para IsApplicable
+	void SetWiFiPresent (boolean bPresent)		{ m_bWiFiPresent = bPresent; }	// ídem
 	void ClearDirty (void)				{ m_bDirty = FALSE; }
 
 	// Línea nueva de cmdline.txt a partir de la que hay (pOld): cambia o
@@ -93,6 +106,8 @@ private:
 	char m_PadId[SETTING_MAX_PADS][SETTING_PAD_ID];	// mandos conectados
 	char m_PadName[SETTING_MAX_PADS][SETTING_NAME_LEN];
 	unsigned m_nPads;
+	boolean m_bMousePresent;
+	boolean m_bWiFiPresent;
 	char m_Value[SETTINGS_MAX][SETTING_VALUE_LEN];
 	boolean m_bDirty;
 };
