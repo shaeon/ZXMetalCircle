@@ -6,7 +6,7 @@ Leyenda: **Nuevo**, **Cambiado**, **Corregido**, **Quitado**. "Probado" dice dó
 
 Las versiones 0.1 a 0.58 se hicieron entre el 10 y el 13 de octubre de 2026; este historial se reconstruyó después a partir de las notas de desarrollo, así que no lleva fecha por versión.
 
-## Sin publicar
+## 1.13
 
 - **Documentación** (ZX80/ZX81): la guía 12 explica por qué algunos .P no arrancan solos al cargarlos (se grabaron con un `SAVE` a mano: hay que escribir `RUN`, como en el de verdad y en los demás emuladores) y por qué `LIST` se cuelga con los programas que llevan el código máquina en una línea `REM` (un fallo de la ROM; lo apuntó José Luis Sánchez).
 - **Cambiado** (ZX80/ZX81): mientras calcula en FAST (o el ZX80 al pulsar una tecla), sin sincronía, la pantalla se queda **gris**, como en un televisor de tubo, y no negra como en picozx81 (lo avisó José Luis Sánchez). Prueba nueva en `zx81_real_test` (en FAST, con IN del puerto FE y sin OUT: gris); probado en QEMU con un `FOR` en FAST.

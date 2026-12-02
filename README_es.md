@@ -73,12 +73,13 @@ Este proyecto se ofrece **"tal cual", sin garantía de ningún tipo**, expresa o
 
 ZX Spectrum y Sinclair son marcas de sus respectivos propietarios; Raspberry Pi es una marca de Raspberry Pi Ltd. Este proyecto no está afiliado a ellos ni cuenta con su respaldo.
 
-## Estado (versión 1.12)
+## Estado (versión 1.13)
 
 Hecho:
 
 - Modelos 16K, 48K, 128K, 128K español, +2 (gris), +2A, +3 y +3e con las temporizaciones de JSpeccy.
 - Inves Spectrum+ de Investrónica: sin contención, con los tiempos de su imagen (medidos con analizador lógico por imd.guru), RAM debajo de la ROM, el OUT al puerto 254 con AND de la memoria y las demás rarezas de su chip TAHC10 (ver la guía 12).
+- Timex TC2048, TC2068, Timex Sinclair 2068 y Unipolbrit Komputer 2086: los modos de vídeo del SCLD (segunda pantalla, color de 8×1 y alta resolución de 512 puntos), el AY y los joysticks Timex del 2068, cartuchos .DCK (DOCK, EXROM y HOME), snapshots con su modo de vídeo, carga en silencio como los de verdad y el teclado propio del 2068 (ver la guía 12).
 - Contención de memoria y de E/S, bus flotante y lectura de 0x7FFD en el 128K (inglés y español).
 - Borde completo y pantalla redibujados según el t-state, de modo que funcionan los efectos multicolor y del borde.
 - ULAplus: modo de 64 colores, incluidos los cambios de paleta en mitad del cuadro.
@@ -110,7 +111,14 @@ Hecho:
 - **Polaridad**: en el navegador de bloques (F3), la tecla **P** invierte la señal de la cinta. Sirve para los TZX que la tienen al revés (con el de Forbidden Planet, el cargador desajusta medio bit y no termina nunca). Vuelve a la normal al poner otra cinta.
 - **Editar los bloques de una cinta**: en el navegador de bloques (F3), F2 copia, mueve, borra y renombra bloques (una cabecera va con sus datos), también a otra cinta (TAP y TZX se convierten solo si no se pierde nada). Los cambios quedan en memoria hasta guardar; al guardar en el mismo fichero, el original queda como `.bak`. No en TZX con saltos o bucles, CSW ni PZX.
 - Cartuchos del Interface 2 (.ROM).
-- Sinclair ZX81 y ZX80 (ROM de 4K y de 8K) (en marcha: arrancan, con sus opciones, y funciona el teclado; la carga y el sonido, en las fases siguientes): F7, marca ZX80/ZX81.
+- **Sinclair ZX81 y ZX80** (ROM de 4K y de 8K), emulados de verdad (no sobre un Spectrum), con la ULA de picozx81 (F7, marca ZX80/ZX81; ver la guía 12):
+  - las tres ediciones de la ROM del ZX81, de 1K a 48K de RAM, 50 o 60 Hz;
+  - programas .P, .81, .P81, .O y .80 desde el navegador, la web o un ZIP, con carga instantánea o real, y SAVE a la SD;
+  - snapshots .Z81 (el formato de EightyOne) con F8;
+  - alta resolución (WRX, LowRAM, CHR$128, UDG de Quicksilva) y color con el Chroma 81 / Chroma 80 de Paul Farrow;
+  - sonido: tarjetas ZON X-81 y Quicksilva, o el sonido de la tele por el VSYNC;
+  - impresora ZX Printer: F11 arranca el papel y lo graba como PNG y como texto;
+  - los signos del teclado USB se escriben como en el ZX81 y el ZX80, y la pantalla se queda gris en modo FAST, como en un televisor.
 - ZX81+, el emulador de ZX81 de Paul Farrow (en el 128K): F7, o cargando un programa .P desde el navegador o la web.
 - Interface 1 con hasta 8 microdrives (cartuchos .MDR y .MDV, lectura y escritura), RS232 y red ZX Net.
 - Ampliación de memoria LEC de 528 KB (48K, y en los 128K desde 48 BASIC), con la que funciona el CP/M 2.2 de LEC sobre microdrives (incluido en `cpm/`).
@@ -123,7 +131,9 @@ Hecho:
 - Tarjeta de red Spectranet, con el firmware oficial.
 - ROMs propias para cualquier máquina (carpeta `roms` de la SD).
 - Red por WiFi o cable: servidor web para gestionar la SD desde el navegador (se puede apagar, dejar en solo lectura o proteger con contraseña), hora por NTP y búsqueda y descarga de programas de ZXDB por HTTPS, desde la web o desde el navegador de ficheros del propio emulador (F3).
-- Configuración desde el emulador (F1, C), con guardado en `cmdline.txt` y reinicio de la Pi.
+- Configuración desde el emulador (F1, C), con guardado en `cmdline.txt` y reinicio de la Pi. F7 elige el modelo por marcas (Sinclair, Amstrad, Investrónica, Timex, Microdigital...) y cada modelo tiene sus opciones (entre ellas, su ROM).
+- Red WiFi elegida desde la propia Pi (configuración, página 7), con la lista de las redes de alrededor por intensidad de la señal y el paso de la conexión en pantalla.
+- Pantalla Sistema (F1, S): modelo de Pi y RAM, CPU y temperatura (con los avisos de bajo voltaje y CPU frenada), pantalla, sonido, versión y tarjeta. La hora lleva ahora los segundos en todas partes.
 - Menús y página web en español e inglés (se pueden añadir más idiomas sin recompilar).
 - En las Pi de 4 núcleos, la ampliación de la imagen va en el núcleo 1.
 - Navegador de ficheros de la SD con directorios y salto por letra; al volver a abrirlo, el cursor sigue en el último fichero elegido. Con F2: renombrar, borrar, crear carpetas, copiar y mover (con barra de progreso), con las mismas protecciones que la web (`filechanges=0` lo quita).
@@ -205,7 +215,7 @@ Todo lo que explica cómo usar el emulador está en la carpeta [`docs`](docs/REA
 | 09 | [Periféricos](docs/09_peripherals_es.md) | Spectranet, Interface 1 y Microdrives, LEC y CP/M, Multiface, ULAplus |
 | 10 | [Red](docs/10_network_es.md) | WiFi, servidor web y hora, buscar y descargar programas, TNFS |
 | 11 | [Imagen y sonido](docs/11_picture_and_sound_es.md) | borde y scanlines, sonido, Issue 2/3 y velocidad, varios núcleos |
-| 12 | [Modelos y ROM](docs/12_models_and_roms_es.md) | 128K español, Inves, TK90X y TK95, ZX81, las ROM |
+| 12 | [Modelos y ROM](docs/12_models_and_roms_es.md) | 128K español, Inves, Timex, TK90X y TK95, ZX81 y ZX80, las ROM |
 | 13 | [Actualizar el emulador](docs/13_updating_es.md) | la actualización desde GitHub (página 10 de la configuración) |
 
 ## Estructura
