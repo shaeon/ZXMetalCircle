@@ -228,6 +228,21 @@ for T in $TARGETS; do
 		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
 	fi
 
+	# Órdenes al chip de la WiFi con tiempo máximo: wlcmd (ether4330.c) esperaba
+	# la respuesta del chip sin límite, y si se perdía, la tarea que la pidió se
+	# quedaba colgada para siempre (wpa_supplicant al poner las claves tras el
+	# mensaje 3: «conectando...» hasta reiniciar). Ahora, a los 5 s, error
+	# («wlcmd timeout»), que wpa_supplicant ve como un fallo normal y reintenta.
+	# Antes de cada orden se tira la respuesta de una anterior que llegara tarde.
+	if ! grep -q "zxmc_wlcmd_timeout" "$WETH"; then
+		sed -i 's/^\tput2(q->id, ++ctl->reqid);$/\tif(ctl->rsp != nil){ freeb(ctl->rsp); ctl->rsp = nil; }\t\/* zxmc_wlcmd_timeout *\/\n&/' "$WETH"
+		sed -i 's/^\tsleep(&ctl->cmdr, cmddone, ctl);$/\ttsleep(\&ctl->cmdr, cmddone, ctl, 5000);\n\tif(ctl->rsp == nil){\n\t\tprint("ether4330: cmd %d: el chip no responde\\n", op);\n\t\terror("wlcmd timeout");\n\t}/' "$WETH"
+		[ "$(grep -c "zxmc_wlcmd_timeout" "$WETH")" = 1 ] \
+		&& [ "$(grep -c "tsleep(&ctl->cmdr, cmddone, ctl, 5000);" "$WETH")" = 1 ] \
+			|| { echo "No se pudo poner el tiempo máximo a las órdenes de la WiFi (ether4330.c)"; exit 1; }
+		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
+	fi
+
 	# Carpeta de trabajo de cada objetivo (la de QEMU, aparte: compila con otra
 	# definición). Se conserva entre compilaciones para que make solo recompile
 	# lo que ha cambiado (los .d de Circle dicen qué cabeceras usa cada fichero).
