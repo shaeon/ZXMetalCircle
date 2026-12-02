@@ -39,7 +39,7 @@
 #define HSYNC_MAXLEN		32
 #define VSYNC_MINLEN		170
 #define VTOL			25
-#define TSMAX			65000			// un cuadro sin sincronía: pantalla en negro
+#define TSMAX			65000			// un cuadro sin sincronía: pantalla en gris
 
 // El televisor del ZX80 (picozx81)
 #define ZX80_HSYNC_DURATION	20
@@ -826,7 +826,7 @@ void CZX81Machine::CheckVSync (boolean bTolerance)
 	{
 		if (m_nSyncLen > TSMAX)
 		{
-			// un cuadro entero sin sincronía: en negro
+			// un cuadro entero sin sincronía: en gris
 			BlankScreen ();
 			m_nSyncLen = 0;
 			m_bFrameNotSync = TRUE;
@@ -868,11 +868,16 @@ void CZX81Machine::NewScreen (void)
 	}
 }
 
+// Un cuadro entero sin sincronía (calculando en FAST, o el ZX80 al pulsar
+// una tecla): el televisor de tubo no tiene VSYNC, su barrido vertical va
+// suelto y la señal es la del papel, sin imagen: se ve gris (lo recordaba
+// así José Luis Sánchez; picozx81 la pone en negro)
 void CZX81Machine::BlankScreen (void)
 {
+	const TPixel nGrey = RGB565 (ZX81_NOSYNC_RGB);
 	for (unsigned i = 0; i < SCREEN_WIDTH * SCREEN_HEIGHT; i++)
 	{
-		m_pFront[i] = m_nInk;
+		m_pFront[i] = nGrey;
 	}
 }
 

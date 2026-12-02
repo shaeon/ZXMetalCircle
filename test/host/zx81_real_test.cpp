@@ -309,6 +309,36 @@ int main (void)
 		bNMI = bNMI || Z->IsNMIGenerator ();
 	}
 	chk ("FAST: sin NMI, y la imagen sigue (0/0)", !bNMI && Cell (0, 23) > 5 && Cell (2, 23) > 5);
+	{
+		// calculando en FAST: la ROM mira BREAK leyendo el puerto FE, que
+		// empieza la VSYNC, y no la acaba hasta un OUT; aquí, IN A,(FE) y
+		// JR sin interrupciones: sin sincronía, el televisor se queda gris
+		Z80 *C = Z->GetCPU ();
+		u16 nPC = C->getRegPC ();
+		boolean bIFF1 = C->isIFF1 (), bIFF2 = C->isIFF2 ();
+		u8 Saved[4];
+		const u8 Loop[4] = {0xDB, 0xFE, 0x18, 0xFC};	// IN A,(FE): JR -4
+		for (unsigned i = 0; i < 4; i++)
+		{
+			Saved[i] = Z->ReadMemory ((u16) (0x7F00 + i));
+			Z->WriteMemory ((u16) (0x7F00 + i), Loop[i]);
+		}
+		C->setRegPC (0x7F00);
+		C->setIFF1 (false);
+		C->setIFF2 (false);
+		zrun (10);
+		const TPixel *pScreen = Z->GetScreenBuffer ();
+		chk ("FAST calculando: la pantalla, gris (sin sincronía)", pScreen[0] == RGB565 (ZX81_NOSYNC_RGB)
+		     && pScreen[SCREEN_WIDTH * SCREEN_HEIGHT / 2 + SCREEN_WIDTH / 2] == RGB565 (ZX81_NOSYNC_RGB));
+		for (unsigned i = 0; i < 4; i++)
+		{
+			Z->WriteMemory ((u16) (0x7F00 + i), Saved[i]);
+		}
+		C->setRegPC (nPC);
+		C->setIFF1 (bIFF1);
+		C->setIFF2 (bIFF2);
+		zrun (3);
+	}
 	zpress ({CS, key ('d')}, 10, 10);	// SLOW (en FAST, más rato)
 	zpress ({ENTER}, 4, 150);
 	bNMI = FALSE;

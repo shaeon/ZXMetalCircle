@@ -34,6 +34,9 @@
 #include "z80operations.h"
 #include "zxprinter.h"
 
+// El gris del televisor sin sincronía (BlankScreen)
+#define ZX81_NOSYNC_RGB		0xA0A0A0
+
 class CZXKeyboard;
 
 // Los ficheros de LOAD y SAVE (fase Z3): los da quien tenga la tarjeta (el
