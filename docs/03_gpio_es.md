@@ -7,6 +7,15 @@ Los números son siempre **GPIO (BCM)**; entre paréntesis, el **pin físico**
 del conector. Todos los pines que lee el emulador son entradas con resistencia
 interna a 3,3 V (pull-up): **nunca les metas 5 V**.
 
+**Pi 1 Model A y Model B (conector de 26 pines)**: el teclado por GPIO no se
+puede montar, porque sus columnas (GPIO 5, 6, 13, 19 y 26) no llegan a ese
+conector, y algunos de sus GPIO se usan dentro de la placa (el 16 es el LED
+ACT y, en el Model B, el 6 reinicia el chip del USB y la red: si se toca, la
+Pi se puede quedar sin teclado USB). En esas placas el emulador arranca sin
+teclado por GPIO (`gpiokbd=0`), «Teclado por GPIO» sale en gris y la entrada
+de cinta por GPIO va por defecto en el GPIO15 (pin 10). Si `cmdline.txt` dice
+otra cosa, se respeta.
+
 ## Qué usa los GPIO
 
 | Función | Opción en `cmdline.txt` | En la configuración (F1, C) |

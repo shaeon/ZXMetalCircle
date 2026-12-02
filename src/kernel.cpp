@@ -573,6 +573,23 @@ boolean CKernel::Initialize (void)
 	return bOK;
 }
 
+// Las Pi 1 Model A y Model B (las de antes del B+) tienen el conector GPIO de
+// 26 pines; todas las demás, el de 40
+boolean CKernel::HasGPIO26Pins (void)
+{
+	switch (CMachineInfo::Get ()->GetMachineModel ())
+	{
+	case MachineModelA:
+	case MachineModelBRelease1MB256:
+	case MachineModelBRelease2MB256:
+	case MachineModelBRelease2MB512:
+		return TRUE;
+
+	default:
+		return FALSE;
+	}
+}
+
 // Sin microSD (arranque desde un pincho USB): el primer disco USB hace de
 // SD:. FatFs busca la unidad SD: con el nombre "emmc1", así que el pincho se
 // apunta también con ese nombre, y todo lo que usa SD:/... (ajustes, ROMs,
@@ -846,7 +863,16 @@ void CKernel::ParseOptions (void)
 	// Teclado real por GPIO (montaje de pastbytes): gpiokbd=48 (o 1, 128) para
 	// los de 8 x 5 (48K, Spectrum+, 128, +2 gris), plus3 (o plus2a) para el del
 	// +2A/+3 (13 x 11) y 0 para no usarlo
-	const char *pGPIOKbd = m_Options.GetAppOptionString ("gpiokbd", "48");
+	// En las Pi 1 A y B (conector de 26 pines) no se puede montar: sus columnas
+	// (GPIO 5, 6, 13, 19 y 26) no llegan al conector, y el 16 (LED ACT) y el 6
+	// (reset del chip de USB y red del Model B) se usan dentro de la placa; si
+	// se tocan, la Pi se puede quedar sin USB. Ahí, por defecto, ninguno
+	// (gpiokbd= puesto a mano se respeta)
+	const char *pGPIOKbd = m_Options.GetAppOptionString ("gpiokbd", HasGPIO26Pins () ? "0" : "48");
+	if (HasGPIO26Pins () && strcmp (pGPIOKbd, "0") == 0)
+	{
+		m_Logger.Write (FromKernel, LogNotice, "26-pin GPIO header: no GPIO keyboard (gpiokbd=0)");
+	}
 	if (strcmp (pGPIOKbd, "0") != 0 && strcasecmp (pGPIOKbd, "off") != 0)
 	{
 		boolean bPlus3 =    strcasecmp (pGPIOKbd, "plus3") == 0 || strcasecmp (pGPIOKbd, "plus2a") == 0
@@ -1854,7 +1880,8 @@ void CKernel::StartEarInput (void)
 		// puerto serie. El registro por el puerto serie (logdev=ttyS1) solo usa
 		// la salida TX (GPIO14), así que sigue funcionando.
 		boolean bPlus3Kbd = m_bGPIOKeyboard && m_GPIOKeyboard.GetType () == GPIOKeyboardPlus3;
-		unsigned nPin = m_Options.GetAppOptionDecimal ("earpin", bPlus3Kbd ? 15 : 20);
+		// (el GPIO20 tampoco llega al conector de 26 pines de las Pi 1 A y B)
+		unsigned nPin = m_Options.GetAppOptionDecimal ("earpin", bPlus3Kbd || HasGPIO26Pins () ? 15 : 20);
 		boolean bInvert = m_Options.GetAppOptionDecimal ("earinvert", 0) != 0;
 
 		// Pines que ya están en uso
@@ -2647,11 +2674,16 @@ void CKernel::LoadSettings (void)
 		{
 			m_Settings.SetValue (i, m_Options.GetSoundDevice ());
 		}
+		else if (strcmp (Def.pKey, "gpiokbd") == 0 && HasGPIO26Pins ())
+		{
+			m_Settings.SetValue (i, m_Options.GetAppOptionString (Def.pKey, "0"));	// (como al arrancar)
+		}
 		else
 		{
 			m_Settings.SetValue (i, m_Options.GetAppOptionString (Def.pKey, Def.pDefault));
 		}
 	}
+	m_Settings.SetGPIO26Pins (HasGPIO26Pins ());
 	m_Settings.ClearDirty ();
 	m_bSettingsLoaded = TRUE;
 	m_Menu.SetSettings (&m_Settings);

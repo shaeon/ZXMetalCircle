@@ -4,6 +4,8 @@ Which pins of the Raspberry Pi's 40-pin header the emulator uses, what for, and 
 
 Numbers are always **GPIO (BCM)**; in brackets, the **physical pin** on the header. Every pin the emulator reads is an input with an internal resistor to 3.3 V (pull-up): **never connect 5 V to them**.
 
+**Pi 1 Model A and Model B (26-pin header)**: the GPIO keyboard cannot be wired, because its columns (GPIO 5, 6, 13, 19 and 26) do not reach that header, and some of their GPIOs are used on the board itself (16 is the ACT LED and, on the Model B, 6 resets the USB and network chip: touching it can leave the Pi without a USB keyboard). On those boards the emulator starts without a GPIO keyboard (`gpiokbd=0`), "GPIO keyboard" is greyed out and the GPIO tape input defaults to GPIO15 (pin 10). If `cmdline.txt` says otherwise, it is respected.
+
 ## What uses the GPIO
 
 | Function | Option in `cmdline.txt` | In the settings (Alt+F1) |

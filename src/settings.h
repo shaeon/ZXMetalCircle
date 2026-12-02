@@ -96,6 +96,7 @@ public:
 	boolean IsDirty (void) const			{ return m_bDirty; }
 	void SetMousePresent (boolean bPresent)		{ m_bMousePresent = bPresent; }	// para IsApplicable
 	void SetWiFiPresent (boolean bPresent)		{ m_bWiFiPresent = bPresent; }	// ídem
+	void SetGPIO26Pins (boolean b26)		{ m_bGPIO26Pins = b26; }	// ídem
 	void ClearDirty (void)				{ m_bDirty = FALSE; }
 
 	// Línea nueva de cmdline.txt a partir de la que hay (pOld): cambia o
@@ -108,6 +109,7 @@ private:
 	unsigned m_nPads;
 	boolean m_bMousePresent;
 	boolean m_bWiFiPresent;
+	boolean m_bGPIO26Pins;		// Pi 1 A/B: sin teclado por GPIO
 	char m_Value[SETTINGS_MAX][SETTING_VALUE_LEN];
 	boolean m_bDirty;
 };

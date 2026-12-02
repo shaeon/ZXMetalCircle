@@ -98,6 +98,7 @@ private:
 	boolean InitSound (const char *pDevice);
 	void UpdateUSB (void);
 	boolean MountUSBAsSD (void);		// sin microSD: un pincho USB como SD:
+	static boolean HasGPIO26Pins (void);	// Pi 1 A/B: conector de 26 pines
 	void HandleKeyEvent (const TKeyEvent &rEvent);
 	void UpdateKeyRepeat (void);		// repetición de los cursores en los menús
 	boolean LoadTape (const char *pPath);

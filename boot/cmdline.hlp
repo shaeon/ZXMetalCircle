@@ -232,7 +232,9 @@ defecto.
                            Usa los GPIO21, 16 y 12: sin pulsadores de modo
                            extendido ni NMI, y sin gpioaudio. La entrada de
                            cinta (ear=gpio) va entonces por el GPIO15
-                    0      sin teclado GPIO (deja libres los pines)
+                    0      sin teclado GPIO (deja libres los pines). Es el
+                           de por defecto en las Pi 1 Model A y B, las del
+                           conector de 26 pines, donde no se puede montar
 
  zx81rom=3        ROM del ZX81 (y del ZX80 con la de 8K): 3 (la 3.a edicion,
                   la habitual), 2 o 1
@@ -292,7 +294,8 @@ zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
                   Alt+G graba lo que entra a saves/rec_NNN.tzx
 
  earpin=20        GPIO (numero BCM) de la entrada con ear=gpio. Por defecto
-                  el 20 (pin 38); con gpiokbd=plus3, el 15 (pin 10), que es
+                  el 20 (pin 38); con gpiokbd=plus3 o en las Pi 1 A y B
+                  (conector de 26 pines), el 15 (pin 10), que es
                   la RX del puerto serie (el registro por serie sigue
                   funcionando: solo usa la TX, GPIO14). Si el GPIO ya se usa
                   para otra cosa, la entrada no se activa
