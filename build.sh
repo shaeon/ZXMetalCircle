@@ -196,9 +196,10 @@ for T in $TARGETS; do
 	# un búfer que el emulador pasa a SD:/wifi-diag.txt (tools/circle/wpa_zxmc_debug.c,
 	# al final de wpa_debug_circle.c; y una llamada en p9util.cpp y otra en
 	# ether4330.c). Si wpa_debug_circle.c tiene el de una versión anterior (sin
-	# zxmc_wlan_event), se quita antes de poner el nuevo.
+	# zxmc_escan_count, que cuenta las redes de cada búsqueda), se quita antes
+	# de poner el nuevo.
 	WDBG="$C/addon/wlan/hostap/src/utils/wpa_debug_circle.c"
-	if ! grep -q "zxmc_wlan_event" "$WDBG"; then
+	if ! grep -q "zxmc_escan_count" "$WDBG"; then
 		if grep -q "zxmc_wpa_vprintf (level, fmt, ap);" "$WDBG"; then
 			N=$(grep -n "ZXMetalCircle: lo añade build.sh" "$WDBG" | head -1 | cut -d: -f1)
 			head -n $((N - 3)) "$WDBG" > "$WDBG.tmp" && mv "$WDBG.tmp" "$WDBG"
@@ -240,6 +241,21 @@ for T in $TARGETS; do
 		[ "$(grep -c "zxmc_wlcmd_timeout" "$WETH")" = 1 ] \
 		&& [ "$(grep -c "tsleep(&ctl->cmdr, cmddone, ctl, 5000);" "$WETH")" = 1 ] \
 			|| { echo "No se pudo poner el tiempo máximo a las órdenes de la WiFi (ether4330.c)"; exit 1; }
+		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
+	fi
+
+	# Asociarse a la red («join», ether4330.c) también con tiempo máximo: wljoin
+	# esperaba sin límite el evento del chip que dice cómo ha ido (E_SET_SSID),
+	# y si no llegaba, wpa_supplicant se quedaba en «conectando a ...» para
+	# siempre. A los 15 s, error (wpa_supplicant: «Association request to the
+	# driver failed», y lo vuelve a intentar). Antes de cada «join» se olvida un
+	# evento que llegara tarde del anterior (o de un cambio de punto de acceso).
+	if ! grep -q "zxmc_join_timeout" "$WETH"; then
+		sed -i 's/^\twlsetvar(ctl, "join", params, chan? sizeof params : sizeof params - 4);$/\tctl->joinstatus = 0;\t\/* zxmc_join_timeout *\/\n&/' "$WETH"
+		sed -i 's/^\tsleep(&ctl->joinr, joindone, ctl);$/\ttsleep(\&ctl->joinr, joindone, ctl, 15000);\n\tif(ctl->joinstatus == 0)\n\t\tprint("ether4330: join: el chip no responde\\n");/' "$WETH"
+		[ "$(grep -c "zxmc_join_timeout" "$WETH")" = 1 ] \
+		&& [ "$(grep -c "tsleep(&ctl->joinr, joindone, ctl, 15000);" "$WETH")" = 1 ] \
+			|| { echo "No se pudo poner el tiempo máximo al join de la WiFi (ether4330.c)"; exit 1; }
 		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
 	fi
 

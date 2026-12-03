@@ -861,7 +861,7 @@
 	"no arranca el chip WiFi": "no arranca el chip WiFi",
 	"revisa wpa_supplicant.conf": "revisa wpa_supplicant.conf",
 	"WiFi: %s rechaza la contraseña": "WiFi: %s rechaza la contraseña",
-	"WiFi sin conectar: mira F1 o reinicia": "WiFi sin conectar: mira F1 o reinicia",
+	"Sin WiFi aún: sigue probando o reinicia": "Sin WiFi aún: sigue probando o reinicia",
 	"WiFi: conectada a %s, esperando IP": "WiFi: conectada a %s, esperando IP",
 	"WiFi: conectando a %s...": "WiFi: conectando a %s...",
 	"WiFi: buscando tus %u redes...": "WiFi: buscando tus %u redes...",
