@@ -6761,6 +6761,33 @@ void CKernel::WaitFrame (void)
 	}
 }
 
+// La red del emulador, en cada vuelta del bucle, también con un menú abierto
+// o en pausa (si no, con F1 abierto el estado se quedaba en «conectada,
+// esperando IP» aunque ya la tuviera, la web y la hora no arrancaban hasta
+// cerrarlo y el registro de la WiFi no se grababa): servicios al conectar
+// (con un mensaje con la dirección) y los avisos de la WiFi (contraseña
+// rechazada o sin conectar tras dos minutos)
+void CKernel::NetworkHousekeeping (void)
+{
+	if (m_Network.Process ())
+	{
+		CString Message;
+		Message.Format ("%s", m_Network.GetStateText ());
+		ShowMessage (Message);
+	}
+
+	CString Warning;
+	if (m_Network.TakeWarning (&Warning))
+	{
+		size_t nLen = strnlen (Warning, sizeof m_OptionWarning - 1);
+		memcpy (m_OptionWarning, (const char *) Warning, nLen);
+		m_OptionWarning[nLen] = '\0';
+		ShowMessage (m_OptionWarning);
+		m_nWarningFrames = 500;
+		m_nMessageFrames = m_nWarningFrames;
+	}
+}
+
 TShutdownMode CKernel::Run (void)
 {
 	m_Logger.Write (FromKernel, LogNotice, "ZXMetalCircle " ZXCIRCLE_VERSION " - compiled " __DATE__ " " __TIME__);
@@ -6872,6 +6899,7 @@ TShutdownMode CKernel::Run (void)
 				PadEditPoll ();		// "Botones del mando": el botón pulsado (aquí,
 							// porque con el menú abierto el bucle no sigue)
 				FileCopyPoll ();	// copiar un fichero (F2), a trozos
+				NetworkHousekeeping ();	// (antes de pintar: su mensaje sale ya)
 				UpdateStatusLines ();
 				if (m_Menu.IsSystemOpen ())
 				{
@@ -6887,6 +6915,7 @@ TShutdownMode CKernel::Run (void)
 			}
 			else
 			{
+				NetworkHousekeeping ();		// (en pausa)
 				memcpy (Overlay, m_pMachine->GetScreenBuffer (), nOverlayBytes);
 				DrawMessage (Overlay);
 			}
@@ -6954,26 +6983,8 @@ TShutdownMode CKernel::Run (void)
 		// aunque la emulación vaya justa y WaitFrame no llegue a esperar
 		m_Scheduler.Yield ();
 
-		// Red: servicios al conectar, peticiones de la web y estado para la web
-		if (m_Network.Process ())
-		{
-			CString Message;
-			Message.Format ("%s", m_Network.GetStateText ());
-			ShowMessage (Message);
-		}
-		{
-			// WiFi: contraseña rechazada o sin conectar tras dos minutos (unos 10 s)
-			CString Warning;
-			if (m_Network.TakeWarning (&Warning))
-			{
-				size_t nLen = strnlen (Warning, sizeof m_OptionWarning - 1);
-				memcpy (m_OptionWarning, (const char *) Warning, nLen);
-				m_OptionWarning[nLen] = '\0';
-				ShowMessage (m_OptionWarning);
-				m_nWarningFrames = 500;
-				m_nMessageFrames = m_nWarningFrames;
-			}
-		}
+		// Red: servicios al conectar, avisos de la WiFi
+		NetworkHousekeeping ();
 		{
 			UpdateBootCheck ();		// "Buscar al arrancar", la primera vez que hay red
 			CString LoadPath;

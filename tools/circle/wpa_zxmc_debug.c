@@ -11,14 +11,16 @@
  *    zxmc_wpa_vprintf en vez de a vprintf ("wpa:"; "wpa!" los errores;
  *    "wpa " los de depuración, con wifilog=2). A la consola solo va lo de
  *    siempre (MSG_INFO y más): con wifilog=2 el emulador baja
- *    wpa_debug_level a MSG_DEBUG y lo de más solo va al fichero.
+ *    wpa_debug_level a MSG_DEBUG (en cada vuelta: wpa_supplicant, al
+ *    arrancar, pone el suyo) y lo de más solo va al fichero.
  *  - lo que escribe el controlador del chip (print de p9util.cpp, por
  *    ejemplo por qué falla un "join": el controlador de Circle no se lo
  *    dice a wpa_supplicant), con "chip".
  *  - cada evento del firmware del chip (bcmevent de ether4330.c): nombre,
  *    estado y motivo (el código que manda el router al desconectar), con
  *    "chip"; menos los resultados parciales de las búsquedas, que son
- *    muchos.
+ *    muchos: se cuentan (zxmc_escan_count) y el número va en la línea del
+ *    final de cada búsqueda, para saber si el chip ve alguna red.
  *
  * wpa_supplicant, el chip y el emulador son tareas del mismo núcleo, que se
  * turnan (no hay dos a la vez en el búfer).
@@ -92,13 +94,27 @@ void zxmc_wlan_log (const char *text)
 		zxmc_log ("chip", "%s", text);
 }
 
+/* Resultados parciales de la búsqueda en curso (en cada uno, una red; una
+   misma red puede salir más de una vez, una por canal o por punto de acceso) */
+static unsigned zxmc_escan_count;
+
 /* Un evento del firmware del chip */
 void zxmc_wlan_event (const char *name, long event, long status, int flags, long reason)
 {
 	if (!zxmc_wpa_log_on)
 		return;
 	if (event == 69 && status == 8)		/* E_ESCAN_RESULT parcial (una red) */
+	{
+		zxmc_escan_count++;
 		return;
+	}
+	if (event == 69)			/* final de la búsqueda */
+	{
+		zxmc_log ("chip", "evento %s (%ld): estado %ld, motivo %ld, flags 0x%x; resultados: %u",
+			  name != NULL ? name : "?", event, status, reason, flags, zxmc_escan_count);
+		zxmc_escan_count = 0;
+		return;
+	}
 	zxmc_log ("chip", "evento %s (%ld): estado %ld, motivo %ld, flags 0x%x",
 		  name != NULL ? name : "?", event, status, reason, flags);
 }

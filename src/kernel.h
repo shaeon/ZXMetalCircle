@@ -137,6 +137,7 @@ private:
 	// Lo propio de la máquina en el bucle principal (kernelspectrum.cpp)
 	void MachineFrame (void);			// tras emular cada cuadro
 	void MachineHousekeeping (void);		// una vez por vuelta del bucle
+	void NetworkHousekeeping (void);		// la red: también con un menú abierto o en pausa
 	boolean MachineAskStateFormat (unsigned nFormat);	// F8: TRUE si pregunta antes
 	unsigned MachineStateFormat (unsigned nFormat);		// F8: el que se usa con el elegido
 	boolean MachineStateLoaded (CString *pMessage);	// TRUE si da otro mensaje
