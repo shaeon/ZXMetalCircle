@@ -132,10 +132,23 @@ for T in $TARGETS; do
 	S="$WORK/${SDIR[$T]}"
 	C="$S/libs/circle"
 	if [ "${BITS[$T]}" = 64 ]; then NL=aarch64-none-circle; else NL=arm-none-circle; fi
+	# USB por FIQ en las Pi 1, Zero, 2 y 3 (las del controlador DWHCI; en la
+	# 4 y la 5 no influye): con la IRQ, las interrupciones del USB (8000 por
+	# segundo) se pueden retrasar y perder microtramas, y en la Pi 3 un
+	# teclado con hub y ratón dejaba de responder a las pocas horas (#756 de
+	# Circle). Con USE_USB_FIQ aguantó 24 h sin un error. Rene Stange lo está
+	# mirando: cuando lo deje en una versión publicada de Circle, se quita de
+	# aquí. (El FIQ no se puede usar para otra cosa: el emulador no lo usa.)
+	USBFIQ=0
+	if [ "$R" -le 3 ]; then
+		USBFIQ=1
+	fi
 	# Se rehace todo si faltan las bibliotecas o si se compilaron con otro
-	# tamaño de kernel (una compilación incremental de antes de cambiarlo)
+	# tamaño de kernel o con o sin el USB por FIQ (una compilación
+	# incremental de antes de cambiarlo)
 	if [ ! -f "$C/lib/libcircle.a" ] || [ ! -f "$S/install/$NL/lib/libc.a" ] \
-	   || ! grep -q "KERNEL_MAX_SIZE=$KERNEL_MAX_HEX\b" "$C/Config.mk"; then
+	   || ! grep -q "KERNEL_MAX_SIZE=$KERNEL_MAX_HEX\b" "$C/Config.mk" \
+	   || [ "$(grep -c -- "-DUSE_USB_FIQ" "$C/Config.mk")" != "$USBFIQ" ]; then
 		rm -rf "$S"
 		cp -a "$SRC" "$S"
 		# Pi 2, 3 y 4: soporte multinúcleo de Circle (la imagen se amplía en
@@ -144,6 +157,9 @@ for T in $TARGETS; do
 		OPT=""
 		if [ "$R" -ge 2 ] && [ "$R" -le 4 ]; then
 			OPT="-o ARM_ALLOW_MULTI_CORE"
+		fi
+		if [ "$USBFIQ" = 1 ]; then
+			OPT="$OPT -o USE_USB_FIQ"
 		fi
 		( cd "$S" && ./configure -r "$R" -p "$P" --kernel-max-size "$KERNEL_MB" $OPT \
 				> "$S/configure.log" 2>&1 ) \
