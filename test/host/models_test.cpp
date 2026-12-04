@@ -19,6 +19,7 @@ static bool Same (const char *a, const char *b) { return a == b || (a != 0 && b 
 static const struct { const char *pOption, *pDefault; unsigned nSize; TModel Model; const char *pShort; } Old[] =
 {
 	{"rom48",     "48.rom",     0x4000,  Model48K,    0},
+	{"rom48es",   "48es.rom",   0x4000,  Model48KEs,  "48K+ ES"},	// nueva (Spectrum+ español)
 	{"rom128",    "128.rom",    0x8000,  Model128K,   0},
 	{"rom128es",  "128es.rom",  0x8000,  Model128KEs, "128K ES"},	// nueva (fase 4)
 	{"romplus2",  "plus2.rom",  0x8000,  ModelPlus2,  "+2"},
@@ -57,6 +58,16 @@ int main ()
 	     && FindModel ("128es")->Model == Model128KEs
 	     && MachineTiming[Model128KEs].CodeModel == CodeModel128K
 	     && MachineTiming[Model128KEs].nTstatesFrame == MachineTiming[Model128K].nTstatesFrame);
+	chk ("Spectrum+ español: Sinclair, tras el 48K, 48K con nieve, los tiempos del 48K y su ROM",
+	     ModelRow[Model48KEs] == ModelRow[Model48K] + 1 && GetModelInfo (Model48KEs).Family == ModelFamilySinclair
+	     && ModelHas (Model48KEs, MODEL_48K | MODEL_SNOW) && ModelHas (Model48KEs, MODEL_48K)
+	     && FindModel ("48kes")->Model == Model48KEs && FindModel ("48es")->Model == Model48KEs
+	     && IsSinclair48K (Model48KEs) && IsSinclair48K (Model48K) && !IsSinclair48K (Model16K)
+	     && MachineTiming[Model48KEs].CodeModel == CodeModel48K
+	     && MachineTiming[Model48KEs].nTstatesFrame == MachineTiming[Model48K].nTstatesFrame
+	     && MachineTiming[Model48KEs].nFirstScrByte == MachineTiming[Model48K].nFirstScrByte
+	     && MachineTiming[Model48KEs].nClockFreq == MachineTiming[Model48K].nClockFreq
+	     && !MachineTiming[Model48KEs].bHasAY && !MachineTiming[Model48KEs].bNoContention);
 	chk ("Inves: Investrónica, sin nieve, 3,5469 MHz, 228 x 311, sin contención, INT 212 T antes del papel",
 	     GetModelInfo (ModelInves).Family == ModelFamilyInvestronica && !ModelHas (ModelInves, MODEL_SNOW)
 	     && ModelHas (ModelInves, MODEL_INVES) && !ModelHas (ModelInves, MODEL_48K)

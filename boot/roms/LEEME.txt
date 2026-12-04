@@ -25,6 +25,9 @@ emuladores del ZX81.
 
  Fichero         Tamano       Para que sirve       Si falta...
  --------------  -----------  -------------------  ---------------------------
+ 48es.rom        16384 bytes  ZX Spectrum+         En F7, "(falta la ROM)".
+                              espanol              model=48kes: en 48K.
+
  128es.rom       32768 bytes  ZX Spectrum 128K     En F7, "(falta la ROM)".
                               espanol              model=128kes: en 48K.
                                                    Snapshots: en 128K.
@@ -150,6 +153,8 @@ solo funcionan si la ROM tiene las rutinas estandar en su sitio.
  plus3-es.rom  ROM del +2A/+3 espanol de ZEsarUX (p2as.rom). CRC32: 0ade13f8.
              Las 4.0 y 4.1 son las mismas que p2a40.rom y p2a41.rom de
              ZEsarUX (CRC32: 96e3c17a y be0d9ec4).
+ 48es.rom    ROM del ZX Spectrum+ espanol (Investronica, 1985) de ZEsarUX
+             (48es.rom). CRC32: f051746e.
  128es.rom   ROMs 0 y 1 del 128K espanol (V:2) de ZEsarUX (128s.rom),
              de Cesar Hernandez. CRC32: 453d86b2 (ROM 0), 6010e796 (ROM 1).
  inves.rom   ROM del Inves Spectrum+ de ZEsarUX (inves.rom). CRC32: 8ff7a4d1.

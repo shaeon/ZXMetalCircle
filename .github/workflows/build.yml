@@ -65,6 +65,8 @@ jobs:
           ./snow_test
           g++ $FLAGS -o inves_test inves_test.cpp $CORE roms_host.S
           ./inves_test
+          g++ $FLAGS -o spectrum48es_test spectrum48es_test.cpp $CORE roms_host.S
+          ./spectrum48es_test
           g++ $FLAGS -o memchunk_test memchunk_test.cpp $CORE roms_host.S
           ./memchunk_test
           g++ $FLAGS -o tc2048_test tc2048_test.cpp $CORE roms_host.S

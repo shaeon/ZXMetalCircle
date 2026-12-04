@@ -2,9 +2,16 @@
 
 *Guía de ZXMetalCircle. Índice de guías: [docs](README.md). Qué es el emulador: [README](../README_es.md).*
 
+## ZX Spectrum+ español
+
+El Spectrum+ que Investrónica vendía en España desde 1985: el de Sinclair (placa Issue 6A), montado aquí con el teclado español (con la Ñ) y la ROM de 48K traducida, con los mensajes en castellano («PREPARE LA CINTA Y PULSE ENTER», «NEXT SIN FOR»...). Es la misma ROM que el 48 BASIC del 128K español y la del Inves, con el «© 1982 Sinclair Research Ltd» al arrancar. Todo lo demás es un 48K: los mismos tiempos, la contención y la nieve. Se elige con F7 (familia Sinclair, «48ES») o con `model=48kes`; su ROM es `roms/48es.rom`.
+
+- **Snapshots**: se graban como 48K. Uno de 48K se carga en el Spectrum+ español si es el modelo puesto, y si no, en el 48K.
+- La memoria LEC funciona como en el 48K. No se emula la Ñ del teclado del PC (tampoco en el 128K español).
+
 ## ZX Spectrum 128K español
 
-El primer Spectrum 128 se hizo para España (Investrónica, 1985), un año antes que el inglés. El hardware y sus tiempos son los del 128K inglés; lo que cambia son las ROMs: arranca directamente en el BASIC de 128K, sin el menú del inglés, con editor de pantalla completa, los mensajes en castellano, la Ñ y la peseta, y órdenes propias (`EDIT`, `RENUM`, `DELETE`, `WIDTH`; `SPECTRUM` pasa al BASIC de 48K). Se elige con F7 (familia Sinclair, «128K ES») o con `model=128kes`; su ROM es `roms/128es.rom`.
+El primer Spectrum 128 se hizo para España (Investrónica, 1985), un año antes que el inglés. El hardware y sus tiempos son los del 128K inglés; lo que cambia son las ROMs: arranca directamente en el BASIC de 128K, sin el menú del inglés, con editor de pantalla completa, los mensajes en castellano, la Ñ y la peseta, y órdenes propias (`EDIT`, `RENUM`, `DELETE`, `WIDTH`; `SPECTRUM` pasa al BASIC de 48K). Se elige con F7 (familia Sinclair, «128ES») o con `model=128kes`; su ROM es `roms/128es.rom`.
 
 - **Snapshots**: ningún formato distingue el 128K español, así que se graba como 128K. Un snapshot de 128K se carga en el español si es el modelo puesto, y si no, en el 128K inglés.
 - **Cintas TZX**: si el bloque de información de hardware (0x33) dice que no funciona en el 128K español, se pregunta si se cambia de modelo, como en los demás.
@@ -103,6 +110,7 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 
 | Fichero | Tamaño | Máquina o periférico |
 | --- | --- | --- |
+| `48es.rom` | 16 KB | Spectrum+ español |
 | `128es.rom` | 32 KB | 128K español |
 | `inves.rom` | 16 KB | Inves Spectrum+ |
 | `tc2048.rom` | 16 KB | Timex TC2048 |

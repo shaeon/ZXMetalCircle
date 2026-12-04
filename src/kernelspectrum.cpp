@@ -208,7 +208,7 @@ void CKernel::MachineStatusLines (void)
 		     (   m_pSpectrum->IsIssue2 () && m_pSpectrum->GetTiming ()->CodeModel == CodeModel48K
 		      && !ModelHas (m_pSpectrum->GetModel (), MODEL_INVES | MODEL_TIMEX))
 		     ? (m_pSpectrum->IsLECConnected () ? " +LEC" : " (Issue 2)")
-		     : (m_pSpectrum->IsLECConnected () && m_pSpectrum->GetModel () == Model48K ? " +LEC" : ""));
+		     : (m_pSpectrum->IsLECConnected () && IsSinclair48K (m_pSpectrum->GetModel ()) ? " +LEC" : ""));
 	m_Menu.SetStatusLine (0, Line);
 
 	// con dos joysticks, si no caben (40 letras), los nombres cortos

@@ -76,7 +76,7 @@ boolean CLEC::SetConnected (boolean bConnected)
 // AY y el resto del Spectrum siguen funcionando.
 boolean CLEC::IsPort (u16 nPort, u8 nValue) const
 {
-	if (m_rMem.GetModel () == Model48K)
+	if (IsSinclair48K (m_rMem.GetModel ()))
 	{
 		return (nPort & 0x0002) == 0;
 	}
@@ -87,7 +87,7 @@ boolean CLEC::IsPort (u16 nPort, u8 nValue) const
 boolean CLEC::Is128Mode (void) const
 {
 	TModel Model = m_rMem.GetModel ();
-	if (Model == Model48K || Model == Model16K || !m_rMem.IsPagingLocked ())
+	if (IsSinclair48K (Model) || Model == Model16K || !m_rMem.IsPagingLocked ())
 	{
 		return FALSE;
 	}

@@ -2,9 +2,16 @@
 
 *ZXMetalCircle guide. Index of guides: [docs](README.md). What the emulator is: [README](../README.md).*
 
+## Spanish ZX Spectrum+
+
+The Spectrum+ that Investrónica sold in Spain from 1985: Sinclair's (Issue 6A board), assembled there with the Spanish keyboard (with the Ñ) and the translated 48K ROM, with messages in Spanish ("PREPARE LA CINTA Y PULSE ENTER", "NEXT SIN FOR"...). It is the same ROM as the Spanish 128K's 48 BASIC and the Inves', with "© 1982 Sinclair Research Ltd" at boot. Everything else is a 48K: the same timings, contention and snow. Choose it with F7 (Sinclair family, "48ES") or with `model=48kes`; its ROM is `roms/48es.rom`.
+
+- **Snapshots**: saved as 48K. A 48K one is loaded into the Spanish Spectrum+ if it is the current model, and otherwise into the 48K.
+- The LEC memory works as on the 48K. The PC keyboard's Ñ is not emulated (nor on the Spanish 128K).
+
 ## Spanish ZX Spectrum 128K
 
-The first Spectrum 128 was made for Spain (Investrónica, 1985), a year before the English one. The hardware and its timings are those of the English 128K; what changes are the ROMs: it boots straight into 128K BASIC, without the English menu, with a full-screen editor, messages in Spanish, the Ñ and the peseta sign, and its own commands (`EDIT`, `RENUM`, `DELETE`, `WIDTH`; `SPECTRUM` goes to 48K BASIC). Choose it with F7 (Sinclair family, "128K ES") or with `model=128kes`; its ROM is `roms/128es.rom`.
+The first Spectrum 128 was made for Spain (Investrónica, 1985), a year before the English one. The hardware and its timings are those of the English 128K; what changes are the ROMs: it boots straight into 128K BASIC, without the English menu, with a full-screen editor, messages in Spanish, the Ñ and the peseta sign, and its own commands (`EDIT`, `RENUM`, `DELETE`, `WIDTH`; `SPECTRUM` goes to 48K BASIC). Choose it with F7 (Sinclair family, "128ES") or with `model=128kes`; its ROM is `roms/128es.rom`.
 
 - **Snapshots**: no format tells the Spanish 128K apart, so it is saved as a 128K. A 128K snapshot loads on the Spanish one if that is the current model, and otherwise on the English 128K.
 - **TZX tapes**: if the hardware info block (0x33) says it does not run on the Spanish 128K, you are asked whether to switch model, as with the others.
@@ -103,6 +110,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 
 | File | Size | Machine or peripheral |
 | --- | --- | --- |
+| `48es.rom` | 16 KB | Spanish Spectrum+ |
 | `128es.rom` | 32 KB | Spanish 128K |
 | `inves.rom` | 16 KB | Inves Spectrum+ |
 | `tc2048.rom` | 16 KB | Timex TC2048 |

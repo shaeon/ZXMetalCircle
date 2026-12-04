@@ -128,7 +128,7 @@ public:
 
 	// Conectada y con un modelo en el que funciona
 	boolean IsActive (void) const
-		{ return m_pRAM != 0 && (m_rMem.GetModel () == Model48K || Is128Mode ()); }
+		{ return m_pRAM != 0 && (IsSinclair48K (m_rMem.GetModel ()) || Is128Mode ()); }
 	boolean IsPort (u16 nPort, u8 nValue) const;
 	void Write (u8 nValue);			// falta UpdatePaging
 

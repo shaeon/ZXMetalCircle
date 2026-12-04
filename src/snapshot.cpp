@@ -52,8 +52,10 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	{
 		Model = Model128KEs;
 	}
-	// y uno de 48K en el Inves o el TC2048, en él (es lo que se quiere probar)
-	if (Model == Model48K && (pSpectrum->m_Model == ModelInves || pSpectrum->m_Model == ModelTC2048))
+	// y uno de 48K en el Spectrum+ español, el Inves o el TC2048, en él (es lo
+	// que se quiere probar; el español se graba como 48K)
+	if (   Model == Model48K
+	    && (pSpectrum->m_Model == Model48KEs || pSpectrum->m_Model == ModelInves || pSpectrum->m_Model == ModelTC2048))
 	{
 		Model = pSpectrum->m_Model;
 	}
@@ -654,6 +656,7 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	switch (p->m_Model)
 	{
 	case Model48K:
+	case Model48KEs:
 	case ModelInves:
 	case ModelTK90X:
 	case ModelTK95:
@@ -1069,7 +1072,8 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	switch (p->m_Model)
 	{
 	case Model16K:		pBuffer[6] = 0;	break;
-	case Model48K:		pBuffer[6] = 1;	break;
+	case Model48K:
+	case Model48KEs:	pBuffer[6] = 1;	break;
 	case Model128K:
 	case Model128KEs:	pBuffer[6] = 2;	break;
 	case ModelPlus2:	pBuffer[6] = 3;	break;

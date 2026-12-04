@@ -423,6 +423,7 @@ rm -f "$ROOT/sdcard/roms/plus2a.rom" "$ROOT/sdcard/roms/plus3.rom"	# (los nombre
 cat "$ROOT/roms/plus3e-es-"[0-3].rom > "$ROOT/sdcard/roms/plus3e-es.rom"
 cat "$ROOT/roms/plus3e-en-"[0-3].rom > "$ROOT/sdcard/roms/plus3e-en.rom"
 cp "$ROOT/roms/if1-2.rom" "$ROOT/sdcard/roms/if1.rom"
+cp "$ROOT/roms/48es.rom" "$ROOT/sdcard/roms/48es.rom"	# Spectrum+ español (= 48es.rom de ZEsarUX, CRC32 f051746e)
 cp "$ROOT/roms/inves.rom" "$ROOT/sdcard/roms/inves.rom"
 cp "$ROOT/roms/tc2048.rom" "$ROOT/sdcard/roms/tc2048.rom"	# de Fuse (CRC32 f1b5fa67)
 cp "$ROOT/roms/ts2068.rom" "$ROOT/sdcard/roms/ts2068.rom"	# de Fuse: tc2068-0.rom + tc2068-1.rom

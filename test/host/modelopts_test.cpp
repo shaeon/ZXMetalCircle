@@ -27,7 +27,7 @@ static const char *Brand (void)		{ return S.GetValueName (S.Find ("_marca")); }
 int main (void)
 {
 	// En las opciones del modelo
-	const char *ModelKeys[] = {"rom48", "rom128", "rom128es", "romplus2", "romplus2a", "romplus3",
+	const char *ModelKeys[] = {"rom48", "rom48es", "rom128", "rom128es", "romplus2", "romplus2a", "romplus3",
 				   "romplus3e", "rominves", "plus2aver", "plus3ver", "diskaccel"};
 	bool bPage = true;
 	for (const char *pKey : ModelKeys)
@@ -40,6 +40,8 @@ int main (void)
 	chk ("48K: su ROM, y no las de los demás", Shows ("rom48") && !Shows ("rom128") && !Shows ("romplus3"));
 	Model ("16k");
 	chk ("16K: la ROM del 48K", Shows ("rom48"));
+	Model ("48kes");
+	chk ("Spectrum+ español: su ROM, y no la del 48K", Shows ("rom48es") && !Shows ("rom48") && !Shows ("rom128es"));
 	Model ("plus2a");
 	chk ("+2A: su ROM y su versión, sin «Acelerar disquetes»",
 	     Shows ("romplus2a") && Shows ("plus2aver") && !Shows ("plus3ver") && !Shows ("diskaccel"));
@@ -54,7 +56,7 @@ int main (void)
 	Model ("inves");
 	chk ("Inves: su ROM y el error de brillo", Shows ("rominves") && Shows ("invesbright"));
 
-	const char *All[] = {"16k", "48k", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048", "tc2068", "ts2068", "uk2086"};
+	const char *All[] = {"16k", "48k", "48kes", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048", "tc2068", "ts2068", "uk2086"};
 	bool bAll = true;
 	for (const char *pKey : All)
 	{
@@ -103,6 +105,11 @@ int main (void)
 
 	// Modelo, dentro de su marca
 	int nModel = S.Find ("model");
+	Model ("48k");
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el 48K: el Spectrum+ español", ModelIs ("48kes"));
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el Spectrum+ español: el 128K", ModelIs ("128k"));
 	Model ("128kes");
 	S.Step (nModel, 1);
 	chk ("Modelo -> desde el 128K ES: el 16K (la vuelta, en Sinclair)", ModelIs ("16k"));

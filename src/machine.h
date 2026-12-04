@@ -44,6 +44,7 @@ enum TModel
 	ModelTC2068,		// Timex Computer 2068 (Portugal, 1985): SCLD, ROM de 24K, DOCK/EXROM
 	ModelTS2068,		// Timex Sinclair 2068 (EE. UU., 1983): el TC2068 a 60 Hz
 	ModelUK2086,		// Unipolbrit Komputer 2086 (Polonia, 1986): el TC2068 con su ROM
+	Model48KEs,		// ZX Spectrum+ español (Investrónica, 1985): el 48K con la ROM en castellano
 	ModelCount
 };
 
@@ -61,7 +62,7 @@ enum TTKULA
 // en MachineTiming) en vez de en cada sitio que repasa los modelos.
 enum TModelFamily
 {
-	ModelFamilySinclair,		// 16K, 48K, 128K, 128K español
+	ModelFamilySinclair,		// 16K, 48K, 48K+ español, 128K, 128K español
 	ModelFamilyAmstrad,		// +2, +2A, +3 (y el +3e, que usa su hardware)
 	ModelFamilyMicrodigital,	// TK90X, TK95
 	ModelFamilyInvestronica,	// Inves Spectrum+
@@ -128,9 +129,15 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	 0,           0,            0,       0},
 	{Model48K,    "48k",    0,     ModelFamilySinclair,     MODEL_48K | MODEL_SNOW, "48K",
 	 "rom48",     "48.rom",     0x4000,  0},
+	// el Spectrum+ que Investrónica vendía en España en 1985: el de Sinclair
+	// (placa Issue 6A) con teclado español y la ROM de 48K traducida (la del
+	// 48 BASIC del 128K español, ya corregida, y la del Inves con el © de
+	// Sinclair)
+	{Model48KEs,  "48kes",  "48es", ModelFamilySinclair,    MODEL_48K | MODEL_SNOW, "48ES",
+	 "rom48es",   "48es.rom",   0x4000,  "48K+ ES"},
 	{Model128K,   "128k",   0,     ModelFamilySinclair,     MODEL_SNOW, "128K",
 	 "rom128",    "128.rom",    0x8000,  0},
-	{Model128KEs, "128kes", "128es", ModelFamilySinclair,   MODEL_SNOW, "128K ES",
+	{Model128KEs, "128kes", "128es", ModelFamilySinclair,   MODEL_SNOW, "128ES",
 	 "rom128es",  "128es.rom",  0x8000,  "128K ES"},
 	{ModelPlus2,  "plus2",  "+2",  ModelFamilyAmstrad,      MODEL_SNOW, "+2",
 	 "romplus2",  "plus2.rom",  0x8000,  "+2"},
@@ -164,20 +171,21 @@ static constexpr TModelInfo ModelList[ModelCount] =
 static constexpr unsigned char ModelRow[ModelCount] =
 {
 	1,	// Model48K
-	2,	// Model128K
-	5,	// ModelPlus2A
+	3,	// Model128K
+	6,	// ModelPlus2A
 	0,	// Model16K
-	4,	// ModelPlus2
-	6,	// ModelPlus3
-	7,	// ModelPlus3E
-	8,	// ModelTK90X
-	9,	// ModelTK95
-	3,	// Model128KEs
-	10,	// ModelInves
-	11,	// ModelTC2048
-	12,	// ModelTC2068
-	13,	// ModelTS2068
-	14	// ModelUK2086
+	5,	// ModelPlus2
+	7,	// ModelPlus3
+	8,	// ModelPlus3E
+	9,	// ModelTK90X
+	10,	// ModelTK95
+	4,	// Model128KEs
+	11,	// ModelInves
+	12,	// ModelTC2048
+	13,	// ModelTC2068
+	14,	// ModelTS2068
+	15,	// ModelUK2086
+	2	// Model48KEs
 };
 
 static constexpr bool ModelRowsMatch (unsigned i = 0)
@@ -357,8 +365,17 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	 9169, 9169 + 191 * 224 + 126, 3, 0, 32, true, -15},
 	// Unipolbrit Komputer 2086: PAL a 3,5 MHz, como el TC2068
 	{"Unipolbrit Komputer 2086", "UK2086", CodeModel48K, 3500000, 69888, 224, 64, 312,
-	 14321, 57246 - 15, 3, 0, 32, true, -15}
+	 14321, 57246 - 15, 3, 0, 32, true, -15},
+	// ZX Spectrum+ español: el Spectrum+ de Sinclair, con los tiempos del 48K
+	{"ZX Spectrum+ español", "48K+ ES", CodeModel48K, 3500000, 69888, 224, 64, 312,
+	 14336, 57246, 3, 0, 32, false}
 };
+
+// El 48K de Sinclair, inglés o español (no el 16K): la LEC, el altavoz...
+static inline bool IsSinclair48K (TModel Model)
+{
+	return Model == Model48K || Model == Model48KEs;
+}
 // TK90X y TK95 con la ULA de Microdigital (la que hicieron clonando la de
 // Ferranti; funciona a 50 y a 60 Hz). Tiempos de ESPectrum: 228 T-states por
 // línea, el papel empieza 96 T-states después del principio de la línea y el

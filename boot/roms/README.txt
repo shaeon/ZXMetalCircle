@@ -24,6 +24,9 @@ emulators.
 
  File            Size         What it is for       If it is missing...
  --------------  -----------  -------------------  ---------------------------
+ 48es.rom        16384 bytes  Spanish ZX          F7: "(ROM missing)".
+                              Spectrum+            model=48kes: the 48K.
+
  128es.rom       32768 bytes  Spanish ZX          F7: "(ROM missing)".
                               Spectrum 128K        model=128kes: the 48K.
                                                    Snapshots: on the 128K.
@@ -148,6 +151,8 @@ only work if the ROM has the standard routines in place.
  plus3-es.rom  Spanish +2A/+3 ROM from ZEsarUX (p2as.rom). CRC32: 0ade13f8.
              The 4.0 and 4.1 ones are the same as ZEsarUX's p2a40.rom and
              p2a41.rom (CRC32: 96e3c17a and be0d9ec4).
+ 48es.rom    Spanish ZX Spectrum+ ROM (Investronica, 1985) from ZEsarUX
+             (48es.rom). CRC32: f051746e.
  128es.rom   Spanish 128K ROMs 0 and 1 (V:2) from ZEsarUX (128s.rom), by
              Cesar Hernandez. CRC32: 453d86b2 (ROM 0), 6010e796 (ROM 1).
  inves.rom   Inves Spectrum+ ROM from ZEsarUX (inves.rom). CRC32: 8ff7a4d1.

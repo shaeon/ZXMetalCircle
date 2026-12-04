@@ -2683,7 +2683,7 @@ void CKernel::ToggleLEC (void)
 	if (m_pSpectrum->SetLECConnected (TRUE))
 	{
 		m_pMachine->Reset ();
-		ShowMessage (m_pSpectrum->GetModel () == Model48K ? T ("Memoria LEC conectada (528 KB)")
+		ShowMessage (IsSinclair48K (m_pSpectrum->GetModel ()) ? T ("Memoria LEC conectada (528 KB)")
 				 : T ("Memoria LEC conectada: úsala desde 48 BASIC"));
 	}
 	SyncPeripheralSettings ();
@@ -4064,6 +4064,7 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 // periférico que la necesita no está disponible (ver roms/LEEME.txt):
 //   48.rom      16 KB  opcional, sustituye a la del 16K/48K incluida
 //   128.rom     32 KB  opcional, sustituye a la del 128K incluida
+//   48es.rom    16 KB  Spectrum+ español
 //   128es.rom   32 KB  128K español
 //   inves.rom   16 KB  Inves Spectrum+
 //   tc2048.rom  16 KB  Timex TC2048
@@ -4076,7 +4077,7 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 //   plus3e-es.rom / plus3e-en.rom  64 KB  +3e (y disco duro); p3elang=es|en.
 //               Si existe plus3e.rom, tiene preferencia.
 //   if1.rom      8 KB  Interface 1 (microdrives y CP/M de LEC)
-// Con rom48=, rom128=, rom128es=, romplus2=, romplus2a=, romplus3=, romplus3e=,
+// Con rom48=, rom48es=, rom128=, rom128es=, romplus2=, romplus2a=, romplus3=, romplus3e=,
 // rominves=, romtc2048=, romts2068= y romif1=
 // se puede indicar otro fichero de la carpeta roms.
 const u8 *CKernel::LoadROMFile (const char *pName, unsigned nSize)
@@ -4200,7 +4201,7 @@ void CKernel::LoadROMs (void)
 	m_MissingROMs = "";
 	if (!m_bSDMounted)
 	{
-		m_MissingROMs = "128K ES +2 +2A +3 +3e Inves IF1";
+		m_MissingROMs = "48K+ ES 128K ES +2 +2A +3 +3e Inves IF1";
 		return;
 	}
 
@@ -5476,6 +5477,7 @@ static const struct { TModel Model; u8 nId; } TZXMachines[] =
 	{Model48K,	0x01},		// en este orden se busca uno en el que funcione
 	{Model128K,	0x03},
 	{Model128KEs,	0x0E},		// 128K español
+	{Model48KEs,	0x01},		// Spectrum+ español (para el TZX, un 48K)
 	{ModelInves,	0x1E},		// Inves Spectrum+
 	{ModelTC2048,	0x06},		// Timex TC2048
 	{ModelTC2068,	0x07},		// Timex TS2068 (el TC2068 no tiene código propio)
@@ -5557,7 +5559,7 @@ void CKernel::ApplySpeaker (void)
 	else
 	{
 		TModel Model = m_pSpectrum->GetModel ();
-		Speaker = Model == Model16K || Model == Model48K ? CAudioMixer::SpeakerBeeper
+		Speaker = Model == Model16K || IsSinclair48K (Model) ? CAudioMixer::SpeakerBeeper
 								  : CAudioMixer::SpeakerTV;
 	}
 	m_pMachine->GetAudio ()->SetSpeaker (Speaker);

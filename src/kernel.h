@@ -195,7 +195,7 @@ private:
 	boolean IsSettingsModel (TModel Model);
 	void ReloadPeripheralROM (const char *pKey);
 	void ShowROMChanged (const char *pKey, boolean bReset);
-#define ROM_LISTS 14
+#define ROM_LISTS 15
 	CString			m_ROMValues[ROM_LISTS];	// ROMs de SD:/roms para la configuración
 	CString			m_ROMNames[ROM_LISTS];
 	CString			m_EsxDirValues;		// carpetas para esxdir=

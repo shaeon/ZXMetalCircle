@@ -39,6 +39,7 @@ static TSettingDef Settings[] =
 	// tabla: primero su ROM
 	{"rom48",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("la incluida"),			"default", TRUE},
 	{"rom128",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("la incluida"),			"default", TRUE},
+	{"rom48es",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "48es.rom",				"default", TRUE},
 	{"rom128es",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "128es.rom",				"default", TRUE},
 	{"romplus2",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "plus2.rom",				"default", TRUE},
 	{"romplus2a",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", N_("según la versión"),			"default", TRUE},
@@ -425,7 +426,7 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			// primera de la lista, "default"
 			static const char *Defaults[][2] =
 			{
-				{"rom128es", "128es.rom"}, {"rominves", "inves.rom"}, {"romtc2048", "tc2048.rom"}, {"romts2068", "ts2068.rom"}, {"romuk2086", "uk2086.rom"},
+				{"rom48es", "48es.rom"}, {"rom128es", "128es.rom"}, {"rominves", "inves.rom"}, {"romtc2048", "tc2048.rom"}, {"romts2068", "ts2068.rom"}, {"romuk2086", "uk2086.rom"},
 				{"romplus2", "plus2.rom"}, {"romplus2a", "plus2a.rom"}, {"romplus3", "plus3.rom"},
 				{"romif1", "if1.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
 			};

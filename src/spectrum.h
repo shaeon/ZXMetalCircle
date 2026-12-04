@@ -298,7 +298,7 @@ private:
 		{ m_ULA.Snow (pPage, m_nTstates, m_CPU.getRegR ()); }
 	void UpdateSnow (void)
 	{
-		m_bSnow = m_bSnowEnabled && (m_Model == Model48K || m_Model == Model16K);
+		m_bSnow = m_bSnowEnabled && (IsSinclair48K (m_Model) || m_Model == Model16K);
 		m_bSnow128 = m_bSnowEnabled && (m_Model == Model128K || m_Model == ModelPlus2
 						 || m_Model == Model128KEs);
 	}

@@ -50,7 +50,7 @@ La licencia y los créditos también se ven en el propio emulador: F1 y luego **
 
 - **CPU Z80**: [z80cpp](https://github.com/jsanchezv/z80cpp) de José Luis Sánchez (GPL 3), en `third_party/z80cpp`, con un arreglo de su autor (el registro Q tras los prefijos DD y FD).
 - **ULA, contención, bus flotante, paginación y AY-3-8912**: portados a C++ desde [JSpeccy](https://github.com/jsanchezv/JSpeccy), de José Luis Sánchez.
-- **ROMs**: las de JSpeccy (Spectrum e Interface 1); las del 128K español, el +2A/+3 español y el Inves Spectrum+, las de ZEsarUX (César Hernández). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
+- **ROMs**: las de JSpeccy (Spectrum e Interface 1); las del Spectrum+ español, el 128K español, el +2A/+3 español y el Inves Spectrum+, las de ZEsarUX (César Hernández). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
 - **Circle**: Rene Stange (GPL 3).
 
 ## Asistencia de IA y recursos
@@ -77,7 +77,7 @@ ZX Spectrum y Sinclair son marcas de sus respectivos propietarios; Raspberry Pi 
 
 Hecho:
 
-- Modelos 16K, 48K, 128K, 128K español, +2 (gris), +2A, +3 y +3e con las temporizaciones de JSpeccy.
+- Modelos 16K, 48K, Spectrum+ español, 128K, 128K español, +2 (gris), +2A, +3 y +3e con las temporizaciones de JSpeccy.
 - Inves Spectrum+ de Investrónica: sin contención, con los tiempos de su imagen (medidos con analizador lógico por imd.guru), RAM debajo de la ROM, el OUT al puerto 254 con AND de la memoria y las demás rarezas de su chip TAHC10 (ver la guía 12).
 - Timex TC2048, TC2068, Timex Sinclair 2068 y Unipolbrit Komputer 2086: los modos de vídeo del SCLD (segunda pantalla, color de 8×1 y alta resolución de 512 puntos), el AY y los joysticks Timex del 2068, cartuchos .DCK (DOCK, EXROM y HOME), snapshots con su modo de vídeo, carga en silencio como los de verdad y el teclado propio del 2068 (ver la guía 12).
 - Contención de memoria y de E/S, bus flotante y lectura de 0x7FFD en el 128K (inglés y español).
@@ -215,7 +215,7 @@ Todo lo que explica cómo usar el emulador está en la carpeta [`docs`](docs/REA
 | 09 | [Periféricos](docs/09_peripherals_es.md) | Spectranet, Interface 1 y Microdrives, LEC y CP/M, Multiface, ULAplus |
 | 10 | [Red](docs/10_network_es.md) | WiFi, servidor web y hora, buscar y descargar programas, TNFS |
 | 11 | [Imagen y sonido](docs/11_picture_and_sound_es.md) | borde y scanlines, sonido, Issue 2/3 y velocidad, varios núcleos |
-| 12 | [Modelos y ROM](docs/12_models_and_roms_es.md) | 128K español, Inves, Timex, TK90X y TK95, ZX81 y ZX80, las ROM |
+| 12 | [Modelos y ROM](docs/12_models_and_roms_es.md) | Spectrum+ y 128K español, Inves, Timex, TK90X y TK95, ZX81 y ZX80, las ROM |
 | 13 | [Actualizar el emulador](docs/13_updating_es.md) | la actualización desde GitHub (página 10 de la configuración) |
 
 ## Estructura

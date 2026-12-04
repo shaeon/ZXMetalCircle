@@ -25,6 +25,7 @@ defecto.
  model=128k       Modelo al arrancar (F7 lo elige en marcha):
                     16k     ZX Spectrum 16K
                     48k     ZX Spectrum 48K
+                    48kes   ZX Spectrum+ espanol (Investronica, 1985)
                     128k    ZX Spectrum 128K                (por defecto)
                     128kes  ZX Spectrum 128K espanol (Investronica, 1985)
                     plus2   ZX Spectrum +2 (gris)
@@ -75,17 +76,17 @@ defecto.
                   sesion se monta desde el selector, la pantalla de
                   unidades (Alt+U) o con "cargar" en la web. hdd=none: ninguno.
 
- rom48=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=  romplus3e=
- rominves=  romtc2048=  romts2068=  romuk2086=  romif1=
+ rom48=  rom48es=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=
+ romplus3e=  rominves=  romtc2048=  romts2068=  romuk2086=  romif1=
                   (default = la de siempre; tambien en la configuracion: la
                   de cada maquina en sus opciones, F1, C, "Opciones del
                   modelo", y la del Interface 1 en la pagina 8 "ROMs de
                   perifericos")
                   Otro nombre de fichero (en la carpeta roms de la SD) para la
                   ROM de cada maquina o del Interface 1. Sin la opcion se usan
-                  48.rom, 128.rom, 128es.rom, plus2.rom, la de la version
-                  del +2A y del +3 (plus2aver=, plus3ver=), plus3e.rom (o
-                  plus3e-es.rom / plus3e-en.rom), inves.rom, tc2048.rom,
+                  48.rom, 48es.rom, 128.rom, 128es.rom, plus2.rom, la de la
+                  version del +2A y del +3 (plus2aver=, plus3ver=), plus3e.rom
+                  (o plus3e-es.rom / plus3e-en.rom), inves.rom, tc2048.rom,
                   ts2068.rom (el TC2068 y el TS2068), uk2086.rom
                   (el UK2086) e if1.rom.
                   Solo el 48K y el 128K tienen ROM dentro del emulador: si
