@@ -80,6 +80,7 @@ enum TAction
 	ActionTapeRewind,
 	ActionJoystick,
 	ActionJoystick2,		// Select en un mando del jugador 2
+	ActionCursors,			// Alt+F4 (o Mayúsculas+F4): qué hacen los cursores
 	ActionNMI,
 	ActionTapeMode,
 	ActionSettings,			// Alt+F1: la configuración directamente
@@ -195,6 +196,7 @@ static const TKeyBinding KeyBindings[] =
 	{0x1B,           TRUE,  ActionDivMMC,       "Alt+X",     GroupPeripherals, N_("divMMC sí/no (reset)")},
 	// Joystick y mandos
 	{HID_KEY_F1 + 3, FALSE, ActionJoystick,     "F4",        GroupJoystick, N_("Cambiar joystick")},
+	{HID_KEY_F1 + 3, TRUE,  ActionCursors,      "Alt+F4",    GroupJoystick, N_("Cursores: teclas/joystick")},
 	{KEY_PAD_SELECT, FALSE, ActionJoystick,     "Select",    GroupJoystick, N_("Joystick (desde el mando)")},	// botón del mando
 	{KEY_PAD_SELECT2, FALSE, ActionJoystick2,   "Select",    GroupNone,  0},	// botón de un mando del jugador 2
 	{KEY_PAD_FILES,   FALSE, ActionFiles,       "Select",    GroupNone,  0},	// navegador de ficheros, desde un mando
@@ -228,7 +230,7 @@ static const struct { const char *pKey; const char *pDescription; } ShortHelp[] 
 {
 	{"F1",      N_("Ayuda, cintas / configuración")},
 	{"F2/F3",   N_("Cinta: play-stop / bloques")},
-	{"F4",      N_("Cambiar joystick")},
+	{"F4",      N_("Joystick (Alt+F4: cursores)")},
 	{"F5",      N_("NMI (Multiface)")},		// con f5=files, "Ficheros"
 	{"F6",      N_("Velocidad de carga")},
 	{"F7",      N_("Modelo")},
@@ -782,10 +784,11 @@ void CKernel::ParseOptions (void)
 	m_Keyboard.SetCursorMode (strcasecmp (pCursors, "keys") == 0 ? CursorKeysOnly
 				  : (strcasecmp (pCursors, "joystick") == 0 ? CursorJoystickOnly : CursorBoth));
 
-	// Tecla de disparo del teclado: win (por defecto), rctrl o none
-	const char *pKbdFire = m_Options.GetAppOptionString ("kbdfire", "win");
+	// Tecla de disparo del teclado: tab (por defecto), win, rctrl o none
+	const char *pKbdFire = m_Options.GetAppOptionString ("kbdfire", "tab");
 	m_Keyboard.SetKbdFire (strcasecmp (pKbdFire, "rctrl") == 0 ? KbdFireRightCtrl
-			       : (strcasecmp (pKbdFire, "none") == 0 ? KbdFireNone : KbdFireWindows));
+			       : (strcasecmp (pKbdFire, "none") == 0 ? KbdFireNone
+			       : (strcasecmp (pKbdFire, "win") == 0 ? KbdFireWindows : KbdFireTab)));
 
 	// Teclado Issue 2/3 y velocidad inicial
 	m_pSpectrum->SetIssue2 (m_Options.GetAppOptionDecimal ("issue", 3) == 2);
@@ -1418,7 +1421,15 @@ void CKernel::NextJoystick (unsigned nPlayer)
 	{
 		m_Keyboard.SetJoystickMode (Mode);
 		Message.Format (T ("Joystick: %s"), T (JoystickNames[Mode]));
+		// con un joystick que se lee como teclas y los cursores en «teclas y
+		// joystick», los cursores pasan a ser solo joystick: se dice
+		if (   Mode != JoystickNone && m_Keyboard.GetCursorMode () == CursorBoth
+		    && m_Keyboard.CursorsAreJoystickOnly ())
+		{
+			Message.Append (T (" (cursores)"));
+		}
 		SyncSetting ("joystick");
+		UpdatePadPlayers ();		// los perfiles de los mandos, los de este joystick
 	}
 	else
 	{
@@ -1426,6 +1437,55 @@ void CKernel::NextJoystick (unsigned nPlayer)
 		Message.Format (T ("Joystick del jugador 2: %s"), T (JoystickNames[Mode]));
 		SyncSetting ("joystick2");
 		UpdatePadPlayers ();		// con o sin jugador 2, los mandos cambian
+	}
+	ShowMessage (Message);
+}
+
+// Alt+F4 (o Mayúsculas+F4): qué hacen los cursores del PC, por turno:
+// teclas y joystick (por defecto), solo joystick y solo teclas
+void CKernel::NextCursorMode (void)
+{
+	// por turno: teclas y joystick, joystick, teclas; se salta el que haría lo
+	// mismo que el de ahora (con un joystick que se lee como teclas, «teclas
+	// y joystick» ya es solo joystick)
+	static const TCursorMode Order[CursorModeCount] = {CursorBoth, CursorJoystickOnly, CursorKeysOnly};
+	TCursorMode Old = m_Keyboard.GetCursorMode ();
+	unsigned nOld = 0;
+	while (Order[nOld] != Old)
+	{
+		nOld++;
+	}
+	boolean bOldJoyOnly = m_Keyboard.CursorsAreJoystickOnly ();
+	for (unsigned i = 1; i < CursorModeCount; i++)
+	{
+		TCursorMode Mode = Order[(nOld + i) % CursorModeCount];
+		m_Keyboard.SetCursorMode (Mode);
+		if (   (Mode == CursorKeysOnly) != (Old == CursorKeysOnly)
+		    || m_Keyboard.CursorsAreJoystickOnly () != bOldJoyOnly)
+		{
+			break;
+		}
+	}
+	TCursorMode Mode = m_Keyboard.GetCursorMode ();
+	SyncSetting ("cursors");
+
+	CString Message;
+	if (m_Keyboard.GetJoystickMode () == JoystickNone)
+	{
+		Message = T ("Cursores: teclas (no hay joystick: F4)");
+	}
+	else if (m_Keyboard.CursorsAreJoystickOnly ())
+	{
+		Message = m_Keyboard.GetKbdFire () == KbdFireTab ? T ("Cursores: joystick (TAB dispara)")
+								   : T ("Cursores: joystick");
+	}
+	else if (Mode == CursorKeysOnly)
+	{
+		Message = T ("Cursores: teclas del Spectrum");
+	}
+	else
+	{
+		Message = T ("Cursores: teclas y joystick");
 	}
 	ShowMessage (Message);
 }
@@ -2792,6 +2852,11 @@ void CKernel::SyncSetting (const char *pKey)
 		const char *const *Joy = JoystickKeys;
 		pValue = Joy[m_Keyboard.GetJoystickMode2 () % JoystickModeCount];
 	}
+	else if (strcmp (pKey, "cursors") == 0)
+	{
+		static const char *Cursors[CursorModeCount] = {"both", "keys", "joystick"};
+		pValue = Cursors[m_Keyboard.GetCursorMode () % CursorModeCount];
+	}
 	else if (strcmp (pKey, "spectranet") == 0)	pValue = m_pSpectrum->IsSpectranetEnabled () ? "1" : "0";
 	else if (strcmp (pKey, "divmmc") == 0)		pValue = m_pSpectrum->IsDivMMCActive () ? "esxdos" : "0";
 	else if (strcmp (pKey, "lec") == 0)		pValue = m_pSpectrum->IsLECConnected () ? "1" : "0";
@@ -3084,7 +3149,8 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "kbdfire") == 0)
 	{
 		m_Keyboard.SetKbdFire (strcmp (pValue, "rctrl") == 0 ? KbdFireRightCtrl
-				       : (strcmp (pValue, "none") == 0 ? KbdFireNone : KbdFireWindows));
+				       : (strcmp (pValue, "none") == 0 ? KbdFireNone
+				       : (strcmp (pValue, "win") == 0 ? KbdFireWindows : KbdFireTab)));
 	}
 	else if (strcmp (pKey, "recreated") == 0)
 	{
@@ -5868,6 +5934,14 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 
 	// F5 y Alt+F5: NMI y navegador de ficheros; f5=files los intercambia
 	TAction Action = pBinding->Action;
+
+	// Mayúsculas+F4, como Alt+F4: los cursores (en el teclado GPIO, modo
+	// extendido + SYMBOL SHIFT + 4)
+	if (   Action == ActionJoystick && rEvent.nKey == HID_KEY_F1 + 3
+	    && (rEvent.nModifiers & (HID_MOD_LSHIFT | HID_MOD_RSHIFT)))
+	{
+		Action = ActionCursors;
+	}
 	if (rEvent.nKey == HID_KEY_F1 + 4)
 	{
 		Action = (bAlt != m_bF5Files || !IsSpectrumActive ()) ? ActionFiles : ActionNMI;
@@ -5988,6 +6062,10 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 
 	case ActionJoystick2:			// Select en un mando del jugador 2
 		NextJoystick (1);
+		break;
+
+	case ActionCursors:
+		NextCursorMode ();
 		break;
 
 	case ActionFiles:

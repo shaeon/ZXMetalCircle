@@ -15,6 +15,7 @@ The keys are in a single table (`KeyBindings` in `src/kernel.cpp`), with the gro
 | F2 | Tape: play / stop |
 | F3 | Tape: block browser (list of what is on the tape; ENTER leaves it at the chosen block, Home = rewind; F2 copies, moves, deletes or renames blocks, see below) |
 | F4 | Change joystick |
+| Alt+F4 | Cursor keys: keys and joystick, joystick or keys (also Shift+F4) |
 | F5 | NMI: Multiface, esxDOS browser or Spectranet menu |
 | Alt+F5 | File browser (like F1 and ENTER). With `f5=files` they swap: F5 opens the files and Alt+F5 does the NMI. Inside, F2 copies, moves, renames, deletes or creates folders (see below). At the top, to the right of the folder, the date and time; at the bottom, the size and date of the selected file |
 | F6 | Loading speed: instant / fast / real |
@@ -45,7 +46,7 @@ PC keyboard to Spectrum keyboard mapping:
 - Shift = CAPS SHIFT and Ctrl = SYMBOL SHIFT.
 - Tab = EXTENDED MODE, Esc = BREAK, Backspace = DELETE and Caps Lock = CAPS LOCK.
 - The punctuation of the Spanish keyboard (`, . - + ' < >` and their shifted variants) is translated to its SYMBOL SHIFT combination.
-- **Cursor keys**: they are always the Spectrum's cursor keys (CAPS SHIFT + 5/6/7/8). With a joystick selected, they also move the joystick, and **the Windows keys** (or keypad 0) are fire; **both Ctrl keys are SYMBOL SHIFT**. This can be changed with `cursors=` and, the fire key, with `kbdfire=` or on page 5 of the settings: Windows keys, right Ctrl (as before 1.08) or none. With no joystick, or with `cursors=keys`, the fire key does not fire.
+- **Cursor keys**: by default (`cursors=both`, "keys and joystick") they are the Spectrum's cursor keys (CAPS SHIFT + 5/6/7/8) and, with a joystick read through a port (Kempston, Fuller, Timex), they also move it; then **the Windows keys** (or keypad 0) are fire and **Tab** is EXTENDED MODE. With a joystick read as keys (Sinclair 1 and 2, Cursor, QAOP) they are **joystick only**: its keys would clash with the cursor keys (with Sinclair 1, right would also give 8, down). **Alt+F4** (or Shift+F4; on the GPIO keyboard, extended mode + SYMBOL SHIFT + 4) switches the cursor keys between "keys and joystick", "joystick" and "keys", to play with the cursor keys with any joystick and go back to editing in BASIC. **When the cursor keys are joystick only, Tab is fire** and the Windows keys act as EXTENDED MODE. The fire key is set with `kbdfire=` or on page 5 of the settings: Tab (default), Windows keys (as before 1.14), right Ctrl (as before 1.08) or none; **both Ctrl keys are SYMBOL SHIFT** except the right one with "right Ctrl". With no joystick, or with `cursors=keys`, nothing fires.
 
 To load a tape: press F1 and then ENTER, choose the `.TAP`, `.TZX`, `.PZX` or `.CSW` and type `LOAD ""` (on the 128K/+2A, choose "Tape Loader" or "Loader" in the menu). The tape starts by itself when the ROM or a custom loader starts reading it, and stops by itself when the program stops reading it like a loader for 2 seconds. What counts is reading like a loader (the same IN over and over, with a counter that advances, as Fuse does), not reading a lot: menus that poll the keyboard non-stop neither start the tape nor keep it running, so multiloads find the next block where they left it. In fast mode, the emulator runs at full speed while loading.
 

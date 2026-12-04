@@ -26,8 +26,8 @@ Todas las opciones van en una sola línea:
 | `speaker=` | `auto`, `beeper`, `tv`, `off` (modelo del altavoz del beeper) | `auto` |
 | `beeperfilter=` | `1` (quita el pitido de 1 bit), `0` | `1` |
 | `recreated=` | `0` (nunca), `auto` (por cable USB se reconoce al conectarlo; si no, detección automática), `1` (todos los teclados USB son Recreated) | `auto` |
-| `cursors=` | `both` (cursores = CAPS SHIFT+5-8 y joystick), `keys` (solo teclas), `joystick` (solo joystick) | `both` |
-| `kbdfire=` | Tecla del teclado que hace de disparo del joystick: `win` (las dos teclas Windows; los dos Ctrl son SYMBOL SHIFT), `rctrl` (el Ctrl derecho, como antes de la 1.08) o `none` | `win` |
+| `cursors=` | `both` (cursores = CAPS SHIFT+5-8 y joystick; con Sinclair, Cursor y QAOP, solo joystick), `keys` (solo teclas), `joystick` (solo joystick). Alt+F4 los cambia | `both` |
+| `kbdfire=` | Tecla del teclado que hace de disparo del joystick: `tab` (TAB cuando los cursores son solo joystick, y entonces las teclas Windows son el modo extendido; si no, las teclas Windows), `win` (las dos teclas Windows, como antes de la 1.14), `rctrl` (el Ctrl derecho, como antes de la 1.08) o `none`. Los dos Ctrl son SYMBOL SHIFT, salvo el derecho con `rctrl` | `tab` |
 | `joystick2=` | Joystick del jugador 2: los mismos valores que `joystick=`; no puede ser el del jugador 1, ni Cursor con Sinclair 1 | `none` |
 | `pad1=` | Mando del jugador 1: `auto` (por orden de conexión) o un mando concreto (`fabricante:modelo`, por ejemplo `045e:028e`) | `auto` |
 | `pad2=` | Mando del jugador 2, igual | `auto` |
@@ -71,7 +71,7 @@ Si falla el dispositivo de sonido elegido, el emulador prueba automáticamente e
 
 ## Idiomas
 
-El emulador está en **español** (el idioma principal, que va dentro del programa), **inglés** y **portugués**, de Brasil y de Portugal. Se elige con `lang=en` en `cmdline.txt` o en la página 1 de la configuración (F1, C), donde el cambio se ve al momento y se guarda con G. También cambia la página web.
+El emulador está en **español** (el idioma principal, que va dentro del programa), **inglés** y **portugués**, de Brasil y de Portugal. Se elige con `lang=en` en `cmdline.txt` o en «Idioma del emulador», en la página 1 de la configuración (F1, C), donde el cambio se ve al momento y se guarda con G. Es el idioma de los menús del emulador; el de la ROM del TK90X y del TK95 va aparte, en sus opciones del modelo (`tklang=`). También cambia la página web.
 
 - Las traducciones están en la carpeta `locales/` de la SD (se ve en la web para poder bajarlas y subirlas): un fichero por idioma, `en.json`, con el texto en español como clave y su traducción como valor. Si falta una traducción (o está vacía, `""`), se ve el español.
 - `es.json` es solo de referencia: la lista completa de textos, para quien quiera traducir a otro idioma. Para añadir uno, copia `en.json` a, por ejemplo, `fr.json`, cambia `"_idioma"` por `"Français"` y traduce los valores: el emulador lo encuentra solo y aparece en la configuración.

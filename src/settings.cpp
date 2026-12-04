@@ -31,7 +31,7 @@ static const char *PageTitles[] =
 static TSettingDef Settings[] =
 {
 	// 0 Máquina
-	{"lang",	N_("Idioma"),		0, "es", "Español",					"es",	TRUE},
+	{"lang",	N_("Idioma del emulador"),	0, "es", "Español",					"es",	TRUE},
 	{"_marca",	N_("Marca"),		0, "", "",					"",	TRUE},	// (la del modelo; ver Step y StepModel)
 	{"model",	N_("Modelo"),		0, "", "",	"128k",	TRUE},	// (del registro, ver CSettings)
 	{"_modelopts",	N_("Opciones del modelo"), 0, "*accion", "",				"",	TRUE},
@@ -108,7 +108,7 @@ static TSettingDef Settings[] =
 	{"pad2",	N_("Mando del jugador 2"),	4, "*pad", N_("automático"),			"auto",	TRUE},
 	{"padextra",	N_("Mandos de más"),		4, "menu|p1|p2", N_("solo menús|jugador 1|jugador 2"), "p1", TRUE},
 	{"cursors",	N_("Cursores del PC"),	4, "both|keys|joystick", N_("teclas y joystick|teclas|joystick"), "both", TRUE},
-	{"kbdfire",	N_("Disparo con teclado"),	4, "win|rctrl|none", N_("teclas Windows|Ctrl derecho|ninguna"), "win", TRUE},
+	{"kbdfire",	N_("Disparo con teclado"),	4, "tab|win|rctrl|none", N_("TAB|teclas Windows|Ctrl derecho|ninguna"), "tab", TRUE},
 	{"_padbuttons",	N_("Botones del mando"),	4, "*accion", N_("ENTER: configurar"),	"",	TRUE},
 	{"f5",		N_("F5 / Alt+F5"),	3, "nmi|files", N_("NMI / ficheros|ficheros / NMI"),	"nmi",	TRUE},
 	{"recreated",	N_("Recreated ZX"),	3, "0|auto|1", N_("no|automático|sí"),			"auto",	TRUE},

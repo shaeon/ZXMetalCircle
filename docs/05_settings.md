@@ -26,8 +26,8 @@ All the options go on a single line:
 | `speaker=` | `auto`, `beeper`, `tv`, `off` (beeper speaker model) | `auto` |
 | `beeperfilter=` | `1` (removes the 1-bit whine), `0` | `1` |
 | `recreated=` | `0` (never), `auto` (through a USB cable it is recognised when connected; otherwise, automatic detection), `1` (every USB keyboard is a Recreated) | `auto` |
-| `cursors=` | `both` (cursors = CAPS SHIFT+5-8 and joystick), `keys` (keys only), `joystick` (joystick only) | `both` |
-| `kbdfire=` | Keyboard key that acts as joystick fire: `win` (both Windows keys; both Ctrl keys are SYMBOL SHIFT), `rctrl` (right Ctrl, as before 1.08) or `none` | `win` |
+| `cursors=` | `both` (cursors = CAPS SHIFT+5-8 and joystick; with Sinclair, Cursor and QAOP, joystick only), `keys` (keys only), `joystick` (joystick only). Alt+F4 switches them | `both` |
+| `kbdfire=` | Keyboard key that acts as joystick fire: `tab` (Tab when the cursor keys are joystick only, and then the Windows keys are EXTENDED MODE; otherwise the Windows keys), `win` (both Windows keys, as before 1.14), `rctrl` (right Ctrl, as before 1.08) or `none`. Both Ctrl keys are SYMBOL SHIFT, except the right one with `rctrl` | `tab` |
 | `joystick2=` | Player 2 joystick: same values as `joystick=`; it cannot be player 1's, nor Cursor with Sinclair 1 | `none` |
 | `pad1=` | Player 1 gamepad: `auto` (connection order) or a specific gamepad (`vendor:product`, for example `045e:028e`) | `auto` |
 | `pad2=` | Player 2 gamepad, likewise | `auto` |
@@ -71,7 +71,7 @@ If the chosen sound device fails, the emulator automatically tries the other one
 
 ## Languages
 
-The emulator is in **Spanish** (the main language, built into the program), **English** and **Portuguese**, Brazilian and European. Choose it with `lang=en` in `cmdline.txt` or on page 1 of the settings (F1, C), where the change is seen at once and saved with G. The web page changes too.
+The emulator is in **Spanish** (the main language, built into the program), **English** and **Portuguese**, Brazilian and European. Choose it with `lang=en` in `cmdline.txt` or in "Emulator language" on page 1 of the settings (F1, C), where the change is seen at once and saved with G. It is the language of the emulator's menus; the language of the TK90X and TK95 ROM is separate, in their model options (`tklang=`). The web page changes too.
 
 - The translations are in the `locales/` folder of the SD card (visible in the web page, so they can be downloaded and uploaded): one file per language, `en.json`, with the Spanish text as the key and its translation as the value. If a translation is missing (or empty, `""`), the Spanish text is shown.
 - `es.json` is only a reference: the full list of texts, for anyone who wants to translate into another language. To add one, copy `en.json` to, for example, `fr.json`, change `"_idioma"` to `"Français"` and translate the values: the emulator finds it by itself and it appears in the settings.

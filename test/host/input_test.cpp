@@ -17,7 +17,12 @@
 #include <string.h>
 #include <stdint.h>
 
-#define EXPECTED	0x15466ffa02b84323ULL		// huella con el teclado de antes de la fase 3d
+// Huella con el teclado de antes de la fase 3d (0x15466ffa02b84323), y desde
+// que los cursores en «teclas y joystick» con un joystick que se lee como
+// teclas (Sinclair 1 y 2, Cursor, QAOP) son solo joystick: comparado paso a
+// paso con el de antes, solo cambian los pasos con esos joysticks y
+// cursors=both (272 de 20000)
+#define EXPECTED	0x3e6a7b34bcd85f96ULL
 
 static int fails = 0;
 static void chk (const char *n, bool ok) { printf ("%s %s\n", ok ? "ok   " : "FALLO", n); if (!ok) fails++; }
