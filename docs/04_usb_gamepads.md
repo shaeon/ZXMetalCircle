@@ -46,7 +46,7 @@ The Spectrum can only read two joysticks at once if they do not overlap, so **th
 ## The keyboard
 
 - **The cursor keys** belong to player 1 (`cursors=`: keys, joystick or both).
-- **The keyboard fire key** (`kbdfire=`): **both Windows keys** (default), the right Ctrl or none. With the Windows keys, **both Ctrl keys are SYMBOL SHIFT**. The numeric keypad 0 is always fire.
+- **The keyboard fire key** (`kbdfire=`): **Tab** (default: it fires when the cursor keys are joystick only, and then the Windows keys are EXTENDED MODE; when the cursor keys are also keys, the Windows keys fire and Tab is EXTENDED MODE), **both Windows keys**, the right Ctrl or none. Except with the right Ctrl, **both Ctrl keys are SYMBOL SHIFT**. The numeric keypad 0 is always fire. **Alt+F4** switches what the cursor keys do (keys and joystick, joystick or keys).
 
 ## What each button does: the profiles
 

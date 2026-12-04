@@ -46,7 +46,7 @@ El Spectrum solo puede leer dos joysticks a la vez si no se pisan, así que **no
 ## El teclado
 
 - **Los cursores** son del jugador 1 (`cursors=`: teclas, joystick o los dos).
-- **El disparo con el teclado** (`kbdfire=`): **las dos teclas Windows** (por defecto), el Ctrl derecho o ninguna. Con las teclas Windows, **los dos Ctrl son SYMBOL SHIFT**. El 0 del teclado numérico es siempre disparo.
+- **El disparo con el teclado** (`kbdfire=`): **TAB** (por defecto: dispara cuando los cursores son solo joystick, y entonces las teclas Windows son el modo extendido; con los cursores también de teclas disparan las teclas Windows y TAB es el modo extendido), **las dos teclas Windows**, el Ctrl derecho o ninguna. Salvo con el Ctrl derecho, **los dos Ctrl son SYMBOL SHIFT**. El 0 del teclado numérico es siempre disparo. **Alt+F4** cambia lo que hacen los cursores (teclas y joystick, joystick o teclas).
 
 ## Qué hace cada botón: los perfiles
 

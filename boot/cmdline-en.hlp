@@ -171,17 +171,22 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
  pad2=auto          Player 2 gamepad, likewise
  padextra=p1        The other gamepads: p1 or p2 (they join that player) or
                     menu (menus only)
- kbdfire=win        Keyboard fire key: win (both Windows keys), rctrl (right
-                    Ctrl) or none
+ kbdfire=tab        Keyboard fire key: tab (Tab, when the cursor keys are
+                    joystick only, and then the Windows keys are EXTENDED
+                    MODE; otherwise the Windows keys; default), win (both
+                    Windows keys), rctrl (right Ctrl) or none
                     Button profiles for each gamepad: joysticks/ (see
                     docs/04_usb_gamepads.md)
 
  cursors=both     What the PC keyboard's cursor keys do:
                     both      Spectrum cursor keys (CAPS SHIFT+5-8)
-                              and also the joystick            (default)
+                              and also the joystick            (default);
+                              with Sinclair 1 and 2, Cursor and QAOP,
+                              joystick only (their keys would clash)
                     keys      Spectrum cursor keys only (and right Ctrl
                               is SYMBOL SHIFT, not fire)
                     joystick  joystick only
+                  Alt+F4 (or Shift+F4) switches them in turn
 
  f5=nmi           What the F5 key does (Alt+F5 does the other):
                     nmi       NMI: Multiface, esxDOS or Spectranet  (default)

@@ -290,6 +290,7 @@ private:
 	void UpdatePadPlayers (void);
 	void LoadPadProfile (unsigned nPad, TJoystickMode Mode);	// joysticks/VVVV-PPPP/<tipo>.txt		// a qué jugador va cada mando (pad1, pad2, padextra)
 	void NextJoystick (unsigned nPlayer);
+	void NextCursorMode (void);			// Alt+F4: qué hacen los cursores
 	void CheckJoystickPair (void);		// los dos jugadores, nunca el mismo joystick	// F4 / Select: el siguiente joystick de ese jugador
 	void FlushToSD (void);			// lo pendiente (discos, Microdrives...) a la SD
 

@@ -288,6 +288,38 @@ static inline void Press (u8 Matrix[8], u8 nPos)
 	}
 }
 
+boolean CZXKeyboard::CursorsAreJoystickOnly (void) const
+{
+	if (m_JoystickMode == JoystickNone || m_CursorMode == CursorKeysOnly)
+	{
+		return FALSE;
+	}
+	if (m_CursorMode == CursorJoystickOnly)
+	{
+		return TRUE;
+	}
+
+	// «both»: con un joystick que se lee como teclas, solo joystick. Si no,
+	// sus teclas se mezclaban con las del cursor (CAPS SHIFT + 5-8): con
+	// Sinclair 1, la derecha daba 7 y 8 (derecha y abajo), con Sinclair 2 la
+	// izquierda daba 1 y 5 (izquierda y disparo), con Cursor iba con CAPS
+	// SHIFT... (lo vio Rodolfo Guerra en su TK90X). En el ZX81 y el ZX80, los
+	// de puerto (Kempston, Fuller, Timex) van como Cursor (ReadPort): ahí las
+	// teclas son las mismas que las del cursor (SHIFT + 5-8) y se dejan las
+	// dos cosas, como antes, para poder editar en el BASIC.
+	switch (m_JoystickMode)
+	{
+	case JoystickSinclair1:
+	case JoystickSinclair2:
+	case JoystickCursor:
+	case JoystickQAOP:
+		return TRUE;
+
+	default:
+		return FALSE;
+	}
+}
+
 // Las teclas del PC que van al Spectrum (CHostInput ya ha quitado las del
 // emulador y los informes de error): su matriz y el joystick de los cursores
 void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
@@ -297,19 +329,31 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 	boolean bSuppressCS = FALSE;
 	boolean bJoystick = m_JoystickMode != JoystickNone;
 
-	// Joystick: cursores + la tecla de disparo (kbdfire=: las teclas Windows,
-	// por defecto, o el Ctrl derecho; además, el 0 del teclado numérico).
-	// La tecla solo es el disparo cuando los cursores manejan el joystick
-	// (cursors=both o joystick). El Ctrl derecho, cuando no es el disparo, es
-	// SYMBOL SHIFT, como el izquierdo.
+	// Joystick: cursores + la tecla de disparo (kbdfire=: TAB, por defecto,
+	// las teclas Windows o el Ctrl derecho; además, el 0 del teclado
+	// numérico). La tecla solo es el disparo cuando los cursores manejan el
+	// joystick (cursors=both o joystick). El Ctrl derecho, cuando no es el
+	// disparo, es SYMBOL SHIFT, como el izquierdo.
+	// Con TAB: dispara solo cuando los cursores son solo joystick, y entonces
+	// las teclas Windows hacen de modo extendido (lo que hace TAB si no); con
+	// los cursores también de teclas, TAB es el modo extendido y disparan
+	// las teclas Windows, como antes.
 	boolean bKbdJoystick = bJoystick && m_CursorMode != CursorKeysOnly;
+	boolean bJoyOnly = CursorsAreJoystickOnly ();
+	boolean bTabFire = m_KbdFire == KbdFireTab && bJoyOnly;
 	boolean bRCtrlFire = bKbdJoystick && m_KbdFire == KbdFireRightCtrl;
-	u8 nFireMods = m_KbdFire == KbdFireWindows ? (HID_MOD_LGUI | HID_MOD_RGUI)
+	u8 nFireMods = m_KbdFire == KbdFireWindows || (m_KbdFire == KbdFireTab && !bJoyOnly)
+		     ? (HID_MOD_LGUI | HID_MOD_RGUI)
 		     : (m_KbdFire == KbdFireRightCtrl ? HID_MOD_RCTRL : 0);
 	u8 nJoyDirs = 0;	// bits JOY_*
 	if (bKbdJoystick && (nModifiers & nFireMods))
 	{
 		nJoyDirs |= 0x10;
+	}
+	if (bTabFire && (nModifiers & (HID_MOD_LGUI | HID_MOD_RGUI)) && m_KeyLayout == KeyLayoutSpectrum)
+	{
+		Press (Matrix, ZX_CS);		// las teclas Windows: modo extendido
+		Press (Matrix, ZX_SS);
 	}
 
 	for (unsigned i = 0; i < 6; i++)
@@ -353,8 +397,12 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 			Press (Matrix, ZX_SPACE);
 			break;
 
-		case HID_KEY_TAB:		// EXTENDED MODE
-			if (m_KeyLayout == KeyLayoutSpectrum)	// (el ZX81 no tiene)
+		case HID_KEY_TAB:		// EXTENDED MODE (o el disparo)
+			if (bTabFire)
+			{
+				nJoyDirs |= 0x10;
+			}
+			else if (m_KeyLayout == KeyLayoutSpectrum)	// (el ZX81 no tiene)
 			{
 				Press (Matrix, ZX_CS);
 				Press (Matrix, ZX_SS);
@@ -390,7 +438,7 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 			static const u8 Dirs[4] = {0x01, 0x02, 0x04, 0x08};
 			static const u8 Digit[4] = {ZX_8, ZX_5, ZX_6, ZX_7};
 			unsigned i = nKey - HID_KEY_RIGHT;
-			boolean bAsKeys = !bJoystick || m_CursorMode != CursorJoystickOnly;
+			boolean bAsKeys = !bJoystick || !bJoyOnly;
 			boolean bAsJoy = bJoystick && m_CursorMode != CursorKeysOnly;
 			if (bAsKeys)
 			{
