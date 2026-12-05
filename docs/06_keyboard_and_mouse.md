@@ -16,7 +16,7 @@ The keys are in a single table (`KeyBindings` in `src/kernel.cpp`), with the gro
 | F3 | Tape: block browser (list of what is on the tape; ENTER leaves it at the chosen block, Home = rewind; F2 copies, moves, deletes or renames blocks, see below) |
 | F4 | Change joystick |
 | Alt+F4 | Cursor keys: joystick or keys (also Shift+F4) |
-| F5 | NMI: Multiface, esxDOS browser or Spectranet menu |
+| F5 | NMI: Multiface, esxDOS browser or Spectranet menu. With none of them, the file browser (an NMI on its own would reset the 48K); the same with the GPIO keyboard's NMI button |
 | Alt+F5 | File browser (like F1 and ENTER). With `f5=files` they swap: F5 opens the files and Alt+F5 does the NMI. Inside, F2 copies, moves, renames, deletes or creates folders (see below). At the top, to the right of the folder, the date and time; at the bottom, the size and date of the selected file |
 | F6 | Loading speed: instant / fast / real |
 | F7 | Choose the model: first the brand (Sinclair, Amstrad, Microdigital, Investrónica, Timex, Pentagon, ZX80/ZX81), with its models next to it, then the model (the current one highlighted; those without a ROM say so in red). The ZX81 and Paul Farrow's ZX81+ are in ZX80/ZX81 (F7, 7). With numbers it takes two presses: F7, 1, 2 is the 48K. In the models, 0 or ESC go back to the brands, with the bar on the one you were in, and **SPACE chooses the model and opens its options** in the settings (x128 style; ESC goes back to "Machine"). ENTER on **Brand** in the settings opens the same, and on **Model**, straight to the models of its brand (0: the brands; ESC: back to the settings) |

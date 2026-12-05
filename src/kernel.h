@@ -157,6 +157,8 @@ private:
 	void ZXDBChoose (unsigned nResult);		// descarga y carga
 	void InsertDisk (const char *pPath, int nForceUnit = -1);	// 0: disco nuevo en la primera unidad libre
 	void EjectDisks (void);
+	// F5 y el pulsador de NMI: la NMI, o el navegador si nadie la atiende
+	void SendNMI (void);
 	// Beta 128 del Pentagon (.TRD y .SCL): desde el navegador, reset a TR-DOS
 	// que arranca el «boot» del disco, como Fuse; sin ruta, disco nuevo
 	void InsertBetaDisk (const char *pPath, int nForceUnit = -1);

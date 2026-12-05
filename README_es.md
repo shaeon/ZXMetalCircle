@@ -151,6 +151,7 @@ Hecho:
 - Ratón Kempston (con rueda, como el Kempston Mouse Turbo) usando un ratón USB.
 - Teclado Recreated ZX Spectrum por USB en la capa de juego (Layer A): por cable se reconoce al conectarlo (VID:PID) y, si no, con detección automática.
 - Multiface One (48K), Multiface 128 (128K) y Multiface 3 (+2A). Se activa con F5 o con el botón de NMI por GPIO.
+- **Aviso**: F5 hace la NMI, que atienden el Multiface, la divMMC (el navegador de esxDOS) o la Spectranet. Si no hay ninguno conectado (por ejemplo, con el Multiface desactivado), F5 abre el navegador de ficheros del emulador: en la máquina real, una NMI sin nada que la atienda resetea el 48K (su ROM salta a 0) y no hace nada en el 128K. Hasta la 1.13 se mandaba igual y el 48K se reseteaba.
 - Opciones en `cmdline.txt`.
 
 **RS232** (`FORMAT "t";9600`, `OPEN #4;"t"`, `PRINT #4`, `INPUT #4`, y `OPEN #3;"t"` para que `LPRINT` y `LLIST` salgan por él):

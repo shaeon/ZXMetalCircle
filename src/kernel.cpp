@@ -4790,6 +4790,29 @@ void CKernel::EjectDisks (void)
 	ShowMessage (T ("Disquetes expulsados"));
 }
 
+// La NMI (F5, o Alt+F5 con f5=files, y el pulsador del teclado GPIO). Si no
+// la atiende nadie (sin Multiface, divMMC ni Spectranet), la NMI sola solo
+// resetearía el 48K (su ROM salta a 0) o no haría nada (128K): se abre el
+// navegador de ficheros, como Alt+F5.
+void CKernel::SendNMI (void)
+{
+	if (!IsSpectrumActive () || !m_pSpectrum->IsNMIAttended ())
+	{
+		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		UpdateStatusLines ();
+		OpenMenu ();
+		m_Menu.OpenBrowser ();
+		m_Input.SetCaptured (TRUE);
+		if (IsSpectrumActive ())
+		{
+			ShowMessage (T ("Sin Multiface: navegador de ficheros"));
+		}
+		return;
+	}
+	m_pSpectrum->TriggerNMI ();
+	ShowMessage (m_pSpectrum->IsMultifaceAvailable () ? "Multiface" : "NMI");
+}
+
 // Las unidades A: y B: son las del Beta 128 con el Pentagon puesto
 boolean CKernel::UseBetaDisks (void) const
 {
@@ -6431,8 +6454,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		break;
 
 	case ActionNMI:
-		m_pSpectrum->TriggerNMI ();
-		ShowMessage (m_pSpectrum->IsMultifaceAvailable () ? "Multiface" : "NMI");
+		SendNMI ();
 		break;
 
 	case ActionTapeMode:
@@ -6783,8 +6805,7 @@ void CKernel::HandleGPIOKeyboard (void)
 	{
 		if (m_nNMIReleased >= 3 && !m_Menu.IsOpen () && !m_bPaused)
 		{
-			m_pSpectrum->TriggerNMI ();
-			ShowMessage (m_pSpectrum->IsMultifaceAvailable () ? "Multiface" : "NMI");
+			SendNMI ();
 		}
 		m_nNMIReleased = 0;
 	}

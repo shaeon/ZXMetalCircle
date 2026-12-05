@@ -121,6 +121,11 @@ public:
 	void SetMultifaceROM (TCodeModel CodeModel, const u8 *pROM)	{ m_MF.SetROM (CodeModel, pROM); }
 	void SetMultifaceEnabled (boolean bEnabled)	{ m_MF.SetEnabled (bEnabled); }
 	boolean IsMultifaceAvailable (void) const;
+	// ¿Atiende alguien la NMI? (el Multiface, la divMMC o la Spectranet).
+	// Sin ninguno, la NMI sola resetea el 48K (la ROM salta a 0) o no hace
+	// nada (128K): F5 abre entonces el navegador.
+	boolean IsNMIAttended (void) const
+		{ return IsMultifaceAvailable () || m_Div.IsActive () || m_Snet.IsEnabled (); }
 	boolean IsMultifacePaged (void) const		{ return m_MF.IsPaged (); }
 
 	// Interface 2: cartucho ROM de 16 KB que sustituye a la ROM del Spectrum

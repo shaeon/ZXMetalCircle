@@ -145,6 +145,7 @@ Done:
 - Kempston mouse (with wheel, like the Kempston Mouse Turbo) using a USB mouse.
 - Recreated ZX Spectrum USB keyboard in the game layer (Layer A): through a cable it is recognised when connected (VID:PID), otherwise by automatic detection.
 - Multiface One (48K), Multiface 128 (128K) and Multiface 3 (+2A). Triggered with F5 or with the GPIO NMI button.
+- **Note**: F5 does the NMI, which the Multiface, the divMMC (the esxDOS browser) or the Spectranet answer. If none is connected (for instance, with the Multiface turned off), F5 opens the emulator's file browser: on the real machine an NMI nobody answers resets the 48K (its ROM jumps to 0) and does nothing on the 128K. Up to 1.13 it was sent anyway and the 48K reset.
 - Options in `cmdline.txt`.
 
 **RS232** (`FORMAT "t";9600`, `OPEN #4;"t"`, `PRINT #4`, `INPUT #4`, and `OPEN #3;"t"` so that `LPRINT` and `LLIST` go through it):

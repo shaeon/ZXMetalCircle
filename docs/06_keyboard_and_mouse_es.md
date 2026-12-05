@@ -16,7 +16,7 @@ Las teclas están en una sola tabla (`KeyBindings` en `src/kernel.cpp`), con el 
 | F3 | Cinta: navegador de bloques (lista de lo que hay en la cinta; ENTER la deja en el bloque elegido, Inicio = rebobinar; F2 copia, mueve, borra o renombra bloques, ver abajo) |
 | F4 | Cambiar joystick |
 | Alt+F4 | Cursores: joystick o teclas (también Mayúsculas+F4) |
-| F5 | NMI: Multiface, navegador de esxDOS o menú de la Spectranet |
+| F5 | NMI: Multiface, navegador de esxDOS o menú de la Spectranet. Sin ninguno de ellos, el navegador de ficheros (una NMI sola resetearía el 48K); lo mismo con el pulsador de NMI del teclado GPIO |
 | Alt+F5 | Navegador de ficheros (como F1 y ENTER). Con `f5=files` se intercambian: F5 abre los ficheros y Alt+F5 hace la NMI. Dentro, F2 copia, mueve, renombra, borra o crea carpetas (ver abajo). Arriba, a la derecha de la carpeta, la fecha y la hora; abajo, el tamaño y la fecha del fichero elegido |
 | F6 | Velocidad de carga: instantánea / rápida / real |
 | F7 | Elegir el modelo: primero la marca (Sinclair, Amstrad, Microdigital, Investrónica, Timex, Pentagon, ZX80/ZX81), con sus modelos al lado, y luego el modelo (el actual, marcado; los que no tienen ROM lo indican en rojo). El ZX81 y la ZX81+ de Paul Farrow van en ZX80/ZX81 (F7, 7). Con números van dos pulsaciones: F7, 1, 2 es el 48K. En los modelos, 0 o ESC vuelven a las marcas, con la barra en la que estabas, y **ESPACIO elige el modelo y abre sus opciones** en la configuración (al estilo del x128; ESC vuelve a «Máquina»). ENTER en **Marca** de la configuración abre lo mismo, y en **Modelo**, directamente los modelos de su marca (0: las marcas; ESC: vuelve a la configuración) |

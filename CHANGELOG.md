@@ -8,6 +8,7 @@ Las versiones 0.1 a 0.58 se hicieron entre el 10 y el 13 de octubre de 2026; est
 
 ## Sin publicar
 
+- **Cambiado**: F5 (y el pulsador de NMI del teclado GPIO) sin nada que atienda la NMI (sin Multiface, divMMC ni Spectranet) abre el navegador de ficheros con el aviso «Sin Multiface: navegador de ficheros». Antes se mandaba la NMI igual y el 48K hacía un reset (su ROM salta a 0 si nadie ha preparado la NMI; el 128K no hace nada); lo avisó KromosS con el Multiface desactivado en una Pi Zero 2 W. Avisado en los README.
 - **Pentagon**:
   - **Puerto FF**: al leerlo da el bus flotante (lo que lee la pantalla), como Fuse, para las demos y juegos rusos que se sincronizan con él; los demás puertos libres siguen dando FF (ESPectrum y ZEsarUX lo dan en todos; con TR-DOS puesto, el FF es del Beta 128). Revisado también el 7FFD: Fuse, ESPectrum y ZEsarUX lo descodifican como el 128K (A15 = 0 y A1 = 0), igual que aquí, así que no cambia.
   - **Unidades C: y D:** del Beta 128 en la pantalla de unidades (Alt+U), detrás de B: y solo con el Pentagon; admiten .TRD y .SCL. En la ayuda, la línea de TR-DOS muestra las cuatro.

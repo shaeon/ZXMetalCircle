@@ -213,6 +213,7 @@
 	"El fichero no es un disquete .DSK válido": "The file is not a valid .DSK floppy",
 	"No se pudo crear el disquete": "Could not create the floppy",
 	"Disquetes expulsados": "Floppies ejected",
+	"Sin Multiface: navegador de ficheros": "No Multiface: file browser",
 	"Falta la ROM de TR-DOS (ver LEEME)": "TR-DOS ROM missing (see README)",
 	"Falta la ROM del Pentagon (ver LEEME)": "Pentagon ROM missing (see README)",
 	" (solo lectura)": " (read-only)",
