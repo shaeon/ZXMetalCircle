@@ -8,6 +8,10 @@ Las versiones 0.1 a 0.58 se hicieron entre el 10 y el 13 de octubre de 2026; est
 
 ## Sin publicar
 
+- **Pentagon**:
+  - **Puerto FF**: al leerlo da el bus flotante (lo que lee la pantalla), como Fuse, para las demos y juegos rusos que se sincronizan con él; los demás puertos libres siguen dando FF (ESPectrum y ZEsarUX lo dan en todos; con TR-DOS puesto, el FF es del Beta 128). Revisado también el 7FFD: Fuse, ESPectrum y ZEsarUX lo descodifican como el 128K (A15 = 0 y A1 = 0), igual que aquí, así que no cambia.
+  - **Unidades C: y D:** del Beta 128 en la pantalla de unidades (Alt+U), detrás de B: y solo con el Pentagon; admiten .TRD y .SCL. En la ayuda, la línea de TR-DOS muestra las cuatro.
+  - `pentagon_test` comprueba el bus flotante del puerto FF (bitmap, atributo, bitmap, atributo y FF en cada grupo de 8 T) y que los demás puertos dan FF. Probado en QEMU: un .TRD en C: y `LIST` desde TR-DOS tras `*"C"`.
 - **Nuevo**: **interfaz AY en los 16K, 48K, 48ES, TK90X y TK95** (propuesta de Rodolfo Guerra): opción del modelo «Interfaz AY» (`ay48=`, por defecto no). El AY va en los puertos del 128K (0xFFFD elige y lee el registro, 0xBFFD escribe), como el Melodik y las interfaces de hoy, así que suena la música de 128K de los juegos de 48K que la llevan. Se pone y se quita sin reset. No en el Inves ni en los Timex (el TC2068 tiene el suyo). Snapshots: el .z80 de 48K con el bit 2 del byte 37 y el .SZX con el bloque AY y su bit ZXSTAYF_128AY la guardan y, al cargarlos, la ponen (sin grabarla en la configuración). Prueba nueva `ay48_test`; `modelopts_test` la comprueba en las opciones de cada modelo.
 - **Corregido**: «Acelerar disquetes» salía en gris en el Pentagon; ahora vale también para el Beta 128. Para que quepa la opción nueva, la configuración admite 120 opciones (antes 112).
 - **Nuevo**: **Beta 128 con TR-DOS en el Pentagon** (fase P1 de `guia-pentagon.md`): discos **.TRD** y **.SCL**.

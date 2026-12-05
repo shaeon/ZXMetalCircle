@@ -251,8 +251,9 @@ void CKernel::MachineStatusLines (void)
 	else if (m_pSpectrum->HasBeta128 ())
 	{
 		CBeta128 *pBeta = m_pSpectrum->GetBeta128 ();
-		Line.Format (T ("TR-DOS: A:|%s| B:|%s|%s"),
+		Line.Format (T ("TR-DOS: A:|%s| B:|%s| C:|%s| D:|%s|%s"),
 			     pBeta->HasDisk (0) ? T ("sí") : "-", pBeta->HasDisk (1) ? T ("sí") : "-",
+			     pBeta->HasDisk (2) ? T ("sí") : "-", pBeta->HasDisk (3) ? T ("sí") : "-",
 			     m_pSpectrum->IsTRDOSPaged () ? T ("  (en TR-DOS)") : "");
 	}
 	else if (m_pEarSource != 0)

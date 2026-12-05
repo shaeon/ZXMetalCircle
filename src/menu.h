@@ -34,7 +34,11 @@
 #define UNIT_HARDDISK		3
 #define UNIT_CARTRIDGE		4
 #define UNIT_MICRODRIVE		5	// 5-12: microdrives 1-8
-#define UNIT_COUNT		13
+#define UNIT_DISK_C		13	// C: y D: del Beta 128 (solo con el Pentagon;
+#define UNIT_DISK_D		14	// en pantalla, detrás de B:)
+#define UNIT_COUNT		15
+#define IS_UNIT_DISK(n)		((n) == UNIT_DISK_A || (n) == UNIT_DISK_B || (n) == UNIT_DISK_C || (n) == UNIT_DISK_D)
+#define UNIT_DISK_INDEX(n)	((n) <= UNIT_DISK_B ? (n) - UNIT_DISK_A : (n) - UNIT_DISK_C + 2)
 
 enum TMenuResult
 {
@@ -212,6 +216,8 @@ public:
 	void SetHelpLine (unsigned nLine, const char *pText);
 	// La ayuda ofrece el reset a TR-DOS (R): con el Pentagon y su Beta 128
 	void SetTRDOSReset (boolean bOn)	{ m_bTRDOSReset = bOn; }
+	// Unidades C: y D: en la pantalla de unidades (Beta 128 del Pentagon)
+	void SetFourDrives (boolean bOn)	{ m_bFourDrives = bOn; }
 
 	// Lista de todas las teclas (T en la ayuda), por páginas, generada por el
 	// kernel: AddKeyListLine (0, título) es el título de un grupo y ("", "")
@@ -324,6 +330,9 @@ private:
 	char m_InputTitle[48];
 	boolean m_bUnitsFromShortcut;	// unidades abiertas con Alt+U
 	boolean m_bTRDOSReset;		// R en la ayuda
+	boolean m_bFourDrives;		// C: y D: en la pantalla de unidades
+	// Las unidades en el orden de la pantalla (C: y D: tras B:, si están)
+	unsigned UnitOrder (unsigned *pOrder) const;
 	boolean m_bSettingsFromShortcut;	// configuración abierta con Alt+F1
 	char m_InputHelp[2][48];
 	char m_InputFooter[48];

@@ -71,7 +71,8 @@ Microdigital's TK90X and TK95 (Brazil) were ZX Spectrum 48K clones. Choose them 
 The Pentagon 128 (USSR, 1991) is the most widespread Russian Spectrum clone: a 128K made by hobbyists that was copied all over the country. Choose it with F7 (brand "Pentagon", number 6) or with `model=pentagon`. What sets it apart from Sinclair's 128K, and is emulated:
 
 - **Its timings**: 3.5 MHz, 224 T per line and 320 lines: 71680 T per frame, **48.83 frames a second** (20480 us; as in ESPectrum, the real clock; Fuse runs it at 3.584 MHz to get 50). The 36 T INT comes at the start of vertical blanking, 16 lines earlier than on the Spectrum; then 64 border lines, 192 of paper and 48 of border below (in the image, the last 8 lines of the bottom border, which do not exist, are drawn in the border colour).
-- **No contention** (no slow memory), **no snow** and **no floating bus**: unowned ports return FF.
+- **No contention** (no slow memory) and **no snow**. Reading **port FF** gives what the screen is reading at that moment (the floating bus, as on the 48K), which some Russian demos and games use to synchronise; the other unowned ports return FF. That is what Fuse does (ESPectrum and ZEsarUX give it on every free port). With TR-DOS paged in, port FF belongs to the Beta 128.
+- **Port 7FFD**: as on the 128K, it answers with A15 = 0 and A1 = 0 (an `OUT (#FD),A` with bit 7 of A at 0 too), with the bit 5 lock; the same in Fuse, ESPectrum and ZEsarUX.
 - The 128K paging (7FFD, with the bit 5 lock) and the AY at 1.75 MHz.
 - **Its ROM** (`roms/pentagon.rom`, the one in MAME, ZEsarUX and ESPectrum): 128 BASIC with the Pentagon menu (Tape Loader, 128 BASIC, Calculator, 48 BASIC and TR-DOS) and 48 BASIC. Its copyright is unclear; the other emulators include it and so do we (if a problem ever comes up, it is removed).
 - **Snapshots**: .z80 with hardware 9 and .SZX with machine 7. A 128K one loaded with the Pentagon selected stays on the Pentagon (most Russian 128K .SNA files are Pentagon ones).
@@ -83,13 +84,13 @@ The Pentagon has the **Beta 128** built in: Technology Research's disk interface
 - **The TR-DOS ROM** is 5.04T (`roms/trdos.rom`, the one in ZEsarUX). It can be replaced with another 16 KB one in the settings (peripheral ROMs, "TR-DOS ROM") or with `romtrdos=`. Without it, the Pentagon works but has no disk.
 - **How it pages in**: TR-DOS replaces the ROM when the program jumps to 3D00-3DFF with 48 BASIC selected, and goes away when it returns to RAM (4000 onwards), as on the real machine. That is how the Pentagon menu's **TR-DOS option** and programs' `RANDOMIZE USR 15619: REM : command` work.
 - **At power-on and with a normal reset** (F12) you get the Pentagon menu, as on the machine.
-- **Opening a .TRD or .SCL** from the browser (F1, ENTER) puts it in drive **A:** and does a **reset into TR-DOS**, which starts the disk's `boot` program (as Fuse does). If the model was not the Pentagon, it switches to it. From the units screen (Alt+U) a disk can go into **A:** or **B:** without a reset.
+- **Opening a .TRD or .SCL** from the browser (F1, ENTER) puts it in drive **A:** and does a **reset into TR-DOS**, which starts the disk's `boot` program (as Fuse does). If the model was not the Pentagon, it switches to it. From the units screen (Alt+U) a disk can go into any of the four drives, **A:** to **D:**, without a reset (C: and D: only appear with the Pentagon and only take .TRD and .SCL). In TR-DOS the drive is changed with `*"C"` and the prompt becomes `C>`.
 - **Reset to TR-DOS** (as in ESPectrum): **R** in the help (F1, Pentagon only) or **Alt+F12**. It leaves you at TR-DOS's `A>` prompt, where its commands are typed (LIST to see the disk, RUN "name" to load, etc.).
 - **Saving**: what TR-DOS writes to a .TRD is saved to its file on the SD card a few seconds after the disk is used (and when it is ejected or changed). .SCL files are **read-only**, as in ESPectrum. **Alt+F** inserts a new formatted disk (80 tracks, two sides), saved as `saves/disk_NNN.trd` when written; **Alt+E** ejects the disks.
 - The controller is ESPectrum's **WD1793** (by Juan Carlos González Amestoy and Víctor Iborra, MIT), with its real timings (head steps of 6 to 30 ms and the disk's rotation); with "Accelerated disk" (`diskaccel=1`) the emulator runs faster while the disk is in use, changing nothing for the program.
 - **Snapshots**: if TR-DOS is paged in, it is saved in the .SNA (its byte) and the .SZX (B128 block, as in Fuse); .z80 has no room for it.
 
-**Not yet**: drives C: and D: (TR-DOS has them, but they cannot be filled yet), the Pentagon 512 and 1024, and the Beta 128 on other models.
+**Not yet**: the Pentagon 512 and 1024, and the Beta 128 on other models.
 
 ## Sinclair ZX81 and ZX80
 

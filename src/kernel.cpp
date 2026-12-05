@@ -3703,6 +3703,16 @@ void CKernel::UpdateUnitLines (void)
 
 	CPlus3Disk *pDisk = m_pSpectrum->GetDisk ();
 	CBeta128 *pBeta = m_pSpectrum->GetBeta128 ();
+	m_Menu.SetFourDrives (UseBetaDisks ());
+	for (unsigned i = 2; i < BETA_DRIVES; i++)	// C: y D:, solo del Beta 128
+	{
+		const char *pName = "";
+		if (UseBetaDisks () && pBeta->HasDisk (i))
+		{
+			pName = m_TRDPath[i][0] != '\0' ? m_TRDPath[i] : T ("disquete nuevo");
+		}
+		m_Menu.SetUnitLine (i == 2 ? UNIT_DISK_C : UNIT_DISK_D, pName);
+	}
 	for (unsigned i = 0; i < 2; i++)
 	{
 		const char *pName = "";
@@ -3749,9 +3759,14 @@ void CKernel::MountUnit (unsigned nUnit, const char *pPath)
 	{
 		LoadTape (pPath);
 	}
-	else if (nUnit == UNIT_DISK_A || nUnit == UNIT_DISK_B)
+	else if (IS_UNIT_DISK (nUnit))
 	{
-		InsertDisk (pPath, (int) (nUnit - UNIT_DISK_A));
+		if (UNIT_DISK_INDEX (nUnit) >= 2 && !IsBetaDiskPath (pPath))
+		{
+			ShowMessage (T ("C: y D: son de TR-DOS: solo .TRD y .SCL"));
+			return;
+		}
+		InsertDisk (pPath, (int) UNIT_DISK_INDEX (nUnit));
 	}
 	else if (nUnit == UNIT_HARDDISK)
 	{
@@ -3761,7 +3776,7 @@ void CKernel::MountUnit (unsigned nUnit, const char *pPath)
 	{
 		LoadCartridge (pPath);
 	}
-	else if (nUnit < UNIT_COUNT)
+	else if (nUnit >= UNIT_MICRODRIVE && nUnit < UNIT_MICRODRIVE + MICRODRIVES)
 	{
 		InsertMicrodrive (pPath, (int) (nUnit - UNIT_MICRODRIVE));
 	}
@@ -3779,16 +3794,19 @@ void CKernel::EjectUnit (unsigned nUnit)
 			ShowMessage (T ("Cinta sacada"));
 		}
 	}
-	else if ((nUnit == UNIT_DISK_A || nUnit == UNIT_DISK_B) && UseBetaDisks ())
+	else if (IS_UNIT_DISK (nUnit) && UseBetaDisks ())
 	{
-		unsigned i = nUnit - UNIT_DISK_A;
+		unsigned i = UNIT_DISK_INDEX (nUnit);
 		CBeta128 *pBeta = m_pSpectrum->GetBeta128 ();
 		if (pBeta->HasDisk (i))
 		{
+			static const char *Ejected[BETA_DRIVES] =
+				{N_("Disquete A: expulsado"), N_("Disquete B: expulsado"),
+				 N_("Disquete C: expulsado"), N_("Disquete D: expulsado")};
 			SaveDisks (TRUE);
 			pBeta->Eject (i);
 			m_TRDPath[i][0] = '\0';
-			ShowMessage (i == 0 ? T ("Disquete A: expulsado") : T ("Disquete B: expulsado"));
+			ShowMessage (T (Ejected[i]));
 		}
 	}
 	else if (nUnit == UNIT_DISK_A || nUnit == UNIT_DISK_B)
@@ -3829,7 +3847,7 @@ void CKernel::EjectUnit (unsigned nUnit)
 			}
 		}
 	}
-	else if (nUnit < UNIT_COUNT)
+	else if (nUnit >= UNIT_MICRODRIVE && nUnit < UNIT_MICRODRIVE + MICRODRIVES)
 	{
 		unsigned i = nUnit - UNIT_MICRODRIVE;
 		CInterface1 *pIF1 = m_pSpectrum->GetInterface1 ();

@@ -95,6 +95,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_nProgressDone = m_nProgressTotal = 0;
 	m_bUnitsFromShortcut = FALSE;
 	m_bTRDOSReset = FALSE;
+	m_bFourDrives = FALSE;
 	m_bSettingsFromShortcut = FALSE;
 	m_nAboutTop = 0;
 	m_nKeyListPages = 0;
@@ -369,6 +370,21 @@ static void FormatTapeBlock (const CTape *pTape, unsigned nBlock, CString *pLine
 	}
 
 	pLine->Format ("%3u %s", nBlock + 1, (const char *) Text);
+}
+
+unsigned CMenu::UnitOrder (unsigned *pOrder) const
+{
+	unsigned n = 0;
+	for (unsigned i = 0; i < UNIT_DISK_C; i++)
+	{
+		pOrder[n++] = i;
+		if (i == UNIT_DISK_B && m_bFourDrives)
+		{
+			pOrder[n++] = UNIT_DISK_C;
+			pOrder[n++] = UNIT_DISK_D;
+		}
+	}
+	return n;
 }
 
 void CMenu::OpenUnits (void)
@@ -1103,7 +1119,7 @@ boolean CMenu::IsRemote (void) const
 static boolean IsUnitName (int nUnit, const char *pName)
 {
 	TFileKind Kind =   nUnit == UNIT_TAPE ? FileTape
-			 : (nUnit == UNIT_DISK_A || nUnit == UNIT_DISK_B) ? FileDisk
+			 : IS_UNIT_DISK (nUnit) ? FileDisk
 			 : nUnit == UNIT_HARDDISK ? FileHardDisk
 			 : nUnit == UNIT_CARTRIDGE ? FileCartridge : FileMicrodrive;
 	return GetFileKind (pName) == Kind;
@@ -1585,13 +1601,25 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 
 	if (m_Mode == ModeUnits)
 	{
-		if (nKey == HID_KEY_UP && m_nUnitSelected > 0)
+		unsigned Order[UNIT_COUNT];
+		unsigned nUnits = UnitOrder (Order);
+		unsigned nPos = 0;
+		while (nPos + 1 < nUnits && Order[nPos] != m_nUnitSelected)
 		{
-			m_nUnitSelected--;
+			nPos++;
 		}
-		else if (nKey == HID_KEY_DOWN && m_nUnitSelected + 1 < UNIT_COUNT)
+		if (Order[nPos] != m_nUnitSelected)
 		{
-			m_nUnitSelected++;
+			m_nUnitSelected = UNIT_TAPE;		// (C: o D: ya no están)
+			nPos = 0;
+		}
+		if (nKey == HID_KEY_UP && nPos > 0)
+		{
+			m_nUnitSelected = Order[nPos - 1];
+		}
+		else if (nKey == HID_KEY_DOWN && nPos + 1 < nUnits)
+		{
+			m_nUnitSelected = Order[nPos + 1];
 		}
 		else if (nKey == HID_KEY_ENTER || nKey == 0x58 || nKey == HID_KEY_RIGHT)
 		{
@@ -2555,10 +2583,21 @@ void CMenu::Draw (TPixel *pScreen)
 		static const char *Labels[UNIT_MICRODRIVE] =
 			{N_("Cinta"), N_("Disquete A:"), N_("Disquete B:"), N_("Disco duro"), N_("Cartucho IF2")};
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), T ("Unidades"), COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
-		for (unsigned i = 0; i < UNIT_COUNT; i++)
+		unsigned Order[UNIT_COUNT];
+		unsigned nUnits = UnitOrder (Order);
+		if (m_nUnitSelected >= UNIT_DISK_C && !m_bFourDrives)
 		{
+			m_nUnitSelected = UNIT_TAPE;
+		}
+		for (unsigned nPos = 0; nPos < nUnits; nPos++)
+		{
+			unsigned i = Order[nPos];
 			CString Label;
-			if (i < UNIT_MICRODRIVE)
+			if (i == UNIT_DISK_C || i == UNIT_DISK_D)
+			{
+				Label = i == UNIT_DISK_C ? T ("Disquete C:") : T ("Disquete D:");
+			}
+			else if (i < UNIT_MICRODRIVE)
 			{
 				Label = T (Labels[i]);
 			}
@@ -2588,7 +2627,7 @@ void CMenu::Draw (TPixel *pScreen)
 
 			CString Line (Label);
 
-			unsigned nRow = 3 + i + (i >= UNIT_MICRODRIVE ? 1 : 0);
+			unsigned nRow = 3 + nPos + (i >= UNIT_MICRODRIVE && i < UNIT_DISK_C ? 1 : 0);
 			boolean bSel = i == m_nUnitSelected;
 			if (bSel)
 			{
@@ -3270,7 +3309,9 @@ void CMenu::Draw (TPixel *pScreen)
 			 N_("Elige una imagen de disco duro"), N_("Elige un cartucho del IF2"),
 			 N_("Elige un cartucho de microdrive")};
 		unsigned n = m_nUnitTarget < UNIT_MICRODRIVE ? m_nUnitTarget : UNIT_MICRODRIVE;
-		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), T (Titles[n]), COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+		const char *pTitle =   m_nUnitTarget == UNIT_DISK_C ? T ("Elige un disquete para C:")
+				     : m_nUnitTarget == UNIT_DISK_D ? T ("Elige un disquete para D:") : T (Titles[n]);
+		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), pTitle, COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 	}
 	else
 	{

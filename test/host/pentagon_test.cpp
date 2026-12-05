@@ -2,7 +2,8 @@
 // con el menú y 128p-1, las de MAME, ZEsarUX y ESPectrum):
 //
 //  - 3,5 MHz, 224 T por línea, 320 líneas: 71680 T (20480 us por cuadro).
-//  - Sin contención, sin nieve y sin bus flotante (los puertos libres, FF).
+//  - Sin contención y sin nieve. El bus flotante solo en el puerto FF (como
+//    Fuse): lo que lee la pantalla; los demás puertos libres dan FF.
 //  - Paginación del 128K (7FFD, con bloqueo) y AY.
 //  - Arranca con su ROM (el menú del Pentagon).
 //  - Snapshots: .z80 con hardware 9 y .SZX con la máquina 7; uno de 128K
@@ -65,15 +66,35 @@ int main (void)
 	S->outPort (0xFFFD, 0);
 	chk ("AY: se escribe y se lee el registro 0", S->inPort (0xFFFD) == 0x55);
 
-	// sin bus flotante: un puerto libre con A0 = 1 da FF, también en el papel
-	// (en el 48K y el 128K daría lo que lee la ULA)
+	// el puerto FF da lo que lee la pantalla (como Fuse; ESPectrum y ZEsarUX,
+	// en todos los puertos libres): en cada grupo de 8 T, bitmap y atributo
+	// de dos columnas y luego FF. Los demás puertos libres dan FF.
+	S->outPort (0x7FFD, 0x00);
+	for (int i = 0; i < 0x1B00; i++) S->poke8 (0x4000 + i, 0xAA);
+	S->poke8 (0x4000, 0x01); S->poke8 (0x4001, 0x02);	// fila 0, columnas 0 y 1
+	S->poke8 (0x5800, 0x03); S->poke8 (0x5801, 0x04);	// y sus atributos
+	// (inPort lee al final del ciclo de E/S, 4 T después; como en ESPectrum,
+	// la lectura cae 3 T después del primer byte del papel)
+	int t0 = T->nFirstScrByte + T->nOutOffset - 4;
+	const u8 Expected[8] = {0x01, 0x03, 0x02, 0x04, 0xFF, 0xFF, 0xFF, 0xFF};
+	bool bBus = true;
+	for (int i = 0; i < 8; i++)
+	{
+		S->m_nTstates = t0 + i;
+		bBus = bBus && S->inPort (0x40FF) == Expected[i];
+	}
+	chk ("puerto FF: bitmap, atributo, bitmap, atributo y FF (fila 0)", bBus);
+	S->m_nTstates = t0 + 8;
+	chk ("y el grupo siguiente: las columnas 2 y 3", S->inPort (0x00FF) == 0xAA);
+	S->m_nTstates = t0 - 224;
+	chk ("en el borde de arriba, FF", S->inPort (0x40FF) == 0xFF);
 	bool bFF = true;
-	for (int t = T->nFirstScrByte; t < T->nFirstScrByte + 128; t++)
+	for (int t = t0; t < t0 + 128; t++)
 	{
 		S->m_nTstates = t;
-		bFF = bFF && S->inPort (0x40FF) == 0xFF;
+		bFF = bFF && S->inPort (0x40FB) == 0xFF && S->inPort (0x40F7) == 0xFF;
 	}
-	chk ("sin bus flotante (FF en el papel)", bFF);
+	chk ("los demás puertos libres dan FF, también en el papel", bFF);
 
 	// snapshots
 	static u8 Buffer[SNAPSHOT_MAX_SIZE];

@@ -1211,9 +1211,17 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		return 0xFF;
 	}
 
-	if (m_bInves || m_bTimex || ModelHas (m_Model, MODEL_PENTAGON))
+	if (ModelHas (m_Model, MODEL_PENTAGON))
 	{
-		return 0xFF;		// Inves, Timex y Pentagon: sin bus flotante, los puertos libres dan FF
+		// Pentagon: el bus flotante solo en el puerto FF (con TR-DOS sin
+		// paginar; si no, es del Beta 128), como Fuse; los demás puertos
+		// libres dan FF. (ESPectrum y ZEsarUX lo dan en todos.)
+		return (port & 0xFF) == 0xFF ? m_ULA.FloatingBus (m_nTstates) : 0xFF;
+	}
+
+	if (m_bInves || m_bTimex)
+	{
+		return 0xFF;		// Inves y Timex: sin bus flotante, los puertos libres dan FF
 	}
 
 	u8 nFloatBus = m_ULA.FloatingBus (m_nTstates);
