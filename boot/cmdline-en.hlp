@@ -175,15 +175,19 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
  kbdfire=tab        Keyboard fire key: tab (Tab, when the cursor keys are
                     joystick only, and then the Windows keys are EXTENDED
                     MODE; otherwise the Windows keys; default), win (both
-                    Windows keys), rctrl (right Ctrl) or none
+                    Windows keys), rctrl (right Ctrl) or none. AltGr also
+                    fires (except with none). With a joystick, the numeric
+                    keypad is the joystick (8 4 6 2, 5 down, diagonals, 0
+                    fires)
                     Button profiles for each gamepad: joysticks/ (see
                     docs/04_usb_gamepads.md)
 
  cursors=both     What the PC keyboard's cursor keys do:
-                    both      Spectrum cursor keys (CAPS SHIFT+5-8)
-                              and also the joystick            (default);
-                              with Sinclair 1 and 2, Cursor and QAOP,
-                              joystick only (their keys would clash)
+                    both      automatic (default): with a joystick,
+                              joystick only (Shift + cursor key: the
+                              Spectrum's cursor key); with no joystick,
+                              keys; on the ZX81 and ZX80 with Kempston,
+                              Fuller or Timex, both
                     keys      Spectrum cursor keys only (and right Ctrl
                               is SYMBOL SHIFT, not fire)
                     joystick  joystick only

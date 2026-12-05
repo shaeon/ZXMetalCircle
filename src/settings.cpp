@@ -108,7 +108,7 @@ static TSettingDef Settings[] =
 	{"pad1",	N_("Mando del jugador 1"),	4, "*pad", N_("automático"),			"auto",	TRUE},
 	{"pad2",	N_("Mando del jugador 2"),	4, "*pad", N_("automático"),			"auto",	TRUE},
 	{"padextra",	N_("Mandos de más"),		4, "menu|p1|p2", N_("solo menús|jugador 1|jugador 2"), "p1", TRUE},
-	{"cursors",	N_("Cursores del PC"),	4, "both|keys|joystick", N_("teclas y joystick|teclas|joystick"), "both", TRUE},
+	{"cursors",	N_("Cursores del PC"),	4, "both|keys|joystick", N_("automático|teclas|joystick"), "both", TRUE},
 	{"kbdfire",	N_("Disparo con teclado"),	4, "tab|win|rctrl|none", N_("TAB|teclas Windows|Ctrl derecho|ninguna"), "tab", TRUE},
 	{"_padbuttons",	N_("Botones del mando"),	4, "*accion", N_("ENTER: configurar"),	"",	TRUE},
 	{"f5",		N_("F5 / Alt+F5"),	3, "nmi|files", N_("NMI / ficheros|ficheros / NMI"),	"nmi",	TRUE},

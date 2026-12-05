@@ -299,14 +299,21 @@ boolean CZXKeyboard::CursorsAreJoystickOnly (void) const
 		return TRUE;
 	}
 
-	// «both»: con un joystick que se lee como teclas, solo joystick. Si no,
-	// sus teclas se mezclaban con las del cursor (CAPS SHIFT + 5-8): con
-	// Sinclair 1, la derecha daba 7 y 8 (derecha y abajo), con Sinclair 2 la
-	// izquierda daba 1 y 5 (izquierda y disparo), con Cursor iba con CAPS
-	// SHIFT... (lo vio Rodolfo Guerra en su TK90X). En el ZX81 y el ZX80, los
-	// de puerto (Kempston, Fuller, Timex) van como Cursor (ReadPort): ahí las
-	// teclas son las mismas que las del cursor (SHIFT + 5-8) y se dejan las
-	// dos cosas, como antes, para poder editar en el BASIC.
+	// «both», en el Spectrum: solo joystick, con todos, como ESPectrum (con
+	// Mayúsculas, el cursor del Spectrum: ver SetPCKeys). Con un joystick que
+	// se lee como teclas, sus teclas se mezclaban con las del cursor (CAPS
+	// SHIFT + 5-8): con Sinclair 1, la derecha daba 7 y 8 (derecha y abajo)...
+	// (lo vio Rodolfo Guerra en su TK90X); con Kempston, Fuller y Timex, cada
+	// dirección pulsaba además CAPS SHIFT y un número, que también lee un
+	// juego que mire el teclado (y su programa de prueba encendía tres filas).
+	// En el ZX81 y el ZX80, los de puerto (Kempston, Fuller, Timex) van como
+	// Cursor (ReadPort): ahí las teclas son las mismas que las del cursor
+	// (SHIFT + 5-8) y se dejan las dos cosas, como antes, para poder editar
+	// en el BASIC.
+	if (m_KeyLayout == KeyLayoutSpectrum)
+	{
+		return TRUE;
+	}
 	switch (m_JoystickMode)
 	{
 	case JoystickSinclair1:
@@ -340,6 +347,10 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 	// las teclas Windows, como antes.
 	boolean bKbdJoystick = bJoystick && m_CursorMode != CursorKeysOnly;
 	boolean bJoyOnly = CursorsAreJoystickOnly ();
+	// Mayúsculas + cursor, con los cursores solo joystick: la tecla de cursor
+	// del Spectrum (CAPS SHIFT + 5-8), sin el joystick, como ESPectrum. Así se
+	// edita en el BASIC sin cambiar de modo (Alt+F4)
+	boolean bShiftCursor = bShift && bJoyOnly;
 	boolean bTabFire = m_KbdFire == KbdFireTab && bJoyOnly;
 	boolean bRCtrlFire = bKbdJoystick && m_KbdFire == KbdFireRightCtrl;
 	u8 nFireMods = m_KbdFire == KbdFireWindows || (m_KbdFire == KbdFireTab && !bJoyOnly)
@@ -347,6 +358,12 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 		     : (m_KbdFire == KbdFireRightCtrl ? HID_MOD_RCTRL : 0);
 	u8 nJoyDirs = 0;	// bits JOY_*
 	if (bKbdJoystick && (nModifiers & nFireMods))
+	{
+		nJoyDirs |= 0x10;
+	}
+	// AltGr (Alt derecho) también dispara, como en ESPectrum (CHostInput no lo
+	// toma entonces como Alt de los atajos: IsRAltFire)
+	if (IsRAltFire () && (nModifiers & HID_MOD_RALT))
 	{
 		nJoyDirs |= 0x10;
 	}
@@ -370,7 +387,23 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 		}
 		else if (nKey >= 0x59 && nKey <= 0x61)	// teclado numérico 1-9
 		{
-			Press (Matrix, DigitMap[nKey - 0x59]);
+			// con un joystick, el joystick (como ESPectrum, sea cual sea el
+			// modo de los cursores): 8 arriba, 2 y 5 abajo, 4 izquierda, 6
+			// derecha y 7, 9, 1 y 3 las diagonales; sin joystick, los números
+			static const u8 PadDirs[9] =
+			{
+				0x06, 0x04, 0x05,	// 1 abajo-izquierda, 2 abajo, 3 abajo-derecha
+				0x02, 0x04, 0x01,	// 4 izquierda, 5 abajo, 6 derecha
+				0x0A, 0x08, 0x09	// 7 arriba-izquierda, 8 arriba, 9 arriba-derecha
+			};
+			if (bJoystick)
+			{
+				nJoyDirs |= PadDirs[nKey - 0x59];
+			}
+			else
+			{
+				Press (Matrix, DigitMap[nKey - 0x59]);
+			}
 		}
 		else switch (nKey)
 		{
@@ -438,8 +471,8 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 			static const u8 Dirs[4] = {0x01, 0x02, 0x04, 0x08};
 			static const u8 Digit[4] = {ZX_8, ZX_5, ZX_6, ZX_7};
 			unsigned i = nKey - HID_KEY_RIGHT;
-			boolean bAsKeys = !bJoystick || !bJoyOnly;
-			boolean bAsJoy = bJoystick && m_CursorMode != CursorKeysOnly;
+			boolean bAsKeys = !bJoystick || !bJoyOnly || bShiftCursor;
+			boolean bAsJoy = bJoystick && m_CursorMode != CursorKeysOnly && !bShiftCursor;
 			if (bAsKeys)
 			{
 				Press (Matrix, ZX_CS);

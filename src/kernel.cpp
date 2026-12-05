@@ -1442,12 +1442,13 @@ void CKernel::NextJoystick (unsigned nPlayer)
 }
 
 // Alt+F4 (o Mayúsculas+F4): qué hacen los cursores del PC, por turno:
-// teclas y joystick (por defecto), solo joystick y solo teclas
+// automático (por defecto), solo joystick y solo teclas
 void CKernel::NextCursorMode (void)
 {
-	// por turno: teclas y joystick, joystick, teclas; se salta el que haría lo
-	// mismo que el de ahora (con un joystick que se lee como teclas, «teclas
-	// y joystick» ya es solo joystick)
+	// por turno: automático, joystick, teclas; se salta el que haría lo mismo
+	// que el de ahora (en el Spectrum, «automático» con un joystick ya es solo
+	// joystick: queda joystick <-> teclas; en el ZX81 con Kempston, Fuller o
+	// Timex es «teclas y joystick»)
 	static const TCursorMode Order[CursorModeCount] = {CursorBoth, CursorJoystickOnly, CursorKeysOnly};
 	TCursorMode Old = m_Keyboard.GetCursorMode ();
 	unsigned nOld = 0;

@@ -207,15 +207,19 @@ defecto.
                     cursores son solo joystick, y entonces las teclas
                     Windows son el modo extendido; si no, las teclas
                     Windows; por defecto), win (las dos teclas Windows),
-                    rctrl (Ctrl derecho) o none
+                    rctrl (Ctrl derecho) o none. AltGr tambien dispara
+                    (salvo con none). Con un joystick, el teclado numerico
+                    es el joystick (8 4 6 2, el 5 abajo, diagonales, 0
+                    dispara)
                     Perfiles de los botones de cada mando: joysticks/ (ver
                     docs/04_usb_gamepads_es.md)
 
  cursors=both     Que hacen los cursores del teclado del PC:
-                    both      teclas de cursor del Spectrum (CAPS SHIFT+5-8)
-                              y ademas el joystick              (por defecto);
-                              con Sinclair 1 y 2, Cursor y QAOP, solo
-                              joystick (sus teclas chocarian)
+                    both      automatico (por defecto): con un joystick,
+                              solo joystick (Mayusculas + cursor: la tecla
+                              de cursor del Spectrum); sin joystick,
+                              teclas; en el ZX81 y el ZX80 con Kempston,
+                              Fuller o Timex, las dos cosas
                     keys      solo teclas de cursor del Spectrum (y el
                               Ctrl derecho es SYMBOL SHIFT, no el disparo)
                     joystick  solo joystick

@@ -109,6 +109,9 @@ public:
 	// Los cursores mueven solo el joystick (sin las teclas de cursor): con
 	// cursors=joystick, o con «both» y un joystick que se lee como teclas
 	boolean CursorsAreJoystickOnly (void) const;
+	// AltGr dispara: con joystick, los cursores con él y un disparo elegido
+	boolean IsRAltFire (void) const override
+		{ return m_JoystickMode != JoystickNone && m_CursorMode != CursorKeysOnly && m_KbdFire != KbdFireNone; }
 	void SetKbdFire (TKbdFire Fire)		{ m_KbdFire = Fire; }
 	TKbdFire GetKbdFire (void) const	{ return m_KbdFire; }
 
