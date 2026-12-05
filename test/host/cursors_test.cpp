@@ -29,6 +29,7 @@ static void chk (const char *n, unsigned got, unsigned exp)
 #define K_LEFT	0x50
 #define K_TAB	0x2B
 #define M_LGUI	0x08
+#define M_RCTRL	0x10
 #define M_LSHIFT 0x02
 #define M_RALT	0x40
 #define KP(n)	((n) == 0 ? 0x62 : 0x58 + (n))
@@ -163,6 +164,69 @@ int main ()
 	Keys (0, KP (7));
 	chk ("sin joystick, 7 numérico: el 7", Row (0xEF), 0x08);
 	chk ("sin joystick: AltGr no dispara", kb.IsRAltFire (), 0);
+
+	// los papeles de las teclas (tabkey=, winkeys=, rctrlkey=, altgrkey=):
+	// por defecto (como el teclado nuevo), TAB modo extendido, Windows y
+	// AltGr disparo y el Ctrl derecho SYMBOL SHIFT
+	CZXKeyboard *pNew = new CZXKeyboard;
+	chk ("por defecto: TAB modo extendido", pNew->GetKeyRole (RoleKeyTab), KeyRoleExtended);
+	chk ("por defecto: Windows disparo", pNew->GetKeyRole (RoleKeyWindows), KeyRoleFire);
+	chk ("por defecto: Ctrl derecho SYMBOL SHIFT", pNew->GetKeyRole (RoleKeyRightCtrl), KeyRoleSymbolShift);
+	chk ("por defecto: AltGr disparo", pNew->GetKeyRole (RoleKeyAltGr), KeyRoleFire);
+	delete pNew;
+
+	kb.SetKbdFire (KbdFireWindows);
+	kb.SetJoystickMode (JoystickKempston);
+	kb.SetCursorMode (CursorBoth);
+	kb.SetKeyRole (RoleKeyTab, KeyRoleFire);
+	Keys (0, K_TAB);
+	chk ("TAB disparo: dispara", kb.ReadKempston (), JOY_FIRE);
+	chk ("TAB disparo: sin modo extendido", Row (0xFE) | Row (0x7F), 0x00);
+	kb.SetKeyRole (RoleKeyWindows, KeyRoleExtended);
+	Keys (M_LGUI, 0);
+	chk ("Windows modo extendido", Row (0xFE) | (Row (0x7F) << 8), 0x0201);
+	chk ("Windows modo extendido: sin disparo", kb.ReadKempston (), 0);
+	kb.SetKeyRole (RoleKeyWindows, KeyRoleNone);
+	Keys (M_LGUI, 0);
+	chk ("Windows nada", Row (0xFE) | Row (0x7F) | kb.ReadKempston (), 0);
+	kb.SetKeyRole (RoleKeyRightCtrl, KeyRoleFire);
+	Keys (M_RCTRL, 0);
+	chk ("Ctrl derecho disparo", kb.ReadKempston (), JOY_FIRE);
+	chk ("Ctrl derecho disparo: sin SYMBOL SHIFT", Row (0x7F), 0x00);
+	kb.SetKeyRole (RoleKeyRightCtrl, KeyRoleExtended);
+	Keys (M_RCTRL, 0);
+	chk ("Ctrl derecho modo extendido", Row (0xFE) | (Row (0x7F) << 8), 0x0201);
+	kb.SetKeyRole (RoleKeyAltGr, KeyRoleAlt);
+	chk ("AltGr Alt: no dispara", kb.IsRAltFire (), 0);
+
+	// «disparo» sin joystick en el teclado: cada tecla, lo suyo
+	kb.SetKeyRole (RoleKeyRightCtrl, KeyRoleFire);
+	kb.SetKeyRole (RoleKeyWindows, KeyRoleFire);
+	kb.SetKeyRole (RoleKeyAltGr, KeyRoleFire);
+	kb.SetCursorMode (CursorKeysOnly);
+	Keys (0, K_TAB);
+	chk ("cursores teclas, TAB disparo: modo extendido", Row (0xFE) | (Row (0x7F) << 8), 0x0201);
+	Keys (M_RCTRL, 0);
+	chk ("cursores teclas, Ctrl derecho disparo: SYMBOL SHIFT", Row (0x7F), 0x02);
+	Keys (M_LGUI, 0);
+	chk ("cursores teclas, Windows disparo: nada", Row (0xFE) | Row (0x7F) | kb.ReadKempston (), 0);
+	chk ("cursores teclas, AltGr disparo: Alt", kb.IsRAltFire (), 0);
+	kb.SetCursorMode (CursorBoth);
+	kb.SetJoystickMode (JoystickNone);
+	Keys (0, K_TAB);
+	chk ("sin joystick, TAB disparo: modo extendido", Row (0xFE) | (Row (0x7F) << 8), 0x0201);
+
+	// kbdfire= de antes: los papeles equivalentes
+	kb.SetKbdFire (KbdFireRightCtrl);
+	chk ("kbdfire=rctrl: Ctrl derecho disparo, Windows nada, TAB modo extendido",
+	     kb.GetKeyRole (RoleKeyRightCtrl) == KeyRoleFire && kb.GetKeyRole (RoleKeyWindows) == KeyRoleNone
+	     && kb.GetKeyRole (RoleKeyTab) == KeyRoleExtended, 1);
+	kb.SetKbdFire (KbdFireNone);
+	chk ("kbdfire=none: AltGr Alt, Windows nada", kb.GetKeyRole (RoleKeyAltGr) == KeyRoleAlt
+	     && kb.GetKeyRole (RoleKeyWindows) == KeyRoleNone, 1);
+	kb.SetKbdFire (KbdFireTab);
+	chk ("kbdfire=tab: TAB disparo, Windows modo extendido", kb.GetKeyRole (RoleKeyTab) == KeyRoleFire
+	     && kb.GetKeyRole (RoleKeyWindows) == KeyRoleExtended, 1);
 
 	printf (fails ? "%d FALLOS\n" : "todo OK\n", fails);
 	return fails != 0;

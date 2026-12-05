@@ -172,11 +172,13 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
  pad2=auto          Player 2 gamepad, likewise
  padextra=p1        The other gamepads: p1 or p2 (they join that player) or
                     menu (menus only)
- kbdfire=tab        Keyboard fire key: tab (Tab, when the cursor keys are
-                    joystick only, and then the Windows keys are EXTENDED
-                    MODE; otherwise the Windows keys; default), win (both
-                    Windows keys), rctrl (right Ctrl) or none. AltGr also
-                    fires (except with none). With a joystick, the numeric
+ tabkey=ext         Tab: ext (EXTENDED MODE; default) or fire
+ winkeys=fire       Windows keys: fire (default), ext or none
+ rctrlkey=ss        Right Ctrl: ss (SYMBOL SHIFT; default), fire or ext
+ altgrkey=fire      AltGr: fire (default) or alt (shortcuts)
+                    Fire only with a keyboard joystick; otherwise each key
+                    does its own thing (before: kbdfire=win|rctrl|none|tab,
+                    still read). With a joystick, the numeric
                     keypad is the joystick (8 4 6 2, 5 down, diagonals, 0
                     fires)
                     Button profiles for each gamepad: joysticks/ (see

@@ -109,7 +109,12 @@ static TSettingDef Settings[] =
 	{"pad2",	N_("Mando del jugador 2"),	4, "*pad", N_("automático"),			"auto",	TRUE},
 	{"padextra",	N_("Mandos de más"),		4, "menu|p1|p2", N_("solo menús|jugador 1|jugador 2"), "p1", TRUE},
 	{"cursors",	N_("Cursores del PC"),	4, "both|keys|joystick", N_("automático|teclas|joystick"), "both", TRUE},
-	{"kbdfire",	N_("Disparo con teclado"),	4, "tab|win|rctrl|none", N_("TAB|teclas Windows|Ctrl derecho|ninguna"), "tab", TRUE},
+	// lo que hace cada tecla (disparo, solo con joystick en el teclado; si no,
+	// lo suyo); antes era kbdfire=, que al guardar se quita (Merge)
+	{"tabkey",	N_("Tecla TAB"),	4, "ext|fire", N_("modo extendido|disparo"),		"ext",	TRUE},
+	{"winkeys",	N_("Teclas Windows"),	4, "fire|ext|none", N_("disparo|modo extendido|nada"),	"fire",	TRUE},
+	{"rctrlkey",	N_("Ctrl derecho"),	4, "ss|fire|ext", N_("SYMBOL SHIFT|disparo|modo extendido"), "ss", TRUE},
+	{"altgrkey",	N_("AltGr"),		4, "fire|alt", N_("disparo|Alt (atajos)"),		"fire",	TRUE},
 	{"_padbuttons",	N_("Botones del mando"),	4, "*accion", N_("ENTER: configurar"),	"",	TRUE},
 	{"f5",		N_("F5 / Alt+F5"),	3, "nmi|files", N_("NMI / ficheros|ficheros / NMI"),	"nmi",	TRUE},
 	{"recreated",	N_("Recreated ZX"),	3, "0|auto|1", N_("no|automático|sí"),			"auto",	TRUE},
@@ -669,6 +674,12 @@ void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 
 		char Item[160];
 		Item[0] = '\0';
+		// kbdfire=, la opción de antes: ya está en tabkey=, winkeys=...
+		// (LoadSettings), que se escriben si no son las de por defecto
+		if (nName == 7 && strncasecmp (pToken, "kbdfire", 7) == 0)
+		{
+			continue;
+		}
 		for (unsigned i = 0; i < NUM_SETTINGS; i++)
 		{
 			if (   strlen (Settings[i].pKey) == nName
@@ -989,12 +1000,6 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "tkula") == 0)
 	{
 		return ModelIs (MODEL_TK);
-	}
-
-	// Disparo con el teclado: solo si el teclado maneja un joystick
-	if (strcmp (pKey, "kbdfire") == 0)
-	{
-		return !Is ("joystick", "none") && !Is ("cursors", "keys");
 	}
 
 	// ROM del TK90X: solo con ese modelo; el idioma, solo con la v3

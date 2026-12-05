@@ -637,6 +637,53 @@ boolean CKernel::MountUSBAsSD (void)
 	return TRUE;
 }
 
+// Las opciones de las teclas que se pueden cambiar, en el orden de TRoleKey,
+// y sus valores: ext (modo extendido), fire (disparo), ss (SYMBOL SHIFT),
+// none (nada) y alt (el Alt de los atajos)
+static const char *KeyRoleOptions[RoleKeyCount] = {"tabkey", "winkeys", "rctrlkey", "altgrkey"};
+
+static int FindKeyRoleOption (const char *pKey)
+{
+	for (unsigned i = 0; i < RoleKeyCount; i++)
+	{
+		if (strcasecmp (pKey, KeyRoleOptions[i]) == 0)
+		{
+			return (int) i;
+		}
+	}
+	return -1;
+}
+
+static TKeyRole ParseKeyRole (const char *pValue)
+{
+	return   strcasecmp (pValue, "fire") == 0 ? KeyRoleFire
+	       : strcasecmp (pValue, "ss") == 0 ? KeyRoleSymbolShift
+	       : strcasecmp (pValue, "none") == 0 ? KeyRoleNone
+	       : strcasecmp (pValue, "alt") == 0 ? KeyRoleAlt : KeyRoleExtended;
+}
+
+// kbdfire=, la opción de antes (hasta la 1.14)
+static TKbdFire ParseKbdFire (const char *pValue)
+{
+	return   strcasecmp (pValue, "rctrl") == 0 ? KbdFireRightCtrl
+	       : strcasecmp (pValue, "none") == 0 ? KbdFireNone
+	       : strcasecmp (pValue, "tab") == 0 ? KbdFireTab : KbdFireWindows;
+}
+
+// El valor de la opción de una tecla según kbdfire= (lo mismo que
+// CZXKeyboard::SetKbdFire)
+static const char *LegacyKeyRole (const char *pKbdFire, TRoleKey Key)
+{
+	static const char *Values[4][RoleKeyCount] =
+	{	// tabkey  winkeys  rctrlkey  altgrkey
+		{"ext",  "fire", "ss",   "fire"},	// win (y por defecto)
+		{"ext",  "none", "fire", "fire"},	// rctrl
+		{"ext",  "none", "ss",   "alt"},	// none
+		{"fire", "ext",  "ss",   "fire"}	// tab
+	};
+	return Values[ParseKbdFire (pKbdFire)][Key];
+}
+
 void CKernel::ParseOptions (void)
 {
 	const char *pModel = m_Options.GetAppOptionString ("model", "128k");
@@ -784,11 +831,20 @@ void CKernel::ParseOptions (void)
 	m_Keyboard.SetCursorMode (strcasecmp (pCursors, "keys") == 0 ? CursorKeysOnly
 				  : (strcasecmp (pCursors, "joystick") == 0 ? CursorJoystickOnly : CursorBoth));
 
-	// Tecla de disparo del teclado: tab (por defecto), win, rctrl o none
-	const char *pKbdFire = m_Options.GetAppOptionString ("kbdfire", "tab");
-	m_Keyboard.SetKbdFire (strcasecmp (pKbdFire, "rctrl") == 0 ? KbdFireRightCtrl
-			       : (strcasecmp (pKbdFire, "none") == 0 ? KbdFireNone
-			       : (strcasecmp (pKbdFire, "win") == 0 ? KbdFireWindows : KbdFireTab)));
+	// Lo que hacen TAB, las teclas Windows, el Ctrl derecho y AltGr (tabkey=,
+	// winkeys=, rctrlkey=, altgrkey=); sin ellas, lo que decía kbdfire= (la
+	// opción de antes; por defecto, win: TAB modo extendido y Windows y AltGr
+	// disparo)
+	const char *pKbdFire = m_Options.GetAppOptionString ("kbdfire", "win");
+	m_Keyboard.SetKbdFire (ParseKbdFire (pKbdFire));
+	for (unsigned i = 0; i < RoleKeyCount; i++)
+	{
+		const char *pRole = m_Options.GetAppOptionString (KeyRoleOptions[i], 0);
+		if (pRole != 0)
+		{
+			m_Keyboard.SetKeyRole ((TRoleKey) i, ParseKeyRole (pRole));
+		}
+	}
 
 	// Teclado Issue 2/3 y velocidad inicial
 	m_pSpectrum->SetIssue2 (m_Options.GetAppOptionDecimal ("issue", 3) == 2);
@@ -1477,8 +1533,8 @@ void CKernel::NextCursorMode (void)
 	}
 	else if (m_Keyboard.CursorsAreJoystickOnly ())
 	{
-		Message = m_Keyboard.GetKbdFire () == KbdFireTab ? T ("Cursores: joystick (TAB dispara)")
-								   : T ("Cursores: joystick");
+		Message = m_Keyboard.GetKeyRole (RoleKeyTab) == KeyRoleFire ? T ("Cursores: joystick (TAB dispara)")
+									     : T ("Cursores: joystick");
 	}
 	else if (Mode == CursorKeysOnly)
 	{
@@ -2735,6 +2791,14 @@ void CKernel::LoadSettings (void)
 		{
 			m_Settings.SetValue (i, m_Options.GetSoundDevice ());
 		}
+		else if (FindKeyRoleOption (Def.pKey) >= 0)
+		{
+			// sin ella, lo que decía kbdfire= (la opción de antes, que al
+			// guardar se quita: ver CSettings::Merge)
+			char Old[SETTING_VALUE_LEN];
+			m_Settings.SetValue (i, LegacyKeyRole (FindCmdLineOption (CmdLine, "kbdfire", Old, sizeof Old) ? Old : "win",
+							      (TRoleKey) FindKeyRoleOption (Def.pKey)));
+		}
 		else if (strcmp (Def.pKey, "gpiokbd") == 0 && HasGPIO26Pins ())
 		{
 			m_Settings.SetValue (i, m_Options.GetAppOptionString (Def.pKey, "0"));	// (como al arrancar)
@@ -3147,11 +3211,9 @@ void CKernel::ApplySetting (unsigned nIndex)
 		m_Keyboard.SetCursorMode (strcmp (pValue, "keys") == 0 ? CursorKeysOnly
 					  : (strcmp (pValue, "joystick") == 0 ? CursorJoystickOnly : CursorBoth));
 	}
-	else if (strcmp (pKey, "kbdfire") == 0)
+	else if (FindKeyRoleOption (pKey) >= 0)		// tabkey=, winkeys=...
 	{
-		m_Keyboard.SetKbdFire (strcmp (pValue, "rctrl") == 0 ? KbdFireRightCtrl
-				       : (strcmp (pValue, "none") == 0 ? KbdFireNone
-				       : (strcmp (pValue, "win") == 0 ? KbdFireWindows : KbdFireTab)));
+		m_Keyboard.SetKeyRole ((TRoleKey) FindKeyRoleOption (pKey), ParseKeyRole (pValue));
 	}
 	else if (strcmp (pKey, "recreated") == 0)
 	{

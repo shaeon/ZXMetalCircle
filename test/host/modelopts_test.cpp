@@ -153,6 +153,21 @@ int main (void)
 	}
 	chk ("«ROMs de periféricos»: 4 opciones", nPage8 == 4 && strcmp (CSettings::GetPageTitle (7), "ROMs de periféricos") == 0);
 
+	// kbdfire= (la opción de antes) se quita al guardar: ya está en tabkey=,
+	// winkeys=... (que se escriben si no son las de por defecto)
+	{
+		S.SetValue ("rctrlkey", "fire");
+		S.SetValue ("winkeys", "none");
+		char Out[512];
+		S.Merge ("tape=fast kbdfire=rctrl logdev=ttyS1\n", Out, sizeof Out);
+		chk ("guardar: sin kbdfire=", strstr (Out, "kbdfire") == 0);
+		chk ("guardar: con rctrlkey=fire y winkeys=none",
+		     strstr (Out, "rctrlkey=fire") != 0 && strstr (Out, "winkeys=none") != 0);
+		chk ("guardar: tabkey= y altgrkey= por defecto, no se escriben",
+		     strstr (Out, "tabkey") == 0 && strstr (Out, "altgrkey") == 0);
+		chk ("guardar: lo que no es de la tabla, igual", strstr (Out, "logdev=ttyS1") != 0);
+	}
+
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails != 0;
 }

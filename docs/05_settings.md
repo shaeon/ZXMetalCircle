@@ -27,7 +27,10 @@ All the options go on a single line:
 | `beeperfilter=` | `1` (removes the 1-bit whine), `0` | `1` |
 | `recreated=` | `0` (never), `auto` (through a USB cable it is recognised when connected; otherwise, automatic detection), `1` (every USB keyboard is a Recreated) | `auto` |
 | `cursors=` | `both` ("automatic": with a joystick, joystick only, and Shift + cursor key is the Spectrum's cursor key; on the ZX81 and ZX80 with Kempston, Fuller or Timex, both), `keys` (keys only), `joystick` (joystick only). Alt+F4 switches them | `both` |
-| `kbdfire=` | Keyboard key that acts as joystick fire: `tab` (Tab when the cursor keys are joystick only, and then the Windows keys are EXTENDED MODE; otherwise the Windows keys), `win` (both Windows keys, as before 1.14), `rctrl` (right Ctrl, as before 1.08) or `none`. AltGr also fires, except with `none`. Both Ctrl keys are SYMBOL SHIFT, except the right one with `rctrl` | `tab` |
+| `tabkey=` | Tab: `ext` (EXTENDED MODE) or `fire` (fire, with a keyboard joystick) | `ext` |
+| `winkeys=` | Windows keys: `fire`, `ext` or `none` (nothing) | `fire` |
+| `rctrlkey=` | Right Ctrl: `ss` (SYMBOL SHIFT), `fire` or `ext` | `ss` |
+| `altgrkey=` | AltGr: `fire` or `alt` (Alt for the shortcuts) | `fire` |
 | `joystick2=` | Player 2 joystick: same values as `joystick=`; it cannot be player 1's, nor Cursor with Sinclair 1 | `none` |
 | `pad1=` | Player 1 gamepad: `auto` (connection order) or a specific gamepad (`vendor:product`, for example `045e:028e`) | `auto` |
 | `pad2=` | Player 2 gamepad, likewise | `auto` |

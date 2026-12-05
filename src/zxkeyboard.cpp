@@ -128,10 +128,10 @@ CZXKeyboard::CZXKeyboard (void)
 	m_JoystickMode (JoystickKempston),
 	m_JoystickMode2 (JoystickNone),
 	m_CursorMode (CursorBoth),
-	m_KbdFire (KbdFireWindows),
 	m_bBackspaceAsLeft (FALSE),
 	m_bCaptured (FALSE)
 {
+	SetKbdFire (KbdFireWindows);		// TAB modo extendido, Windows y AltGr disparo
 	ReleaseAll ();
 	m_nHeldFrames = 0;
 	for (unsigned i = 0; i < 8; i++)
@@ -336,41 +336,37 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 	boolean bSuppressCS = FALSE;
 	boolean bJoystick = m_JoystickMode != JoystickNone;
 
-	// Joystick: cursores + la tecla de disparo (kbdfire=: TAB, por defecto,
-	// las teclas Windows o el Ctrl derecho; además, el 0 del teclado
-	// numérico). La tecla solo es el disparo cuando los cursores manejan el
-	// joystick (cursors=both o joystick). El Ctrl derecho, cuando no es el
-	// disparo, es SYMBOL SHIFT, como el izquierdo.
-	// Con TAB: dispara solo cuando los cursores son solo joystick, y entonces
-	// las teclas Windows hacen de modo extendido (lo que hace TAB si no); con
-	// los cursores también de teclas, TAB es el modo extendido y disparan
-	// las teclas Windows, como antes.
-	boolean bKbdJoystick = bJoystick && m_CursorMode != CursorKeysOnly;
+	// Joystick: cursores, el teclado numérico y las teclas de disparo (las
+	// que tengan ese papel: tabkey=, winkeys=, rctrlkey=, altgrkey=; por
+	// defecto, las teclas Windows y AltGr), que solo disparan cuando los
+	// cursores manejan el joystick (GetEffectiveRole)
 	boolean bJoyOnly = CursorsAreJoystickOnly ();
 	// Mayúsculas + cursor, con los cursores solo joystick: la tecla de cursor
 	// del Spectrum (CAPS SHIFT + 5-8), sin el joystick, como ESPectrum. Así se
 	// edita en el BASIC sin cambiar de modo (Alt+F4)
 	boolean bShiftCursor = bShift && bJoyOnly;
-	boolean bTabFire = m_KbdFire == KbdFireTab && bJoyOnly;
-	boolean bRCtrlFire = bKbdJoystick && m_KbdFire == KbdFireRightCtrl;
-	u8 nFireMods = m_KbdFire == KbdFireWindows || (m_KbdFire == KbdFireTab && !bJoyOnly)
-		     ? (HID_MOD_LGUI | HID_MOD_RGUI)
-		     : (m_KbdFire == KbdFireRightCtrl ? HID_MOD_RCTRL : 0);
+	// Las teclas que se pueden cambiar (tabkey=, winkeys=, rctrlkey=,
+	// altgrkey=): lo que hace cada una ahora (GetEffectiveRole)
 	u8 nJoyDirs = 0;	// bits JOY_*
-	if (bKbdJoystick && (nModifiers & nFireMods))
+	boolean bExtended = FALSE;	// modo extendido
+	TKeyRole WinRole = GetEffectiveRole (RoleKeyWindows);
+	TKeyRole RCtrlRole = GetEffectiveRole (RoleKeyRightCtrl);
+	if (nModifiers & (HID_MOD_LGUI | HID_MOD_RGUI))
+	{
+		if (WinRole == KeyRoleFire)		nJoyDirs |= 0x10;
+		else if (WinRole == KeyRoleExtended)	bExtended = TRUE;
+	}
+	if (nModifiers & HID_MOD_RCTRL)
+	{
+		if (RCtrlRole == KeyRoleFire)		nJoyDirs |= 0x10;
+		else if (RCtrlRole == KeyRoleExtended)	bExtended = TRUE;
+		// (SYMBOL SHIFT: abajo, con el Ctrl izquierdo)
+	}
+	// AltGr, si es el disparo (CHostInput no lo toma entonces como Alt de
+	// los atajos: IsRAltFire)
+	if ((nModifiers & HID_MOD_RALT) && GetEffectiveRole (RoleKeyAltGr) == KeyRoleFire)
 	{
 		nJoyDirs |= 0x10;
-	}
-	// AltGr (Alt derecho) también dispara, como en ESPectrum (CHostInput no lo
-	// toma entonces como Alt de los atajos: IsRAltFire)
-	if (IsRAltFire () && (nModifiers & HID_MOD_RALT))
-	{
-		nJoyDirs |= 0x10;
-	}
-	if (bTabFire && (nModifiers & (HID_MOD_LGUI | HID_MOD_RGUI)) && m_KeyLayout == KeyLayoutSpectrum)
-	{
-		Press (Matrix, ZX_CS);		// las teclas Windows: modo extendido
-		Press (Matrix, ZX_SS);
 	}
 
 	for (unsigned i = 0; i < 6; i++)
@@ -430,15 +426,14 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 			Press (Matrix, ZX_SPACE);
 			break;
 
-		case HID_KEY_TAB:		// EXTENDED MODE (o el disparo)
-			if (bTabFire)
+		case HID_KEY_TAB:		// EXTENDED MODE (o el disparo: tabkey=)
+			if (GetEffectiveRole (RoleKeyTab) == KeyRoleFire)
 			{
 				nJoyDirs |= 0x10;
 			}
-			else if (m_KeyLayout == KeyLayoutSpectrum)	// (el ZX81 no tiene)
+			else
 			{
-				Press (Matrix, ZX_CS);
-				Press (Matrix, ZX_SS);
+				bExtended = TRUE;
 			}
 			break;
 
@@ -528,8 +523,13 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 	{
 		Press (Matrix, ZX_SS);
 	}
-	if ((nModifiers & HID_MOD_RCTRL) && !bRCtrlFire)
+	if ((nModifiers & HID_MOD_RCTRL) && RCtrlRole == KeyRoleSymbolShift)
 	{
+		Press (Matrix, ZX_SS);
+	}
+	if (bExtended && m_KeyLayout == KeyLayoutSpectrum)	// (el ZX81 no tiene)
+	{
+		Press (Matrix, ZX_CS);
 		Press (Matrix, ZX_SS);
 	}
 
@@ -538,6 +538,35 @@ void CZXKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 		m_Matrix[i] = Matrix[i];
 	}
 	m_nKeyJoy = nJoyDirs;
+}
+
+// La opción de antes (kbdfire=, hasta la 1.14), en los papeles de las teclas:
+// win (la de la 1.13, por defecto): TAB modo extendido, Windows disparo;
+// rctrl: el Ctrl derecho disparo y las Windows nada; none: nada dispara (y
+// AltGr es el Alt de los atajos); tab (la de la 1.14 en pruebas): TAB
+// disparo y las Windows modo extendido
+void CZXKeyboard::SetKbdFire (TKbdFire Fire)
+{
+	m_KeyRole[RoleKeyTab] = Fire == KbdFireTab ? KeyRoleFire : KeyRoleExtended;
+	m_KeyRole[RoleKeyWindows] =   Fire == KbdFireWindows ? KeyRoleFire
+				    : (Fire == KbdFireTab ? KeyRoleExtended : KeyRoleNone);
+	m_KeyRole[RoleKeyRightCtrl] = Fire == KbdFireRightCtrl ? KeyRoleFire : KeyRoleSymbolShift;
+	m_KeyRole[RoleKeyAltGr] = Fire == KbdFireNone ? KeyRoleAlt : KeyRoleFire;
+}
+
+// «Disparo» solo cuando el teclado maneja un joystick (hay uno y los cursores
+// no son «teclas»); si no, cada tecla hace lo suyo
+TKeyRole CZXKeyboard::GetEffectiveRole (TRoleKey Key) const
+{
+	TKeyRole Role = m_KeyRole[Key];
+	if (   Role == KeyRoleFire
+	    && (m_JoystickMode == JoystickNone || m_CursorMode == CursorKeysOnly))
+	{
+		static const TKeyRole Own[RoleKeyCount] =
+			{KeyRoleExtended, KeyRoleNone, KeyRoleSymbolShift, KeyRoleAlt};
+		Role = Own[Key];
+	}
+	return Role;
 }
 
 void CZXKeyboard::SetGamePadState (unsigned nIndex, u8 nState)

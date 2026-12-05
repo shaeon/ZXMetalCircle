@@ -203,12 +203,13 @@ defecto.
  pad2=auto          Mando del jugador 2, igual
  padextra=p1        Los demas mandos: p1 o p2 (se suman a ese jugador) o
                     menu (solo sirven en los menus)
- kbdfire=tab        Tecla del disparo con el teclado: tab (TAB, cuando los
-                    cursores son solo joystick, y entonces las teclas
-                    Windows son el modo extendido; si no, las teclas
-                    Windows; por defecto), win (las dos teclas Windows),
-                    rctrl (Ctrl derecho) o none. AltGr tambien dispara
-                    (salvo con none). Con un joystick, el teclado numerico
+ tabkey=ext         TAB: ext (modo extendido; por defecto) o fire (disparo)
+ winkeys=fire       Teclas Windows: fire (disparo; por defecto), ext o none
+ rctrlkey=ss        Ctrl derecho: ss (SYMBOL SHIFT; por defecto), fire o ext
+ altgrkey=fire      AltGr: fire (disparo; por defecto) o alt (atajos)
+                    El disparo solo con joystick en el teclado; si no, cada
+                    tecla hace lo suyo (antes: kbdfire=win|rctrl|none|tab,
+                    que se sigue leyendo). Con un joystick, el teclado numerico
                     es el joystick (8 4 6 2, el 5 abajo, diagonales, 0
                     dispara)
                     Perfiles de los botones de cada mando: joysticks/ (ver

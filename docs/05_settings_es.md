@@ -27,7 +27,10 @@ Todas las opciones van en una sola línea:
 | `beeperfilter=` | `1` (quita el pitido de 1 bit), `0` | `1` |
 | `recreated=` | `0` (nunca), `auto` (por cable USB se reconoce al conectarlo; si no, detección automática), `1` (todos los teclados USB son Recreated) | `auto` |
 | `cursors=` | `both` («automático»: con un joystick, solo joystick, y Mayúsculas + cursor es la tecla de cursor del Spectrum; en el ZX81 y el ZX80 con Kempston, Fuller o Timex, las dos cosas), `keys` (solo teclas), `joystick` (solo joystick). Alt+F4 los cambia | `both` |
-| `kbdfire=` | Tecla del teclado que hace de disparo del joystick: `tab` (TAB cuando los cursores son solo joystick, y entonces las teclas Windows son el modo extendido; si no, las teclas Windows), `win` (las dos teclas Windows, como antes de la 1.14), `rctrl` (el Ctrl derecho, como antes de la 1.08) o `none`. AltGr también dispara, salvo con `none`. Los dos Ctrl son SYMBOL SHIFT, salvo el derecho con `rctrl` | `tab` |
+| `tabkey=` | TAB: `ext` (modo extendido) o `fire` (disparo, con joystick en el teclado) | `ext` |
+| `winkeys=` | Teclas Windows: `fire`, `ext` o `none` (nada) | `fire` |
+| `rctrlkey=` | Ctrl derecho: `ss` (SYMBOL SHIFT), `fire` o `ext` | `ss` |
+| `altgrkey=` | AltGr: `fire` o `alt` (el Alt de los atajos) | `fire` |
 | `joystick2=` | Joystick del jugador 2: los mismos valores que `joystick=`; no puede ser el del jugador 1, ni Cursor con Sinclair 1 | `none` |
 | `pad1=` | Mando del jugador 1: `auto` (por orden de conexión) o un mando concreto (`fabricante:modelo`, por ejemplo `045e:028e`) | `auto` |
 | `pad2=` | Mando del jugador 2, igual | `auto` |

@@ -31,7 +31,11 @@ static const TOptionDef Options[] =
 	{"pad2",	0},
 	{"padextra",	"menu|p1|p2"},
 	{"cursors",	"both|keys|joystick"},
-	{"kbdfire",	"win|rctrl|none"},
+	{"kbdfire",	"win|rctrl|none|tab"},	// (la de antes)
+	{"tabkey",	"ext|fire"},
+	{"winkeys",	"fire|ext|none"},
+	{"rctrlkey",	"ss|fire|ext"},
+	{"altgrkey",	"fire|alt"},
 	{"indicators",	"0|1"},
 	{"f5",		"nmi|files"},
 	{"recreated",	"0|1|auto"},
