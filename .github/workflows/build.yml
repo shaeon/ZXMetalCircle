@@ -48,7 +48,7 @@ jobs:
           echo '.section .note.GNU-stack,"",@progbits' >> roms_host.S
           S=../../src; M=../../third_party/mame
           CORE="$S/spectrum.cpp $S/ula.cpp $S/zxmemory.cpp $S/pagers.cpp $S/timexdock.cpp $S/divmmc.cpp $S/tapedeck.cpp $S/snapshot.cpp $S/ay8912.cpp $S/audiomixer.cpp $S/tape.cpp $S/hostinput.cpp $S/zxkeyboard.cpp \
-                $S/interface1.cpp $S/plus3disk.cpp $S/sdcard.cpp $S/spectranet.cpp $S/earinput.cpp \
+                $S/interface1.cpp $S/plus3disk.cpp $S/beta128.cpp $S/wd1793.cpp $S/sdcard.cpp $S/spectranet.cpp $S/earinput.cpp \
                 $S/zxnet.cpp $M/*.cpp $M/compat/*.cpp $S/inflate.cpp ../../third_party/z80cpp/z80.cpp"
           FLAGS="-O2 -std=c++17 -DWITH_BREAKPOINT_SUPPORT -I. -I$S -I../../third_party/z80cpp -I$M/compat -I$M"
           g++ $FLAGS -o kempston_ports_test kempston_ports_test.cpp $CORE roms_host.S
@@ -69,6 +69,8 @@ jobs:
           ./spectrum48es_test
           g++ $FLAGS -o pentagon_test pentagon_test.cpp $CORE roms_host.S
           ./pentagon_test
+          g++ $FLAGS -o beta128_test beta128_test.cpp $CORE roms_host.S
+          ./beta128_test
           g++ $FLAGS -o memchunk_test memchunk_test.cpp $CORE roms_host.S
           ./memchunk_test
           g++ $FLAGS -o tc2048_test tc2048_test.cpp $CORE roms_host.S

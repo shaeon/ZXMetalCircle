@@ -39,6 +39,8 @@ static const TFileType SpectrumFileTypes[] =
 	{".mdr", FileMicrodrive},
 	{".mdv", FileMicrodrive},
 	{".dsk", FileDisk},		// +3
+	{".trd", FileDisk},		// Beta 128 (Pentagon)
+	{".scl", FileDisk},
 	{".vhd", FileHardDisk},		// +3e y divMMC
 	{".img", FileHardDisk},
 	{".raw", FileHardDisk},
@@ -185,6 +187,7 @@ void CSpectrum::SetModel (TModel Model)
 	}
 
 	m_Mem.SetModel (Model, m_pTiming, m_pModelROM[Model]);
+	UpdateBeta128 ();
 	if (!m_bTimexDock)
 	{
 		m_Dock.Eject ();		// el .DCK solo cabe en el TC2068/TS2068
@@ -239,6 +242,7 @@ void CSpectrum::Reset (void)
 	m_IF1.Reset ();
 	m_LEC.Reset ();
 	m_pDisk->Reset ();
+	m_Beta.Reset ();
 	m_SDCard.Select (FALSE);
 	m_Div.Reset ();			// CONMEM y MAPRAM se borran con el reset
 	m_Snet.MachineReset ();
@@ -305,8 +309,32 @@ void CSpectrum::UpdatePaging (void)
 	// ROM del Interface 1 (8 KB, repetida en los 16 KB)
 	m_IF1ROM.Map (m_Mem);
 
+	// TR-DOS del Beta 128 (Pentagon)
+	m_Beta.Map (m_Mem);
+
 	// Multiface paginado: su ROM y su RAM ocupan los primeros 16 KB
 	m_MF.Map (m_Mem);
+}
+
+// El Beta 128 va en el Pentagon (con la ROM de TR-DOS)
+void CSpectrum::UpdateBeta128 (void)
+{
+	if (m_Beta.SetConnected (ModelHas (m_Model, MODEL_PENTAGON) && m_bPeripherals))
+	{
+		UpdatePaging ();
+	}
+}
+
+void CSpectrum::ResetToTRDOS (void)
+{
+	Reset ();
+	if (!m_Beta.IsConnected ())
+	{
+		return;
+	}
+	m_Mem.SetPort7FFD (0x10);	// ROM 1: el BASIC de 48K
+	m_Beta.Page ();
+	UpdatePaging ();		// y el Z80, en 0x0000 tras el reset
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -944,6 +972,12 @@ uint8_t CSpectrum::inPort (uint16_t port)
 	PreIO (port);
 	PostIO (port);
 
+	// Beta 128: con TR-DOS paginado, 0x1F, 0x3F, 0x5F, 0x7F (WD1793) y 0xFF
+	if (m_Beta.IsPort (port))
+	{
+		return m_Beta.In (port, GetAbsoluteTstates ());
+	}
+
 	if (IsMultifaceAvailable ())
 	{
 		u8 nMFValue;
@@ -1189,6 +1223,13 @@ uint8_t CSpectrum::inPort (uint16_t port)
 void CSpectrum::outPort (uint16_t port, uint8_t value)
 {
 	PreIO (port);
+
+	if (m_Beta.IsPort (port))
+	{
+		m_Beta.Out (port, value, GetAbsoluteTstates ());
+		PostIO (port);
+		return;
+	}
 
 	// LEC: en el 48K, cualquier puerto con A1 = 0 (tiene preferencia, como en
 	// JSpeccy); en los 128K, solo el OUT (0xFD),A del CP/M (ver CLEC::IsPort)
@@ -1437,6 +1478,10 @@ void CSpectrum::RunFrame (void)
 	{
 		m_pDisk->Sync (m_nFrameStart + nTstatesFrame, m_pTiming->nClockFreq);
 	}
+	if (m_Beta.IsConnected ())
+	{
+		m_Beta.Sync (m_nFrameStart + nTstatesFrame);
+	}
 
 	m_nTstates -= nTstatesFrame;
 	m_nFrameStart += nTstatesFrame;
@@ -1448,6 +1493,27 @@ uint8_t CSpectrum::breakpoint (uint16_t address, uint8_t opcode)
 	if (m_LEC.IsPaged ())
 	{
 		return opcode;		// con la LEC paginada no hay ROM: ningún trap
+	}
+
+	// Beta 128: TR-DOS entra al leer una instrucción en 0x3D00-0x3DFF con la
+	// ROM del BASIC de 48K y sale al leer una de 0x4000 en adelante (Fuse)
+	if (m_Beta.IsConnected ())
+	{
+		if (m_Beta.IsPaged ())
+		{
+			if (address < 0x4000)
+			{
+				return opcode;	// en TR-DOS no hay más traps (ni la cinta)
+			}
+			m_Beta.Unpage ();
+			UpdatePaging ();
+		}
+		else if ((address & 0xFF00) == 0x3D00 && (m_Mem.GetPort7FFD () & 0x10) && !m_MF.IsPaged ())
+		{
+			m_Beta.Page ();
+			UpdatePaging ();
+			return m_Beta.Read (address);
+		}
 	}
 
 	// Interface 1: entra al leer 0x0008 (errores/extensiones) o 0x1708 (CLOSE#),
@@ -1524,6 +1590,11 @@ uint8_t CSpectrum::breakpoint (uint16_t address, uint8_t opcode)
 // nada para las protecciones; solo pasa más deprisa en la realidad.
 boolean CSpectrum::IsDiskAccelerating (void) const
 {
-	return m_bDiskAccel && HasDiskDrive ()
-	       && m_pDisk->RecentlyUsed (m_nFrameStart + m_nTstates, m_pTiming->nClockFreq);
+	if (!m_bDiskAccel)
+	{
+		return FALSE;
+	}
+	u64 nNow = m_nFrameStart + m_nTstates;
+	return    (HasDiskDrive () && m_pDisk->RecentlyUsed (nNow, m_pTiming->nClockFreq))
+	       || (m_Beta.IsConnected () && m_Beta.RecentlyUsed (nNow, m_pTiming->nClockFreq));
 }

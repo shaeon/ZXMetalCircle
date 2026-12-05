@@ -157,6 +157,12 @@ private:
 	void ZXDBChoose (unsigned nResult);		// descarga y carga
 	void InsertDisk (const char *pPath, int nForceUnit = -1);	// 0: disco nuevo en la primera unidad libre
 	void EjectDisks (void);
+	// Beta 128 del Pentagon (.TRD y .SCL): desde el navegador, reset a TR-DOS
+	// que arranca el «boot» del disco, como Fuse; sin ruta, disco nuevo
+	void InsertBetaDisk (const char *pPath, int nForceUnit = -1);
+	boolean IsBetaDiskPath (const char *pPath) const;
+	boolean UseBetaDisks (void) const;	// las unidades A:/B: son las del Beta 128
+	void ResetToTRDOS (void);
 	void MountHardDisk (const char *pPath);
 	bool IsPathInUse (const char *pPath);		// la web: ¿se usa esta ruta o algo dentro?
 	static bool WebInUse (const char *pPath, void *pParam);
@@ -195,7 +201,7 @@ private:
 	boolean IsSettingsModel (TModel Model);
 	void ReloadPeripheralROM (const char *pKey);
 	void ShowROMChanged (const char *pKey, boolean bReset);
-#define ROM_LISTS 16
+#define ROM_LISTS 17
 	CString			m_ROMValues[ROM_LISTS];	// ROMs de SD:/roms para la configuración
 	CString			m_ROMNames[ROM_LISTS];
 	CString			m_EsxDirValues;		// carpetas para esxdir=
@@ -486,6 +492,7 @@ private:
 	unsigned		m_nIF1Mode;		// 0 = nunca, 1 = siempre, 2 = al insertar un cartucho
 	char			m_MDRPath[MICRODRIVES][MENU_PATH_LEN];
 	char			m_DSKPath[2][MENU_PATH_LEN];	// discos del +3 (A: y B:)
+	char			m_TRDPath[BETA_DRIVES][MENU_PATH_LEN];	// discos del Beta 128 (A: a D:)
 	CHardDiskImage		m_HardDisk;			// tarjeta de la ZXMMC (+3e)
 	char			m_HDDPath[MENU_PATH_LEN];
 	u64			m_nHDActivity;

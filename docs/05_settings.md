@@ -100,7 +100,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | 5 Joysticks and pads | players 1 and 2 joysticks, each player's gamepad, extra gamepads, PC cursor keys, keyboard fire, gamepad buttons (see [04_usb_gamepads.md](04_usb_gamepads.md)) |
 | 6 Peripherals | Spectranet, divMMC with esxDOS, import into esxDOS*, LEC memory, Interface 1, Multiface, RS232*, ZX Net*, real cassette*, invert cassette*, cassette GPIO* |
 | 7 Network and time | network*, WiFi network and WiFi country (saved in `wpa_supplicant.conf` and used after a restart, see [10_network.md](10_network.md)), time zone*, summer time*, fixed IP*, mask*, gateway*, DNS*, check HTTPS*, WiFi log* |
-| 8 Peripheral ROMs | Interface 1 ROM*, esxDOS ROM* and Spectranet flash* (those in the `roms` folder with the right size), changes from the Pi (F2 in the file browser) |
+| 8 Peripheral ROMs | Interface 1 ROM*, TR-DOS ROM* (Pentagon), esxDOS ROM* and Spectranet flash* (those in the `roms` folder with the right size), changes from the Pi (F2 in the file browser) |
 | 9 Web server | web page* (yes, read-only or no) and its password* |
 | 10 Update | check and install, saved package, check at boot, saved packages, settings on update |
 

@@ -47,10 +47,11 @@ La licencia y los créditos también se ven en el propio emulador: F1 y luego **
 - **zxp3** de Kyp (https://github.com/Kyp069/zxp3) y **MiST** (`sd_card.v`): referencia para la ZXMMC y la tarjeta SD.
 
 - **MAME** (https://github.com/mamedev/mame): controlador uPD765 y PLL de disquete (BSD-3-Clause, Olivier Galibert); la lectura de .DSK y la generación de pistas MFM siguen su código. Texto de la licencia en `third_party/mame/LICENSE`.
+- **WD1793** (el controlador del Beta 128 del Pentagon, `src/wd1793.cpp`): el de ESPectrum, © 2017 Juan Carlos González Amestoy, adaptado a ESPectrum por Víctor Iborra (MIT); aquí, con los discos en memoria. La paginación de TR-DOS sigue a Fuse.
 
 - **CPU Z80**: [z80cpp](https://github.com/jsanchezv/z80cpp) de José Luis Sánchez (GPL 3), en `third_party/z80cpp`, con un arreglo de su autor (el registro Q tras los prefijos DD y FD).
 - **ULA, contención, bus flotante, paginación y AY-3-8912**: portados a C++ desde [JSpeccy](https://github.com/jsanchezv/JSpeccy), de José Luis Sánchez.
-- **ROMs**: las de JSpeccy (Spectrum e Interface 1); las del Spectrum+ español, el 128K español, el +2A/+3 español, el Inves Spectrum+ y el Pentagon 128, las de ZEsarUX (César Hernández; la del Pentagon, también en MAME y ESPectrum, tiene un copyright poco claro). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
+- **ROMs**: las de JSpeccy (Spectrum e Interface 1); las del Spectrum+ español, el 128K español, el +2A/+3 español, el Inves Spectrum+ y el Pentagon 128 y el TR-DOS 5.04T, las de ZEsarUX (César Hernández; la del Pentagon, también en MAME y ESPectrum, y la de TR-DOS tienen un copyright poco claro). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
 - **Circle**: Rene Stange (GPL 3). El arreglo de Circle para el DHCP con un checksum UDP mal puesto viene de **MetalNext**, de David Crespo (GPL 3).
 
 ## Asistencia de IA y recursos
@@ -80,7 +81,7 @@ Hecho:
 - Modelos 16K, 48K, Spectrum+ español, 128K, 128K español, +2 (gris), +2A, +3 y +3e con las temporizaciones de JSpeccy.
 - Inves Spectrum+ de Investrónica: sin contención, con los tiempos de su imagen (medidos con analizador lógico por imd.guru), RAM debajo de la ROM, el OUT al puerto 254 con AND de la memoria y las demás rarezas de su chip TAHC10 (ver la guía 12).
 - Timex TC2048, TC2068, Timex Sinclair 2068 y Unipolbrit Komputer 2086: los modos de vídeo del SCLD (segunda pantalla, color de 8×1 y alta resolución de 512 puntos), el AY y los joysticks Timex del 2068, cartuchos .DCK (DOCK, EXROM y HOME), snapshots con su modo de vídeo, carga en silencio como los de verdad y el teclado propio del 2068 (ver la guía 12).
-- Pentagon 128, el clon ruso más extendido: sus tiempos (71680 T, 48,83 cuadros por segundo), sin contención ni bus flotante, y su ROM con el menú del Pentagon (ver la guía 12; el disco Beta 128 con TR-DOS, en camino).
+- Pentagon 128, el clon ruso más extendido: sus tiempos (71680 T, 48,83 cuadros por segundo), sin contención ni bus flotante, su ROM con el menú del Pentagon y su **Beta 128 con TR-DOS**: discos .TRD y .SCL que arrancan al abrirlos, reset a TR-DOS (Alt+F12) y grabación en el disco (ver la guía 12).
 - Contención de memoria y de E/S, bus flotante y lectura de 0x7FFD en el 128K (inglés y español).
 - Borde completo y pantalla redibujados según el t-state, de modo que funcionan los efectos multicolor y del borde.
 - ULAplus: modo de 64 colores, incluidos los cambios de paleta en mitad del cuadro.

@@ -41,10 +41,11 @@ The licence and the credits can also be seen in the emulator itself: F1 and then
 - **+3e ROMs** by Garry Lancaster (https://worldofspectrum.org/zxplus3e/), version 1.43 for the ZXMMC; free distribution with Amstrad's permission.
 - **zxp3** by Kyp (https://github.com/Kyp069/zxp3) and **MiST** (`sd_card.v`): reference for the ZXMMC and the SD card.
 - **MAME** (https://github.com/mamedev/mame): uPD765 controller and floppy PLL (BSD-3-Clause, Olivier Galibert); the .DSK reading and the MFM track generation follow its code. Licence text in `third_party/mame/LICENSE`.
+- **WD1793** (the Pentagon's Beta 128 controller, `src/wd1793.cpp`): ESPectrum's, © 2017 Juan Carlos González Amestoy, adapted to ESPectrum by Víctor Iborra (MIT); here with the disks in memory. The TR-DOS paging follows Fuse.
 - **ZX81 and ZX80**: the ULA (the picture made by the CPU, the NMI and its wait states, and the TV that looks for the syncs) is picozx81's (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 or later), which comes from sz81/z81 (Russell Marks and others) and EightyOne (Michael D. Wynne and others); ported to z80cpp. The ZX81 ROMs (1st, 2nd and 3rd edition) and the ZX80 one (© Sinclair Research, written by Nine Tiles) are included as in those emulators.
 - **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, with a fix by its author (the Q register after the DD and FD prefixes).
 - **ULA, contention, floating bus, paging and AY-3-8912**: ported to C++ from José Luis Sánchez's [JSpeccy](https://github.com/jsanchezv/JSpeccy).
-- **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish Spectrum+, Spanish 128K, Spanish +2A/+3, Inves Spectrum+ and Pentagon 128 ones, ZEsarUX's (César Hernández; the Pentagon's, also in MAME and ESPectrum, has an unclear copyright). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
+- **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish Spectrum+, Spanish 128K, Spanish +2A/+3, Inves Spectrum+ and Pentagon 128 ones and TR-DOS 5.04T, ZEsarUX's (César Hernández; the Pentagon's, also in MAME and ESPectrum, and TR-DOS have an unclear copyright). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
 - **Circle**: Rene Stange (GPL 3). The Circle fix for DHCP with a wrong UDP checksum comes from **MetalNext**, by David Crespo (GPL 3).
 
 ## AI assistance and resources
@@ -74,7 +75,7 @@ Done:
 - 16K, 48K, Spanish Spectrum+, 128K, Spanish 128K, +2 (grey), +2A, +3 and +3e models, with JSpeccy's timings.
 - Investrónica's Inves Spectrum+: no contention, its own frame timings (imd.guru's logic analyser measurements), RAM under the ROM, the OUT to port 254 ANDed with memory and the other quirks of its TAHC10 chip (see guide 12).
 - Timex TC2048, TC2068, Timex Sinclair 2068 and Unipolbrit Komputer 2086: the SCLD's video modes (second screen, 8×1 colour and 512-pixel high resolution), the AY and Timex joysticks of the 2068, .DCK cartridges (DOCK, EXROM and HOME), snapshots with their video mode, silent loading as on the real machines and the 2068's own keyboard (see guide 12).
-- Pentagon 128, the most widespread Russian clone: its timings (71680 T, 48.83 frames a second), no contention or floating bus, and its ROM with the Pentagon menu (see guide 12; the Beta 128 disk interface with TR-DOS is on its way).
+- Pentagon 128, the most widespread Russian clone: its timings (71680 T, 48.83 frames a second), no contention or floating bus, its ROM with the Pentagon menu and its **Beta 128 with TR-DOS**: .TRD and .SCL disks that boot when opened, reset to TR-DOS (Alt+F12) and saving to the disk (see guide 12).
 - Memory and I/O contention, floating bus and 0x7FFD reads on the 128K (English and Spanish).
 - Full border and screen redrawn according to the t-state, so multicolour and border effects work.
 - ULAplus: 64-colour mode, including palette changes in mid-frame.

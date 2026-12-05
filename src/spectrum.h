@@ -26,6 +26,7 @@
 #include "tapedeck.h"
 #include "interface1.h"
 #include "plus3disk.h"
+#include "beta128.h"
 #include "sdcard.h"
 #include "earinput.h"
 #include "spectranet.h"
@@ -150,6 +151,19 @@ public:
 	// Disquetera del +3 (solo con el modelo +3)
 	CPlus3Disk *GetDisk (void)		{ return m_pDisk; }
 	boolean HasDiskDrive (void) const	{ return ModelHas (m_Model, MODEL_DISK); }
+
+	// Beta 128 con TR-DOS (solo en el Pentagon; ver beta128.h). Sin la ROM
+	// de TR-DOS (roms/trdos.rom) no hay Beta 128.
+	void SetBeta128ROM (const u8 *pROM)	{ m_Beta.SetROM (pROM); UpdateBeta128 (); }
+	boolean HasBeta128ROM (void) const	{ return m_Beta.HasROM (); }
+	boolean HasBeta128 (void) const		{ return m_Beta.IsConnected (); }
+	boolean IsTRDOSPaged (void) const	{ return m_Beta.IsPaged (); }
+	CBeta128 *GetBeta128 (void)		{ return &m_Beta; }
+	boolean IsBetaInUse (void) const
+		{ return m_Beta.RecentlyUsed (GetAbsoluteTstates (), m_pTiming->nClockFreq); }
+	// Reset que entra en TR-DOS (como al abrir un .TRD en Fuse): ROM del
+	// BASIC de 48K y TR-DOS paginado desde 0x0000; arranca el «boot» del disco
+	void ResetToTRDOS (void);
 
 	// divMMC con esxDOS (ver divmmc.h). La tarjeta es la misma que la de la
 	// ZXMMC. En el +3e solo se ponen los puertos (sin ROM ni paginación), como
@@ -353,6 +367,10 @@ private:
 
 	// Disquetera del +3
 	CPlus3Disk *m_pDisk;
+
+	// Beta 128 del Pentagon
+	CBeta128 m_Beta;
+	void UpdateBeta128 (void);
 
 	void UpdateDivActive (void)	{ m_Div.SetActive (IsDivMMCActive () && m_bPeripherals); }
 

@@ -300,7 +300,11 @@ const char *CSnapshot::LoadSNA (CSpectrum *p, const u8 *pData, unsigned nSize)
 		const u8 *pExtra = pData + 27 + 0xC000;
 		CPU.setRegPC (Word (pExtra));
 		p->m_Mem.m_nPort7FFD = pExtra[2];
-		// pExtra[3]: TR-DOS (se ignora)
+		// pExtra[3]: TR-DOS paginado (con el Beta 128 del Pentagon)
+		if (pExtra[3] != 0 && p->m_Beta.IsConnected ())
+		{
+			p->m_Beta.Page ();	// (Finish recalcula las páginas)
+		}
 
 		unsigned nPaged = p->m_Mem.m_nPort7FFD & 0x07;
 		memcpy (p->m_Mem.m_RAM[5], pRAM, 0x4000);
@@ -895,6 +899,16 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 				p->m_ULA.m_nULAplusRegister = 0x40;
 			}
 		}
+		else if (memcmp (pID, "B128", 4) == 0 && nLen >= 10 && p->m_Beta.IsConnected ())
+		{
+			// Beta 128 (como Fuse): flags (bit 2 = TR-DOS paginado), unidades,
+			// sistema (0xFF), pista, sector, datos y estado del WD1793
+			p->m_Beta.SetRegisters (pBlock[5], pBlock[6], pBlock[7], pBlock[8]);
+			if (DWord (pBlock) & 0x04)
+			{
+				p->m_Beta.Page ();	// (Finish recalcula las páginas)
+			}
+		}
 		else if (memcmp (pID, "IF2R", 4) == 0 && nLen >= 4)
 		{
 			// cartucho del Interface 2: tamaño comprimido (4 bytes) + datos zlib
@@ -1051,7 +1065,7 @@ unsigned CSnapshot::SaveSNA (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 		u8 *pExtra = pBuffer + 27 + 0xC000;
 		PutWord (pExtra, CPU.getRegPC ());
 		pExtra[2] = p->m_Mem.m_nPort7FFD;
-		pExtra[3] = 0;			// TR-DOS no paginada
+		pExtra[3] = p->m_Beta.IsPaged () ? 1 : 0;	// TR-DOS paginado
 
 		u8 *pBank = pExtra + 4;
 		for (unsigned nBank = 0; nBank < 8; nBank++)
@@ -1159,6 +1173,23 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 		pBuffer[nPos + 8] = p->m_nHSR;
 		pBuffer[nPos + 9] = p->m_nSCLD;
 		nPos += 8 + 2;
+	}
+
+	// Beta 128 del Pentagon (como Fuse, sin la ROM: la de siempre)
+	if (p->m_Beta.IsConnected ())
+	{
+		NEED (8 + 10);
+		memcpy (pBuffer + nPos, "B128", 4);
+		PutDWord (pBuffer + nPos + 4, 10);
+		q = pBuffer + nPos + 8;
+		PutDWord (q, 0x01 | (p->m_Beta.IsPaged () ? 0x04 : 0));	// conectado (y paginado)
+		q[4] = BETA_DRIVES;
+		q[5] = p->m_Beta.GetSystemRegister ();
+		q[6] = p->m_Beta.GetTrackRegister ();
+		q[7] = p->m_Beta.GetSectorRegister ();
+		q[8] = p->m_Beta.GetDataRegister ();
+		q[9] = p->m_Beta.GetStatusRegister ();
+		nPos += 8 + 10;
 	}
 
 	// TC2068: el cartucho. DOCK y EXROM, trozo a trozo (bloques DOCK, como

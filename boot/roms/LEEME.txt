@@ -80,6 +80,9 @@ emuladores del ZX81.
  pentagon.rom    32768 bytes  Pentagon 128         En F7, "(falta la ROM)".
                                                    model=pentagon: en 48K.
 
+ trdos.rom       16384 bytes  TR-DOS 5.04T del     El Pentagon va sin disco
+                              Beta 128 (Pentagon)  (ni .TRD ni .SCL).
+
  if1.rom          8192 bytes  Interface 1 (v2)     No hay Interface 1: ni
                                                    microdrives (.mdr .mdv,
                                                    Alt+N), ni RS232, ni
@@ -180,3 +183,7 @@ solo funcionan si la ROM tiene las rutinas estandar en su sitio.
              y la entrada a TR-DOS, CRC32 124ad9e0) y 128p-1.rom (el 48
              BASIC, CRC32 b96a36be) seguidas. CRC32: aa1ce4bd. Su
              copyright no esta claro; la llevan los demas emuladores.
+ trdos.rom   TR-DOS 5.04T (Technology Research, 1986, para el Beta 128),
+             la de ZEsarUX (gb_rom_4_trdos_504t). CRC32: e212d1e0. Como la
+             del Pentagon, su copyright no esta claro; la llevan los demas
+             emuladores. Vale otra de 16 KB (romtrdos=).

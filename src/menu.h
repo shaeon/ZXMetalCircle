@@ -62,7 +62,8 @@ enum TMenuResult
 	MenuResultFileOptions,		// F2 en el navegador: renombrar, borrar... (GetBrowserSelection)
 	MenuResultOpenSystem,		// S en la ayuda: la pantalla Sistema ya está abierta (el kernel
 					// rellena sus líneas con SetSystemLine)
-	MenuResultProgressCancel	// ESC en la barra de progreso (OpenProgress)
+	MenuResultProgressCancel,	// ESC en la barra de progreso (OpenProgress)
+	MenuResultResetTRDOS		// R en la ayuda (con el Pentagon): reset a TR-DOS
 };
 
 class CMenu : public CTNFSListener
@@ -209,6 +210,8 @@ public:
 
 	// Líneas de la ayuda general (teclas de función), generadas por el kernel
 	void SetHelpLine (unsigned nLine, const char *pText);
+	// La ayuda ofrece el reset a TR-DOS (R): con el Pentagon y su Beta 128
+	void SetTRDOSReset (boolean bOn)	{ m_bTRDOSReset = bOn; }
 
 	// Lista de todas las teclas (T en la ayuda), por páginas, generada por el
 	// kernel: AddKeyListLine (0, título) es el título de un grupo y ("", "")
@@ -320,6 +323,7 @@ private:
 	u8 m_nListKey;
 	char m_InputTitle[48];
 	boolean m_bUnitsFromShortcut;	// unidades abiertas con Alt+U
+	boolean m_bTRDOSReset;		// R en la ayuda
 	boolean m_bSettingsFromShortcut;	// configuración abierta con Alt+F1
 	char m_InputHelp[2][48];
 	char m_InputFooter[48];

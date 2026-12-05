@@ -76,7 +76,20 @@ The Pentagon 128 (USSR, 1991) is the most widespread Russian Spectrum clone: a 1
 - **Its ROM** (`roms/pentagon.rom`, the one in MAME, ZEsarUX and ESPectrum): 128 BASIC with the Pentagon menu (Tape Loader, 128 BASIC, Calculator, 48 BASIC and TR-DOS) and 48 BASIC. Its copyright is unclear; the other emulators include it and so do we (if a problem ever comes up, it is removed).
 - **Snapshots**: .z80 with hardware 9 and .SZX with machine 7. A 128K one loaded with the Pentagon selected stays on the Pentagon (most Russian 128K .SNA files are Pentagon ones).
 
-**Not yet**: the **Beta 128 disk interface with TR-DOS** and .TRD and .SCL disks (phase P1; the menu's TR-DOS entry does not work yet), and the Pentagon 512 and 1024.
+### Beta 128 and TR-DOS
+
+The Pentagon has the **Beta 128** built in: Technology Research's disk interface with the **TR-DOS** system. Most Russian software comes on **.TRD** disks (the whole disk image) or **.SCL** (the files one after another, smaller).
+
+- **The TR-DOS ROM** is 5.04T (`roms/trdos.rom`, the one in ZEsarUX). It can be replaced with another 16 KB one in the settings (peripheral ROMs, "TR-DOS ROM") or with `romtrdos=`. Without it, the Pentagon works but has no disk.
+- **How it pages in**: TR-DOS replaces the ROM when the program jumps to 3D00-3DFF with 48 BASIC selected, and goes away when it returns to RAM (4000 onwards), as on the real machine. That is how the Pentagon menu's **TR-DOS option** and programs' `RANDOMIZE USR 15619: REM : command` work.
+- **At power-on and with a normal reset** (F12) you get the Pentagon menu, as on the machine.
+- **Opening a .TRD or .SCL** from the browser (F1, ENTER) puts it in drive **A:** and does a **reset into TR-DOS**, which starts the disk's `boot` program (as Fuse does). If the model was not the Pentagon, it switches to it. From the units screen (Alt+U) a disk can go into **A:** or **B:** without a reset.
+- **Reset to TR-DOS** (as in ESPectrum): **R** in the help (F1, Pentagon only) or **Alt+F12**. It leaves you at TR-DOS's `A>` prompt, where its commands are typed (LIST to see the disk, RUN "name" to load, etc.).
+- **Saving**: what TR-DOS writes to a .TRD is saved to its file on the SD card a few seconds after the disk is used (and when it is ejected or changed). .SCL files are **read-only**, as in ESPectrum. **Alt+F** inserts a new formatted disk (80 tracks, two sides), saved as `saves/disk_NNN.trd` when written; **Alt+E** ejects the disks.
+- The controller is ESPectrum's **WD1793** (by Juan Carlos González Amestoy and Víctor Iborra, MIT), with its real timings (head steps of 6 to 30 ms and the disk's rotation); with "Accelerated disk" (`diskaccel=1`) the emulator runs faster while the disk is in use, changing nothing for the program.
+- **Snapshots**: if TR-DOS is paged in, it is saved in the .SNA (its byte) and the .SZX (B128 block, as in Fuse); .z80 has no room for it.
+
+**Not yet**: drives C: and D: (TR-DOS has them, but they cannot be filled yet), the Pentagon 512 and 1024, and the Beta 128 on other models.
 
 ## Sinclair ZX81 and ZX80
 
@@ -129,6 +142,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | `ts2068.rom` | 24 KB | Timex TC2068 and TS2068 (HOME + EXROM) |
 | `uk2086.rom` | 24 KB | Unipolbrit Komputer 2086 (HOME + EXROM) |
 | `pentagon.rom` | 32 KB | Pentagon 128 |
+| `trdos.rom` | 16 KB | Beta 128 TR-DOS 5.04T (Pentagon: .TRD and .SCL disks) |
 | `plus2.rom` | 32 KB | Grey +2 |
 | `plus3-41.rom`, `plus3-40.rom`, `plus3-es.rom` | 64 KB | +2A and +3 (and .DSK disks): the 4.1 English, 4.0 English and Spanish ROMs; chosen in each one's "ROM version" (`plus2aver=`, `plus3ver=`) |
 | `plus3e-es.rom` / `plus3e-en.rom` | 64 KB | +3e (and hard disk); chosen with `p3elang=` |

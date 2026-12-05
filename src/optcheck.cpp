@@ -113,6 +113,7 @@ static const TOptionDef Options[] =
 	{"romts2068",	0},
 	{"romuk2086",	0},
 	{"romif1",	0},
+	{"romtrdos",	0},
 	{"romesx",	0},
 	{"sounddev",	"sndhdmi|sndpwm|sndusb|none"},
 	// de Circle

@@ -1,5 +1,6 @@
 // Las listas de ficheros (filetypes.h, la del Spectrum en spectrum.cpp) dan
-// lo mismo que las cinco listas que había antes, copiadas aquí tal cual:
+// lo mismo que las cinco listas que había antes, copiadas aquí (con lo que se
+// ha añadido después, .scr y los .trd y .scl del Pentagon):
 // el navegador, la web, los ZIP (con lo que se puede escribir), la pantalla
 // de unidades y lo que hacía LoadAnyFile con cada extensión.
 //
@@ -27,21 +28,22 @@ static bool OldBrowser (const char *n)
 {
 	return AnyOf (n, {".tap", ".tzx", ".pzx", ".z80", ".sna", ".szx", ".csw", ".rom", ".mdr",
 			  ".mdv", ".dsk", ".vhd", ".img", ".raw", ".hdf", ".zip", ".p", ".sp", ".pok",
-			  ".scr"});		// (.scr: añadido después, T4 de los Timex)
+			  ".scr",		// (.scr: añadido después, T4 de los Timex)
+			  ".trd", ".scl"});	// (.trd y .scl: después, el Beta 128 del Pentagon)
 }
 
 // webserver.cpp, IsLoadable
 static bool OldWeb (const char *n)
 {
 	return AnyOf (n, {".tap", ".tzx", ".pzx", ".csw", ".z80", ".sna", ".szx", ".rom", ".mdr", ".mdv",
-			  ".dsk", ".vhd", ".img", ".raw", ".hdf", ".zip", ".p", ".sp", ".scr"});
+			  ".dsk", ".vhd", ".img", ".raw", ".hdf", ".zip", ".p", ".sp", ".scr", ".trd", ".scl"});
 }
 
 // kernel.cpp, ZipLoadable (y webserver.cpp, IsZipEntryLoadable: la misma lista)
 static bool OldZip (const char *pName, bool *pWritable)
 {
 	static const char *Ext[] = {".tap", ".tzx", ".pzx", ".csw", ".z80", ".sna", ".szx", ".rom", ".scr",
-				    ".dsk", ".mdr", ".mdv"};
+				    ".dsk", ".mdr", ".mdv", ".trd", ".scl"};
 	unsigned nLen = strlen (pName);
 	*pWritable = false;
 	if (   (nLen > 2 && strcasecmp (pName + nLen - 2, ".p") == 0)
@@ -64,7 +66,7 @@ static bool OldZip (const char *pName, bool *pWritable)
 static int OldUnit (const char *n)
 {
 	if (AnyOf (n, {".tap", ".tzx", ".pzx", ".csw"}))	return 1;
-	if (AnyOf (n, {".dsk"}))				return 2;
+	if (AnyOf (n, {".dsk", ".trd", ".scl"}))		return 2;
 	if (AnyOf (n, {".vhd", ".img", ".raw", ".hdf"}))	return 3;
 	if (AnyOf (n, {".rom"}))				return 4;
 	if (AnyOf (n, {".mdr", ".mdv"}))			return 5;
@@ -97,7 +99,7 @@ static TAction OldAction (const char *pPath)
 	if (strcasecmp (pExt, ".rom") == 0) return Cartridge;
 	if (strcasecmp (pExt, ".scr") == 0) return Screen;
 	if (strcasecmp (pExt, ".mdr") == 0 || strcasecmp (pExt, ".mdv") == 0) return Microdrive;
-	if (strcasecmp (pExt, ".dsk") == 0) return Disk;
+	if (strcasecmp (pExt, ".dsk") == 0 || strcasecmp (pExt, ".trd") == 0 || strcasecmp (pExt, ".scl") == 0) return Disk;
 	if (strcasecmp (pExt, ".zip") == 0) return Zip;
 	if (   strcasecmp (pExt, ".vhd") == 0 || strcasecmp (pExt, ".img") == 0
 	    || strcasecmp (pExt, ".raw") == 0 || strcasecmp (pExt, ".hdf") == 0) return HardDisk;

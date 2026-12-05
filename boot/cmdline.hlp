@@ -80,18 +80,19 @@ defecto.
 
  rom48=  rom48es=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=
  romplus3e=  rominves=  romtc2048=  romts2068=  romuk2086=  rompentagon=
- romif1=
+ romif1=  romtrdos=
                   (default = la de siempre; tambien en la configuracion: la
                   de cada maquina en sus opciones, F1, C, "Opciones del
-                  modelo", y la del Interface 1 en la pagina 8 "ROMs de
-                  perifericos")
+                  modelo", y las del Interface 1 y TR-DOS en la pagina 8
+                  "ROMs de perifericos")
                   Otro nombre de fichero (en la carpeta roms de la SD) para la
-                  ROM de cada maquina o del Interface 1. Sin la opcion se usan
+                  ROM de cada maquina, del Interface 1 o de TR-DOS (el Beta
+                  128 del Pentagon, 16 KB). Sin la opcion se usan
                   48.rom, 48es.rom, 128.rom, 128es.rom, plus2.rom, la de la
                   version del +2A y del +3 (plus2aver=, plus3ver=), plus3e.rom
                   (o plus3e-es.rom / plus3e-en.rom), inves.rom, tc2048.rom,
                   ts2068.rom (el TC2068 y el TS2068), uk2086.rom
-                  (el UK2086), pentagon.rom e if1.rom.
+                  (el UK2086), pentagon.rom, if1.rom y trdos.rom.
                   Solo el 48K y el 128K tienen ROM dentro del emulador: si
                   falta la ROM de otra maquina, esa maquina no esta disponible
                   (ver roms/LEEME.txt). Ejemplo: romplus3e=zxp3.rom

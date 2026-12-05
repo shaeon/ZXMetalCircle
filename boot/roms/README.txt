@@ -79,6 +79,9 @@ emulators.
  pentagon.rom    32768 bytes  Pentagon 128         F7: "(ROM missing)".
                                                    model=pentagon: the 48K.
 
+ trdos.rom       16384 bytes  Beta 128 TR-DOS      The Pentagon has no disk
+                              5.04T (Pentagon)     (no .TRD or .SCL).
+
  if1.rom          8192 bytes  Interface 1 (v2)     No Interface 1: no
                                                    microdrives (.mdr .mdv,
                                                    Alt+N), RS232, ZX Net or
@@ -179,3 +182,7 @@ only work if the ROM has the standard routines in place.
              TR-DOS entry, CRC32 124ad9e0) and 128p-1.rom (48 BASIC, CRC32
              b96a36be) one after the other. CRC32: aa1ce4bd. Its copyright
              is unclear; the other emulators include it.
+ trdos.rom   TR-DOS 5.04T (Technology Research, 1986, for the Beta 128), the
+             one in ZEsarUX (gb_rom_4_trdos_504t). CRC32: e212d1e0. Like the
+             Pentagon's, its copyright is unclear; the other emulators
+             include it. Any other 16 KB one works (romtrdos=).

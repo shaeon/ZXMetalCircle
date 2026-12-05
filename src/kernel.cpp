@@ -112,7 +112,8 @@ enum TAction
 	ActionVolumeDown,		// Alt + -: bajarlo
 	ActionMute,			// Alt+0: silencio sí/no
 	ActionPokes,			// Alt+C: pokes y trucos del juego
-	ActionPokeManual		// Alt+O: un POKE a mano
+	ActionPokeManual,		// Alt+O: un POKE a mano
+	ActionResetTRDOS		// Alt+F12: reset a TR-DOS (Pentagon)
 };
 
 static const unsigned Speeds[] = {1, 2, 4, 10};
@@ -175,8 +176,8 @@ static const TKeyBinding KeyBindings[] =
 	// Unidades
 	{0x18,           TRUE,  ActionUnits,        "Alt+U",     GroupUnits, N_("Ver, montar y vaciar")},
 	{HID_KEY_F1 + 4, TRUE,  ActionFiles,        "Alt+F5",    GroupUnits, N_("Navegador de ficheros")},	// ver f5=
-	{0x09,           TRUE,  ActionBlankDisk,    "Alt+F",     GroupUnits, N_("Disquete +3: nuevo")},
-	{0x08,           TRUE,  ActionEjectDisks,   "Alt+E",     GroupUnits, N_("Disquete +3: expulsar")},
+	{0x09,           TRUE,  ActionBlankDisk,    "Alt+F",     GroupUnits, N_("Disquete +3/TR-DOS: nuevo")},
+	{0x08,           TRUE,  ActionEjectDisks,   "Alt+E",     GroupUnits, N_("Disquetes: expulsar")},
 	{0x11,           TRUE,  ActionBlankMicrodrive, "Alt+N",  GroupUnits, N_("Microdrive: cartucho nuevo")},
 	{0x10,           TRUE,  ActionEjectMicrodrives, "Alt+M", GroupUnits, N_("Microdrives: grabar y sacar")},
 	{HID_KEY_F1 + 10, FALSE, ActionEjectCartridge, "F11",    GroupUnits, N_("Quitar cartucho (IF2/DCK)")},
@@ -187,6 +188,7 @@ static const TKeyBinding KeyBindings[] =
 	{HID_KEY_F1 + 9, FALSE, ActionSpeed,        "F10",       GroupMachine, N_("Velocidad x1/x2/x4/x10")},
 	{HID_KEY_F12,    FALSE, ActionReset,        "F12/Alt+R", GroupMachine, N_("Reset")},
 	{0x15,           TRUE,  ActionReset,        "Alt+R",     GroupNone,  0},
+	{HID_KEY_F12,    TRUE,  ActionResetTRDOS,   "Alt+F12",   GroupMachine, N_("Reset a TR-DOS (Pentagon)")},
 	{HID_KEY_PAUSE,  FALSE, ActionPause,        N_("Pausa/Alt+P"), GroupMachine, N_("Pausa")},
 	{0x13,           TRUE,  ActionPause,        "Alt+P",     GroupNone,  0},
 	// Periféricos
@@ -244,7 +246,7 @@ static const struct { const char *pKey; const char *pDescription; } ShortHelp[] 
 
 // ROMs de los modelos: salen del registro (machine.h, GetModelROMInfo). Las
 // del 48K y el 128K, si no están en roms/, van en el kernel.
-static_assert (ModelROMCount + 3 == ROM_LISTS, "listas de ROMs: las de los modelos y IF1, esxDOS y Spectranet");
+static_assert (ModelROMCount + 4 == ROM_LISTS, "listas de ROMs: las de los modelos y IF1, TR-DOS, esxDOS y Spectranet");
 
 CKernel *CKernel::s_pThis = 0;
 
@@ -404,6 +406,10 @@ CKernel::CKernel (void)
 	m_nCore0Time = 0;
 	m_nFrameStart = 0;
 	m_DSKPath[0][0] = m_DSKPath[1][0] = '\0';
+	for (unsigned i = 0; i < BETA_DRIVES; i++)
+	{
+		m_TRDPath[i][0] = '\0';
+	}
 	m_bKeyDebug = FALSE;
 	m_nSkippedFrames = 0;
 	for (unsigned i = 0; i < 8; i++)
@@ -1756,6 +1762,7 @@ void CKernel::UpdateStatusLines (void)
 	}
 
 	MachineStatusLines ();		// líneas 0-7, lo de la máquina (kernelspectrum.cpp)
+	m_Menu.SetTRDOSReset (UseBetaDisks () && m_pSpectrum->HasBeta128 ());
 
 	if (m_UpdateVersion[0] != '\0')
 	{
@@ -2161,6 +2168,13 @@ bool CKernel::IsPathInUse (const char *pPath)
 	for (unsigned i = 0; i < 2; i++)
 	{
 		if (Used (m_DSKPath[i]))
+		{
+			return true;
+		}
+	}
+	for (unsigned i = 0; i < BETA_DRIVES; i++)
+	{
+		if (Used (m_TRDPath[i]))
 		{
 			return true;
 		}
@@ -3057,7 +3071,8 @@ void CKernel::ApplySetting (unsigned nIndex)
 		 || strcmp (pKey, "plus2aver") == 0 || strcmp (pKey, "plus3ver") == 0)
 	{
 		// ROMs: se cargan ya; la del modelo en uso reinicia el Spectrum
-		if (strcmp (pKey, "romif1") == 0 || strcmp (pKey, "romesx") == 0)
+		if (   strcmp (pKey, "romif1") == 0 || strcmp (pKey, "romesx") == 0
+		    || strcmp (pKey, "romtrdos") == 0)
 		{
 			ReloadPeripheralROM (pKey);
 		}
@@ -3497,7 +3512,7 @@ void CKernel::SetupROMLists (void)
 	// las de los modelos (del registro: la incluida, según el idioma o su
 	// fichero) y las de los periféricos
 	struct TROMList { const char *pKey; unsigned nSize; const char *pDefaultName; };
-	static TROMList ROMs[ModelROMCount + 3];
+	static TROMList ROMs[ModelROMCount + 4];
 	for (unsigned i = 0; i < ModelROMCount; i++)
 	{
 		const TModelInfo &Info = GetModelROMInfo (i);
@@ -3509,6 +3524,7 @@ void CKernel::SetupROMLists (void)
 	ROMs[ModelROMCount + 0] = {"romif1",  0x2000,  "if1.rom"};
 	ROMs[ModelROMCount + 1] = {"romesx",  0x2000,  "esxmmc.bin"};
 	ROMs[ModelROMCount + 2] = {"romsnet", 0x20000, "spectranet.rom"};
+	ROMs[ModelROMCount + 3] = {"romtrdos", 0x4000, "trdos.rom"};
 	for (unsigned i = 0; i < sizeof ROMs / sizeof ROMs[0] && i < ROM_LISTS; i++)
 	{
 		m_ROMValues[i] = "default";
@@ -3683,11 +3699,19 @@ void CKernel::UpdateUnitLines (void)
 	m_Menu.SetUnitLine (UNIT_TAPE, m_Tape.IsInserted () ? m_Tape.GetName () : "");
 
 	CPlus3Disk *pDisk = m_pSpectrum->GetDisk ();
+	CBeta128 *pBeta = m_pSpectrum->GetBeta128 ();
 	for (unsigned i = 0; i < 2; i++)
 	{
 		const char *pName = "";
 		CString Line;
-		if (pDisk->HasDisk (i))
+		if (UseBetaDisks ())
+		{
+			if (pBeta->HasDisk (i))
+			{
+				pName = m_TRDPath[i][0] != '\0' ? m_TRDPath[i] : T ("disquete nuevo");
+			}
+		}
+		else if (pDisk->HasDisk (i))
 		{
 			pName = m_DSKPath[i][0] != '\0' ? m_DSKPath[i] : T ("disquete nuevo");
 			if (pDisk->Is35 (i))
@@ -3750,6 +3774,18 @@ void CKernel::EjectUnit (unsigned nUnit)
 			m_pSpectrum->TapeStop ();
 			m_Tape.Eject ();
 			ShowMessage (T ("Cinta sacada"));
+		}
+	}
+	else if ((nUnit == UNIT_DISK_A || nUnit == UNIT_DISK_B) && UseBetaDisks ())
+	{
+		unsigned i = nUnit - UNIT_DISK_A;
+		CBeta128 *pBeta = m_pSpectrum->GetBeta128 ();
+		if (pBeta->HasDisk (i))
+		{
+			SaveDisks (TRUE);
+			pBeta->Eject (i);
+			m_TRDPath[i][0] = '\0';
+			ShowMessage (i == 0 ? T ("Disquete A: expulsado") : T ("Disquete B: expulsado"));
 		}
 	}
 	else if (nUnit == UNIT_DISK_A || nUnit == UNIT_DISK_B)
@@ -4141,8 +4177,9 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 //   plus3e-es.rom / plus3e-en.rom  64 KB  +3e (y disco duro); p3elang=es|en.
 //               Si existe plus3e.rom, tiene preferencia.
 //   if1.rom      8 KB  Interface 1 (microdrives y CP/M de LEC)
+//   trdos.rom   16 KB  TR-DOS del Beta 128 (Pentagon: discos .TRD y .SCL)
 // Con rom48=, rom48es=, rom128=, rom128es=, romplus2=, romplus2a=, romplus3=, romplus3e=,
-// rominves=, romtc2048=, romts2068= y romif1=
+// rominves=, romtc2048=, romts2068=, romif1= y romtrdos=
 // se puede indicar otro fichero de la carpeta roms.
 const u8 *CKernel::LoadROMFile (const char *pName, unsigned nSize)
 {
@@ -4293,6 +4330,17 @@ void CKernel::LoadROMs (void)
 		m_MissingROMs.Append (m_MissingROMs.GetLength () > 0 ? " IF1" : "IF1");
 	}
 
+	const u8 *pTRDOS = LoadROMFile (ROMOption ("romtrdos", "trdos.rom"), 0x4000);
+	if (pTRDOS != 0)
+	{
+		m_pSpectrum->SetBeta128ROM (pTRDOS);	// (la copia)
+		delete [] pTRDOS;
+	}
+	else
+	{
+		m_MissingROMs.Append (m_MissingROMs.GetLength () > 0 ? " TR-DOS" : "TR-DOS");
+	}
+
 	if (m_MissingROMs.GetLength () > 0)
 	{
 		m_Logger.Write (FromKernel, LogWarning, "Faltan ROMs en SD:/roms: %s",
@@ -4347,6 +4395,25 @@ void CKernel::ReloadModelROM (unsigned nROM)
 // conectarlo.
 void CKernel::ReloadPeripheralROM (const char *pKey)
 {
+	if (strcmp (pKey, "romtrdos") == 0)
+	{
+		const u8 *pTRDOS = LoadROMFile (ROMOption ("romtrdos", "trdos.rom"), 0x4000);
+		if (pTRDOS == 0)
+		{
+			ShowMessage (T ("Falta esa ROM en roms/ (o no tiene 16 KB)"));
+			return;
+		}
+		m_pSpectrum->SetBeta128ROM (pTRDOS);	// (la copia)
+		delete [] pTRDOS;
+		boolean bReset = m_pSpectrum->HasBeta128 ();
+		if (bReset)
+		{
+			m_pSpectrum->Reset ();
+		}
+		ShowROMChanged (pKey, bReset);
+		return;
+	}
+
 	boolean bIF1 = strcmp (pKey, "romif1") == 0;
 	const u8 *pROM = LoadROMFile (bIF1 ? ROMOption ("romif1", "if1.rom") : ROMOption ("romesx", "esxmmc.bin"),
 				      0x2000);
@@ -4602,6 +4669,12 @@ unsigned CKernel::ReadWholeFile (const char *pPath, u8 *pBuffer, unsigned nMaxSi
 // Sin ruta: disco nuevo formateado en la primera unidad libre (A:, luego B:).
 void CKernel::InsertDisk (const char *pPath, int nForceUnit)
 {
+	if (pPath != 0 ? IsBetaDiskPath (pPath) : UseBetaDisks ())
+	{
+		InsertBetaDisk (pPath, nForceUnit);
+		return;
+	}
+
 	if (!m_pSpectrum->HasDiskDrive () && !m_pSpectrum->IsModelAvailable (ModelPlus3))
 	{
 		ShowMessage (T ("Falta la ROM del +3 (ver LEEME)"));
@@ -4678,6 +4751,17 @@ void CKernel::EjectDisks (void)
 {
 	SaveDisks (TRUE);
 
+	if (UseBetaDisks ())
+	{
+		for (unsigned i = 0; i < BETA_DRIVES; i++)
+		{
+			m_pSpectrum->GetBeta128 ()->Eject (i);
+			m_TRDPath[i][0] = '\0';
+		}
+		ShowMessage (T ("Disquetes expulsados"));
+		return;
+	}
+
 	CPlus3Disk *pDisk = m_pSpectrum->GetDisk ();
 	pDisk->Eject (0);
 	pDisk->Eject (1);
@@ -4685,9 +4769,168 @@ void CKernel::EjectDisks (void)
 	ShowMessage (T ("Disquetes expulsados"));
 }
 
-// Graba los discos modificados en su fichero (los nuevos, en saves/disk_NNN.dsk)
+// Las unidades A: y B: son las del Beta 128 con el Pentagon puesto
+boolean CKernel::UseBetaDisks (void) const
+{
+	return IsSpectrumActive () && ModelHas (m_pSpectrum->GetModel (), MODEL_PENTAGON);
+}
+
+boolean CKernel::IsBetaDiskPath (const char *pPath) const
+{
+	size_t nLen = strlen (pPath);
+	return nLen > 4 && (   strcasecmp (pPath + nLen - 4, ".trd") == 0
+			    || strcasecmp (pPath + nLen - 4, ".scl") == 0);
+}
+
+// Disco del Beta 128: el .TRD o .SCL va a la unidad A: (si el modelo no es el
+// Pentagon, se cambia a él). Desde el navegador, como Fuse: reset a TR-DOS,
+// que arranca el «boot» del disco. Desde la pantalla de unidades solo se
+// pone (salvo que haya que cambiar de modelo). Sin ruta: disco nuevo
+// formateado en la primera unidad libre (A:, luego B:).
+void CKernel::InsertBetaDisk (const char *pPath, int nForceUnit)
+{
+	if (!m_pSpectrum->HasBeta128ROM ())
+	{
+		ShowMessage (T ("Falta la ROM de TR-DOS (ver LEEME)"));
+		return;
+	}
+	if (!m_pSpectrum->IsModelAvailable (ModelPentagon))
+	{
+		ShowMessage (T ("Falta la ROM del Pentagon (ver LEEME)"));
+		return;
+	}
+
+	SaveDisks (TRUE);
+
+	CBeta128 *pBeta = m_pSpectrum->GetBeta128 ();
+	unsigned nUnit = 0;
+	unsigned nSize = 0;
+	if (pPath != 0)
+	{
+		nSize = ReadWholeFile (pPath, m_pWork, WORK_BUFFER_SIZE);
+		if (nSize == 0)
+		{
+			ShowMessage (T ("No se pudo leer el disquete"));
+			return;
+		}
+	}
+	else if (pBeta->HasDisk (0))
+	{
+		nUnit = pBeta->HasDisk (1) ? 0 : 1;
+	}
+	if (nForceUnit >= 0)
+	{
+		nUnit = (unsigned) nForceUnit;	// desde la pantalla de unidades
+	}
+
+	boolean bChangeModel = !UseBetaDisks ();
+	if (bChangeModel)
+	{
+		StopZX81 ();
+		StopRealZX81 ();
+		SetModel (ModelPentagon);
+	}
+
+	if (pPath != 0)
+	{
+		const char *pError = pBeta->Insert (nUnit, m_pWork, nSize);
+		if (pError != 0)
+		{
+			ShowMessage (T (pError));
+			return;
+		}
+		strncpy (m_TRDPath[nUnit], pPath, MENU_PATH_LEN - 1);
+		m_TRDPath[nUnit][MENU_PATH_LEN - 1] = '\0';
+		PokeSetGame (pPath, PokeGameDisk);
+	}
+	else
+	{
+		if (!pBeta->InsertBlank (nUnit))
+		{
+			ShowMessage (T ("No se pudo crear el disquete"));
+			return;
+		}
+		m_TRDPath[nUnit][0] = '\0';	// se le dará nombre al grabarlo
+	}
+
+	boolean bBoot = pPath != 0 && nUnit == 0 && (nForceUnit < 0 || bChangeModel);
+	if (bBoot)
+	{
+		m_ZX81Loader.Cancel (&m_Keyboard);
+		m_pSpectrum->ResetToTRDOS ();
+	}
+
+	CString Message;
+	const char *pName = pPath != 0 ? pPath : T ("disquete nuevo");
+	for (const char *p = pName; *p != '\0'; p++)
+	{
+		if (*p == '/')
+		{
+			pName = p + 1;
+		}
+	}
+	Message.Format ("%s%c: %s%s", bChangeModel ? "Pentagon  " : "", 'A' + nUnit, pName,
+			pBeta->IsSCL (nUnit) ? T (" (solo lectura)") : "");
+	ShowMessage (Message);
+}
+
+// Reset que entra en TR-DOS (Alt+F12 o R en la ayuda), como en ESPectrum
+void CKernel::ResetToTRDOS (void)
+{
+	if (!UseBetaDisks () || !m_pSpectrum->HasBeta128 ())
+	{
+		ShowMessage (m_pSpectrum->HasBeta128ROM () ? T ("TR-DOS: solo con el Pentagon")
+							   : T ("Falta la ROM de TR-DOS (ver LEEME)"));
+		return;
+	}
+	m_ZX81Loader.Cancel (&m_Keyboard);
+	EsxFolderToImage (TRUE);
+	m_pSpectrum->ResetToTRDOS ();
+	ShowMessage (T ("Reset a TR-DOS"));
+}
+
+// Graba los discos modificados en su fichero (los nuevos, en saves/disk_NNN.dsk
+// o .trd)
 void CKernel::SaveDisks (boolean bForce)
 {
+	CBeta128 *pBeta = m_pSpectrum->GetBeta128 ();
+	if (bForce || !m_pSpectrum->IsBetaInUse ())
+	{
+		for (unsigned i = 0; i < BETA_DRIVES; i++)
+		{
+			if (!pBeta->IsModified (i) || pBeta->IsSCL (i))
+			{
+				continue;
+			}
+			if (m_TRDPath[i][0] == '\0')
+			{
+				f_mkdir ("SD:/saves");
+				CString Path;
+				FILINFO Info;
+				unsigned nNumber = 1;
+				do
+				{
+					Path.Format ("SD:/saves/disk_%03u.trd", nNumber++);
+				}
+				while (f_stat (Path, &Info) == FR_OK && nNumber < 1000);
+				strncpy (m_TRDPath[i], Path, MENU_PATH_LEN - 1);
+			}
+			unsigned nSize;
+			const u8 *pImage = pBeta->GetImage (i, &nSize);
+			CString Message;
+			if (WriteFile (m_TRDPath[i], pImage, nSize, FALSE))
+			{
+				pBeta->ClearModified (i);
+				Message.Format (T ("Disquete %c: grabado en %s"), 'A' + i, m_TRDPath[i] + 4);
+			}
+			else
+			{
+				Message.Format (T ("Error al grabar el disquete %c:"), 'A' + i);
+			}
+			ShowMessage (Message);
+		}
+	}
+
 	CPlus3Disk *pDisk = m_pSpectrum->GetDisk ();
 	if (!bForce && pDisk->IsMotorOn ())
 	{
@@ -5953,6 +6196,10 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 				m_Menu.SetChoiceItem (1, T ("Sí, reiniciar"));
 			}
 		}
+		else if (Result == MenuResultResetTRDOS)
+		{
+			ResetToTRDOS ();
+		}
 		else if (Result == MenuResultOpenUnits)
 		{
 			// desde la ayuda (U): sin esto se veían las unidades como estaban
@@ -6053,6 +6300,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	case ActionRecordEar:
 	case ActionBlankDisk:
 	case ActionEjectDisks:
+	case ActionResetTRDOS:
 	case ActionUnits:
 	case ActionEjectCartridge:
 	case ActionIssue:
@@ -6217,6 +6465,10 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		SyncSetting ("model");
 		break;
 
+	case ActionResetTRDOS:
+		ResetToTRDOS ();
+		break;
+
 	case ActionReset:
 		m_ZX81Loader.Cancel (&m_Keyboard);	// una carga de .P a medias se abandona
 		EsxFolderToImage (TRUE);	// esxDOS: lo nuevo de la carpeta, antes de arrancar
@@ -6303,6 +6555,12 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		break;
 
 	case ActionBlankDisk:
+		// Pentagon: disco de TR-DOS de 80 pistas y dos caras
+		if (UseBetaDisks ())
+		{
+			InsertDisk (0);
+			break;
+		}
 		// disco nuevo: se pregunta el formato (3" de siempre o 3,5" de 720K)
 		if (!m_Menu.IsOpen ())
 		{
@@ -7195,6 +7453,23 @@ TShutdownMode CKernel::Run (void)
 			else if (m_HardDisk.IsDirty () && nNow - m_nHDActivity >= 1000000)
 			{
 				m_HardDisk.Flush ();
+			}
+		}
+
+		// Discos del Beta 128 modificados: 2 s después de usarlos, como mucho
+		// cada 3 s
+		if (UseBetaDisks ())
+		{
+			u64 nNow = CTimer::GetClockTicks64 ();
+			if (m_pSpectrum->IsBetaInUse ())
+			{
+				m_nDiskMotorStop = nNow;
+			}
+			else if (   nNow - m_nDiskMotorStop >= 2000000
+				 && nNow - m_nLastDSKSave >= 3000000)
+			{
+				m_nLastDSKSave = nNow;
+				SaveDisks (FALSE);
 			}
 		}
 

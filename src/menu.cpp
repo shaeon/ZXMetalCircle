@@ -94,6 +94,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_BrowserClip[0] = '\0';
 	m_nProgressDone = m_nProgressTotal = 0;
 	m_bUnitsFromShortcut = FALSE;
+	m_bTRDOSReset = FALSE;
 	m_bSettingsFromShortcut = FALSE;
 	m_nAboutTop = 0;
 	m_nKeyListPages = 0;
@@ -1564,6 +1565,11 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		{
 			Result = MenuResultOpenPokes;
 		}
+		else if (nKey == 0x15 && m_bTRDOSReset)	// R: reset a TR-DOS (Pentagon)
+		{
+			m_Mode = ModeClosed;
+			Result = MenuResultResetTRDOS;
+		}
 		else if (nKey == 0x17 && m_nKeyListPages > 0)	// T: todas las teclas
 		{
 			m_nKeyListPage = 0;
@@ -2471,6 +2477,13 @@ void CMenu::Draw (TPixel *pScreen)
 		{
 			CString Line;
 			Line.Format ("%-7s %s", MenuKeys[i].pKey, T (MenuKeys[i].pText));
+			m_pVideo->DrawText (pScreen, tx, ROW_Y (nRow++), Line,
+					    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+		}
+		if (m_bTRDOSReset)
+		{
+			CString Line;
+			Line.Format ("%-7s %s", "R", T ("Reset a TR-DOS"));
 			m_pVideo->DrawText (pScreen, tx, ROW_Y (nRow++), Line,
 					    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		}

@@ -158,6 +158,7 @@ static TSettingDef Settings[] =
 	// modelos, se rellenan al arrancar con lo que hay en roms/ con el tamaño de
 	// cada una)
 	{"romif1",	N_("ROM Interface 1"),	7, "default", "if1.rom",				"default", TRUE},
+	{"romtrdos",	N_("ROM TR-DOS (Pentagon)"), 7, "default", "trdos.rom",				"default", TRUE},
 	{"romesx",	N_("ROM de esxDOS"),	7, "default", "esxmmc.bin",				"default", TRUE},
 	{"romsnet",	N_("Flash Spectranet"),	7, "default", "spectranet.rom",				"default", FALSE},
 	{"filechanges",	N_("Cambios desde la Pi"), 7, "1|0", N_("sí (F2)|no"),		"1",	TRUE},
@@ -434,7 +435,7 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			{
 				{"rom48es", "48es.rom"}, {"rom128es", "128es.rom"}, {"rominves", "inves.rom"}, {"romtc2048", "tc2048.rom"}, {"romts2068", "ts2068.rom"}, {"romuk2086", "uk2086.rom"}, {"rompentagon", "pentagon.rom"},
 				{"romplus2", "plus2.rom"}, {"romplus2a", "plus2a.rom"}, {"romplus3", "plus3.rom"},
-				{"romif1", "if1.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
+				{"romif1", "if1.rom"}, {"romtrdos", "trdos.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
 			};
 			for (unsigned i = 0; i < sizeof Defaults / sizeof Defaults[0]; i++)
 			{
