@@ -49,6 +49,7 @@ static TSettingDef Settings[] =
 	{"romtc2048",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "tc2048.rom",				"default", TRUE},
 	{"romts2068",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "ts2068.rom",				"default", TRUE},
 	{"romuk2086",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "uk2086.rom",				"default", TRUE},
+	{"rompentagon",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "pentagon.rom",			"default", TRUE},
 	{"spectrumcart", N_("Cartucho Spectrum"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"plus2aver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "41", TRUE},
 	{"plus3ver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "40", TRUE},
@@ -431,7 +432,7 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			// primera de la lista, "default"
 			static const char *Defaults[][2] =
 			{
-				{"rom48es", "48es.rom"}, {"rom128es", "128es.rom"}, {"rominves", "inves.rom"}, {"romtc2048", "tc2048.rom"}, {"romts2068", "ts2068.rom"}, {"romuk2086", "uk2086.rom"},
+				{"rom48es", "48es.rom"}, {"rom128es", "128es.rom"}, {"rominves", "inves.rom"}, {"romtc2048", "tc2048.rom"}, {"romts2068", "ts2068.rom"}, {"romuk2086", "uk2086.rom"}, {"rompentagon", "pentagon.rom"},
 				{"romplus2", "plus2.rom"}, {"romplus2a", "plus2a.rom"}, {"romplus3", "plus3.rom"},
 				{"romif1", "if1.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
 			};

@@ -30,6 +30,7 @@ static const struct { const char *pOption, *pDefault; unsigned nSize; TModel Mod
 	{"romtc2048", "tc2048.rom", 0x4000,  ModelTC2048, "TC2048"},		// nueva (fase 4, Timex)
 	{"romts2068", "ts2068.rom", 0x6000,  ModelTC2068, "TS2068"},		// nueva (fase 4, Timex)
 	{"romuk2086", "uk2086.rom", 0x6000,  ModelUK2086, "UK2086"},		// nueva (fase 4, Timex, T4)
+	{"rompentagon", "pentagon.rom", 0x8000, ModelPentagon, "Pentagon"},	// nueva (Pentagon, P0)
 };
 
 int main ()
@@ -51,7 +52,7 @@ int main ()
 					&& GetModelInfo (ModelTK90X).pROMOption == 0
 					&& GetModelInfo (ModelTK95).pROMOption == 0);
 	chk ("FindModel: clave y alias",   FindModel ("plus2a") != 0 && FindModel ("+2A") != 0
-					&& FindModel ("+2a")->Model == ModelPlus2A && FindModel ("pentagon") == 0);
+					&& FindModel ("+2a")->Model == ModelPlus2A && FindModel ("scorpion") == 0);
 	chk ("128K español: Sinclair, tras el 128K, con nieve y su ROM",
 	     ModelRow[Model128KEs] == ModelRow[Model128K] + 1 && GetModelInfo (Model128KEs).Family == ModelFamilySinclair
 	     && ModelHas (Model128KEs, MODEL_SNOW) && FindModel ("128kes")->Model == Model128KEs
@@ -96,13 +97,28 @@ int main ()
 	     && MachineTiming[ModelTS2068].nScanLines == 262 && MachineTiming[ModelTS2068].nFirstScrByte == 9169
 	     && MachineTiming[ModelTS2068].nUpBorderWidth * 224 - 15 == 9169 && MachineTiming[ModelTS2068].bHasAY);
 	chk ("Timex, la última familia del registro (F7 no cambia los números de las demás) y la 6, ZX80/ZX81",
-	     ModelFamilyTimex == ModelFamilyCount - 2 && ModelList[ModelCount - 1].Model == ModelUK2086
+	     ModelFamilyTimex == ModelFamilyCount - 3 && ModelList[ModelCount - 2].Model == ModelUK2086
 	     && ModelFamilyZX8x == ModelFamilyCount - 1 && strcmp (ModelFamilyName[ModelFamilyZX8x], "ZX80/ZX81") == 0);
 	chk ("ZX80/ZX81: el ZX80 (model=zx80 y zx80-8k), el ZX81 (zx81) y la ZX81+ (zx81plus), fuera del registro",
 	     FindOtherModel ("zx80") == OtherZX80 && FindOtherModel ("zx80-8k") == OtherZX80ROM8K
 	     && FindOtherModel ("zx81") == OtherZX81 && FindOtherModel ("ZX81plus") == OtherZX81Plus
 	     && FindOtherModel ("48k") == OtherModelCount && FindModel ("zx81") == 0
 	     && [] { for (unsigned i = 0; i < ModelCount; i++) if (ModelList[i].Family == ModelFamilyZX8x) return false; return true; } ());
+	chk ("Pentagon: su marca (antes de ZX80/ZX81), el último del registro, sin nieve ni contención, sus tiempos",
+	     ModelFamilyPentagon == ModelFamilyCount - 2 && ModelList[ModelCount - 1].Model == ModelPentagon
+	     && GetModelInfo (ModelPentagon).Family == ModelFamilyPentagon
+	     && strcmp (ModelFamilyName[ModelFamilyPentagon], "Pentagon") == 0
+	     && FindModel ("pentagon")->Model == ModelPentagon && FindModel ("pentagon128")->Model == ModelPentagon
+	     && ModelHas (ModelPentagon, MODEL_PENTAGON) && !ModelHas (ModelPentagon, MODEL_SNOW)
+	     && MachineTiming[ModelPentagon].CodeModel == CodeModel128K
+	     && MachineTiming[ModelPentagon].nClockFreq == 3500000
+	     && MachineTiming[ModelPentagon].nTstatesFrame == 71680
+	     && MachineTiming[ModelPentagon].nTstatesLine * MachineTiming[ModelPentagon].nScanLines == 71680
+	     && MachineTiming[ModelPentagon].nLengthINT == 36
+	     && MachineTiming[ModelPentagon].bNoContention && MachineTiming[ModelPentagon].bGenericULA
+	     && MachineTiming[ModelPentagon].bHasAY
+	     && MachineTiming[ModelPentagon].nFirstScrByte
+		== MachineTiming[ModelPentagon].nUpBorderWidth * 224 + MachineTiming[ModelPentagon].nPaperCol);
 	chk ("UK2086: Timex, el TC2068 con su ROM, un solo joystick",
 	     GetModelInfo (ModelUK2086).Family == ModelFamilyTimex && FindModel ("uk2086")->Model == ModelUK2086
 	     && ModelHas (ModelUK2086, MODEL_TIMEX | MODEL_DOCK | MODEL_ONEJOY)

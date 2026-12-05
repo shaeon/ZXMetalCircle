@@ -35,6 +35,8 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                     tk95    Microdigital TK95
                     inves   Inves Spectrum+ (Investronica, 1986; Spanish
                             48K without contention)
+                    pentagon Pentagon 128 (the Russian clone; no
+                            contention, 71680 T, 48.83 frames a second)
                     zx81    ZX81 with Paul Farrow's emulator (on the 128K;
                             needs roms/zx81.rom)
 
@@ -69,7 +71,7 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                   hdd=none: none.
 
  rom48=  rom48es=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=
- romplus3e=  rominves=  romif1=
+ romplus3e=  rominves=  rompentagon=  romif1=
                   (default = the usual one; also in the settings: each
                   machine's in its options, F1, C, "Model options", and the
                   Interface 1's on page 8 "Peripheral ROMs")
@@ -77,8 +79,8 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                   each machine's ROM or the Interface 1's. Without the
                   option, 48.rom, 48es.rom, 128.rom, 128es.rom, plus2.rom,
                   the one of the +2A and +3 version (plus2aver=, plus3ver=),
-                  plus3e.rom (or plus3e-es.rom / plus3e-en.rom), inves.rom
-                  and if1.rom are used. Only the 48K and 128K have their ROM
+                  plus3e.rom (or plus3e-es.rom / plus3e-en.rom), inves.rom,
+                  pentagon.rom and if1.rom are used. Only the 48K and 128K have their ROM
                   inside the emulator: if another machine's ROM is missing,
                   that machine is not available (see roms/README.txt).
                   Example: romplus3e=zxp3.rom

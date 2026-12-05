@@ -66,9 +66,21 @@ Los TK90X y TK95 de Microdigital (Brasil) eran clones del ZX Spectrum 48K. Se el
 
 **La ROM v3 de Rodolfo Guerra** (2021, no oficial) es el resultado de tres años de trabajo a partir de la v1, la más consistente, incorporando lo que aportaba la v2. Es la ROM más compatible para los TK hasta la fecha, e incluye, entre otras muchas mejoras: carga turbo nativa a 4000 baudios (sin perder la carga normal: la ROM detecta cuál viene en la cinta), un editor BASIC mejorado y una lectura del teclado más rápida. Para ganar espacio cada ROM tiene un solo idioma, y por eso hay una para cada uno de los 17. Todas sus novedades están en los manuales (en español, inglés y portugués) de su página: https://sites.google.com/view/rodolfoguerra . En el emulador, la carga turbo debería funcionar con la carga real de cintas, que reproduce la cinta a su velocidad; con la instantánea o la rápida, de momento solo se acelera la carga normal.
 
+## Pentagon 128
+
+El Pentagon 128 (URSS, 1991) es el clon ruso del Spectrum más extendido: un 128K hecho por aficionados que se copió por todo el país. Se elige con F7 (marca «Pentagon», la 6) o con `model=pentagon`. Lo que lo distingue del 128K de Sinclair, y se emula:
+
+- **Sus tiempos**: 3,5 MHz, 224 T por línea y 320 líneas: 71680 T por cuadro, **48,83 cuadros por segundo** (20480 us; como ESPectrum, el reloj de verdad; Fuse lo pone a 3,584 MHz para que salgan 50). La INT, de 36 T, llega al principio del borrado vertical, 16 líneas antes que en el Spectrum; luego 64 líneas de borde, 192 de papel y 48 de borde abajo (en la imagen, las 8 últimas del borde de abajo, que no existen, salen del color del borde).
+- **Sin contención** (la memoria no es lenta), **sin nieve** y **sin bus flotante**: los puertos sin dueño dan FF.
+- La paginación del 128K (7FFD, con el bloqueo del bit 5) y el AY a 1,75 MHz.
+- **Su ROM** (`roms/pentagon.rom`, la de MAME, ZEsarUX y ESPectrum): el 128 BASIC con el menú del Pentagon (Tape Loader, 128 BASIC, Calculator, 48 BASIC y TR-DOS) y el 48 BASIC. Su copyright no está claro; la llevan los demás emuladores y la llevamos también (si algún día hay un problema, se quita).
+- **Snapshots**: .z80 con el hardware 9 y .SZX con la máquina 7. Uno de 128K cargado con el Pentagon puesto se queda en el Pentagon (la mayoría de los .SNA de 128K rusos son de Pentagon).
+
+**Todavía no**: el disco **Beta 128 con TR-DOS** y los discos .TRD y .SCL (fase P1; la entrada TR-DOS del menú aún no funciona), y los Pentagon 512 y 1024.
+
 ## Sinclair ZX81 y ZX80
 
-**En marcha** (fases Z1 y Z2 del plan del ZX80/ZX81): el ZX81 y el ZX80 de verdad, como máquinas propias y no dentro de un Spectrum. F7, marca 6 «ZX80/ZX81»: «Sinclair ZX80» (F7, 6, 1, o `model=zx80`), «Sinclair ZX80 (ROM 8K)» (F7, 6, 2, `model=zx80-8k`) y «Sinclair ZX81» (F7, 6, 3, `model=zx81`).
+**En marcha** (fases Z1 y Z2 del plan del ZX80/ZX81): el ZX81 y el ZX80 de verdad, como máquinas propias y no dentro de un Spectrum. F7, marca 7 «ZX80/ZX81»: «Sinclair ZX80» (F7, 7, 1, o `model=zx80`), «Sinclair ZX80 (ROM 8K)» (F7, 7, 2, `model=zx80-8k`) y «Sinclair ZX81» (F7, 7, 3, `model=zx81`).
 
 - **El ZX80** (1980) no tiene generador de NMI: solo hay modo FAST, y la pantalla se va mientras calcula, como en el de verdad. Su imagen la hacen unos biestables que mueven la INT y los IN/OUT del puerto FE (se emula como en picozx81). Con su ROM de 4K (`roms/zx80.rom`, la de EightyOne, CRC32 4c7fc597: su BASIC de enteros, con las palabras en otras teclas) o con la de 8K, la del ZX81, que Sinclair vendió para ponérsela («ROM 8K»: el BASIC del ZX81, pero sin SLOW). El ZX81 lleva la ROM de la 3.ª edición (`roms/zx81-ed3.rom`, la de casi todos los ZX81, incluida como en EightyOne, sz81 y ZEsarUX) y 16K de RAM.
 
@@ -98,7 +110,7 @@ Los TK90X y TK95 de Microdigital (Brasil) eran clones del ZX Spectrum 48K. Se el
 
 El **ZX81+** de Paul Farrow (http://www.fruitcake.plus.com) es un emulador de ZX81 para el Spectrum 128 que cabe en un cartucho del Interface 2. Viene en `roms/zx81.rom` (versión 3.13) con su permiso. Es el mismo que incluyen el ZX Spectrum Next y ESPectrum.
 
-- **Arrancarlo**: F7, marca «ZX80/ZX81», «ZX81+ en el 128K (Paul Farrow)» (F7, 6, 4). El emulador pasa al 128K si hace falta (solo funciona en el 128K y en el +2 gris), pone el cartucho y sale el menú de la ROM: se elige la memoria (1K, 4K, 16K o 32K), la carga de cintas del ZX81 o el menú de copia. Para empezar en él al encender la Pi, se elige ZX81+ en **Modelo** (página 1 de la configuración, o `model=zx81plus`; antes era `model=zx81`, que ahora es el ZX81 de verdad). `zx81.rom` no es una ROM de Spectrum: nunca sale como ROM del 16K/48K.
+- **Arrancarlo**: F7, marca «ZX80/ZX81», «ZX81+ en el 128K (Paul Farrow)» (F7, 7, 4). El emulador pasa al 128K si hace falta (solo funciona en el 128K y en el +2 gris), pone el cartucho y sale el menú de la ROM: se elige la memoria (1K, 4K, 16K o 32K), la carga de cintas del ZX81 o el menú de copia. Para empezar en él al encender la Pi, se elige ZX81+ en **Modelo** (página 1 de la configuración, o `model=zx81plus`; antes era `model=zx81`, que ahora es el ZX81 de verdad). `zx81.rom` no es una ROM de Spectrum: nunca sale como ROM del 16K/48K.
 - **Programas .P**: se cargan como cualquier fichero, desde el navegador (F1) o desde la web, también dentro de un ZIP. Como en ESPectrum, y como explica Paul Farrow para los emuladores, el emulador elige «32K RAM», escribe `PAUSE 5000` y, durante la pausa, copia el programa en la dirección 16393. Tarda unos 6 segundos; después, si el programa no arranca solo, `RUN` (R y ENTER).
 - **Volver al Spectrum**: F11 (quitar el cartucho) o F7 y un modelo.
 - **Teclado** (`zx81kbd=`, página 4 de la configuración): el del ZX81 original (por defecto) o el de la ROM de Paul Farrow, con los signos y los gráficos movidos para parecerse al del 128. Con el ZX81 en marcha, `PRINT USR 8255` y `PRINT USR 8252` cambian de uno a otro. Alt+K enseña las teclas del PC: Mayúsculas es SHIFT, Enter NEWLINE, Retroceso RUBOUT, los cursores SHIFT + 5-8, Esc BREAK y Ctrl el punto. Los signos del PC (`,`, `-`, `+`...) no sirven: SHIFT + la tecla, como en el ZX81.
@@ -116,6 +128,7 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 | `tc2048.rom` | 16 KB | Timex TC2048 |
 | `ts2068.rom` | 24 KB | Timex TC2068 y TS2068 (HOME + EXROM) |
 | `uk2086.rom` | 24 KB | Unipolbrit Komputer 2086 (HOME + EXROM) |
+| `pentagon.rom` | 32 KB | Pentagon 128 |
 | `plus2.rom` | 32 KB | +2 gris |
 | `plus3-41.rom`, `plus3-40.rom`, `plus3-es.rom` | 64 KB | +2A y +3 (y discos .DSK): las ROMs 4.1 inglés, 4.0 inglés y española; se elige en «Versión de la ROM» de cada uno (`plus2aver=`, `plus3ver=`) |
 | `plus3e-es.rom` / `plus3e-en.rom` | 64 KB | +3e (y disco duro); se elige con `p3elang=` |

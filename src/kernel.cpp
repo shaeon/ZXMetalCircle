@@ -4128,6 +4128,7 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 //   48.rom      16 KB  opcional, sustituye a la del 16K/48K incluida
 //   128.rom     32 KB  opcional, sustituye a la del 128K incluida
 //   48es.rom    16 KB  Spectrum+ español
+//   pentagon.rom 32 KB Pentagon 128
 //   128es.rom   32 KB  128K español
 //   inves.rom   16 KB  Inves Spectrum+
 //   tc2048.rom  16 KB  Timex TC2048
@@ -5546,6 +5547,7 @@ static const struct { TModel Model; u8 nId; } TZXMachines[] =
 	{ModelTC2068,	0x07},		// Timex TS2068 (el TC2068 no tiene código propio)
 	{ModelTS2068,	0x07},
 	{ModelUK2086,	0x07},
+	{ModelPentagon,	0x08},		// Pentagon 128
 	{ModelPlus2,	0x04},
 	{ModelPlus3,	0x05},		// +2A/+3
 	{ModelPlus2A,	0x05},

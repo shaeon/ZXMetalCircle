@@ -77,6 +77,9 @@ emuladores del ZX81.
  uk2086.rom      24576 bytes  Unipolbrit           En F7, "(falta la ROM)".
                               Komputer 2086        model=uk2086: en 48K.
 
+ pentagon.rom    32768 bytes  Pentagon 128         En F7, "(falta la ROM)".
+                                                   model=pentagon: en 48K.
+
  if1.rom          8192 bytes  Interface 1 (v2)     No hay Interface 1: ni
                                                    microdrives (.mdr .mdv,
                                                    Alt+N), ni RS232, ni
@@ -172,3 +175,8 @@ solo funcionan si la ROM tiene las rutinas estandar en su sitio.
              CRC32 5ddc0ca2, «wersja 1.2») y ts2068_x.rom (la EXROM del
              TS2068, CRC32 ae16233a) seguidas. CRC32: 74cc2d78. Tambien
              vale solo la HOME (16 KB): la EXROM se toma de ts2068.rom.
+ pentagon.rom  ROM del Pentagon 128, la de MAME, ZEsarUX (pentagon.rom) y
+             ESPectrum: 128p-0.rom (el 128 BASIC con el menu del Pentagon
+             y la entrada a TR-DOS, CRC32 124ad9e0) y 128p-1.rom (el 48
+             BASIC, CRC32 b96a36be) seguidas. CRC32: aa1ce4bd. Su
+             copyright no esta claro; la llevan los demas emuladores.

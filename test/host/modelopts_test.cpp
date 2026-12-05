@@ -28,7 +28,7 @@ int main (void)
 {
 	// En las opciones del modelo
 	const char *ModelKeys[] = {"rom48", "rom48es", "rom128", "rom128es", "romplus2", "romplus2a", "romplus3",
-				   "romplus3e", "rominves", "plus2aver", "plus3ver", "diskaccel"};
+				   "romplus3e", "rominves", "rompentagon", "plus2aver", "plus3ver", "diskaccel"};
 	bool bPage = true;
 	for (const char *pKey : ModelKeys)
 	{
@@ -56,7 +56,7 @@ int main (void)
 	Model ("inves");
 	chk ("Inves: su ROM y el error de brillo", Shows ("rominves") && Shows ("invesbright"));
 
-	const char *All[] = {"16k", "48k", "48kes", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048", "tc2068", "ts2068", "uk2086"};
+	const char *All[] = {"16k", "48k", "48kes", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048", "tc2068", "ts2068", "uk2086", "pentagon"};
 	bool bAll = true;
 	for (const char *pKey : All)
 	{
@@ -94,14 +94,20 @@ int main (void)
 	S.Step (S.Find ("_marca"), -1);
 	chk ("Marca <- desde Sinclair: ZX80/ZX81, con su primer modelo (ZX80)", ModelIs ("zx80"));
 	S.Step (S.Find ("_marca"), -1);
-	chk ("Marca <- desde ZX80/ZX81: Timex, con su primer modelo (TC2048)", ModelIs ("tc2048"));
+	chk ("Marca <- desde ZX80/ZX81: Pentagon (el Pentagon 128)", ModelIs ("pentagon"));
+	S.Step (S.Find ("_marca"), -1);
+	chk ("Marca <- desde Pentagon: Timex, con su primer modelo (TC2048)", ModelIs ("tc2048"));
 	S.Step (S.Find ("_marca"), -1);
 	chk ("Marca <- desde Timex: Investrónica (Inves)", ModelIs ("inves"));
 	Model ("uk2086");
 	S.Step (S.Find ("_marca"), 1);
-	chk ("Marca -> desde Timex: ZX80/ZX81 (el ZX80)", ModelIs ("zx80"));
+	chk ("Marca -> desde Timex: Pentagon", ModelIs ("pentagon"));
+	S.Step (S.Find ("_marca"), 1);
+	chk ("Marca -> desde Pentagon: ZX80/ZX81 (el ZX80)", ModelIs ("zx80"));
 	S.Step (S.Find ("_marca"), 1);
 	chk ("Marca -> desde ZX80/ZX81: Sinclair (el 16K)", ModelIs ("16k"));
+	Model ("pentagon");
+	chk ("Pentagon: su ROM en sus opciones", Shows ("rompentagon") && !Shows ("rom128"));
 
 	// Modelo, dentro de su marca
 	int nModel = S.Find ("model");

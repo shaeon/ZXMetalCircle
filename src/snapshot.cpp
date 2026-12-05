@@ -65,6 +65,17 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	{
 		Model = ModelUK2086;
 	}
+	// y uno de 128K en el Pentagon, en el Pentagon (es lo que se quiere probar:
+	// la mayoría de los .SNA de 128K rusos son de Pentagon)
+	if (Model == Model128K && pSpectrum->m_Model == ModelPentagon)
+	{
+		Model = ModelPentagon;
+	}
+	// uno del Pentagon sin su ROM, en el 128K
+	if (Model == ModelPentagon && !pSpectrum->IsModelAvailable (ModelPentagon))
+	{
+		Model = Model128K;
+	}
 	// uno del TC2048 sin su ROM, en el 48K (sus modos de vídeo se pierden)
 	if (Model == ModelTC2048 && !pSpectrum->IsModelAvailable (ModelTC2048))
 	{
@@ -439,7 +450,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 			{
 			case 0: case 1: case 3:		Model = Model48K;	break;
 			case 4: case 5: case 6:		Model = Model128K;	break;
-			case 9:				Model = Model128K;	break;	// Pentagon: lo más parecido
+			case 9:				Model = ModelPentagon;	break;
 			case 12:			Model = ModelPlus2;	break;
 			case 7: case 8:			Model = ModelPlus3;	break;
 			case 13:			Model = ModelPlus2A;	break;
@@ -663,6 +674,7 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case Model16K:		pBuffer[34] = 0;	break;
 	case Model128K:
 	case Model128KEs:	pBuffer[34] = 4;	break;
+	case ModelPentagon:	pBuffer[34] = 9;	break;
 	case ModelPlus2:	pBuffer[34] = 12;	break;
 	case ModelPlus2A:	pBuffer[34] = 13;	break;
 	case ModelPlus3:
@@ -767,7 +779,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 	case 3:			Model = ModelPlus2;	break;
 	case 4:			Model = ModelPlus2A;	break;
 	case 5:			Model = ModelPlus3;	break;
-	case 7:			Model = Model128K;	break;	// Pentagon: lo más parecido
+	case 7:			Model = ModelPentagon;	break;
 	case 8:			Model = ModelTC2048;	break;
 	case 9:			Model = ModelTC2068;	break;
 	case 12:		Model = ModelTS2068;	break;
@@ -1076,6 +1088,7 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case Model48KEs:	pBuffer[6] = 1;	break;
 	case Model128K:
 	case Model128KEs:	pBuffer[6] = 2;	break;
+	case ModelPentagon:	pBuffer[6] = 7;	break;
 	case ModelPlus2:	pBuffer[6] = 3;	break;
 	case ModelPlus2A:	pBuffer[6] = 4;	break;
 	case ModelPlus3:

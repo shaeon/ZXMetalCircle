@@ -76,6 +76,9 @@ emulators.
  uk2086.rom      24576 bytes  Unipolbrit           F7: "(ROM missing)".
                               Komputer 2086        model=uk2086: the 48K.
 
+ pentagon.rom    32768 bytes  Pentagon 128         F7: "(ROM missing)".
+                                                   model=pentagon: the 48K.
+
  if1.rom          8192 bytes  Interface 1 (v2)     No Interface 1: no
                                                    microdrives (.mdr .mdv,
                                                    Alt+N), RS232, ZX Net or
@@ -171,3 +174,8 @@ only work if the ROM has the standard routines in place.
              EXROM, CRC32 ae16233a) one after the other. CRC32: 74cc2d78.
              The HOME alone (16 KB) also works: the EXROM is taken from
              ts2068.rom.
+ pentagon.rom  Pentagon 128 ROM, the one in MAME, ZEsarUX (pentagon.rom) and
+             ESPectrum: 128p-0.rom (128 BASIC with the Pentagon menu and the
+             TR-DOS entry, CRC32 124ad9e0) and 128p-1.rom (48 BASIC, CRC32
+             b96a36be) one after the other. CRC32: aa1ce4bd. Its copyright
+             is unclear; the other emulators include it.

@@ -1162,9 +1162,9 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		return 0xFF;
 	}
 
-	if (m_bInves || m_bTimex)
+	if (m_bInves || m_bTimex || ModelHas (m_Model, MODEL_PENTAGON))
 	{
-		return 0xFF;		// Inves y Timex: sin bus flotante, los puertos libres dan FF
+		return 0xFF;		// Inves, Timex y Pentagon: sin bus flotante, los puertos libres dan FF
 	}
 
 	u8 nFloatBus = m_ULA.FloatingBus (m_nTstates);

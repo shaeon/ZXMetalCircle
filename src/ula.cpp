@@ -328,7 +328,7 @@ int CULA::TstatesToBorderPix (int nTstates)
 
 	// Primera línea visible y primera columna del borde izquierdo
 	int nFirstRow, nLeftStart;
-	if (T->CodeModel == CodeModel48K)
+	if (T->CodeModel == CodeModel48K || T->bGenericULA)	// (y el Pentagon)
 	{
 		nFirstRow = T->nUpBorderWidth;			// 64 (38 en el TK a 60 Hz)
 		nLeftStart = (T->nTstatesLine - 24) + (24 - BORDER_LEFT / 2);	// 200 en el 48K
@@ -388,7 +388,7 @@ void CULA::BuildTables (void)
 
 	// Momentos en que la ULA lee cada byte de la pantalla
 	int nStart, nEnd, nOffset;
-	switch (T->CodeModel)
+	switch (T->bGenericULA ? CodeModel48K : T->CodeModel)	// (el Pentagon, como el 48K)
 	{
 	case CodeModel48K:
 	default:
@@ -431,7 +431,7 @@ void CULA::BuildTables (void)
 		m_nFirstBorderUpdate = 0;
 		m_nLastBorderUpdate = T->nTstatesFrame;
 	}
-	else if (T->CodeModel == CodeModel48K)
+	else if (T->CodeModel == CodeModel48K || T->bGenericULA)	// (y el Pentagon)
 	{
 		m_nFirstBorderUpdate = (T->nUpBorderWidth - BORDER_TOP) * T->nTstatesLine - BORDER_LEFT / 2 + T->nPaperCol;
 		m_nLastBorderUpdate = (T->nUpBorderWidth + 191 + BORDER_BOTTOM) * T->nTstatesLine + 128 + BORDER_RIGHT
@@ -662,7 +662,9 @@ void CULA::EndFrame (unsigned nBorder)
 				}
 			}
 		}
-		for (int i = nTop * SCREEN_WIDTH; i < m_nTopGapEnd; i++)
+		// (con nTop negativo, el Pentagon: más líneas arriba de las que se ven
+		// y menos abajo, no hay hueco arriba)
+		for (int i = (nTop > 0 ? nTop : 0) * SCREEN_WIDTH; i < m_nTopGapEnd; i++)
 		{
 			m_Screen[i] = nColor;
 		}

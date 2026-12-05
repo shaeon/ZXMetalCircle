@@ -45,6 +45,7 @@ enum TModel
 	ModelTS2068,		// Timex Sinclair 2068 (EE. UU., 1983): el TC2068 a 60 Hz
 	ModelUK2086,		// Unipolbrit Komputer 2086 (Polonia, 1986): el TC2068 con su ROM
 	Model48KEs,		// ZX Spectrum+ español (Investrónica, 1985): el 48K con la ROM en castellano
+	ModelPentagon,		// Pentagon 128 (URSS, 1991): el clon ruso más extendido (guia-pentagon.md)
 	ModelCount
 };
 
@@ -67,12 +68,13 @@ enum TModelFamily
 	ModelFamilyMicrodigital,	// TK90X, TK95
 	ModelFamilyInvestronica,	// Inves Spectrum+
 	ModelFamilyTimex,		// TC2048, TC2068, TS2068
+	ModelFamilyPentagon,		// Pentagon 128 (luego el 512 y el 1024)
 	ModelFamilyZX8x,		// ZX81 y la ZX81+ (no están en ModelList: ver OtherModelList)
 	ModelFamilyCount
 };
 
 // Nombre de cada familia en F7 (nombres propios: no se traducen)
-static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica", "Timex", "ZX80/ZX81"};
+static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica", "Timex", "Pentagon", "ZX80/ZX81"};
 
 #define MODEL_DISK	(1 << 0)	// disquetera del +3
 #define MODEL_ZXMMC	(1 << 1)	// ZXMMC (+3e): su disco duro, sin la DivMMC
@@ -87,6 +89,8 @@ static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "A
 					// de 8 KB con el puerto F4 y el bit 7 del FF (DOCK/EXROM)
 #define MODEL_ONEJOY	(1 << 8)	// UK2086: un solo puerto de joystick Timex (en el sitio
 					// del otro lleva el de impresora)
+#define MODEL_PENTAGON	(1 << 9)	// Pentagon: sin bus flotante (los puertos libres dan FF);
+					// sin contención ni nieve (en sus tiempos)
 
 // «Versión de la ROM» del +2A y el +3 (plus2aver=, plus3ver=): 41 (4.1 inglés),
 // 40 (4.0 inglés) o es (española), de roms/plus3-41.rom, plus3-40.rom o
@@ -163,7 +167,12 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	// su ROM: la de MAME (uk2086_h.rom, 16 KB de HOME) con la EXROM del
 	// TS2068 detrás; también vale solo con los 16 KB
 	{ModelUK2086, "uk2086", 0,     ModelFamilyTimex, MODEL_TIMEX | MODEL_DOCK | MODEL_ONEJOY, "UK2086",
-	 "romuk2086", "uk2086.rom", 0x6000,  "UK2086"}
+	 "romuk2086", "uk2086.rom", 0x6000,  "UK2086"},
+	// el Pentagon 128 (1991), el clon ruso más extendido: un 128K sin
+	// contención, con sus tiempos (71680 T por cuadro) y su ROM, la de MAME,
+	// ZEsarUX y ESPectrum (128p-0 con el menú y TR-DOS, 128p-1)
+	{ModelPentagon, "pentagon", "pentagon128", ModelFamilyPentagon, MODEL_PENTAGON, "128",
+	 "rompentagon", "pentagon.rom", 0x8000, "Pentagon"}
 };
 
 // Fila de ModelList de cada TModel (el valor de TModel no es el orden de F7),
@@ -185,7 +194,8 @@ static constexpr unsigned char ModelRow[ModelCount] =
 	13,	// ModelTC2068
 	14,	// ModelTS2068
 	15,	// ModelUK2086
-	2	// Model48KEs
+	2,	// Model48KEs
+	16	// ModelPentagon
 };
 
 static constexpr bool ModelRowsMatch (unsigned i = 0)
@@ -304,6 +314,8 @@ struct TMachineTiming
 	int nTopBorderEnd;	// líneas de borde de arriba que van al final del cuadro,
 				// antes de la INT (0 si no; 59 en el Inves, cuya INT
 				// llega 212 T antes del papel)
+	bool bGenericULA;	// la imagen con los tiempos de esta tabla, como en el
+				// 48K, aunque la memoria sea la del 128K (el Pentagon)
 };
 
 static const TMachineTiming MachineTiming[ModelCount] =
@@ -368,7 +380,16 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	 14321, 57246 - 15, 3, 0, 32, true, -15},
 	// ZX Spectrum+ español: el Spectrum+ de Sinclair, con los tiempos del 48K
 	{"ZX Spectrum+ español", "48K+ ES", CodeModel48K, 3500000, 69888, 224, 64, 312,
-	 14336, 57246, 3, 0, 32, false}
+	 14336, 57246, 3, 0, 32, false},
+	// Pentagon 128: 3,5 MHz (14 MHz / 4), 224 T por línea y 320 líneas:
+	// 71680 T por cuadro, 48,83 cuadros por segundo (20480 us, como
+	// ESPectrum; Fuse lo pone a 3,584 MHz para que salga a 50). La INT, de
+	// 36 T, al principio del borrado vertical: 16 líneas de borrado y 64 de
+	// borde antes del papel (80); el papel, 3648 T después que en el 48K
+	// (ESPectrum, calibrado con demos: 17983 frente a 14335; Fuse dice 17988).
+	// Las líneas empiezan 64 T antes del papel (nPaperCol). Sin contención.
+	{"Pentagon 128", "Pentagon", CodeModel128K, 3500000, 71680, 224, 80, 320,
+	 17984, 17984 + 191 * 224 + 126, 3, 0, 36, true, 64, true, 0, true}
 };
 
 // El 48K de Sinclair, inglés o español (no el 16K): la LEC, el altavoz...

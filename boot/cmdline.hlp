@@ -44,6 +44,8 @@ defecto.
                     ts2068  Timex Sinclair 2068 (el TC2068 a 60 Hz, con
                             su misma ROM)
                     uk2086  Unipolbrit Komputer 2086 (el TC2068 polaco)
+                    pentagon Pentagon 128 (el clon ruso; sin contencion,
+                            71680 T, 48,83 cuadros por segundo)
                     zx80    Sinclair ZX80 (con su ROM de 4K; F7, marca
                             ZX80/ZX81)
                     zx80-8k Sinclair ZX80 con la ROM de 8K (la del ZX81)
@@ -77,7 +79,8 @@ defecto.
                   unidades (Alt+U) o con "cargar" en la web. hdd=none: ninguno.
 
  rom48=  rom48es=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=
- romplus3e=  rominves=  romtc2048=  romts2068=  romuk2086=  romif1=
+ romplus3e=  rominves=  romtc2048=  romts2068=  romuk2086=  rompentagon=
+ romif1=
                   (default = la de siempre; tambien en la configuracion: la
                   de cada maquina en sus opciones, F1, C, "Opciones del
                   modelo", y la del Interface 1 en la pagina 8 "ROMs de
@@ -88,7 +91,7 @@ defecto.
                   version del +2A y del +3 (plus2aver=, plus3ver=), plus3e.rom
                   (o plus3e-es.rom / plus3e-en.rom), inves.rom, tc2048.rom,
                   ts2068.rom (el TC2068 y el TS2068), uk2086.rom
-                  (el UK2086) e if1.rom.
+                  (el UK2086), pentagon.rom e if1.rom.
                   Solo el 48K y el 128K tienen ROM dentro del emulador: si
                   falta la ROM de otra maquina, esa maquina no esta disponible
                   (ver roms/LEEME.txt). Ejemplo: romplus3e=zxp3.rom

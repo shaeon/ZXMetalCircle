@@ -8,6 +8,14 @@ Las versiones 0.1 a 0.58 se hicieron entre el 10 y el 13 de octubre de 2026; est
 
 ## Sin publicar
 
+- **Nuevo**: **Pentagon 128** (fase P0 de `guia-pentagon.md`), el clon ruso del Spectrum más extendido. F7, marca nueva «Pentagon» (la 6; ZX80/ZX81 pasa a ser la 7), o `model=pentagon`:
+  - Sus tiempos: 3,5 MHz, 224 T por línea, 320 líneas, 71680 T por cuadro y **48,83 cuadros por segundo** (20480 us, el reloj de verdad, como ESPectrum). INT de 36 T al principio del borrado vertical (16 líneas antes que en el Spectrum); el papel, 3648 T después que en el 48K, como en ESPectrum (calibrado con demos).
+  - **Sin contención, sin nieve y sin bus flotante** (los puertos libres dan FF); la paginación del 128K con su bloqueo y el AY.
+  - Su ROM (`roms/pentagon.rom`): la de MAME, ZEsarUX y ESPectrum (128p-0 con el menú del Pentagon y 128p-1; CRC32 aa1ce4bd). Su copyright no está claro; la llevamos como los demás emuladores (si un día da problemas, se quita).
+  - Snapshots: .z80 con el hardware 9 y .SZX con la máquina 7 (antes se cargaban en el 128K); uno de 128K con el Pentagon puesto se queda en él. TZX: el Pentagon es el 0x08 del bloque de hardware.
+  - Para pintar el Pentagon (con el papel 80 líneas por debajo de la INT y solo 48 de borde abajo) la ULA usa sus tiempos como en el 48K (`bGenericULA`), y las 8 líneas del borde de abajo que no existen salen del color del borde. Se corrigió de paso una escritura fuera de la imagen en `CULA::EndFrame` que solo pasaba con más líneas de borde arriba de las que se ven y menos abajo (el Pentagon).
+  - Todavía no: el Beta 128 con TR-DOS y los discos .TRD y .SCL (fase P1; la entrada TR-DOS del menú aún no funciona) ni el Pentagon 512 y 1024. Prueba nueva `pentagon_test` (tiempos, sin contención ni bus flotante, paginación, AY, arranque y snapshots); `models_test` lo comprueba en el registro. Probado en QEMU (arranque con el menú del Pentagon y F7).
+
 - **Corregido**: **DHCP con routers que ponen mal el checksum UDP**. Hay routers que mandan la oferta de DHCP con un checksum UDP fijo y erróneo; Circle la tiraba y la Pi se quedaba sin IP, en «conectando», por cable o por WiFi. En el puerto del cliente de DHCP (68) se acepta igual: DHCP ya comprueba lo suyo (el número de la petición y la MAC) y la red ya comprueba la trama (CRC de Ethernet, FCS de la WiFi). Es el parche 0002 de MetalNext, de David Crespo (GPLv3), aplicado desde `build.sh` hasta que esté en Circle. Probado: se aplica y compila (no tenemos un router así para probarlo de verdad).
 
 - **Cambiado**: **cada tecla de disparo y de modo extendido tiene su opción** (página 5 de la configuración), en lugar de «Disparo con teclado» (`kbdfire=`), que decidía a la vez qué tecla disparaba y, por detrás, qué hacían las demás. Lo pidió Rodolfo Guerra para configurar lo que quiera:
