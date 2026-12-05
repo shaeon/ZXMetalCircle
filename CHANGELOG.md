@@ -8,6 +8,8 @@ Las versiones 0.1 a 0.58 se hicieron entre el 10 y el 13 de octubre de 2026; est
 
 ## Sin publicar
 
+- **Corregido**: **DHCP con routers que ponen mal el checksum UDP**. Hay routers que mandan la oferta de DHCP con un checksum UDP fijo y erróneo; Circle la tiraba y la Pi se quedaba sin IP, en «conectando», por cable o por WiFi. En el puerto del cliente de DHCP (68) se acepta igual: DHCP ya comprueba lo suyo (el número de la petición y la MAC) y la red ya comprueba la trama (CRC de Ethernet, FCS de la WiFi). Es el parche 0002 de MetalNext, de David Crespo (GPLv3), aplicado desde `build.sh` hasta que esté en Circle. Probado: se aplica y compila (no tenemos un router así para probarlo de verdad).
+
 - **Cambiado**: **cada tecla de disparo y de modo extendido tiene su opción** (página 5 de la configuración), en lugar de «Disparo con teclado» (`kbdfire=`), que decidía a la vez qué tecla disparaba y, por detrás, qué hacían las demás. Lo pidió Rodolfo Guerra para configurar lo que quiera:
   - **Tecla TAB** (`tabkey=`): **modo extendido** (por defecto, como siempre, para no liar a nadie) o disparo.
   - **Teclas Windows** (`winkeys=`): **disparo** (por defecto, como en la 1.13), modo extendido o nada.

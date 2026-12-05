@@ -45,7 +45,7 @@ The licence and the credits can also be seen in the emulator itself: F1 and then
 - **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, with a fix by its author (the Q register after the DD and FD prefixes).
 - **ULA, contention, floating bus, paging and AY-3-8912**: ported to C++ from José Luis Sánchez's [JSpeccy](https://github.com/jsanchezv/JSpeccy).
 - **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish Spectrum+, Spanish 128K, Spanish +2A/+3 and Inves Spectrum+ ones, ZEsarUX's (César Hernández). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
-- **Circle**: Rene Stange (GPL 3).
+- **Circle**: Rene Stange (GPL 3). The Circle fix for DHCP with a wrong UDP checksum comes from **MetalNext**, by David Crespo (GPL 3).
 
 ## AI assistance and resources
 

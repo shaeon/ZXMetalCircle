@@ -275,6 +275,22 @@ for T in $TARGETS; do
 		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
 	fi
 
+	# DHCP con un checksum UDP mal puesto: hay routers que mandan la oferta de
+	# DHCP con un checksum UDP fijo y erróneo; Circle la tiraba y la Pi se
+	# quedaba sin IP («conectando» para siempre). En el puerto del cliente de
+	# DHCP (68) se acepta: DHCP ya comprueba lo suyo (el número de la petición
+	# y la MAC), y la red ya comprueba la trama (CRC de Ethernet, FCS de la
+	# WiFi). Del parche 0002 de MetalNext (David Crespo, GPLv3); se quita
+	# cuando esté en Circle.
+	UDPC="$C/lib/net/udpconnection.cpp"
+	if ! grep -q "zxmc_dhcp_checksum" "$UDPC"; then
+		sed -i 's/^\tif (pHeader->nChecksum != UDP_CHECKSUM_NONE)$/\tif (   pHeader->nChecksum != UDP_CHECKSUM_NONE\t\/\/ zxmc_dhcp_checksum\n\t    \&\& m_nOwnPort != 68)/' "$UDPC"
+		[ "$(grep -c "zxmc_dhcp_checksum" "$UDPC")" = 1 ] \
+		&& [ "$(grep -c "m_nOwnPort != 68)" "$UDPC")" = 1 ] \
+			|| { echo "No se pudo aceptar el checksum de DHCP (udpconnection.cpp)"; exit 1; }
+		make -C "$C/lib/net" -j"$JOBS" > /dev/null
+	fi
+
 	# Carpeta de trabajo de cada objetivo (la de QEMU, aparte: compila con otra
 	# definición). Se conserva entre compilaciones para que make solo recompile
 	# lo que ha cambiado (los .d de Circle dicen qué cabeceras usa cada fichero).
