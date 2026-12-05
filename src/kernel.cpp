@@ -5753,12 +5753,15 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		else if ((Result == MenuResultChoice || Result == MenuResultChoiceCancel) && m_bModelList)
 		{
 			m_bModelList = FALSE;
+			boolean bEdit = m_Menu.TakeModelEdit ();	// ESPACIO: y sus opciones
+			boolean bChosen = FALSE;
 			if (Result == MenuResultChoice && m_Menu.GetChoice () == ModelCount + OtherZX81Plus)
 			{
 				m_Menu.Close ();
 				if (StartZX81 (0))
 				{
 					SyncSetting ("model");
+					bChosen = TRUE;
 				}
 			}
 			else if (   Result == MenuResultChoice && m_Menu.GetChoice () >= ModelCount
@@ -5768,6 +5771,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 				if (StartRealZX81 ((TOtherModel) (m_Menu.GetChoice () - ModelCount)))
 				{
 					SyncSetting ("model");
+					bChosen = TRUE;
 				}
 			}
 			else if (Result == MenuResultChoice && m_Menu.GetChoice () < ModelCount)
@@ -5778,11 +5782,22 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 				{
 					ShowMessage (T ("Falta la ROM de ese modelo (mira el README)"));
 				}
-				else if (Model != m_pSpectrum->GetModel () || IsZX81Active () || !IsSpectrumActive ())
+				else
 				{
-					SetModel (Model);
-					SyncSetting ("model");
+					if (Model != m_pSpectrum->GetModel () || IsZX81Active () || !IsSpectrumActive ())
+					{
+						SetModel (Model);
+						SyncSetting ("model");
+					}
+					bChosen = TRUE;
 				}
+			}
+
+			// ESPACIO en F7: el modelo elegido y, ya puesto, sus opciones en la
+			// configuración (ESC vuelve a «Máquina»; F1 o ESC, al Spectrum)
+			if (bEdit && bChosen)
+			{
+				OpenModelOptionsScreen ();
 			}
 		}
 		else if ((Result == MenuResultChoice || Result == MenuResultChoiceCancel) && m_bZipChoice)
@@ -6003,6 +6018,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 
 	case ActionSettings:
 		// Alt+F1: la configuración directamente; ESC vuelve al Spectrum
+		// (ESPACIO en F7: OpenModelOptionsScreen)
 		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 		UpdateStatusLines ();
 		OpenMenu ();
@@ -6647,6 +6663,26 @@ void CKernel::DrawKeyDebug (TPixel *pScreen)
 
 // Los menús necesitan al menos el borde "completo": con bordes más pequeños se
 // amplía la imagen mientras están abiertos
+// ESPACIO en F7, con el modelo ya puesto: la configuración en sus opciones
+// (como Alt+F1 y ENTER en «Opciones del modelo»)
+void CKernel::OpenModelOptionsScreen (void)
+{
+	memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+	UpdateStatusLines ();
+	OpenMenu ();
+	if (!m_Settings.IsDirty ())
+	{
+		LoadSettings ();		// cmdline.txt puede haber cambiado desde la web
+	}
+	SyncSetting ("model");		// las opciones, las del modelo puesto (si no es
+					// el de cmdline.txt, queda «sin guardar»)
+	WiFiRows ();
+	UpdateModelAvailable ();
+	m_Menu.OpenModelOptions ();
+	m_Menu.SetSettingsFromShortcut (TRUE);
+	m_Input.SetCaptured (TRUE);
+}
+
 void CKernel::OpenMenu (void)
 {
 	if (m_BorderSize == BorderNone || m_BorderSize == BorderStandard)

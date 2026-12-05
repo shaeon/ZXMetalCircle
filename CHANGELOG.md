@@ -8,6 +8,9 @@ Las versiones 0.1 a 0.58 se hicieron entre el 10 y el 13 de octubre de 2026; est
 
 ## Sin publicar
 
+- **Nuevo**: en F7, **ESPACIO sobre un modelo lo elige y abre sus opciones** en la configuración, de una vez (al estilo del x128; lo propuso Rodolfo Guerra). ESC vuelve a «Máquina», en «Opciones del modelo». Con el teclado GPIO, la tecla SPACE.
+- **Corregido**: en F7, al volver de una marca a la lista de marcas con ESC (o con 0), la barra saltaba a la marca del modelo puesto en vez de quedarse en la que se estaba mirando (lo vio Rodolfo Guerra).
+
 - **Cambiado**: **los cursores y el teclado como joystick, como en ESPectrum** (Rodolfo Guerra veía raro su programa de prueba de joysticks: con Kempston, cada dirección encendía también las filas de «cursor + CAPS SHIFT» y de Sinclair 1):
   - **Con un joystick, los cursores son solo joystick también con Kempston, Fuller y Timex** (`cursors=both`, que pasa a llamarse «automático»), como uno de verdad, que no pulsa teclas. Hasta ahora hacían las dos cosas a la vez, y cada dirección pulsaba además CAPS SHIFT y un número que también lee un juego que mire el teclado. TAB dispara y las teclas Windows son el modo extendido, como ya pasaba con Sinclair, Cursor y QAOP. En el ZX81 y el ZX80 no cambia (las dos cosas, para editar en el BASIC).
   - **Mayúsculas + cursor** da la tecla de cursor del Spectrum (CAPS SHIFT + 5-8), sin el joystick, cuando los cursores son joystick: se edita en BASIC sin cambiar de modo. Con Sinclair 1, Mayúsculas + derecha daba CAPS SHIFT + 7 (cursor arriba).

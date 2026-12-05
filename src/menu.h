@@ -94,6 +94,10 @@ public:
 	void OpenKeyHelp (boolean bZX81 = FALSE, boolean b2068 = FALSE, boolean bRealZX81 = FALSE);
 	void SetSettings (CSettings *pSettings)	{ m_pSettings = pSettings; }
 	void OpenSettings (void);		// configuración (C desde la ayuda)
+	// La configuración en las opciones del modelo puesto (ESPACIO en F7)
+	void OpenModelOptions (void);
+	// ESPACIO en F7: elegir el modelo y abrir sus opciones (se lee una vez)
+	boolean TakeModelEdit (void)		{ boolean b = m_bModelEdit; m_bModelEdit = FALSE; return b; }
 	unsigned GetChangedSetting (void) const	{ return m_nChangedSetting; }
 
 	// Pantalla de unidades (U desde la ayuda, Alt+U): cinta, discos A: y B:,
@@ -262,13 +266,14 @@ private:
 	boolean m_bSettingChoice;
 
 	// el selector de modelo (OpenModelChoice)
-	void ModelFamilies (void);
+	void ModelFamilies (int nSelect = -1);	// nSelect: la marca con la barra (-1: la del modelo)
 	void ModelFamily (unsigned nFamily);
 	unsigned ModelFamilyRows (unsigned nFamily, unsigned *pRows);
 	TMenuResult ModelChosen (int nRow);
 	boolean m_bModelChoice;
 	int m_nModelFamily;			// -1: las familias
 	boolean m_bModelDirect;			// abierto en los modelos de una marca: ESC sale
+	boolean m_bModelEdit;			// ESPACIO: elegir y editar (TakeModelEdit)
 	unsigned m_nModelCurrent;
 	int m_nModelSetting;			// -1: F7
 	u32 m_nModelAvailable;

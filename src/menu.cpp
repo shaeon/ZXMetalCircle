@@ -71,6 +71,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_bModelChoice = FALSE;
 	m_nModelFamily = -1;
 	m_bModelDirect = FALSE;
+	m_bModelEdit = FALSE;
 	m_nModelCurrent = 0;
 	m_nModelSetting = -1;
 	m_nModelAvailable = ~0U;
@@ -451,9 +452,13 @@ static const char *ModelName (unsigned nRow)
 				 : T (OtherModelList[nRow - ModelCount].pName);
 }
 
-// Las familias, con sus modelos en verde
-void CMenu::ModelFamilies (void)
+// Las familias, con sus modelos en verde; la barra, en nSelect (la marca de
+// la que se vuelve con ESC o con 0) o, si es -1, en la del modelo puesto.
+// Antes, al volver de una marca con ESC, la barra saltaba a la del modelo
+// puesto (lo vio Rodolfo Guerra)
+void CMenu::ModelFamilies (int nSelect)
 {
+	m_bModelEdit = FALSE;
 	m_nModelFamily = -1;
 	OpenChoice (m_ModelTitle);
 	SetChoiceMarked ();
@@ -511,8 +516,10 @@ void CMenu::ModelFamilies (void)
 		}
 		Item.Append (Models);
 		m_ModelRow[nItem] = f;
-		if (   (m_nModelCurrent < ModelCount && ModelList[m_nModelCurrent].Family == (TModelFamily) f)
-		    || (m_nModelCurrent >= ModelCount && f == ModelFamilyZX8x))
+		if (  nSelect >= 0
+		    ? f == (unsigned) nSelect
+		    :    (m_nModelCurrent < ModelCount && ModelList[m_nModelCurrent].Family == (TModelFamily) f)
+		      || (m_nModelCurrent >= ModelCount && f == ModelFamilyZX8x))
 		{
 			SetChoiceItem (nItem, Item);
 			SetChoiceSelected (nItem);
@@ -806,6 +813,32 @@ void CMenu::OpenSettings (void)
 	{
 		m_Mode = ModeSettings;
 		FixSettingsRow ();
+	}
+}
+
+// ESPACIO en F7, con el modelo ya puesto: la configuración, en las opciones
+// del modelo (como ENTER en «Opciones del modelo»); ESC vuelve a «Máquina»,
+// en esa fila
+void CMenu::OpenModelOptions (void)
+{
+	OpenSettings ();
+	if (m_pSettings == 0)
+	{
+		return;
+	}
+	m_nSettingsPage = 0;
+	unsigned Index[SETTINGS_MAX];
+	unsigned nRows = SettingsOnPage (Index, SETTINGS_MAX);
+	for (unsigned i = 0; i < nRows; i++)
+	{
+		if (strcmp (m_pSettings->GetDef (Index[i]).pKey, "_modelopts") == 0)
+		{
+			m_nModelOptionsRow = i;
+			m_nSettingsPage = SETTINGS_MODEL_PAGE;
+			m_nSettingsRow = 0;
+			FixSettingsRow ();
+			return;
+		}
 	}
 }
 
@@ -1865,8 +1898,16 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		else if (m_bModelChoice && m_nModelFamily >= 0 && nKey == 0x27)
 		{
 			m_bModelDirect = FALSE;			// 0 en los modelos: las marcas
-			ModelFamilies ();
+			ModelFamilies (m_nModelFamily);
 			return MenuResultNone;
+		}
+		else if (m_bModelChoice && m_nModelSetting < 0 && nKey == 0x2C && m_nChoices > 0)
+		{
+			// ESPACIO en F7: elegir el modelo y abrir sus opciones (al estilo
+			// del x128; lo propuso Rodolfo Guerra)
+			m_bModelEdit = TRUE;
+			m_Mode = ModeClosed;
+			Result = MenuResultChoice;
 		}
 		else if (   ((nKey >= 0x1E && nKey <= 0x27) || (nKey >= 0x04 && nKey <= 0x1D))
 			 && m_nChoices <= MENU_CHOICE_KEYS && (rEvent.nModifiers & (HID_MOD_LALT | HID_MOD_RALT)) == 0
@@ -1900,7 +1941,7 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 					{
 						return ModelChosen (-1);	// abierto aquí: ESC sale
 					}
-					ModelFamilies ();		// ESC: a las familias
+					ModelFamilies (m_nModelFamily);	// ESC: a las familias, en esta
 					return MenuResultNone;
 				}
 				return ModelChosen ((int) m_ModelRow[m_nChoiceSelected]);
@@ -1916,6 +1957,7 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			{
 				return ModelChosen ((int) Rows[0]);	// un solo modelo: ya está
 			}
+			m_bModelEdit = FALSE;			// ESPACIO en una marca: se entra
 			ModelFamily (nFamily);
 			return MenuResultNone;
 		}
@@ -2887,7 +2929,9 @@ void CMenu::Draw (TPixel *pScreen)
 		if (!m_bChoiceInfo)
 		{
 			m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2),
-					      m_bModelChoice && m_nModelFamily >= 0 ? T ("1-9: elegir  0: otra marca  ESC: volver")
+					      m_bModelChoice && m_nModelFamily >= 0 && m_nModelSetting < 0
+					    ? T ("1-9 elegir  ESPACIO opciones  0 marcas")
+					    : m_bModelChoice && m_nModelFamily >= 0 ? T ("1-9: elegir  0: otra marca  ESC: volver")
 					    : m_nChoices > MENU_CHOICE_KEYS ? T ("ENTER: elegir  RePág/AvPág  ESC: seguir")
 					    : m_nChoices > ChoiceRows () ? T ("0-9 A-Z ENTER  RePág/AvPág  ESC: seguir")
 					    : m_nChoices > 10 ? T ("ENTER, 0-9, A-Z: elegir   ESC: seguir")

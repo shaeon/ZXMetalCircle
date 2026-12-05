@@ -360,6 +360,7 @@ private:
 	boolean LoadFile (const char *pPath, u8 *pBuffer, unsigned nSize);
 	void DrawIndicators (TPixel *pScreen);
 	void OpenMenu (void);		// prepara la pantalla para un menú
+	void OpenModelOptionsScreen (void);	// ESPACIO en F7: elegir el modelo y sus opciones
 	void DrawKeyDebug (TPixel *pScreen);	// Alt+D: estado del teclado
 	void MenuClosed (void);
 
