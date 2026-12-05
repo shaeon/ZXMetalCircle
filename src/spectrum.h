@@ -83,6 +83,14 @@ public:
 	TWideLines *GetWideLines (void) override	{ return m_bTimex ? m_ULA.GetWideLines () : 0; }
 	CAudioMixer *GetAudio (void) override	{ return &m_Audio; }
 	CAY8912 *GetAY (void)			{ return &m_AY; }
+	// Interfaz AY en los 16K, 48K, 48ES, TK90X y TK95 (ay48=): el AY en los
+	// puertos del 128K (0xFFFD y 0xBFFD), como el Melodik. Sin reset: el AY
+	// aparece o desaparece. HasAY: el modelo lo tiene (de serie o así).
+	void SetAYInterface (boolean bOn)	{ m_bAYInterface = bOn; UpdateAY (); }
+	boolean GetAYInterface (void) const	{ return m_bAYInterface; }
+	boolean HasAY (void) const		{ return m_bAY; }
+	// ¿Se le puede poner la interfaz AY al modelo?
+	static boolean AYInterfaceFits (TModel Model)	{ return ModelHas (Model, MODEL_48K | MODEL_TK); }
 
 	// Casete (tapedeck.h)
 	void SetTapeMode (TTapeMode Mode)	{ m_Deck.SetMode (Mode); }
@@ -367,6 +375,11 @@ private:
 
 	// Disquetera del +3
 	CPlus3Disk *m_pDisk;
+
+	// AY: el del modelo o el de la interfaz (ay48=)
+	boolean m_bAYInterface;
+	boolean m_bAY;
+	void UpdateAY (boolean bForce = FALSE);
 
 	// Beta 128 del Pentagon
 	CBeta128 m_Beta;

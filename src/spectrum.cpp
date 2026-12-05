@@ -100,6 +100,8 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 {
 	m_nResetCount = 0;
 	m_bIssue2 = FALSE;
+	m_bAYInterface = FALSE;
+	m_bAY = FALSE;
 	m_pDisk = new CPlus3Disk;
 	m_Mem.SetTimexDock (&m_Dock);
 	m_bNMIPending = FALSE;
@@ -201,7 +203,7 @@ void CSpectrum::SetModel (TModel Model)
 
 	m_ULA.SetTiming (m_pTiming);
 
-	m_Audio.Configure (m_pTiming->nClockFreq, m_pTiming->bHasAY ? &m_AY : 0);
+	UpdateAY (TRUE);		// (el reloj del modelo)
 	m_Audio.SetTapeSoundModel (!m_bTimex);		// los Timex cargan en silencio
 	m_pTape->SetMachine (m_pTiming->nClockFreq, m_pTiming->CodeModel == CodeModel48K);
 
@@ -314,6 +316,19 @@ void CSpectrum::UpdatePaging (void)
 
 	// Multiface paginado: su ROM y su RAM ocupan los primeros 16 KB
 	m_MF.Map (m_Mem);
+}
+
+// El AY: el de serie del modelo o el de la interfaz (16K/48K/48ES/TK)
+void CSpectrum::UpdateAY (boolean bForce)
+{
+	boolean bAY = m_pTiming->bHasAY || (m_bAYInterface && AYInterfaceFits (m_Model));
+	if (bAY == m_bAY && !bForce)
+	{
+		return;
+	}
+	m_bAY = bAY;
+	m_AY.Reset ();
+	m_Audio.Configure (m_pTiming->nClockFreq, bAY ? &m_AY : 0);
 }
 
 // El Beta 128 va en el Pentagon (con la ROM de TR-DOS)
@@ -1168,7 +1183,7 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		return m_ULA.ULAplusRead ();
 	}
 
-	if (m_pTiming->bHasAY && !m_bTimexDock)		// (el del TC2068, en F5 y F6)
+	if (m_bAY && !m_bTimexDock)		// (el del TC2068, en F5 y F6)
 	{
 		if ((port & 0xC002) == 0xC000)
 		{
@@ -1383,7 +1398,7 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 		m_ULA.ULAplusWrite (port, value, m_nTstates, m_nPortFE);
 	}
 
-	if (m_pTiming->bHasAY && !m_bTimexDock && (port & 0x8002) == 0x8000)
+	if (m_bAY && !m_bTimexDock && (port & 0x8002) == 0x8000)
 	{
 		if (port & 0x4000)
 		{

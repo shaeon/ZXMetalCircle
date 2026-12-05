@@ -7,6 +7,7 @@
 //
 //   g++ -O2 -std=c++17 -I. -I$S -o modelopts_test modelopts_test.cpp $S/settings.cpp t_stub.cpp
 #include "settings.h"
+#include <initializer_list>
 #include <stdio.h>
 #include <string.h>
 
@@ -55,6 +56,22 @@ int main (void)
 	     Shows ("romplus3e") && Shows ("p3elang") && Shows ("hdd") && Shows ("diskaccel") && !Shows ("plus3ver"));
 	Model ("inves");
 	chk ("Inves: su ROM y el error de brillo", Shows ("rominves") && Shows ("invesbright"));
+	chk ("Inves: sin interfaz AY", !Shows ("ay48"));
+	Model ("pentagon");
+	chk ("Pentagon: «Acelerar disquetes» (el Beta 128), sin interfaz AY (lo lleva)", Shows ("diskaccel") && !Shows ("ay48"));
+	bool bAY = true;
+	for (const char *pModel : {"16k", "48k", "48kes", "tk90x", "tk95"})
+	{
+		Model (pModel);
+		bAY = bAY && Shows ("ay48");
+	}
+	for (const char *pModel : {"128k", "plus2", "plus3", "tc2048", "tc2068"})
+	{
+		Model (pModel);
+		bAY = bAY && !Shows ("ay48");
+	}
+	chk ("interfaz AY: en 16K, 48K, 48ES, TK90X y TK95 (no en los que ya lo llevan ni en los Timex)", bAY);
+	chk ("interfaz AY: por defecto, no", strcmp (S.GetValue (S.Find ("ay48")), "0") == 0);
 
 	const char *All[] = {"16k", "48k", "48kes", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048", "tc2068", "ts2068", "uk2086", "pentagon"};
 	bool bAll = true;

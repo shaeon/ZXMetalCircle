@@ -45,6 +45,7 @@ All the options go on a single line:
 | `indicators=` | `1` (the D, H, M1-M8 and recording dot at the top of the picture), `0` (none of them; the keyboard extended-mode icon is still shown) | `1` |
 | `multicore=` | `1` (image scaling on core 1, Pi 2/3/4), `0` | `1` |
 | `issue=` | `3` (Issue 3), `2` (Issue 2, only affects the 16K/48K) | `3` |
+| `ay48=` | `1` (AY interface on the 16K, 48K, 48ES, TK90X and TK95, on the 128K ports: 0xFFFD and 0xBFFD, like the Melodik; the 128K music of the 48K games that have it), `0` | `0` |
 | `speed=` | `1`, `2`, `4`, `10` | `1` |
 | `ulaplus=` | `1` (ULAplus available), `0` (disabled) | `1` |
 | `snow=` | `1` (16K, 48K, 128K and +2 snow effect, like the real machine), `0` (no snow) | `1` |
@@ -106,12 +107,14 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 
 - **Brand and model** (page 1): "Brand" is that of the chosen model (Sinclair, Amstrad, Microdigital, Investrónica, Timex, Pentagon, ZX80/ZX81). With left and right, "Brand" moves to the next brand with its first model, and "Model" moves between the models of the same brand. ENTER on "Brand" opens the same chooser as F7, with the brands and their models; ENTER on "Model" goes straight to the models of its brand, where 0 takes you to the brands (ESC goes back to the settings).
 - **Model options** (page 1): ENTER opens a screen with the options that only the model chosen in "Model" has (the title says which), and ESC goes back to page 1. The line shows "ENTER: 48K", or "no options" in grey on the ZX81. PgUp and PgDn do not reach this screen, which is not one more page; G and R work the same. The first line is the model's **ROM** (those in the `roms` folder with the right size). The `cmdline.txt` options keep their names:
-  - **16K and 48K**: ROM (the same for both), Issue 2/3 keyboard, snow effect and pure black;
+  - **16K and 48K**: ROM (the same for both), Issue 2/3 keyboard, AY interface, snow effect and pure black;
+  - **Spanish Spectrum+ (48ES)**: ROM, AY interface and snow effect;
   - **128K, Spanish 128K and +2**: ROM and snow effect;
   - **+2A**: ROM and ROM version (4.1 English, 4.0 English or Spanish);
   - **+3**: ROM, ROM version and accelerate floppies;
+  - **Pentagon**: ROM and accelerate floppies (the Beta 128);
   - **+3e**: ROM, +3e language, boot hard disk and accelerate floppies;
-  - **TK90X and TK95**: TK ULA, TK90X ROM and its ROM language;
+  - **TK90X and TK95**: TK ULA, TK90X ROM, its ROM language and AY interface;
   - **Inves**: ROM and bright error.
 - If the chosen model did not start because its ROM was missing, choosing one in its options that is there (or a version that is there) switches to it.
 - Up and down to choose; **left and right** (or ENTER) to change the value; **PgUp and PgDn** (or Tab) to change page.

@@ -71,6 +71,8 @@ jobs:
           ./pentagon_test
           g++ $FLAGS -o beta128_test beta128_test.cpp $CORE roms_host.S
           ./beta128_test
+          g++ $FLAGS -o ay48_test ay48_test.cpp $CORE roms_host.S
+          ./ay48_test
           g++ $FLAGS -o memchunk_test memchunk_test.cpp $CORE roms_host.S
           ./memchunk_test
           g++ $FLAGS -o tc2048_test tc2048_test.cpp $CORE roms_host.S

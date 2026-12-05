@@ -67,6 +67,7 @@ static TSettingDef Settings[] =
 	{"zx81printer",	N_("Impresora ZX Printer"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"zx81chroma",	N_("Color (Chroma)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
+	{"ay48",	N_("Interfaz AY"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (puertos del 128K)"),		"0",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"snow",	N_("Efecto nieve"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
@@ -938,6 +939,12 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	{
 		return ModelIs (MODEL_48K);
 	}
+	// la interfaz AY: en los 16K, 48K, 48ES, TK90X y TK95 (no en el Inves ni
+	// los Timex)
+	if (strcmp (pKey, "ay48") == 0)
+	{
+		return ModelIs (MODEL_48K | MODEL_TK);
+	}
 	// el efecto nieve, en el 16K, 48K, 128K y +2 (no en los +2A/+3 ni los TK)
 	if (strcmp (pKey, "snow") == 0)
 	{
@@ -1014,10 +1021,10 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return ModelIs (MODEL_TK);
 	}
 
-	// acelerar disquetes, en los modelos con disquetera (+3 y +3e)
+	// acelerar disquetes, en los modelos con disquetera (+3, +3e y Pentagon)
 	if (strcmp (pKey, "diskaccel") == 0)
 	{
-		return ModelIs (MODEL_DISK);
+		return ModelIs (MODEL_DISK | MODEL_PENTAGON);	// (el del Pentagon: el Beta 128)
 	}
 
 	// negro puro: solo cambia la paleta del 16K/48K (la de los demás ya lo es)

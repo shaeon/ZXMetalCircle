@@ -423,6 +423,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 	unsigned nTstates = 0;
 	boolean bHasTstates = FALSE;
 	boolean bAY = FALSE;
+	boolean bAY48 = FALSE;
 
 	if (!bV1)
 	{
@@ -474,6 +475,9 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 		n7FFD = pData[35];
 		bAY = !Is48 (Model);
+		// bit 2 del byte 37: AY en un 48K (una interfaz con los puertos del
+		// 128K, como el Melodik)
+		bAY48 = Is48 (Model) && (pData[37] & 0x04) != 0;
 		if (!bV2 && (nHardware == 14 || nHardware == 15 || nHardware == 128))
 		{
 			nSCLD = pData[36];	// Timex: el último OUT al puerto FF (en
@@ -505,6 +509,11 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 	}
 
 	SetModel (p, Model);
+	if (bAY48 && CSpectrum::AYInterfaceFits (p->m_Model))
+	{
+		p->SetAYInterface (TRUE);	// el kernel lo ve (SyncSetting)
+		bAY = TRUE;
+	}
 
 	Z80 &CPU = p->m_CPU;
 	CPU.setRegA (pData[0]);
@@ -691,7 +700,7 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	}
 	pBuffer[35] = Is48 (p->m_Model) ? (p->m_bTimexDock ? p->m_nHSR : 0) : p->m_Mem.m_nPort7FFD;
 	pBuffer[36] = p->m_bTimex ? p->m_nSCLD : 0;	// Timex: el último OUT al puerto FF
-	pBuffer[37] = 0x03 | (p->m_pTiming->bHasAY ? 0x04 : 0)
+	pBuffer[37] = 0x03 | (p->m_bAY ? 0x04 : 0)
 		      | (p->m_Model == Model16K ? 0x80 : 0);	// 16K: 48K con hardware modificado
 	pBuffer[38] = p->m_AY.GetAddressLatch ();
 	for (unsigned nReg = 0; nReg < 16; nReg++)
@@ -875,8 +884,12 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 				}
 			}
 		}
-		else if (memcmp (pID, "AY\0\0", 4) == 0 && nLen >= 18 && p->m_pTiming->bHasAY)
+		else if (   memcmp (pID, "AY\0\0", 4) == 0 && nLen >= 18
+			 && (p->m_bAY || ((pBlock[0] & 0x02) && CSpectrum::AYInterfaceFits (p->m_Model))))
 		{
+			// en un 48K, el bit 1 (ZXSTAYF_128AY): la interfaz con los puertos
+			// del 128K
+			p->SetAYInterface (p->m_bAYInterface || !p->m_bAY);
 			for (unsigned nReg = 0; nReg < 16; nReg++)
 			{
 				p->m_AY.SetAddressLatch (nReg);
@@ -1237,14 +1250,14 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 		}
 	}
 
-	// AY
-	if (p->m_pTiming->bHasAY)
+	// AY (en un 48K, el bit 1: la interfaz con los puertos del 128K)
+	if (p->m_bAY)
 	{
 		NEED (8 + 18);
 		memcpy (pBuffer + nPos, "AY\0\0", 4);
 		PutDWord (pBuffer + nPos + 4, 18);
 		q = pBuffer + nPos + 8;
-		q[0] = 0;
+		q[0] = p->m_pTiming->bHasAY ? 0 : 0x02;
 		q[1] = p->m_AY.GetAddressLatch ();
 		for (unsigned nReg = 0; nReg < 16; nReg++)
 		{

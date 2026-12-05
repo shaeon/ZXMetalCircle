@@ -854,6 +854,7 @@ void CKernel::ParseOptions (void)
 
 	// Teclado Issue 2/3 y velocidad inicial
 	m_pSpectrum->SetIssue2 (m_Options.GetAppOptionDecimal ("issue", 3) == 2);
+	m_pSpectrum->SetAYInterface (m_Options.GetAppOptionDecimal ("ay48", 0) != 0);
 	unsigned nSpeed = m_Options.GetAppOptionDecimal ("speed", 1);
 	for (unsigned i = 0; i < sizeof Speeds / sizeof Speeds[0]; i++)
 	{
@@ -2884,6 +2885,7 @@ void CKernel::SyncSetting (const char *pKey)
 		}
 	}
 	else if (strcmp (pKey, "issue") == 0)		pValue = m_pSpectrum->IsIssue2 () ? "2" : "3";
+	else if (strcmp (pKey, "ay48") == 0)		pValue = m_pSpectrum->GetAYInterface () ? "1" : "0";
 	else if (strcmp (pKey, "speed") == 0)
 	{
 		Value.Format ("%u", m_nSpeed);
@@ -3008,6 +3010,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 		}
 	}
 	else if (strcmp (pKey, "issue") == 0)		m_pSpectrum->SetIssue2 (strcmp (pValue, "2") == 0);
+	else if (strcmp (pKey, "ay48") == 0)		m_pSpectrum->SetAYInterface (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "speed") == 0)		m_nSpeed = atoi (pValue);
 	else if (strcmp (pKey, "ulaplus") == 0)		m_pSpectrum->SetULAplusEnabled (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "snow") == 0)		m_pSpectrum->SetSnowEnabled (strcmp (pValue, "0") != 0);
@@ -5566,6 +5569,7 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	}
 
 	ApplySpeaker ();		// el snapshot puede haber cambiado de máquina
+	SyncSetting ("ay48");		// un 48K con AY la pone (sin grabarla)
 	PokeSetGame (pPath, PokeGameSnapshot);
 	m_nNextFrameTime = 0;
 

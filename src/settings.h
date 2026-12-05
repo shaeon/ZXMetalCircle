@@ -28,7 +28,7 @@ struct TSettingDef
 	boolean bLive;			// se aplica al momento (si no, al reiniciar)
 };
 
-#define SETTINGS_MAX		112
+#define SETTINGS_MAX		120
 // Página de las opciones propias del modelo elegido (Issue, nieve, ULA y ROM
 // del TK...): no es una página más (RePág/AvPág no llegan), se abre con ENTER
 // en «Opciones del modelo» de la página 1 y solo enseña las de ese modelo

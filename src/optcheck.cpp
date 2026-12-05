@@ -60,6 +60,7 @@ static const TOptionDef Options[] =
 	{"beeperfilter", "0|1"},
 	{"speaker",	"auto|beeper|tv|off"},
 	{"issue",	"2|3"},
+	{"ay48",	"0|1"},
 	{"speed",	"1|2|4|10"},
 	{"border",	"none|standard|full|huge"},
 	{"scanlines",	"0|1"},
