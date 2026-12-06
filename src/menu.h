@@ -66,8 +66,7 @@ enum TMenuResult
 	MenuResultFileOptions,		// F2 en el navegador: renombrar, borrar... (GetBrowserSelection)
 	MenuResultOpenSystem,		// S en la ayuda: la pantalla Sistema ya está abierta (el kernel
 					// rellena sus líneas con SetSystemLine)
-	MenuResultProgressCancel,	// ESC en la barra de progreso (OpenProgress)
-	MenuResultResetTRDOS		// R en la ayuda (con el Pentagon): reset a TR-DOS
+	MenuResultProgressCancel	// ESC en la barra de progreso (OpenProgress)
 };
 
 class CMenu : public CTNFSListener
@@ -215,7 +214,6 @@ public:
 	// Líneas de la ayuda general (teclas de función), generadas por el kernel
 	void SetHelpLine (unsigned nLine, const char *pText);
 	// La ayuda ofrece el reset a TR-DOS (R): con el Pentagon y su Beta 128
-	void SetTRDOSReset (boolean bOn)	{ m_bTRDOSReset = bOn; }
 	// Unidades C: y D: en la pantalla de unidades (Beta 128 del Pentagon)
 	void SetFourDrives (boolean bOn)	{ m_bFourDrives = bOn; }
 
@@ -329,7 +327,6 @@ private:
 	u8 m_nListKey;
 	char m_InputTitle[48];
 	boolean m_bUnitsFromShortcut;	// unidades abiertas con Alt+U
-	boolean m_bTRDOSReset;		// R en la ayuda
 	boolean m_bFourDrives;		// C: y D: en la pantalla de unidades
 	// Las unidades en el orden de la pantalla (C: y D: tras B:, si están)
 	unsigned UnitOrder (unsigned *pOrder) const;

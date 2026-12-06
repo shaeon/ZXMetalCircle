@@ -164,7 +164,6 @@ private:
 	void InsertBetaDisk (const char *pPath, int nForceUnit = -1);
 	boolean IsBetaDiskPath (const char *pPath) const;
 	boolean UseBetaDisks (void) const;	// las unidades A:/B: son las del Beta 128
-	void ResetToTRDOS (void);
 	void MountHardDisk (const char *pPath);
 	bool IsPathInUse (const char *pPath);		// la web: ¿se usa esta ruta o algo dentro?
 	static bool WebInUse (const char *pPath, void *pParam);

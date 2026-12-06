@@ -112,8 +112,7 @@ enum TAction
 	ActionVolumeDown,		// Alt + -: bajarlo
 	ActionMute,			// Alt+0: silencio sí/no
 	ActionPokes,			// Alt+C: pokes y trucos del juego
-	ActionPokeManual,		// Alt+O: un POKE a mano
-	ActionResetTRDOS		// Alt+F12: reset a TR-DOS (Pentagon)
+	ActionPokeManual		// Alt+O: un POKE a mano
 };
 
 static const unsigned Speeds[] = {1, 2, 4, 10};
@@ -188,7 +187,6 @@ static const TKeyBinding KeyBindings[] =
 	{HID_KEY_F1 + 9, FALSE, ActionSpeed,        "F10",       GroupMachine, N_("Velocidad x1/x2/x4/x10")},
 	{HID_KEY_F12,    FALSE, ActionReset,        "F12/Alt+R", GroupMachine, N_("Reset")},
 	{0x15,           TRUE,  ActionReset,        "Alt+R",     GroupNone,  0},
-	{HID_KEY_F12,    TRUE,  ActionResetTRDOS,   "Alt+F12",   GroupMachine, N_("Reset a TR-DOS (Pentagon)")},
 	{HID_KEY_PAUSE,  FALSE, ActionPause,        N_("Pausa/Alt+P"), GroupMachine, N_("Pausa")},
 	{0x13,           TRUE,  ActionPause,        "Alt+P",     GroupNone,  0},
 	// Periféricos
@@ -1765,7 +1763,6 @@ void CKernel::UpdateStatusLines (void)
 	}
 
 	MachineStatusLines ();		// líneas 0-7, lo de la máquina (kernelspectrum.cpp)
-	m_Menu.SetTRDOSReset (UseBetaDisks () && m_pSpectrum->HasBeta128 ());
 
 	if (m_UpdateVersion[0] != '\0')
 	{
@@ -4927,21 +4924,6 @@ void CKernel::InsertBetaDisk (const char *pPath, int nForceUnit)
 	ShowMessage (Message);
 }
 
-// Reset que entra en TR-DOS (Alt+F12 o R en la ayuda), como en ESPectrum
-void CKernel::ResetToTRDOS (void)
-{
-	if (!UseBetaDisks () || !m_pSpectrum->HasBeta128 ())
-	{
-		ShowMessage (m_pSpectrum->HasBeta128ROM () ? T ("TR-DOS: solo con el Pentagon")
-							   : T ("Falta la ROM de TR-DOS (ver LEEME)"));
-		return;
-	}
-	m_ZX81Loader.Cancel (&m_Keyboard);
-	EsxFolderToImage (TRUE);
-	m_pSpectrum->ResetToTRDOS ();
-	ShowMessage (T ("Reset a TR-DOS"));
-}
-
 // Graba los discos modificados en su fichero (los nuevos, en saves/disk_NNN.dsk
 // o .trd)
 void CKernel::SaveDisks (boolean bForce)
@@ -6252,10 +6234,6 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 				m_Menu.SetChoiceItem (1, T ("Sí, reiniciar"));
 			}
 		}
-		else if (Result == MenuResultResetTRDOS)
-		{
-			ResetToTRDOS ();
-		}
 		else if (Result == MenuResultOpenUnits)
 		{
 			// desde la ayuda (U): sin esto se veían las unidades como estaban
@@ -6356,7 +6334,6 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	case ActionRecordEar:
 	case ActionBlankDisk:
 	case ActionEjectDisks:
-	case ActionResetTRDOS:
 	case ActionUnits:
 	case ActionEjectCartridge:
 	case ActionIssue:
@@ -6518,10 +6495,6 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		SetModel (ModelList[nIndex].Model);
 	}
 		SyncSetting ("model");
-		break;
-
-	case ActionResetTRDOS:
-		ResetToTRDOS ();
 		break;
 
 	case ActionReset:

@@ -39,7 +39,6 @@ Las teclas están en una sola tabla (`KeyBindings` en `src/kernel.cpp`), con el 
 | Alt+C | Pokes y trucos del juego cargado (ver abajo) |
 | Alt+O | POKE a mano |
 | F12 o Alt+R | Reset |
-| Alt+F12 | Reset a TR-DOS (Pentagon; también R en la ayuda) |
 | Pausa o Alt+P | Pausa |
 
 Correspondencia del teclado del PC con el del Spectrum:

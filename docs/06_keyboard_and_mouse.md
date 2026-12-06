@@ -39,7 +39,6 @@ The keys are in a single table (`KeyBindings` in `src/kernel.cpp`), with the gro
 | Alt+C | Pokes and cheats for the loaded game (see below) |
 | Alt+O | Manual POKE |
 | F12 or Alt+R | Reset |
-| Alt+F12 | Reset to TR-DOS (Pentagon; also R in the help) |
 | Pause or Alt+P | Pause |
 
 PC keyboard to Spectrum keyboard mapping:
