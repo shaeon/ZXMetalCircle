@@ -76,6 +76,10 @@ public:
 	// Filas de mando (pValues = "*pad"): "auto" o el id (vid:pid) de un mando;
 	// las flechas pasan por los conectados, que pone el kernel con SetPads
 	static boolean IsPad (unsigned nIndex);
+	// Filas de cada modelo (pValues = "*models", turbosound=): no o sí para
+	// el modelo elegido; el valor es la lista de los que la tienen
+	// (ModelMaskFromList)
+	static boolean IsPerModel (unsigned nIndex);
 
 	// Lista de valores de una opción (ENTER en las filas de muchos valores):
 	// cuántos hay, el nombre en pantalla de cada uno, si se puede elegir
@@ -112,6 +116,9 @@ private:
 	boolean m_bGPIO26Pins;		// Pi 1 A/B: sin teclado por GPIO
 	char m_Value[SETTINGS_MAX][SETTING_VALUE_LEN];
 	boolean m_bDirty;
+
+	unsigned ModelBit (void) const;
+	void SetPerModel (unsigned nIndex, boolean bOn);
 };
 
 #endif

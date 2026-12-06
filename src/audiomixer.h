@@ -22,7 +22,9 @@ class CAudioMixer
 public:
 	CAudioMixer (void);
 
-	void Configure (unsigned nClockFreq, CAY8912 *pAY);	// pAY == 0 -> sin AY
+	// pAY == 0 -> sin AY; pAY2: el segundo del TurboSound (suenan sumados,
+	// con el modo estéreo del primero)
+	void Configure (unsigned nClockFreq, CAY8912 *pAY, CAY8912 *pAY2 = 0);
 	void Reset (void);
 
 	// Avanza la generación de audio hasta el t-state indicado del cuadro actual
@@ -79,6 +81,7 @@ private:
 private:
 	unsigned m_nClockFreq;
 	CAY8912 *m_pAY;
+	CAY8912 *m_pAY2;
 	CTape *m_pTape;
 	CEarInput *m_pEarInput;
 	boolean m_bTapeSound;

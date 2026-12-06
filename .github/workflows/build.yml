@@ -73,6 +73,8 @@ jobs:
           ./beta128_test
           g++ $FLAGS -o ay48_test ay48_test.cpp $CORE roms_host.S
           ./ay48_test
+          g++ $FLAGS -o turbosound_test turbosound_test.cpp $CORE roms_host.S
+          ./turbosound_test
           g++ $FLAGS -o memchunk_test memchunk_test.cpp $CORE roms_host.S
           ./memchunk_test
           g++ $FLAGS -o tc2048_test tc2048_test.cpp $CORE roms_host.S

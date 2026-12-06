@@ -907,6 +907,21 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			}
 			p->m_AY.SetAddressLatch (pBlock[1]);
 		}
+		else if (   memcmp (pID, "AY2\0", 4) == 0 && nLen >= 18
+			 && p->m_bAY && !p->m_bTimexDock)
+		{
+			// el segundo AY del TurboSound (bloque nuestro; los demás
+			// emuladores no lo tienen y se lo saltan): el bit 0, el chip
+			// elegido es este
+			p->SetTurboSound (TRUE);	// el kernel lo ve (SyncSetting)
+			for (unsigned nReg = 0; nReg < 16; nReg++)
+			{
+				p->m_AY2.SetAddressLatch (nReg);
+				p->m_AY2.WriteRegister (pBlock[2 + nReg]);
+			}
+			p->m_AY2.SetAddressLatch (pBlock[1]);
+			p->m_nAYChip = pBlock[0] & 0x01;
+		}
 		else if (memcmp (pID, "PLTT", 4) == 0 && nLen >= 66 && p->m_ULA.m_bULAplusEnabled)
 		{
 			// ULAplus: flags (bit 0 = activa), registro actual y 64 colores
@@ -1277,6 +1292,22 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 		for (unsigned nReg = 0; nReg < 16; nReg++)
 		{
 			q[2 + nReg] = p->m_AY.GetRegister (nReg);
+		}
+		nPos += 8 + 18;
+	}
+
+	// TurboSound: el segundo AY, en un bloque nuestro (ver LoadSZX)
+	if (p->m_pAY2 != 0)
+	{
+		NEED (8 + 18);
+		memcpy (pBuffer + nPos, "AY2\0", 4);
+		PutDWord (pBuffer + nPos + 4, 18);
+		q = pBuffer + nPos + 8;
+		q[0] = p->m_nAYChip != 0 ? 0x01 : 0;
+		q[1] = p->m_AY2.GetAddressLatch ();
+		for (unsigned nReg = 0; nReg < 16; nReg++)
+		{
+			q[2 + nReg] = p->m_AY2.GetRegister (nReg);
 		}
 		nPos += 8 + 18;
 	}

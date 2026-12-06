@@ -91,6 +91,18 @@ public:
 	boolean HasAY (void) const		{ return m_bAY; }
 	// ¿Se le puede poner la interfaz AY al modelo?
 	static boolean AYInterfaceFits (TModel Model)	{ return ModelHas (Model, MODEL_48K | MODEL_TK); }
+	// TurboSound (turbosound=), la tarjeta de NedoPC: un segundo AY en los
+	// mismos puertos. Escribir FF en el 0xFFFD elige el primero y FE el
+	// segundo; los registros (0-15) van al elegido. Con cualquier AY en los
+	// puertos del 128K (no el del TC2068, que va en F5 y F6). Cada modelo lo
+	// tiene puesto o no: la máscara de ModelMaskFromList. Sin reset.
+	void SetTurboSoundModels (unsigned nMask)	{ m_nTurboSoundModels = nMask; UpdateAY (); }
+	unsigned GetTurboSoundModels (void) const	{ return m_nTurboSoundModels; }
+	void SetTurboSound (boolean bOn);		// el del modelo de ahora
+	boolean GetTurboSound (void) const	{ return (m_nTurboSoundModels >> m_Model) & 1; }
+	boolean HasTurboSound (void) const	{ return m_pAY2 != 0; }
+	CAY8912 *GetAY2 (void)			{ return &m_AY2; }
+	unsigned GetTurboSoundChip (void) const	{ return m_nAYChip; }
 
 	// Casete (tapedeck.h)
 	void SetTapeMode (TTapeMode Mode)	{ m_Deck.SetMode (Mode); }
@@ -391,6 +403,14 @@ private:
 	boolean m_bAYInterface;
 	boolean m_bAY;
 	void UpdateAY (boolean bForce = FALSE);
+
+	// TurboSound: el segundo AY (m_pAY2 = &m_AY2 si está puesto) y el chip
+	// elegido (0 o 1)
+	CAY8912 m_AY2;
+	CAY8912 *m_pAY2;
+	unsigned m_nTurboSoundModels;
+	unsigned m_nAYChip;
+	CAY8912 &SelectedAY (void)		{ return m_nAYChip != 0 ? m_AY2 : m_AY; }
 
 	// Beta 128 del Pentagon
 	CBeta128 m_Beta;

@@ -62,6 +62,7 @@ static const TOptionDef Options[] =
 	{"issue",	"2|3"},
 	{"ay48",	"0|1"},
 	{"pentff",	"0|1"},
+	{"turbosound",	0},		// 0, 1 o una lista de modelos (ver ModelMaskFromList)
 	{"speed",	"1|2|4|10"},
 	{"border",	"none|standard|full|huge"},
 	{"scanlines",	"0|1"},
@@ -150,6 +151,38 @@ static boolean ModelAllowed (const char *pValue, unsigned nLen)
 	Name[nLen] = '\0';
 
 	return FindModel (Name) != 0 || FindOtherModel (Name) < OtherModelCount;
+}
+
+// turbosound=: 0, 1 o modelos del registro separados por comas
+static boolean ModelListAllowed (const char *pValue, unsigned nLen)
+{
+	if (nLen == 1 && (*pValue == '0' || *pValue == '1'))
+	{
+		return TRUE;
+	}
+	const char *pEnd = pValue + nLen;
+	while (pValue < pEnd)
+	{
+		const char *p = pValue;
+		while (p < pEnd && *p != ',')
+		{
+			p++;
+		}
+		char Name[16];
+		unsigned nName = p - pValue;
+		if (nName >= sizeof Name)
+		{
+			return FALSE;
+		}
+		memcpy (Name, pValue, nName);
+		Name[nName] = '\0';
+		if (FindModel (Name) == 0)
+		{
+			return FALSE;
+		}
+		pValue = p < pEnd ? p + 1 : p;
+	}
+	return TRUE;
 }
 
 static boolean ValueAllowed (const char *pValues, const char *pValue, unsigned nLen)
@@ -249,7 +282,8 @@ unsigned CheckOptions (const char *pCmdLine, char *pMessage, unsigned nSize, TOp
 			strncat (Problem, Token, sizeof Problem - strlen (Problem) - 1);
 		}
 		else if (   (pDef->pValues != 0 && !ValueAllowed (pDef->pValues, pValue, nValue))
-			 || (strcmp (pDef->pName, "model") == 0 && !ModelAllowed (pValue, nValue)))
+			 || (strcmp (pDef->pName, "model") == 0 && !ModelAllowed (pValue, nValue))
+			 || (strcmp (pDef->pName, "turbosound") == 0 && !ModelListAllowed (pValue, nValue)))
 		{
 			strcpy (Problem, Token);
 			strncat (Problem, T (" no válido"), sizeof Problem - strlen (Problem) - 1);

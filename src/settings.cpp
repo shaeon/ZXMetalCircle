@@ -68,6 +68,8 @@ static TSettingDef Settings[] =
 	{"zx81chroma",	N_("Color (Chroma)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"ay48",	N_("Interfaz AY"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (puertos del 128K)"),		"0",	TRUE},
+	// (de cada modelo: la lista de los que lo tienen, ver ModelMaskFromList)
+	{"turbosound",	N_("TurboSound (2 AY)"), SETTINGS_MODEL_PAGE, "*models", N_("no|sí"),			"0",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"snow",	N_("Efecto nieve"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
@@ -395,6 +397,11 @@ const char *CSettings::GetValueName (unsigned nIndex) const
 	{
 		return m_Value[nIndex][0] != '\0' ? m_Value[nIndex] : T (Settings[nIndex].pNames);
 	}
+	if (IsPerModel (nIndex))
+	{
+		GetItem (T (Settings[nIndex].pNames), GetValueItem (nIndex), Name, sizeof Name);
+		return Name;
+	}
 	int n = IndexOf (Settings[nIndex].pValues, m_Value[nIndex]);
 	if (n < 0 || !GetItem (T (Settings[nIndex].pNames), n, Name, sizeof Name))
 	{
@@ -512,11 +519,37 @@ boolean CSettings::IsPad (unsigned nIndex)
 	return nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pValues, "*pad") == 0;
 }
 
+boolean CSettings::IsPerModel (unsigned nIndex)
+{
+	return nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pValues, "*models") == 0;
+}
+
+// El modelo elegido, en la máscara de las opciones de cada modelo (0 los
+// ZX80/ZX81)
+unsigned CSettings::ModelBit (void) const
+{
+	const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+	return pInfo != 0 ? 1U << pInfo->Model : 0;
+}
+
+// Pone o quita el modelo elegido en la lista
+void CSettings::SetPerModel (unsigned nIndex, boolean bOn)
+{
+	unsigned nMask = ModelMaskFromList (m_Value[nIndex]);
+	nMask = bOn ? nMask | ModelBit () : nMask & ~ModelBit ();
+	ModelListFromMask (nMask, m_Value[nIndex], SETTING_VALUE_LEN);
+	m_bDirty = TRUE;
+}
+
 unsigned CSettings::GetValueCount (unsigned nIndex)
 {
 	if (nIndex >= NUM_SETTINGS || IsEditable (nIndex) || IsAction (nIndex) || IsPad (nIndex))
 	{
 		return 0;
+	}
+	if (IsPerModel (nIndex))
+	{
+		return 2;			// no y sí
 	}
 	char Item[SETTING_VALUE_LEN];
 	unsigned n = 0;
@@ -534,6 +567,10 @@ boolean CSettings::GetValueItemName (unsigned nIndex, unsigned nItem, char *pNam
 
 boolean CSettings::IsValueAllowed (unsigned nIndex, unsigned nItem) const
 {
+	if (IsPerModel (nIndex))
+	{
+		return nItem < 2;
+	}
 	char Item[SETTING_VALUE_LEN];
 	if (nIndex >= NUM_SETTINGS || !GetItem (Settings[nIndex].pValues, nItem, Item, sizeof Item))
 	{
@@ -550,6 +587,10 @@ boolean CSettings::IsValueAllowed (unsigned nIndex, unsigned nItem) const
 
 int CSettings::GetValueItem (unsigned nIndex) const
 {
+	if (IsPerModel (nIndex))
+	{
+		return (ModelMaskFromList (m_Value[nIndex]) & ModelBit ()) != 0 ? 1 : 0;
+	}
 	return nIndex < NUM_SETTINGS ? IndexOf (Settings[nIndex].pValues, m_Value[nIndex]) : -1;
 }
 
@@ -560,6 +601,11 @@ int CSettings::FindValueItem (unsigned nIndex, const char *pValue) const
 
 void CSettings::ChooseValue (unsigned nIndex, unsigned nItem)
 {
+	if (IsPerModel (nIndex))
+	{
+		SetPerModel (nIndex, nItem != 0);
+		return;
+	}
 	char Item[SETTING_VALUE_LEN];
 	if (nIndex < NUM_SETTINGS && GetItem (Settings[nIndex].pValues, nItem, Item, sizeof Item))
 	{
@@ -602,6 +648,11 @@ void CSettings::Step (unsigned nIndex, int nDirection)
 	if (IsEditable (nIndex) || IsAction (nIndex))
 	{
 		return;				// se escriben (ver CMenu)
+	}
+	if (IsPerModel (nIndex))
+	{
+		SetPerModel (nIndex, GetValueItem (nIndex) == 0);	// (solo dos valores)
+		return;
 	}
 	const char *pList = Settings[nIndex].pValues;
 	unsigned nCount = 1;
@@ -1021,12 +1072,22 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return ModelIs (MODEL_TK);
 	}
 
-	// acelerar disquetes, en los modelos con disquetera (+3, +3e y Pentagon)
 	// el puerto FF del Pentagon (la modificación «puerto #FF»)
 	if (strcmp (pKey, "pentff") == 0)
 	{
 		return ModelIs (MODEL_PENTAGON);
 	}
+	// TurboSound: con el AY en los puertos del 128K (el de serie o la
+	// interfaz AY); no en los Timex (el del 2068 va en F5 y F6) ni el ZX81
+	if (strcmp (pKey, "turbosound") == 0)
+	{
+		if (bZX81 || FindModel (m_Value[Find ("model")]) == 0 || ModelIs (MODEL_TIMEX | MODEL_INVES))
+		{
+			return FALSE;
+		}
+		return !ModelIs (MODEL_48K | MODEL_TK) || Is ("ay48", "1");
+	}
+	// acelerar disquetes, en los modelos con disquetera (+3, +3e y Pentagon)
 	if (strcmp (pKey, "diskaccel") == 0)
 	{
 		return ModelIs (MODEL_DISK | MODEL_PENTAGON);	// (el del Pentagon: el Beta 128)

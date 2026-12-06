@@ -266,6 +266,87 @@ static inline const TModelInfo *FindModel (const char *pName)
 	return 0;
 }
 
+// Opciones que cada modelo tiene puestas o no (turbosound=): la lista de los
+// modelos que la tienen, separados por comas ("pentagon,128k"); "0" ninguno
+// y "1" todos los que pueden llevarla. Como máscara, el bit de cada TModel.
+// El TurboSound va con el AY en los puertos del 128K: no en los Timex (el
+// del 2068 va en F5 y F6) ni el Inves (sin interfaz AY)
+static inline bool ModelCanTurboSound (TModel Model)
+{
+	return !ModelHas (Model, MODEL_TIMEX | MODEL_INVES);
+}
+
+static inline unsigned ModelMaskFromList (const char *pList)
+{
+	if (strcmp (pList, "1") == 0)
+	{
+		unsigned nMask = 0;
+		for (unsigned i = 0; i < ModelCount; i++)
+		{
+			nMask |= ModelCanTurboSound (ModelList[i].Model) ? 1U << ModelList[i].Model : 0;
+		}
+		return nMask;
+	}
+	unsigned nMask = 0;
+	while (*pList != '\0')
+	{
+		char Name[16];
+		unsigned n = 0;
+		while (*pList != '\0' && *pList != ',')
+		{
+			if (n < sizeof Name - 1)
+			{
+				Name[n++] = *pList;
+			}
+			pList++;
+		}
+		Name[n] = '\0';
+		if (*pList == ',')
+		{
+			pList++;
+		}
+		const TModelInfo *pInfo = FindModel (Name);
+		if (pInfo != 0)
+		{
+			nMask |= 1U << pInfo->Model;
+		}
+	}
+	return nMask;
+}
+
+// (la de arriba al revés; "1" si están todos, "0" si ninguno)
+static inline void ModelListFromMask (unsigned nMask, char *pOut, unsigned nSize)
+{
+	if (nMask == ModelMaskFromList ("1"))
+	{
+		strcpy (pOut, "1");
+		return;
+	}
+	pOut[0] = '\0';
+	unsigned n = 0;
+	for (unsigned i = 0; i < ModelCount; i++)
+	{
+		if ((nMask & (1U << ModelList[i].Model)) && ModelCanTurboSound (ModelList[i].Model))
+		{
+			unsigned nLen = strlen (ModelList[i].pKey);
+			if (n + nLen + 2 > nSize)
+			{
+				break;
+			}
+			if (n > 0)
+			{
+				pOut[n++] = ',';
+			}
+			strcpy (pOut + n, ModelList[i].pKey);
+			n += nLen;
+		}
+	}
+	if (n == 0)
+	{
+		strcpy (pOut, "0");
+	}
+}
+
 // Los modelos que no son un Spectrum (fases Z1 y Z2, ver guia-zx81.md): la
 // marca ZX80/ZX81 de F7, por orden de salida. En F7 y en la configuración van
 // detrás de los del registro: su fila es ModelCount + n. La ZX81+ de Paul

@@ -102,6 +102,9 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bIssue2 = FALSE;
 	m_bAYInterface = FALSE;
 	m_bAY = FALSE;
+	m_pAY2 = 0;
+	m_nTurboSoundModels = 0;
+	m_nAYChip = 0;
 	m_bPentagonPortFF = FALSE;
 	m_pDisk = new CPlus3Disk;
 	m_Mem.SetTimexDock (&m_Dock);
@@ -257,6 +260,8 @@ void CSpectrum::Reset (void)
 	UpdatePaging ();
 
 	m_AY.Reset ();
+	m_AY2.Reset ();
+	m_nAYChip = 0;			// TurboSound: el reset elige el primero
 	m_Audio.Reset ();
 
 	m_CPU.reset ();
@@ -324,16 +329,40 @@ void CSpectrum::UpdatePaging (void)
 }
 
 // El AY: el de serie del modelo o el de la interfaz (16K/48K/48ES/TK)
+void CSpectrum::SetTurboSound (boolean bOn)
+{
+	if (bOn)
+	{
+		m_nTurboSoundModels |= 1U << m_Model;
+	}
+	else
+	{
+		m_nTurboSoundModels &= ~(1U << m_Model);
+	}
+	UpdateAY ();
+}
+
 void CSpectrum::UpdateAY (boolean bForce)
 {
 	boolean bAY = m_pTiming->bHasAY || (m_bAYInterface && AYInterfaceFits (m_Model));
-	if (bAY == m_bAY && !bForce)
+	// TurboSound: con el AY en los puertos del 128K
+	CAY8912 *pAY2 = bAY && GetTurboSound () && !m_bTimexDock ? &m_AY2 : 0;
+	if (bAY == m_bAY && pAY2 == m_pAY2 && !bForce)
 	{
 		return;
 	}
+	if (bAY != m_bAY || bForce)
+	{
+		m_AY.Reset ();
+	}
+	if (pAY2 != m_pAY2 || bForce)
+	{
+		m_AY2.Reset ();
+		m_nAYChip = 0;
+	}
 	m_bAY = bAY;
-	m_AY.Reset ();
-	m_Audio.Configure (m_pTiming->nClockFreq, bAY ? &m_AY : 0);
+	m_pAY2 = pAY2;
+	m_Audio.Configure (m_pTiming->nClockFreq, bAY ? &m_AY : 0, pAY2);
 }
 
 // El Beta 128 va en el Pentagon (con la ROM de TR-DOS)
@@ -1192,14 +1221,14 @@ uint8_t CSpectrum::inPort (uint16_t port)
 	{
 		if ((port & 0xC002) == 0xC000)
 		{
-			return m_AY.ReadRegister ();
+			return SelectedAY ().ReadRegister ();
 		}
 
 		// En el +2A/+3, leer 0xBFFD devuelve lo mismo que 0xFFFD
 		if (   m_pTiming->CodeModel == CodeModelPlus3
 		    && (port & 0xC002) == 0x8000)
 		{
-			return m_AY.ReadRegister ();
+			return SelectedAY ().ReadRegister ();
 		}
 	}
 
@@ -1418,12 +1447,19 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 	{
 		if (port & 0x4000)
 		{
-			m_AY.SetAddressLatch (value);
+			if (m_pAY2 != 0 && (value & 0xFE) == 0xFE)
+			{
+				m_nAYChip = value & 1 ? 0 : 1;	// TurboSound: FF el 1.º, FE el 2.º
+			}
+			else
+			{
+				SelectedAY ().SetAddressLatch (value);
+			}
 		}
 		else
 		{
 			m_Audio.AdvanceTo (m_nTstates);
-			m_AY.WriteRegister (value);
+			SelectedAY ().WriteRegister (value);
 		}
 	}
 

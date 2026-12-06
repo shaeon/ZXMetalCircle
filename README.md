@@ -81,7 +81,7 @@ Done:
 - ULAplus: 64-colour mode, including palette changes in mid-frame.
 - **Snow effect** on the 16K, 48K, 128K (English and Spanish) and grey +2, as on the real machine (Weiv's phase table): with the I register in slow memory, the Z80's refresh disturbs the ULA's screen fetch. `snow=0` turns it off.
 - Selectable border size (none, standard, full, huge) and scanlines.
-- Beeper and AY-3-8912 at 48 kHz, through HDMI or the 3.5 mm jack (PWM). The AY has selectable stereo (ABC, ACB, BAC or mono). The beeper goes through a speaker model taken from Fuse.
+- Beeper and AY-3-8912 at 48 kHz, through HDMI or the 3.5 mm jack (PWM). The AY has selectable stereo (ABC, ACB, BAC or mono), and TurboSound (two AYs, six channels) is optional. The beeper goes through a speaker model taken from Fuse.
 - Loading sound: the tape signal is heard through the speaker, as on the real Spectrum.
 - Issue 2 or Issue 3 keyboard and emulation speed x1, x2, x4 or x10.
 - TAP, TZX, PZX and CSW tapes with three loading modes:

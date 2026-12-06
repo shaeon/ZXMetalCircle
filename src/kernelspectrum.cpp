@@ -292,7 +292,8 @@ void CKernel::MachineStatusLines (void)
 	{
 		Volume.Format ("%u%%", m_nVolume);
 	}
-	Line.Format (T ("Sonido: |%s|, AY |%s|, vol. |%s|"), T (m_pSoundName),
+	Line.Format (m_pSpectrum->HasTurboSound () ? T ("Sonido: |%s|, AY ×2 |%s|, vol. |%s|")
+						     : T ("Sonido: |%s|, AY |%s|, vol. |%s|"), T (m_pSoundName),
 		     AYStereoNames[m_pSpectrum->GetAY ()->GetStereoMode ()], (const char *) Volume);
 	m_Menu.SetStatusLine (6, Line);
 

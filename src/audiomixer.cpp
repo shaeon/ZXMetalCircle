@@ -14,6 +14,7 @@
 CAudioMixer::CAudioMixer (void)
 :	m_nClockFreq (3500000),
 	m_pAY (0),
+	m_pAY2 (0),
 	m_pTape (0),
 	m_pEarInput (0),
 	m_bTapeSound (TRUE),
@@ -25,10 +26,11 @@ CAudioMixer::CAudioMixer (void)
 	Reset ();
 }
 
-void CAudioMixer::Configure (unsigned nClockFreq, CAY8912 *pAY)
+void CAudioMixer::Configure (unsigned nClockFreq, CAY8912 *pAY, CAY8912 *pAY2)
 {
 	m_nClockFreq = nClockFreq;
 	m_pAY = pAY;
+	m_pAY2 = pAY != 0 ? pAY2 : 0;
 	Reset ();
 }
 
@@ -73,6 +75,11 @@ void CAudioMixer::SetSpeaker (TSpeaker Speaker)
 
 void CAudioMixer::AdvanceTo (int nTstates)
 {
+	if (m_pAY2 != 0)
+	{
+		m_pAY2->SetStereoMode (m_pAY->GetStereoMode ());	// (F9 cambia el del primero)
+	}
+
 	while (m_nLastTstate + AY_STEP_TSTATES <= nTstates)
 	{
 		m_nLastTstate += AY_STEP_TSTATES;
@@ -95,6 +102,13 @@ void CAudioMixer::AdvanceTo (int nTstates)
 		if (m_pAY != 0)
 		{
 			m_pAY->Tick (&nLeft, &nRight);
+			if (m_pAY2 != 0)	// TurboSound: las dos salidas, sumadas
+			{
+				int nLeft2, nRight2;
+				m_pAY2->Tick (&nLeft2, &nRight2);
+				nLeft += nLeft2;
+				nRight += nRight2;
+			}
 		}
 
 		m_nAccBeeper += nBeeper;

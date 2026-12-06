@@ -82,6 +82,43 @@ int main (void)
 	chk ("interfaz AY: en 16K, 48K, 48ES, TK90X y TK95 (no en los que ya lo llevan ni en los Timex)", bAY);
 	chk ("interfaz AY: por defecto, no", strcmp (S.GetValue (S.Find ("ay48")), "0") == 0);
 
+	// TurboSound: con el AY en los puertos del 128K
+	bool bTS = true;
+	for (const char *pModel : {"128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "pentagon", "pentagon512"})
+	{
+		Model (pModel);
+		bTS = bTS && Shows ("turbosound");
+	}
+	for (const char *pModel : {"48k", "tk90x", "inves", "tc2048", "tc2068", "zx81"})
+	{
+		Model (pModel);
+		bTS = bTS && !Shows ("turbosound");
+	}
+	Model ("48k");
+	S.SetValue ("ay48", "1");
+	bTS = bTS && Shows ("turbosound");
+	S.SetValue ("ay48", "0");
+	chk ("TurboSound: en los modelos con AY en los puertos del 128K y los 48K con la interfaz AY", bTS);
+	chk ("TurboSound: por defecto, no", strcmp (S.GetValue (S.Find ("turbosound")), "0") == 0);
+
+	// y cada modelo el suyo: la lista de los que lo tienen
+	int nTS = S.Find ("turbosound");
+	Model ("pentagon");
+	S.Step (nTS, 1);
+	bool bPent = strcmp (S.GetValue (nTS), "pentagon") == 0 && S.GetValueItem (nTS) == 1;
+	Model ("128k");
+	bool b128 = S.GetValueItem (nTS) == 0;
+	S.ChooseValue (nTS, 1);
+	bool bBoth = strcmp (S.GetValue (nTS), "128k,pentagon") == 0;
+	Model ("pentagon");
+	S.Step (nTS, -1);
+	chk ("TurboSound: de cada modelo (pentagon; el 128K no; 128k,pentagon; quitado del Pentagon, 128k)",
+	     bPent && b128 && bBoth && strcmp (S.GetValue (nTS), "128k") == 0 && S.GetValueItem (nTS) == 0);
+	S.SetValue ("turbosound", "1");
+	Model ("plus3");
+	chk ("TurboSound: 1 = todos; el nombre, sí", S.GetValueItem (nTS) == 1 && strcmp (S.GetValueName (nTS), "sí") == 0);
+	S.SetValue ("turbosound", "0");
+
 	const char *All[] = {"16k", "48k", "48kes", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048", "tc2068", "ts2068", "uk2086", "pentagon"};
 	bool bAll = true;
 	for (const char *pKey : All)
