@@ -45,6 +45,7 @@ All the options go on a single line:
 | `indicators=` | `1` (the D, H, M1-M8 and recording dot at the top of the picture), `0` (none of them; the keyboard extended-mode icon is still shown) | `1` |
 | `multicore=` | `1` (image scaling on core 1, Pi 2/3/4), `0` | `1` |
 | `issue=` | `3` (Issue 3), `2` (Issue 2, only affects the 16K/48K) | `3` |
+| `pentff=` | `0` (Pentagon: port FF returns FF, like the stock machine), `1` (with the "port #FF" mod: it returns the attribute being drawn; for the original Arkanoid and other games that read it) | `0` |
 | `ay48=` | `1` (AY interface on the 16K, 48K, 48ES, TK90X and TK95, on the 128K ports: 0xFFFD and 0xBFFD, like the Melodik; the 128K music of the 48K games that have it), `0` | `0` |
 | `speed=` | `1`, `2`, `4`, `10` | `1` |
 | `ulaplus=` | `1` (ULAplus available), `0` (disabled) | `1` |
@@ -112,7 +113,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
   - **128K, Spanish 128K and +2**: ROM and snow effect;
   - **+2A**: ROM and ROM version (4.1 English, 4.0 English or Spanish);
   - **+3**: ROM, ROM version and accelerate floppies;
-  - **Pentagon**: ROM and accelerate floppies (the Beta 128);
+  - **Pentagon 128 and 512**: ROM, port FF and accelerate floppies (the Beta 128);
   - **+3e**: ROM, +3e language, boot hard disk and accelerate floppies;
   - **TK90X and TK95**: TK ULA, TK90X ROM, its ROM language and AY interface;
   - **Inves**: ROM and bright error.

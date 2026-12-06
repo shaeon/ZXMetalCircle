@@ -102,6 +102,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bIssue2 = FALSE;
 	m_bAYInterface = FALSE;
 	m_bAY = FALSE;
+	m_bPentagonPortFF = FALSE;
 	m_pDisk = new CPlus3Disk;
 	m_Mem.SetTimexDock (&m_Dock);
 	m_bNMIPending = FALSE;
@@ -1217,10 +1218,13 @@ uint8_t CSpectrum::inPort (uint16_t port)
 
 	if (ModelHas (m_Model, MODEL_PENTAGON))
 	{
-		// Pentagon: el bus flotante solo en el puerto FF (con TR-DOS sin
-		// paginar; si no, es del Beta 128), como Fuse; los demás puertos
-		// libres dan FF. (ESPectrum y ZEsarUX lo dan en todos.)
-		return (port & 0xFF) == 0xFF ? m_ULA.FloatingBus (m_nTstates) : 0xFF;
+		// Pentagon: la memoria de vídeo va detrás de un registro, así que los
+		// puertos libres dan FF (el bus del Z80 está tirado a +5 V). Con la
+		// modificación «puerto #FF» (pentff=1), el FF da el atributo que se
+		// pinta (y FF en el borde); con TR-DOS puesto, el FF es del Beta 128.
+		// Los clones no coinciden: Fuse da el bus flotante en el FF, ESPectrum
+		// y ZEsarUX en todos, MiSTer FF.
+		return m_bPentagonPortFF && (port & 0xFF) == 0xFF ? m_ULA.AttributePort (m_nTstates) : 0xFF;
 	}
 
 	if (m_bInves || m_bTimex)

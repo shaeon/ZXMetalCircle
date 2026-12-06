@@ -958,6 +958,8 @@
 	"Idioma ROM del TK": "TK ROM language",
 	"automático|español|inglés|portugués|catalán|checo|alemán|esperanto|euskera|gallego|italiano|neerlandés|noruego|polaco|rumano|ruso|sueco|valenciano": "automatic|Spanish|English|Portuguese|Catalan|Czech|German|Esperanto|Basque|Galician|Italian|Dutch|Norwegian|Polish|Romanian|Russian|Swedish|Valencian",
 	"Disco duro al inicio": "Boot hard disk",
+	"Puerto FF": "Port FF",
+	"FF (de fábrica)|atributos (modificación)": "FF (stock)|attributes (mod)",
 	"Acelerar disquetes": "Accelerate floppies",
 	"Borde": "Border",
 	"sin borde|estándar|completo|enorme": "no border|standard|full|huge",

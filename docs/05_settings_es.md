@@ -45,6 +45,7 @@ Todas las opciones van en una sola línea:
 | `indicators=` | `1` (la D, la H, M1-M8 y el punto de grabación arriba de la imagen), `0` (sin ellos; el icono del modo extendido del teclado sigue saliendo) | `1` |
 | `multicore=` | `1` (ampliación de la imagen en el núcleo 1, Pi 2/3/4), `0` | `1` |
 | `issue=` | `3` (Issue 3), `2` (Issue 2, solo afecta al 16K/48K) | `3` |
+| `pentff=` | `0` (Pentagon: el puerto FF da FF, como el de fábrica), `1` (con la modificación «puerto #FF»: da el atributo que se pinta; para el Arkanoid original y otros juegos que lo leen) | `0` |
 | `ay48=` | `1` (interfaz AY en los 16K, 48K, 48ES, TK90X y TK95, en los puertos del 128K: 0xFFFD y 0xBFFD, como el Melodik; la música de 128K de los juegos de 48K que la tienen), `0` | `0` |
 | `speed=` | `1`, `2`, `4`, `10` | `1` |
 | `ulaplus=` | `1` (ULAplus disponible), `0` (desactivado) | `1` |
@@ -112,7 +113,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
   - **128K, 128K español y +2**: ROM y efecto nieve;
   - **+2A**: ROM y versión de la ROM (4.1 inglés, 4.0 inglés o española);
   - **+3**: ROM, versión de la ROM y acelerar disquetes;
-  - **Pentagon**: ROM y acelerar disquetes (el Beta 128);
+  - **Pentagon 128 y 512**: ROM, puerto FF y acelerar disquetes (el Beta 128);
   - **+3e**: ROM, idioma del +3e, disco duro al inicio y acelerar disquetes;
   - **TK90X y TK95**: ULA del TK, ROM del TK90X, idioma de su ROM e interfaz AY;
   - **Inves**: ROM y error de brillo.

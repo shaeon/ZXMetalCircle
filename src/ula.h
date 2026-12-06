@@ -99,6 +99,9 @@ public:
 	// Bus flotante del 48K/128K: lo que lee la ULA de la pantalla en
 	// nTstates (0xFF si no lee nada)
 	u8 FloatingBus (int nTstates) const;
+	// Pentagon con la modificación «puerto #FF» (registro de atributos): el
+	// atributo de la celda que se está pintando, FF en el borde
+	u8 AttributePort (int nTstates) const;
 	// Lo que lee la Gate Array del +2A/+3 en la fila nRow (0-191) y la
 	// columna nCol (0-123) de su recorrido
 	u8 VideoFetch (int nRow, int nCol) const;

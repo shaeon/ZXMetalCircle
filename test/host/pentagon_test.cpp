@@ -2,8 +2,8 @@
 // con el menú y 128p-1, las de MAME, ZEsarUX y ESPectrum):
 //
 //  - 3,5 MHz, 224 T por línea, 320 líneas: 71680 T (20480 us por cuadro).
-//  - Sin contención y sin nieve. El bus flotante solo en el puerto FF (como
-//    Fuse): lo que lee la pantalla; los demás puertos libres dan FF.
+//  - Sin contención y sin nieve. Los puertos libres dan FF; con la
+//    modificación «puerto #FF» (pentff=1), el FF da el atributo que se pinta.
 //  - Paginación del 128K (7FFD, con bloqueo) y AY.
 //  - Arranca con su ROM (el menú del Pentagon).
 //  - Snapshots: .z80 con hardware 9 y .SZX con la máquina 7; uno de 128K
@@ -66,35 +66,46 @@ int main (void)
 	S->outPort (0xFFFD, 0);
 	chk ("AY: se escribe y se lee el registro 0", S->inPort (0xFFFD) == 0x55);
 
-	// el puerto FF da lo que lee la pantalla (como Fuse; ESPectrum y ZEsarUX,
-	// en todos los puertos libres): en cada grupo de 8 T, bitmap y atributo
-	// de dos columnas y luego FF. Los demás puertos libres dan FF.
+	// puerto FF: de fábrica, FF (la memoria de vídeo va detrás de un
+	// registro); con la modificación «puerto #FF» (pentff=1), el atributo de
+	// la celda que se pinta (4 T cada una) y FF en el borde. Los demás puertos
+	// libres, FF siempre.
 	S->outPort (0x7FFD, 0x00);
 	for (int i = 0; i < 0x1B00; i++) S->poke8 (0x4000 + i, 0xAA);
-	S->poke8 (0x4000, 0x01); S->poke8 (0x4001, 0x02);	// fila 0, columnas 0 y 1
-	S->poke8 (0x5800, 0x03); S->poke8 (0x5801, 0x04);	// y sus atributos
+	S->poke8 (0x5800, 0x03); S->poke8 (0x5801, 0x04);	// atributos de la fila 0
 	// (inPort lee al final del ciclo de E/S, 4 T después; como en ESPectrum,
 	// la lectura cae 3 T después del primer byte del papel)
 	int t0 = T->nFirstScrByte + T->nOutOffset - 4;
-	const u8 Expected[8] = {0x01, 0x03, 0x02, 0x04, 0xFF, 0xFF, 0xFF, 0xFF};
-	bool bBus = true;
-	for (int i = 0; i < 8; i++)
+	bool bFF = true;
+	for (int t = t0 - 8; t < t0 + 256; t++)
+	{
+		S->m_nTstates = t;
+		bFF = bFF && S->inPort (0x40FF) == 0xFF && S->inPort (0x40FB) == 0xFF;
+	}
+	chk ("de fábrica: el puerto FF y los libres dan FF, también en el papel", bFF && !S->GetPentagonPortFF ());
+	S->SetPentagonPortFF (TRUE);
+	const u8 Expected[10] = {0x03, 0x03, 0x03, 0x03, 0x04, 0x04, 0x04, 0x04, 0xAA, 0xAA};
+	bool bAttr = true;
+	for (int i = 0; i < 10; i++)
 	{
 		S->m_nTstates = t0 + i;
-		bBus = bBus && S->inPort (0x40FF) == Expected[i];
+		bAttr = bAttr && S->inPort (0x40FF) == Expected[i];
 	}
-	chk ("puerto FF: bitmap, atributo, bitmap, atributo y FF (fila 0)", bBus);
-	S->m_nTstates = t0 + 8;
-	chk ("y el grupo siguiente: las columnas 2 y 3", S->inPort (0x00FF) == 0xAA);
+	chk ("con la modificación: el atributo de cada celda (4 T)", bAttr);
+	S->m_nTstates = t0 - 1;
+	chk ("antes del papel de la fila, FF", S->inPort (0x40FF) == 0xFF);
+	S->m_nTstates = t0 + 128;
+	chk ("en el borde de la derecha, FF", S->inPort (0x40FF) == 0xFF);
 	S->m_nTstates = t0 - 224;
-	chk ("en el borde de arriba, FF", S->inPort (0x40FF) == 0xFF);
-	bool bFF = true;
+	chk ("en el borde de arriba, FF", S->inPort (0x00FF) == 0xFF);
+	bFF = true;
 	for (int t = t0; t < t0 + 128; t++)
 	{
 		S->m_nTstates = t;
 		bFF = bFF && S->inPort (0x40FB) == 0xFF && S->inPort (0x40F7) == 0xFF;
 	}
-	chk ("los demás puertos libres dan FF, también en el papel", bFF);
+	chk ("con la modificación, los demás puertos libres siguen en FF", bFF);
+	S->SetPentagonPortFF (FALSE);
 
 	// snapshots
 	static u8 Buffer[SNAPSHOT_MAX_SIZE];

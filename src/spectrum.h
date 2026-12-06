@@ -171,6 +171,10 @@ public:
 	boolean HasBeta128ROM (void) const	{ return m_Beta.HasROM (); }
 	boolean HasBeta128 (void) const		{ return m_Beta.IsConnected (); }
 	boolean IsTRDOSPaged (void) const	{ return m_Beta.IsPaged (); }
+	// Pentagon: la modificación «puerto #FF» (registro de atributos; pentff=).
+	// Sin ella, como el de fábrica, el puerto FF da FF.
+	void SetPentagonPortFF (boolean bOn)	{ m_bPentagonPortFF = bOn; }
+	boolean GetPentagonPortFF (void) const	{ return m_bPentagonPortFF; }
 	CBeta128 *GetBeta128 (void)		{ return &m_Beta; }
 	boolean IsBetaInUse (void) const
 		{ return m_Beta.RecentlyUsed (GetAbsoluteTstates (), m_pTiming->nClockFreq); }
@@ -380,6 +384,8 @@ private:
 
 	// Disquetera del +3
 	CPlus3Disk *m_pDisk;
+
+	boolean m_bPentagonPortFF;
 
 	// AY: el del modelo o el de la interfaz (ay48=)
 	boolean m_bAYInterface;

@@ -252,6 +252,28 @@ void CULA::ULAplusWrite (u16 nPort, u8 nValue, int nTstates, unsigned nBorder)
 ////////////////////////////////////////////////////////////////////////////////
 // Bus flotante
 
+// El registro de atributos de la modificación «puerto #FF» del Pentagon:
+// guarda el atributo de la celda que se pinta (4 T cada una), con los mismos
+// tiempos que el bus flotante; en el borde, FF
+u8 CULA::AttributePort (int nTstates) const
+{
+	const TMachineTiming *T = m_pTiming;
+
+	if (nTstates < T->nFirstScrByte || nTstates > T->nLastScrUpdate + 3)
+	{
+		return 0xFF;
+	}
+
+	int nCol = ((nTstates - T->nPaperCol) % T->nTstatesLine) - T->nOutOffset;
+	int nRow = (nTstates - T->nPaperCol) / T->nTstatesLine - T->nUpBorderWidth;
+	if (nCol < 0 || nCol > 127 || nRow < 0 || nRow > 191)
+	{
+		return 0xFF;
+	}
+
+	return m_pScreenPage[m_Scr2Attr[m_ScrAddr[nRow] + nCol / 4]];
+}
+
 u8 CULA::FloatingBus (int nTstates) const
 {
 	const TMachineTiming *T = m_pTiming;

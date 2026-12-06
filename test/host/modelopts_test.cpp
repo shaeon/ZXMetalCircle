@@ -62,6 +62,12 @@ int main (void)
 	Model ("pentagon512");
 	chk ("Pentagon 512: la ROM del 128 (rompentagon), «Acelerar disquetes», sin interfaz AY",
 	     Shows ("rompentagon") && Shows ("diskaccel") && !Shows ("ay48"));
+	chk ("«Puerto FF» en el 512; por defecto, FF (de fábrica)",
+	     Shows ("pentff") && strcmp (S.GetValue (S.Find ("pentff")), "0") == 0);
+	Model ("pentagon");
+	bool bFF = Shows ("pentff");
+	Model ("128k");
+	chk ("«Puerto FF» en el Pentagon 128, no en el 128K", bFF && !Shows ("pentff"));
 	bool bAY = true;
 	for (const char *pModel : {"16k", "48k", "48kes", "tk90x", "tk95"})
 	{

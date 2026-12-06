@@ -77,6 +77,7 @@ static TSettingDef Settings[] =
 	{"tklang",	N_("Idioma ROM del TK"),	SETTINGS_MODEL_PAGE, "auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl",
 					   N_("automático|español|inglés|portugués|catalán|checo|alemán|esperanto|euskera|gallego|italiano|neerlandés|noruego|polaco|rumano|ruso|sueco|valenciano"), "auto", TRUE},
 	{"hdd",		N_("Disco duro al inicio"), SETTINGS_MODEL_PAGE, "none", N_("ninguno"),			"none",	TRUE},
+	{"pentff",	N_("Puerto FF"),		SETTINGS_MODEL_PAGE, "0|1", N_("FF (de fábrica)|atributos (modificación)"),	"0",	TRUE},
 	{"diskaccel",	N_("Acelerar disquetes"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),					"0",	TRUE},
 
 	// 1 Imagen y sonido
@@ -1021,6 +1022,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	}
 
 	// acelerar disquetes, en los modelos con disquetera (+3, +3e y Pentagon)
+	// el puerto FF del Pentagon (la modificación «puerto #FF»)
+	if (strcmp (pKey, "pentff") == 0)
+	{
+		return ModelIs (MODEL_PENTAGON);
+	}
 	if (strcmp (pKey, "diskaccel") == 0)
 	{
 		return ModelIs (MODEL_DISK | MODEL_PENTAGON);	// (el del Pentagon: el Beta 128)
