@@ -46,6 +46,14 @@ public:
 	// La página de RAM que se ve en la pantalla (la elige la paginación)
 	void SetScreenPage (const u8 *pPage)	{ m_pScreenPage = pPage; }
 	const u8 *GetScreenPage (void) const	{ return m_pScreenPage; }
+	// Pentagon 1024 con 16 colores (bit 0 del EFF7, como Fuse): la otra página
+	// de la pantalla (la 4 con la 5, la 6 con la 7), o 0. Cada byte da dos
+	// píxeles: tinta + brillo (bits 0-2 y 6) y papel + flash (bits 3-5 y 7),
+	// con el color 8-15 de brillo; los 8 píxeles de una celda salen de la
+	// otra página, la de la pantalla, la otra + 0x2000 y la de la pantalla
+	// + 0x2000 (antes de cambiarla, UpdateScreen)
+	void SetPentagon16Page (const u8 *pPage)	{ m_p16Page = pPage; }
+	const u8 *GetPentagon16Page (void) const	{ return m_p16Page; }
 
 	TPixel *GetScreen (void)		{ return m_Screen; }
 
@@ -72,7 +80,7 @@ public:
 	// se ve: escribir en la pantalla, cambiar la página o los colores)
 	void UpdateScreen (int nTstates)
 	{
-		if (m_nTimexMode != 0 || m_bWideUsed)
+		if (m_nTimexMode != 0 || m_bWideUsed || m_p16Page != 0)
 		{
 			// otro modo del SCLD, o una línea de 512 (fuera de línea, y solo
 			// si hay algo que pintar: casi siempre no, en cada escritura)
@@ -198,6 +206,7 @@ private:
 	// Timex (ula.cpp)
 	void UpdateScreenTimex (int nTstates);
 	void DrawTimexCell (unsigned nAddr);
+	void DrawPentagon16Cell (unsigned nAddr);
 	void MarkWide (unsigned nLine, unsigned nCol);
 
 private:
@@ -235,6 +244,7 @@ private:
 
 	// Timex
 	u8 m_nTimexMode;		// bits 0-5 del puerto FF
+	const u8 *m_p16Page;		// Pentagon 1024 con 16 colores
 	boolean m_bWideUsed;		// alguna línea de m_Wide marcada en este cuadro
 	TWideLines m_Wide;
 };

@@ -41,6 +41,7 @@ const char *CSnapshot::Load (CSpectrum *pSpectrum, const u8 *pData, unsigned nSi
 
 void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 {
+	const TModel RequestedModel = Model;	// el del snapshot
 	// un snapshot de +3 cargado en el +3e se queda en el +3e (mismo hardware)
 	if (Model == ModelPlus3 && pSpectrum->m_Model == ModelPlus3E)
 	{
@@ -71,10 +72,11 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	{
 		Model = pSpectrum->m_Model;
 	}
-	// y uno del Pentagon 128 en el 512, en el 512 (le caben)
-	if (Model == ModelPentagon && pSpectrum->m_Model == ModelPentagon512)
+	// y uno del Pentagon 128 en el 512 o el 1024, en él (le caben; el 1024, en
+	// su modo 128K, abajo)
+	if (Model == ModelPentagon && ModelHas (pSpectrum->m_Model, MODEL_P512))
 	{
-		Model = ModelPentagon512;
+		Model = pSpectrum->m_Model;
 	}
 	// uno del Pentagon sin su ROM, en el 128K
 	if (ModelHas (Model, MODEL_PENTAGON) && !pSpectrum->IsModelAvailable (Model))
@@ -92,6 +94,13 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	pSpectrum->m_bBuiltInDock = FALSE;
 	pSpectrum->SetModel (Model);		// incluye reset (y pone el «Cartucho Spectrum», si está elegido)
 	pSpectrum->UnpageMultiface ();
+
+	// un snapshot de 128K o del Pentagon 128 en el 1024: en el modo 128K del
+	// EFF7 (el bit 5 del 7FFD bloquea, como en el que lo grabó)
+	if (Model == ModelPentagon1024 && RequestedModel != ModelPentagon1024)
+	{
+		pSpectrum->m_Mem.SetPortEFF7 (0x04);
+	}
 
 	// El reset deja paginada la Spectranet para que arranque su firmware; el
 	// snapshot sigue donde estaba, con la ROM del Spectrum (si no, sus llamadas
@@ -625,7 +634,10 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 		if (!Is48 (Model))
 		{
 			p->m_Mem.m_nPort7FFD = n7FFD;
-			p->m_Mem.m_nPort1FFD = MachineTiming[Model].CodeModel == CodeModelPlus3 ? n1FFD : 0;
+			if (MachineTiming[Model].CodeModel == CodeModelPlus3)
+			{
+				p->m_Mem.m_nPort1FFD = n1FFD;	// (en el Pentagon 1024 se queda el EFF7 de SetModel)
+			}
 		}
 
 		if (bAY && nHeaderLen >= 55)
@@ -650,7 +662,7 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 {
 	if (ModelHas (p->m_Model, MODEL_P512))
 	{
-		return 0;		// el .z80 no tiene sitio para los 512 KB (va en .SZX)
+		return 0;		// el .z80 no tiene sitio para los 512 KB ni 1 MB (va en .SZX)
 	}
 	const unsigned nExtra = MachineTiming[p->m_Model].CodeModel == CodeModelPlus3 ? 55 : 54;
 	const unsigned nHeaderLen = 32 + nExtra;
@@ -803,6 +815,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 	case 5:			Model = ModelPlus3;	break;
 	case 7:			Model = ModelPentagon;	break;
 	case 13:		Model = ModelPentagon512; break;
+	case 14:		Model = ModelPentagon1024; break;
 	case 8:			Model = ModelTC2048;	break;
 	case 9:			Model = ModelTC2068;	break;
 	case 12:		Model = ModelTS2068;	break;
@@ -866,9 +879,9 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			{
 				p->m_Mem.m_nPort7FFD = pBlock[1];
 			}
-			if (MachineTiming[Model].CodeModel == CodeModelPlus3)
+			if (MachineTiming[Model].CodeModel == CodeModelPlus3 || Model == ModelPentagon1024)
 			{
-				p->m_Mem.m_nPort1FFD = pBlock[2];
+				p->m_Mem.m_nPort1FFD = pBlock[2];	// (en el 1024, el EFF7, como Fuse)
 			}
 		}
 		else if (memcmp (pID, "RAMP", 4) == 0 && nLen >= 3)
@@ -1039,7 +1052,7 @@ unsigned CSnapshot::SaveSNA (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 {
 	if (ModelHas (p->m_Model, MODEL_P512))
 	{
-		return 0;		// ni el .SNA (el Pentagon 512 va en .SZX)
+		return 0;		// ni el .SNA (los Pentagon 512 y 1024 van en .SZX)
 	}
 	Z80 &CPU = p->m_CPU;
 	boolean b48 = Is48 (p->m_Model);
@@ -1146,6 +1159,7 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case Model128KEs:	pBuffer[6] = 2;	break;
 	case ModelPentagon:	pBuffer[6] = 7;	break;
 	case ModelPentagon512:	pBuffer[6] = 13; break;
+	case ModelPentagon1024:	pBuffer[6] = 14; break;
 	case ModelPlus2:	pBuffer[6] = 3;	break;
 	case ModelPlus2A:	pBuffer[6] = 4;	break;
 	case ModelPlus3:
@@ -1203,7 +1217,8 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	memset (q, 0, 8);
 	q[0] = p->m_nPortFE & 0x07;
 	q[1] = Is48 (p->m_Model) ? 0 : p->m_Mem.m_nPort7FFD;
-	q[2] = MachineTiming[p->m_Model].CodeModel == CodeModelPlus3 ? p->m_Mem.m_nPort1FFD : 0;
+	q[2] = MachineTiming[p->m_Model].CodeModel == CodeModelPlus3 || p->m_Model == ModelPentagon1024
+	       ? p->m_Mem.m_nPort1FFD : 0;		// (en el 1024, el EFF7, como Fuse)
 	q[3] = p->m_nPortFE;
 	nPos += 8 + 8;
 
@@ -1328,7 +1343,7 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	// Páginas de RAM, sin comprimir
 	static const u8 Pages48K[] = {5, 2, 0};
 	static const u8 Pages16K[] = {5};
-	u8 PagesAll[RAM_BANKS];		// los 128K: 8; el Pentagon 512: 32
+	u8 PagesAll[RAM_BANKS];		// los 128K: 8; el Pentagon 512: 32; el 1024: 64
 	for (unsigned i = 0; i < RAM_BANKS; i++)
 	{
 		PagesAll[i] = i;

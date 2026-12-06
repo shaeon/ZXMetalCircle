@@ -84,7 +84,21 @@ El **Pentagon 512** (F7, marca Pentagon, «512», o `model=pentagon512`) es el m
 
 - Hay demos y programas que lo necesitan, como **Bad Apple 512**: en el Pentagon 128 los bits 6 y 7 no hacen nada, los datos se pisan unos a otros y sale con la imagen y el sonido rotos, igual que en el aparato. En el 512 se ve bien.
 - **Snapshots**: solo en **.SZX** (máquina 13, como Fuse); el .z80 y el .SNA no tienen sitio para los 512 KB, así que F8 graba en .SZX aunque esté elegido otro formato. Uno de 128K o del Pentagon 128 cargado con el 512 puesto se queda en el 512.
-- **Todavía no**: el Pentagon 1024 (puerto EFF7) ni la ROM de servicio «Gluk» de los 512 de después de 1996; arranca con el menú del Pentagon, como el 128.
+- **Arranca con el menú del Pentagon**, como el 128. La ROM de servicio «Gluk» de los 512 de después de 1996 todavía no está.
+
+### Pentagon 1024
+
+El **Pentagon 1024** (F7, marca Pentagon, «1024», o `model=pentagon1024`) es el Pentagon 1024SL v2.2, con **1 MB de RAM**: 64 bancos de 16 KB. Se emula como Fuse:
+
+- **El bit 5 del 7FFD es el bit 5 del banco** (con los bits 6 y 7, como en el 512), así que en el modo de 1 MB **no bloquea** el puerto. El 7FFD se descodifica con A14, como en Fuse.
+- **El puerto EFF7** (también con el 7FFD sin bloquear):
+  - **bit 2, modo 128K**: el bit 5 del 7FFD vuelve a bloquear y deja de contar para el banco, como en un 128;
+  - **bit 3**: la **RAM 0 en lugar de la ROM** (0000-3FFF, se puede escribir);
+  - **bit 0, 16 colores**: la pantalla en las páginas 4 y 5 (o 6 y 7 con la segunda pantalla), cada byte con dos píxeles: tinta y brillo (bits 0-2 y 6) y papel y flash (bits 3-5 y 7), los colores 8-15 con brillo. Los 8 píxeles de una celda salen de la página 4, la 5, la 4 + 0x2000 y la 5 + 0x2000.
+  - Con el reset vuelve a 0 (modo de 1 MB, ROM, sin 16 colores).
+- **Programas de 128K**: muchos ponen el bit 5 para bloquear la paginación (el 48 BASIC del menú lo hace), y en el modo de 1 MB eso cambia el banco de C000, como en el aparato. Lo normal es que funcionen igual; si alguno falla, que vaya en el Pentagon 128 o el 512.
+- **Snapshots**: solo en **.SZX** (máquina 14, como Fuse; el EFF7 va en el sitio del 1FFD, como en Fuse). Uno de 128K o del Pentagon 128 cargado con el 1024 puesto se queda en el 1024, en el modo 128K del EFF7 (el bit 5 bloquea, como en el que lo grabó).
+- **La ROM**, la del Pentagon 128, con su menú; la «Gluk» todavía no está.
 
 ### Beta 128 y TR-DOS
 

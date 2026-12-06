@@ -5829,6 +5829,7 @@ static const struct { TModel Model; u8 nId; } TZXMachines[] =
 	{ModelUK2086,	0x07},
 	{ModelPentagon,	0x08},		// Pentagon 128
 	{ModelPentagon512, 0x08},	// (el TZX no tiene código para el 512)
+	{ModelPentagon1024, 0x08},
 	{ModelPlus2,	0x04},
 	{ModelPlus3,	0x05},		// +2A/+3
 	{ModelPlus2A,	0x05},

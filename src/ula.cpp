@@ -32,6 +32,7 @@ CULA::CULA (void)
 	m_bULAplusUsed (FALSE),
 	m_nULAplusRegister (0),
 	m_nTimexMode (0),
+	m_p16Page (0),
 	m_bWideUsed (FALSE)
 {
 	UpdatePalette ();
@@ -151,8 +152,28 @@ void CULA::MarkWide (unsigned nLine, unsigned nCol)
 	}
 }
 
+void CULA::DrawPentagon16Cell (unsigned nAddr)
+{
+	const u8 Data[4] = {m_p16Page[nAddr], m_pScreenPage[nAddr],
+			    m_p16Page[nAddr + ALTDFILE], m_pScreenPage[nAddr + ALTDFILE]};
+	m_nLastByte = Data[1];
+	TPixel *pPixel = &m_Screen[m_BufAddr[nAddr]];
+	for (unsigned i = 0; i < 4; i++)
+	{
+		u8 n = Data[i];
+		*pPixel++ = m_StdColor[(n & 0x07) | ((n & 0x40) >> 3)];
+		*pPixel++ = m_StdColor[((n >> 3) & 0x07) | ((n & 0x80) >> 4)];
+	}
+}
+
 void CULA::DrawTimexCell (unsigned nAddr)
 {
+	if (m_p16Page != 0)
+	{
+		DrawPentagon16Cell (nAddr);
+		return;
+	}
+
 	const u8 *pPage = m_pScreenPage;
 	unsigned nAttrAddr = m_Scr2Attr[nAddr];
 	unsigned nLine = ((nAddr & 0x1800) >> 5) | ((nAddr & 0xE0) >> 2) | ((nAddr >> 8) & 0x07);

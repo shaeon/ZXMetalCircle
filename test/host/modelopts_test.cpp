@@ -64,6 +64,9 @@ int main (void)
 	     Shows ("rompentagon") && Shows ("diskaccel") && !Shows ("ay48"));
 	chk ("«Puerto FF» en el 512; por defecto, FF (de fábrica)",
 	     Shows ("pentff") && strcmp (S.GetValue (S.Find ("pentff")), "0") == 0);
+	Model ("pentagon1024");
+	chk ("Pentagon 1024: la ROM del 128, puerto FF y «Acelerar disquetes»",
+	     Shows ("rompentagon") && Shows ("pentff") && Shows ("diskaccel") && !Shows ("ay48"));
 	Model ("pentagon");
 	bool bFF = Shows ("pentff");
 	Model ("128k");
@@ -84,7 +87,7 @@ int main (void)
 
 	// TurboSound: con el AY en los puertos del 128K
 	bool bTS = true;
-	for (const char *pModel : {"128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "pentagon", "pentagon512"})
+	for (const char *pModel : {"128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "pentagon", "pentagon512", "pentagon1024"})
 	{
 		Model (pModel);
 		bTS = bTS && Shows ("turbosound");

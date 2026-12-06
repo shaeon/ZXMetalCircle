@@ -84,7 +84,21 @@ The **Pentagon 512** (F7, Pentagon brand, "512", or `model=pentagon512`) is the 
 
 - Some demos and programs need it, such as **Bad Apple 512**: on the Pentagon 128 bits 6 and 7 do nothing, the data overwrite each other and picture and sound come out broken, just as on the real machine. On the 512 it looks right.
 - **Snapshots**: only **.SZX** (machine 13, as in Fuse); .z80 and .SNA have no room for 512 KB, so F8 saves .SZX even if another format is chosen. A 128K or Pentagon 128 one loaded with the 512 selected stays on the 512.
-- **Not yet**: the Pentagon 1024 (port EFF7) and the "Gluk" service ROM of the post-1996 512s; it boots to the Pentagon menu, like the 128.
+- **It boots to the Pentagon menu**, like the 128. The "Gluk" service ROM of the post-1996 512s is not there yet.
+
+### Pentagon 1024
+
+The **Pentagon 1024** (F7, Pentagon brand, "1024", or `model=pentagon1024`) is the Pentagon 1024SL v2.2, with **1 MB of RAM**: 64 banks of 16 KB. It is emulated as in Fuse:
+
+- **Bit 5 of 7FFD is bit 5 of the bank** (with bits 6 and 7, as on the 512), so in 1 MB mode it **does not lock** the port. 7FFD is decoded with A14, as in Fuse.
+- **Port EFF7** (also only while 7FFD is not locked):
+  - **bit 2, 128K mode**: bit 5 of 7FFD locks again and no longer counts for the bank, as on a 128;
+  - **bit 3**: **RAM 0 instead of the ROM** (0000-3FFF, writable);
+  - **bit 0, 16 colours**: the screen in pages 4 and 5 (or 6 and 7 with the second screen), each byte two pixels: ink and bright (bits 0-2 and 6) and paper and flash (bits 3-5 and 7), colours 8-15 being the bright ones. The 8 pixels of a cell come from page 4, page 5, page 4 + 0x2000 and page 5 + 0x2000.
+  - A reset sets it back to 0 (1 MB mode, ROM, no 16 colours).
+- **128K programs**: many set bit 5 to lock paging (the menu's 48 BASIC does), and in 1 MB mode that changes the bank at C000, as on the real machine. They usually work anyway; if one fails, run it on the Pentagon 128 or 512.
+- **Snapshots**: only **.SZX** (machine 14, as in Fuse; EFF7 goes in the place of 1FFD, as in Fuse). A 128K or Pentagon 128 one loaded with the 1024 selected stays on the 1024, in EFF7's 128K mode (bit 5 locks, as on the machine that saved it).
+- **The ROM** is the Pentagon 128's, with its menu; the "Gluk" one is not there yet.
 
 ### Beta 128 and TR-DOS
 

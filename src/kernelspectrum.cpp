@@ -103,7 +103,7 @@ unsigned CKernel::MachineStateFormat (unsigned nFormat)
 	{
 		return 0;
 	}
-	// el cartucho del Timex y los 512 KB del Pentagon 512 solo caben en el .SZX
+	// el cartucho del Timex y la RAM de los Pentagon 512 y 1024 solo caben en el .SZX
 	return m_pSpectrum->HasDockContents () || ModelHas (m_pSpectrum->GetModel (), MODEL_P512) ? 2 : nFormat;
 }
 

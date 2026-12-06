@@ -114,7 +114,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
   - **128K, 128K español y +2**: ROM, TurboSound y efecto nieve;
   - **+2A**: ROM, versión de la ROM (4.1 inglés, 4.0 inglés o española) y TurboSound;
   - **+3**: ROM, versión de la ROM, TurboSound y acelerar disquetes;
-  - **Pentagon 128 y 512**: ROM, TurboSound, puerto FF y acelerar disquetes (el Beta 128);
+  - **Pentagon 128, 512 y 1024**: ROM, TurboSound, puerto FF y acelerar disquetes (el Beta 128);
   - **+3e**: ROM, TurboSound, idioma del +3e, disco duro al inicio y acelerar disquetes;
   - **TK90X y TK95**: ULA del TK, ROM del TK90X, idioma de su ROM, interfaz AY y TurboSound (con la interfaz AY);
   - **Inves**: ROM y error de brillo.

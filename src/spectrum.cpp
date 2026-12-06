@@ -158,6 +158,7 @@ void CSpectrum::SetModelROM (TModel Model, const u8 *pROM)
 	if (Model == ModelPentagon)
 	{
 		m_pModelROM[ModelPentagon512] = pROM;	// (la misma ROM)
+		m_pModelROM[ModelPentagon1024] = pROM;
 	}
 	// otra ROM del TC2048: el «Cartucho Spectrum» la lleva
 	if (Model == ModelTC2048 && m_bBuiltInDock)
@@ -308,6 +309,10 @@ void CSpectrum::UpdatePaging (void)
 {
 	m_Mem.UpdatePaging ();
 	m_ULA.SetScreenPage (m_Mem.GetScreenPage ());
+	// Pentagon 1024 con 16 colores (bit 0 del EFF7): la pantalla en las
+	// páginas 4 y 5, o 6 y 7 (la de la pantalla y la de antes)
+	m_ULA.SetPentagon16Page (  m_Mem.GetPortEFF7 () & 0x01
+				 ? m_Mem.Bank ((m_Mem.GetPort7FFD () & 0x08) ? 6 : 4) : 0);
 
 	// LEC paginada: no hay ROM ni periféricos que se superpongan
 	if (m_bPeripherals && m_LEC.Map (m_Mem))
@@ -657,9 +662,14 @@ inline void CSpectrum::Contend (uint16_t nAddress, int nTstates)
 
 inline boolean CSpectrum::IsScreenWrite (uint16_t nAddress) const
 {
+	const u8 *pPage = m_Mem.WritePage (nAddress >> 14);
+	if (m_ULA.GetPentagon16Page () != 0)
+	{
+		// Pentagon 1024 con 16 colores: las dos páginas, enteras
+		return pPage == m_ULA.GetScreenPage () || pPage == m_ULA.GetPentagon16Page ();
+	}
 	// en los Timex, también la segunda pantalla (hasta 0x7AFF)
-	return    m_Mem.WritePage (nAddress >> 14) == m_ULA.GetScreenPage ()
-	       && (nAddress & 0x3FFF) < m_nScreenEnd;
+	return pPage == m_ULA.GetScreenPage () && (nAddress & 0x3FFF) < m_nScreenEnd;
 }
 
 inline void CSpectrum::WriteByte (uint16_t nAddress, uint8_t nValue)
@@ -1473,7 +1483,24 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 	boolean bPage7FFD = FALSE;
 	if (m_pTiming->CodeModel == CodeModel128K)
 	{
-		bPage7FFD = (port & 0x8002) == 0;
+		if (ModelHas (m_Model, MODEL_P1024))
+		{
+			// Pentagon 1024: el 7FFD, con A14 (como Fuse), y el EFF7
+			bPage7FFD = (port & 0xC002) == 0x4000;
+			if ((port & 0xF008) == 0xE000)
+			{
+				if ((m_Mem.GetPortEFF7 () ^ value) & 0x01)
+				{
+					m_ULA.UpdateScreen (m_nTstates);	// (16 colores)
+				}
+				m_Mem.SetPortEFF7 (value);
+				UpdatePaging ();
+			}
+		}
+		else
+		{
+			bPage7FFD = (port & 0x8002) == 0;
+		}
 	}
 	else if (m_pTiming->CodeModel == CodeModelPlus3)
 	{

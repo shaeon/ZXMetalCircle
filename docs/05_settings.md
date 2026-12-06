@@ -114,7 +114,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
   - **128K, Spanish 128K and +2**: ROM, TurboSound and snow effect;
   - **+2A**: ROM, ROM version (4.1 English, 4.0 English or Spanish) and TurboSound;
   - **+3**: ROM, ROM version, TurboSound and accelerate floppies;
-  - **Pentagon 128 and 512**: ROM, TurboSound, port FF and accelerate floppies (the Beta 128);
+  - **Pentagon 128, 512 and 1024**: ROM, TurboSound, port FF and accelerate floppies (the Beta 128);
   - **+3e**: ROM, TurboSound, +3e language, boot hard disk and accelerate floppies;
   - **TK90X and TK95**: TK ULA, TK90X ROM, its ROM language, AY interface and TurboSound (with the AY interface);
   - **Inves**: ROM and bright error.

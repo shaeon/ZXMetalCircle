@@ -48,6 +48,8 @@ defecto.
                             71680 T, 48,83 cuadros por segundo)
                     pentagon512 Pentagon 512 (el mismo con 512 KB; su
                             ROM, la del Pentagon 128)
+                    pentagon1024 Pentagon 1024SL v2.2 (1 MB, puerto
+                            EFF7 y 16 colores; la ROM del 128)
                     zx80    Sinclair ZX80 (con su ROM de 4K; F7, marca
                             ZX80/ZX81)
                     zx80-8k Sinclair ZX80 con la ROM de 8K (la del ZX81)

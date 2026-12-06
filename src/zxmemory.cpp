@@ -146,7 +146,8 @@ void CMemory::UpdatePaging (void)
 		break;
 
 	case CodeModel128K:
-		m_pReadPage[0] = m_ROM[GetROMNumber ()];
+		// Pentagon 1024: con el bit 3 del EFF7, la RAM 0 en lugar de la ROM
+		m_pReadPage[0] = GetPortEFF7 () & 0x08 ? m_RAM[0] : m_ROM[GetROMNumber ()];
 		m_pReadPage[1] = m_RAM[5];
 		m_pReadPage[2] = m_RAM[2];
 		m_pReadPage[3] = m_RAM[GetPagedBank ()];

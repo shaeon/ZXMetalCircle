@@ -205,6 +205,94 @@ int main (void)
 	chk ("el .SZX del 512 sin la ROM del Pentagon: en el 128K",
 	     X->LoadState (Buffer, nSize, "f.szx") == 0 && X->GetModel () == Model128K);
 
+	// Pentagon 1024SL v2.2 (como Fuse): 64 bancos; el bit 5 del 7FFD es el bit 5
+	// del banco (no bloquea) salvo en el modo 128K (bit 2 del EFF7); el 7FFD
+	// con A14; el EFF7: bit 3, la RAM 0 en 0000; bit 0, 16 colores
+	chk ("Pentagon 1024: con la ROM del 128", S->IsModelAvailable (ModelPentagon1024));
+	S->SetModel (ModelPentagon1024);
+	S->Reset ();
+	run (5);
+	chk ("es el 1024, con sus tiempos y 64 bancos", S->GetModel () == ModelPentagon1024
+	     && S->m_pTiming->nTstatesFrame == 71680 && S->m_Mem.GetRAMBanks () == 64);
+	for (unsigned b = 0; b < 64; b++)
+	{
+		S->outPort (0x7FFD, (b & 7) | ((b & 0x18) << 3) | (b & 0x20));
+		S->poke8 (0xC000, b);
+	}
+	bBanks = true;
+	for (unsigned b = 0; b < 64; b++)
+	{
+		S->outPort (0x7FFD, (b & 7) | ((b & 0x18) << 3) | (b & 0x20));
+		bBanks = bBanks && S->peek8 (0xC000) == b && S->m_Mem.GetPagedBank () == b;
+	}
+	chk ("64 bancos en C000 (bits 0-2, 6, 7 y 5 del 7FFD); el bit 5 no bloquea", bBanks && !S->m_Mem.IsPagingLocked ());
+	S->outPort (0x7FFD, 0x00);
+	S->outPort (0x3FFD, 0x03);			// sin A14: no es el 7FFD
+	chk ("el 7FFD necesita A14 (como Fuse)", S->m_Mem.GetPagedBank () == 0);
+	S->outPort (0xEFF7, 0x04);			// modo 128K
+	S->outPort (0x7FFD, 0x23);
+	S->outPort (0x7FFD, 0x05);
+	chk ("modo 128K (bit 2 del EFF7): el bit 5 bloquea y no cuenta para el banco",
+	     S->m_Mem.IsPagingLocked () && S->m_Mem.GetPagedBank () == 3);
+	S->outPort (0xEFF7, 0x00);
+	chk ("y bloqueado, el EFF7 tampoco cambia", S->m_Mem.GetPortEFF7 () == 0x04);
+	S->Reset ();
+	run (5);
+	chk ("el reset lo deja en el modo de 1 MB, sin bloquear", S->m_Mem.GetPortEFF7 () == 0 && !S->m_Mem.IsPagingLocked ());
+	u8 nROM0 = S->peek8 (0x0000);
+	S->m_Mem.Bank (0)[0] = (u8) ~nROM0;
+	S->outPort (0xEFF7, 0x08);
+	S->poke8 (0x0001, 0x5A);
+	chk ("bit 3 del EFF7: la RAM 0 en 0000, que se escribe", S->peek8 (0x0000) == (u8) ~nROM0
+	     && S->m_Mem.Bank (0)[1] == 0x5A);
+	S->outPort (0xEFF7, 0x00);
+	chk ("y sin él, la ROM", S->peek8 (0x0000) == nROM0);
+
+	// 16 colores: cada byte, dos píxeles (tinta + brillo, papel + flash); la
+	// celda, de la página 4, la 5, la 4 + 0x2000 y la 5 + 0x2000
+	S->m_Mem.Bank (4)[0] = 0x0A;			// rojo, azul
+	S->m_Mem.Bank (5)[0] = 0x47;			// blanco con brillo, negro
+	S->m_Mem.Bank (4)[0x2000] = 0x80 | (6 << 3) | 4;	// verde, amarillo con brillo
+	S->m_Mem.Bank (5)[0x2000] = 0x45;		// cian con brillo, negro
+	S->outPort (0xEFF7, 0x01);
+	run (2);
+	const TPixel *pCell = &S->m_ULA.GetScreen ()[S->m_ULA.m_BufAddr[0]];
+	const unsigned Expect[8] = {2, 1, 15, 0, 4, 14, 13, 0};
+	bool b16 = true;
+	for (unsigned i = 0; i < 8; i++)
+	{
+		b16 = b16 && pCell[i] == S->m_ULA.GetStdColor (Expect[i]);
+	}
+	chk ("16 colores: los 8 píxeles de la primera celda", b16 && S->m_ULA.GetPentagon16Page () == S->m_Mem.Bank (4));
+	S->outPort (0x7FFD, 0x08);
+	chk ("con la pantalla en el 7, las páginas 6 y 7", S->m_ULA.GetPentagon16Page () == S->m_Mem.Bank (6));
+	S->outPort (0x7FFD, 0x00);
+	S->outPort (0xEFF7, 0x00);
+	run (2);
+	chk ("sin el bit 0, la pantalla normal", S->m_ULA.GetPentagon16Page () == 0
+	     && pCell[0] == S->m_ULA.GetStdColor ((S->m_Mem.Bank (5)[0x1800] >> 3) & 0x0F)
+	     );
+
+	// snapshots del 1024: .SZX, máquina 14, 64 bloques y el EFF7 en el sitio
+	// del 1FFD (como Fuse)
+	S->outPort (0x7FFD, 0x27);			// banco 39
+	S->poke8 (0xC000, 39);
+	S->outPort (0xEFF7, 0x09);
+	nSize = S->SaveState (2, Buffer, sizeof Buffer);
+	chk ("1024: .SZX con la máquina 14; ni .z80 ni .SNA", nSize > 64 * 0x4000 && Buffer[6] == 14
+	     && S->SaveState (0, Buffer + nSize, sizeof Buffer - nSize) == 0);
+	U->SetModel (Model48K);
+	chk (".SZX del 1024: carga en el 1024 con su banco y su EFF7",
+	     U->LoadState (Buffer, nSize, "f.szx") == 0 && U->GetModel () == ModelPentagon1024
+	     && U->m_Mem.GetPagedBank () == 39 && U->peek8 (0xC000) == 39 && U->m_Mem.GetPortEFF7 () == 0x09
+	     && U->m_ULA.GetPentagon16Page () == U->m_Mem.Bank (4));
+	U->SetModel (ModelPentagon1024);
+	V->outPort (0x7FFD, 0x31);			// 48 BASIC, banco 1 y bloqueado
+	n128 = V->SaveState (0, Buffer, sizeof Buffer);
+	chk ("uno de 128K con el 1024 puesto: en el 1024, en su modo 128K (el bit 5 bloquea)",
+	     U->LoadState (Buffer, n128, "f.z80") == 0 && U->GetModel () == ModelPentagon1024
+	     && U->m_Mem.GetPortEFF7 () == 0x04 && U->m_Mem.GetPagedBank () == 1 && U->m_Mem.IsPagingLocked ());
+
 	printf (fails == 0 ? "todo OK\n" : "%d FALLOS\n", fails);
 	return fails != 0;
 }

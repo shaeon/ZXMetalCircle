@@ -39,6 +39,8 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                             contention, 71680 T, 48.83 frames a second)
                     pentagon512 Pentagon 512 (the same with 512 KB;
                             the Pentagon 128's ROM)
+                    pentagon1024 Pentagon 1024SL v2.2 (1 MB, port
+                            EFF7 and 16 colours; the 128's ROM)
                     zx81    ZX81 with Paul Farrow's emulator (on the 128K;
                             needs roms/zx81.rom)
 

@@ -39,7 +39,7 @@
 #include "machine.h"
 #include <circle/types.h>
 
-#define RAM_BANKS		32	// bancos de 16 KB: los del Pentagon 512 (el resto, 8)
+#define RAM_BANKS		64	// bancos de 16 KB: los del Pentagon 1024 (512: 32; el resto, 8)
 
 class CMemory
 {
@@ -120,19 +120,29 @@ public:
 	// Puertos de paginación (después de cambiarlos, UpdatePaging)
 	u8 GetPort7FFD (void) const			{ return m_nPort7FFD; }
 	// El banco de C000 en los 128K: 0-7, o 0-31 en el Pentagon 512 (los bits 6
-	// y 7 del 7FFD son los bits 3 y 4 del banco, como en Fuse)
+	// y 7 del 7FFD son los bits 3 y 4 del banco, como en Fuse), o 0-63 en el
+	// 1024 (y el bit 5, el bit 5 del banco, salvo en el modo 128K del EFF7)
 	unsigned GetPagedBank (void) const
 	{
 		return   (m_nPort7FFD & 7)
-		       | (ModelHas (m_Model, MODEL_P512) ? (m_nPort7FFD & 0xC0) >> 3 : 0);
+		       | (ModelHas (m_Model, MODEL_P512) ? (m_nPort7FFD & 0xC0) >> 3 : 0)
+		       | (Is1024Mode () ? m_nPort7FFD & 0x20 : 0);
 	}
 	// Bancos de RAM del modelo
 	unsigned GetRAMBanks (void) const
-		{ return ModelHas (m_Model, MODEL_P512) ? 32 : 8; }
+		{ return ModelHas (m_Model, MODEL_P1024) ? 64 : ModelHas (m_Model, MODEL_P512) ? 32 : 8; }
+	// Pentagon 1024: el puerto EFF7 (se guarda en el sitio del 1FFD, como
+	// en el .SZX de Fuse): bit 0, 16 colores; bit 2, modo 128K (el bit 5 del
+	// 7FFD bloquea, como siempre); bit 3, la RAM 0 en lugar de la ROM
+	u8 GetPortEFF7 (void) const			{ return ModelHas (m_Model, MODEL_P1024) ? m_nPort1FFD : 0; }
+	void SetPortEFF7 (u8 nValue)			{ m_nPort1FFD = nValue; }
+	boolean Is1024Mode (void) const
+		{ return ModelHas (m_Model, MODEL_P1024) && !(m_nPort1FFD & 0x04); }
 	void SetPort7FFD (u8 nValue)			{ m_nPort7FFD = nValue; }
 	u8 GetPort1FFD (void) const			{ return m_nPort1FFD; }
 	void SetPort1FFD (u8 nValue)			{ m_nPort1FFD = nValue; }
-	boolean IsPagingLocked (void) const		{ return (m_nPort7FFD & 0x20) != 0; }
+	// (el Pentagon 1024 no se bloquea en el modo de 1 MB: el bit 5 es del banco)
+	boolean IsPagingLocked (void) const		{ return (m_nPort7FFD & 0x20) != 0 && !Is1024Mode (); }
 	// +2A/+3 en los modos "todo RAM" (0x1FFD bit 0)
 	boolean IsSpecialPaging (void) const
 		{ return m_pTiming->CodeModel == CodeModelPlus3 && (m_nPort1FFD & 0x01); }
@@ -159,7 +169,7 @@ private:
 	TModel m_Model;
 	const TMachineTiming *m_pTiming;
 
-	u8 m_RAM[RAM_BANKS][0x4000];	// 8 en los 128K; 32 en el Pentagon 512
+	u8 m_RAM[RAM_BANKS][0x4000];	// 8 en los 128K; 32 en el Pentagon 512; 64 en el 1024
 	u8 m_ROMSink[0x4000];		// destino de las escrituras en ROM
 	u8 m_NoRAM[0x4000];		// memoria inexistente (16K): se lee 0xFF
 	const u8 *m_ROM[4];
@@ -178,7 +188,7 @@ private:
 	const u8 *m_pScreenPage;
 
 	u8 m_nPort7FFD;
-	u8 m_nPort1FFD;
+	u8 m_nPort1FFD;			// (y el EFF7 del Pentagon 1024)
 	u8 m_nHSR;			// TC2068/TS2068
 	boolean m_bEXROM;
 	const CTimexDock *m_pDock;	// el cartucho (0 en los demás)
