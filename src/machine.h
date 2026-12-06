@@ -46,6 +46,7 @@ enum TModel
 	ModelUK2086,		// Unipolbrit Komputer 2086 (Polonia, 1986): el TC2068 con su ROM
 	Model48KEs,		// ZX Spectrum+ español (Investrónica, 1985): el 48K con la ROM en castellano
 	ModelPentagon,		// Pentagon 128 (URSS, 1991): el clon ruso más extendido (guia-pentagon.md)
+	ModelPentagon512,	// Pentagon 512: el 128 con 512 KB (bits 6 y 7 del 7FFD)
 	ModelCount
 };
 
@@ -68,7 +69,7 @@ enum TModelFamily
 	ModelFamilyMicrodigital,	// TK90X, TK95
 	ModelFamilyInvestronica,	// Inves Spectrum+
 	ModelFamilyTimex,		// TC2048, TC2068, TS2068
-	ModelFamilyPentagon,		// Pentagon 128 (luego el 512 y el 1024)
+	ModelFamilyPentagon,		// Pentagon 128 y 512 (luego el 1024)
 	ModelFamilyZX8x,		// ZX81 y la ZX81+ (no están en ModelList: ver OtherModelList)
 	ModelFamilyCount
 };
@@ -89,8 +90,10 @@ static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "A
 					// de 8 KB con el puerto F4 y el bit 7 del FF (DOCK/EXROM)
 #define MODEL_ONEJOY	(1 << 8)	// UK2086: un solo puerto de joystick Timex (en el sitio
 					// del otro lleva el de impresora)
-#define MODEL_PENTAGON	(1 << 9)	// Pentagon: sin bus flotante (los puertos libres dan FF);
+#define MODEL_PENTAGON	(1 << 9)	// Pentagon: bus flotante solo en el puerto FF; Beta 128;
 					// sin contención ni nieve (en sus tiempos)
+#define MODEL_P512	(1 << 10)	// Pentagon 512: 32 bancos de RAM, los bits 6 y 7 del 7FFD
+					// eligen los de encima de los 128 KB (como Fuse)
 
 // «Versión de la ROM» del +2A y el +3 (plus2aver=, plus3ver=): 41 (4.1 inglés),
 // 40 (4.0 inglés) o es (española), de roms/plus3-41.rom, plus3-40.rom o
@@ -172,7 +175,11 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	// contención, con sus tiempos (71680 T por cuadro) y su ROM, la de MAME,
 	// ZEsarUX y ESPectrum (128p-0 con el menú y TR-DOS, 128p-1)
 	{ModelPentagon, "pentagon", "pentagon128", ModelFamilyPentagon, MODEL_PENTAGON, "128",
-	 "rompentagon", "pentagon.rom", 0x8000, "Pentagon"}
+	 "rompentagon", "pentagon.rom", 0x8000, "Pentagon"},
+	// el Pentagon 512: el mismo con 512 KB de RAM (la ROM, la del 128, como
+	// el 16K con la del 48K)
+	{ModelPentagon512, "pentagon512", "p512", ModelFamilyPentagon, MODEL_PENTAGON | MODEL_P512, "512",
+	 0,           0,            0,       0}
 };
 
 // Fila de ModelList de cada TModel (el valor de TModel no es el orden de F7),
@@ -195,7 +202,8 @@ static constexpr unsigned char ModelRow[ModelCount] =
 	14,	// ModelTS2068
 	15,	// ModelUK2086
 	2,	// Model48KEs
-	16	// ModelPentagon
+	16,	// ModelPentagon
+	17	// ModelPentagon512
 };
 
 static constexpr bool ModelRowsMatch (unsigned i = 0)
@@ -207,6 +215,14 @@ static_assert (ModelRowsMatch (), "ModelRow no lleva a la fila de cada modelo");
 static inline const TModelInfo &GetModelInfo (TModel Model)
 {
 	return ModelList[ModelRow[Model]];
+}
+
+// El modelo cuya ROM usa (los que no tienen una propia: el 16K la del 48K, el
+// TS2068 la del TC2068 y el Pentagon 512 la del 128)
+static constexpr TModel ModelROMOwner (TModel Model)
+{
+	return   Model == Model16K ? Model48K : Model == ModelTS2068 ? ModelTC2068
+	       : Model == ModelPentagon512 ? ModelPentagon : Model;
 }
 
 // Los modelos con ROM propia en SD:/roms, en el orden de F7 (de ahí salen la
@@ -389,6 +405,9 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	// (ESPectrum, calibrado con demos: 17983 frente a 14335; Fuse dice 17988).
 	// Las líneas empiezan 64 T antes del papel (nPaperCol). Sin contención.
 	{"Pentagon 128", "Pentagon", CodeModel128K, 3500000, 71680, 224, 80, 320,
+	 17984, 17984 + 191 * 224 + 126, 3, 0, 36, true, 64, true, 0, true},
+	// Pentagon 512: los mismos tiempos
+	{"Pentagon 512", "Pentagon 512", CodeModel128K, 3500000, 71680, 224, 80, 320,
 	 17984, 17984 + 191 * 224 + 126, 3, 0, 36, true, 64, true, 0, true}
 };
 

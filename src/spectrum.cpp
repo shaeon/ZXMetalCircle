@@ -151,6 +151,10 @@ void CSpectrum::SetModelROM (TModel Model, const u8 *pROM)
 	{
 		m_pModelROM[ModelTS2068] = pROM;	// (la misma ROM)
 	}
+	if (Model == ModelPentagon)
+	{
+		m_pModelROM[ModelPentagon512] = pROM;	// (la misma ROM)
+	}
 	// otra ROM del TC2048: el «Cartucho Spectrum» la lleva
 	if (Model == ModelTC2048 && m_bBuiltInDock)
 	{

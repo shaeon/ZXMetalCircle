@@ -149,7 +149,7 @@ void CMemory::UpdatePaging (void)
 		m_pReadPage[0] = m_ROM[GetROMNumber ()];
 		m_pReadPage[1] = m_RAM[5];
 		m_pReadPage[2] = m_RAM[2];
-		m_pReadPage[3] = m_RAM[m_nPort7FFD & 7];
+		m_pReadPage[3] = m_RAM[GetPagedBank ()];
 		m_pScreenPage = m_RAM[(m_nPort7FFD & 0x08) ? 7 : 5];
 		break;
 
@@ -183,7 +183,7 @@ void CMemory::UpdatePaging (void)
 		const u8 *pPage = m_pReadPage[nSlot];
 
 		int nBank = -1;
-		for (unsigned i = 0; i < 8; i++)
+		for (unsigned i = 0; i < RAM_BANKS; i++)
 		{
 			if (pPage == m_RAM[i])
 			{

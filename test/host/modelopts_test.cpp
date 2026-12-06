@@ -59,6 +59,9 @@ int main (void)
 	chk ("Inves: sin interfaz AY", !Shows ("ay48"));
 	Model ("pentagon");
 	chk ("Pentagon: «Acelerar disquetes» (el Beta 128), sin interfaz AY (lo lleva)", Shows ("diskaccel") && !Shows ("ay48"));
+	Model ("pentagon512");
+	chk ("Pentagon 512: la ROM del 128 (rompentagon), «Acelerar disquetes», sin interfaz AY",
+	     Shows ("rompentagon") && Shows ("diskaccel") && !Shows ("ay48"));
 	bool bAY = true;
 	for (const char *pModel : {"16k", "48k", "48kes", "tk90x", "tk95"})
 	{

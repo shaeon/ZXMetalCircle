@@ -907,8 +907,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		    || (pVersionKey != 0 && strcmp (pKey, pVersionKey) == 0))
 		{
 			const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
-			TModel Model = pInfo == 0 ? ModelCount : pInfo->Model == Model16K ? Model48K
-								: pInfo->Model == ModelTS2068 ? ModelTC2068 : pInfo->Model;
+			TModel Model = pInfo == 0 ? ModelCount : ModelROMOwner (pInfo->Model);
 			return Model == ModelList[i].Model;
 		}
 	}

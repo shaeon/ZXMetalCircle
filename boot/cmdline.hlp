@@ -46,6 +46,8 @@ defecto.
                     uk2086  Unipolbrit Komputer 2086 (el TC2068 polaco)
                     pentagon Pentagon 128 (el clon ruso; sin contencion,
                             71680 T, 48,83 cuadros por segundo)
+                    pentagon512 Pentagon 512 (el mismo con 512 KB; su
+                            ROM, la del Pentagon 128)
                     zx80    Sinclair ZX80 (con su ROM de 4K; F7, marca
                             ZX80/ZX81)
                     zx80-8k Sinclair ZX80 con la ROM de 8K (la del ZX81)

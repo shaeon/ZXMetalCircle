@@ -67,14 +67,19 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	}
 	// y uno de 128K en el Pentagon, en el Pentagon (es lo que se quiere probar:
 	// la mayoría de los .SNA de 128K rusos son de Pentagon)
-	if (Model == Model128K && pSpectrum->m_Model == ModelPentagon)
+	if (Model == Model128K && ModelHas (pSpectrum->m_Model, MODEL_PENTAGON))
 	{
-		Model = ModelPentagon;
+		Model = pSpectrum->m_Model;
+	}
+	// y uno del Pentagon 128 en el 512, en el 512 (le caben)
+	if (Model == ModelPentagon && pSpectrum->m_Model == ModelPentagon512)
+	{
+		Model = ModelPentagon512;
 	}
 	// uno del Pentagon sin su ROM, en el 128K
-	if (Model == ModelPentagon && !pSpectrum->IsModelAvailable (ModelPentagon))
+	if (ModelHas (Model, MODEL_PENTAGON) && !pSpectrum->IsModelAvailable (Model))
 	{
-		Model = Model128K;
+		Model = Model128K;	// (el del 512 pierde lo de encima de los 128 KB)
 	}
 	// uno del TC2048 sin su ROM, en el 48K (sus modos de vídeo se pierden)
 	if (Model == ModelTC2048 && !pSpectrum->IsModelAvailable (ModelTC2048))
@@ -643,6 +648,10 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 {
+	if (ModelHas (p->m_Model, MODEL_P512))
+	{
+		return 0;		// el .z80 no tiene sitio para los 512 KB (va en .SZX)
+	}
 	const unsigned nExtra = MachineTiming[p->m_Model].CodeModel == CodeModelPlus3 ? 55 : 54;
 	const unsigned nHeaderLen = 32 + nExtra;
 	if (nBufferSize < nHeaderLen)
@@ -793,6 +802,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 	case 4:			Model = ModelPlus2A;	break;
 	case 5:			Model = ModelPlus3;	break;
 	case 7:			Model = ModelPentagon;	break;
+	case 13:		Model = ModelPentagon512; break;
 	case 8:			Model = ModelTC2048;	break;
 	case 9:			Model = ModelTC2068;	break;
 	case 12:		Model = ModelTS2068;	break;
@@ -868,7 +878,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			const u8 *pPageData = pBlock + 3;
 			unsigned nDataLen = nLen - 3;
 
-			if (nPage < 8)
+			if (nPage < p->m_Mem.GetRAMBanks ())
 			{
 				if (nFlags & 0x01)
 				{
@@ -1012,6 +1022,10 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 unsigned CSnapshot::SaveSNA (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 {
+	if (ModelHas (p->m_Model, MODEL_P512))
+	{
+		return 0;		// ni el .SNA (el Pentagon 512 va en .SZX)
+	}
 	Z80 &CPU = p->m_CPU;
 	boolean b48 = Is48 (p->m_Model);
 	unsigned nPaged = p->m_Mem.m_nPort7FFD & 0x07;
@@ -1116,6 +1130,7 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case Model128K:
 	case Model128KEs:	pBuffer[6] = 2;	break;
 	case ModelPentagon:	pBuffer[6] = 7;	break;
+	case ModelPentagon512:	pBuffer[6] = 13; break;
 	case ModelPlus2:	pBuffer[6] = 3;	break;
 	case ModelPlus2A:	pBuffer[6] = 4;	break;
 	case ModelPlus3:
@@ -1282,12 +1297,16 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	// Páginas de RAM, sin comprimir
 	static const u8 Pages48K[] = {5, 2, 0};
 	static const u8 Pages16K[] = {5};
-	static const u8 Pages128K[] = {0, 1, 2, 3, 4, 5, 6, 7};
+	u8 PagesAll[RAM_BANKS];		// los 128K: 8; el Pentagon 512: 32
+	for (unsigned i = 0; i < RAM_BANKS; i++)
+	{
+		PagesAll[i] = i;
+	}
 	const u8 *pPages;
 	unsigned nPages;
 	if (p->m_Model == Model16K)	{ pPages = Pages16K;  nPages = 1; }
 	else if (Is48 (p->m_Model))	{ pPages = Pages48K;  nPages = 3; }
-	else				{ pPages = Pages128K; nPages = 8; }
+	else				{ pPages = PagesAll;  nPages = p->m_Mem.GetRAMBanks (); }
 
 	for (unsigned i = 0; i < nPages; i++)
 	{

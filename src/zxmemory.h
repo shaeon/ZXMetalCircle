@@ -39,6 +39,8 @@
 #include "machine.h"
 #include <circle/types.h>
 
+#define RAM_BANKS		32	// bancos de 16 KB: los del Pentagon 512 (el resto, 8)
+
 class CMemory
 {
 	friend class CSnapshot;		// los bancos y los puertos en los snapshots
@@ -117,6 +119,16 @@ public:
 
 	// Puertos de paginación (después de cambiarlos, UpdatePaging)
 	u8 GetPort7FFD (void) const			{ return m_nPort7FFD; }
+	// El banco de C000 en los 128K: 0-7, o 0-31 en el Pentagon 512 (los bits 6
+	// y 7 del 7FFD son los bits 3 y 4 del banco, como en Fuse)
+	unsigned GetPagedBank (void) const
+	{
+		return   (m_nPort7FFD & 7)
+		       | (ModelHas (m_Model, MODEL_P512) ? (m_nPort7FFD & 0xC0) >> 3 : 0);
+	}
+	// Bancos de RAM del modelo
+	unsigned GetRAMBanks (void) const
+		{ return ModelHas (m_Model, MODEL_P512) ? 32 : 8; }
 	void SetPort7FFD (u8 nValue)			{ m_nPort7FFD = nValue; }
 	u8 GetPort1FFD (void) const			{ return m_nPort1FFD; }
 	void SetPort1FFD (u8 nValue)			{ m_nPort1FFD = nValue; }
@@ -147,7 +159,7 @@ private:
 	TModel m_Model;
 	const TMachineTiming *m_pTiming;
 
-	u8 m_RAM[8][0x4000];
+	u8 m_RAM[RAM_BANKS][0x4000];	// 8 en los 128K; 32 en el Pentagon 512
 	u8 m_ROMSink[0x4000];		// destino de las escrituras en ROM
 	u8 m_NoRAM[0x4000];		// memoria inexistente (16K): se lee 0xFF
 	const u8 *m_ROM[4];

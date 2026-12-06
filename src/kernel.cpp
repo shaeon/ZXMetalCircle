@@ -4377,8 +4377,7 @@ void CKernel::ReloadModelROM (unsigned nROM)
 
 	TModel Model = GetModelROMInfo (nROM).Model;
 	TModel Current = m_pSpectrum->GetModel ();
-	boolean bInUse =    Current == Model || (Model == Model48K && Current == Model16K)
-			 || (Model == ModelTC2068 && Current == ModelTS2068);
+	boolean bInUse = ModelROMOwner (Current) == Model;
 	if (bInUse)
 	{
 		if (m_pSpectrum->IsModelAvailable (Current))
@@ -4506,8 +4505,7 @@ boolean CKernel::IsSettingsModel (TModel Model)
 {
 	int nIndex = m_Settings.Find ("model");
 	const TModelInfo *pInfo = nIndex >= 0 ? FindModel (m_Settings.GetValue ((unsigned) nIndex)) : 0;
-	return pInfo != 0 && (   pInfo->Model == Model || (Model == Model48K && pInfo->Model == Model16K)
-			      || (Model == ModelTC2068 && pInfo->Model == ModelTS2068));
+	return pInfo != 0 && ModelROMOwner (pInfo->Model) == Model;
 }
 
 // Disco duro del +3e (tarjeta de la ZXMMC): abre la imagen y arranca el +3e
@@ -5836,6 +5834,7 @@ static const struct { TModel Model; u8 nId; } TZXMachines[] =
 	{ModelTS2068,	0x07},
 	{ModelUK2086,	0x07},
 	{ModelPentagon,	0x08},		// Pentagon 128
+	{ModelPentagon512, 0x08},	// (el TZX no tiene código para el 512)
 	{ModelPlus2,	0x04},
 	{ModelPlus3,	0x05},		// +2A/+3
 	{ModelPlus2A,	0x05},

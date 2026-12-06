@@ -126,6 +126,74 @@ int main (void)
 	U->SetModel (Model48K);
 	chk ("y con otro modelo, en el 128K", U->LoadState (Buffer, n128, "f.z80") == 0 && U->GetModel () == Model128K);
 
+	// Pentagon 512: 32 bancos; los bits 6 y 7 del 7FFD son los bits 3 y 4 del
+	// banco (como Fuse). Bad Apple 512 escribe 0x50-0x57, 0x90-0x97 y 0xD0-0xD7.
+	chk ("Pentagon 512: con la ROM del 128", S->IsModelAvailable (ModelPentagon512));
+	S->SetModel (ModelPentagon512);
+	S->Reset ();
+	run (5);
+	chk ("es el 512, con sus tiempos", S->GetModel () == ModelPentagon512
+	     && S->m_pTiming->nTstatesFrame == 71680);
+	for (unsigned b = 0; b < 32; b++)
+	{
+		S->outPort (0x7FFD, (b & 7) | ((b & 0x18) << 3));
+		S->poke8 (0xC000, 0x40 + b);
+		S->poke8 (0xFFFF, 0x80 + b);
+	}
+	bool bBanks = true;
+	for (unsigned b = 0; b < 32; b++)
+	{
+		S->outPort (0x7FFD, (b & 7) | ((b & 0x18) << 3));
+		bBanks = bBanks && S->peek8 (0xC000) == 0x40 + b && S->peek8 (0xFFFF) == 0x80 + b
+			 && S->m_Mem.GetPagedBank () == b;
+	}
+	chk ("32 bancos distintos en C000 (bits 0-2, 6 y 7 del 7FFD)", bBanks);
+	S->outPort (0x7FFD, 0x00);
+	chk ("4000 y 8000: los bancos 5 y 2 de siempre", S->peek8 (0x4000) == S->m_Mem.Bank (5)[0]
+	     && S->peek8 (0x8000) == S->m_Mem.Bank (2)[0] && S->m_Mem.Bank (5)[0] == 0x45 && S->m_Mem.Bank (2)[0] == 0x42);
+	S->outPort (0x7FFD, 0xC8);			// bit 3: pantalla en el 7, aunque estén los bits 6 y 7
+	chk ("pantalla: el banco 5 o el 7 (los bits 6 y 7 no cuentan)", S->m_Mem.m_pScreenPage == S->m_Mem.Bank (7));
+	S->outPort (0x7FFD, 0x20 | 0x41);		// banco 9 y bloqueo
+	S->outPort (0x7FFD, 0x83);
+	chk ("el bit 5 bloquea el puerto (también los bits 6 y 7)", S->m_Mem.GetPagedBank () == 9);
+	S->Reset ();
+	run (5);
+	S->outPort (0x7FFD, 0x07 | 0xC0);		// banco 31
+	chk ("tras el reset se desbloquea; banco 31", S->m_Mem.GetPagedBank () == 31 && S->peek8 (0xC000) == 0);
+	S->poke8 (0xC000, 0x5F);
+	S->outPort (0x7FFD, 0x07);
+	S->poke8 (0xC000, 0x07);
+	S->outPort (0x7FFD, 0x41);
+	S->poke8 (0xC000, 0x49);
+
+	// en el 128 los bits 6 y 7 no hacen nada (por eso Bad Apple 512 sale mal)
+	CSpectrum *W = new CSpectrum (&kb, &tape);
+	W->SetModelROM (ModelPentagon, ROM.data ());
+	W->SetModel (ModelPentagon);
+	W->outPort (0x7FFD, 0x47);
+	chk ("Pentagon 128: 0x47 es el banco 7", W->m_Mem.GetPagedBank () == 7);
+
+	// snapshots del 512: solo en .SZX (máquina 13 y 32 bloques RAMP)
+	S->outPort (0x7FFD, 0xC7);
+	chk ("512: el .z80 y el .SNA no se graban (no caben)", S->SaveState (0, Buffer, sizeof Buffer) == 0
+	     && S->SaveState (1, Buffer, sizeof Buffer) == 0);
+	nSize = S->SaveState (2, Buffer, sizeof Buffer);
+	chk (".SZX: máquina 13 (Pentagon 512)", nSize > 32 * 0x4000 && Buffer[6] == 13);
+	U->SetModel (Model48K);
+	chk (".SZX del 512: carga en el 512, con el banco 31 en C000",
+	     U->LoadState (Buffer, nSize, "f.szx") == 0 && U->GetModel () == ModelPentagon512
+	     && U->m_Mem.GetPagedBank () == 31 && U->peek8 (0xC000) == 0x5F
+	     && U->m_Mem.Bank (7)[0] == 0x07 && U->m_Mem.Bank (9)[0] == 0x49);
+	U->SetModel (ModelPentagon512);
+	n128 = V->SaveState (0, Buffer, sizeof Buffer);
+	chk ("uno de 128K con el 512 puesto: se queda en el 512",
+	     U->LoadState (Buffer, n128, "f.z80") == 0 && U->GetModel () == ModelPentagon512);
+	nSize = S->SaveState (2, Buffer, sizeof Buffer);
+	CSpectrum *X = new CSpectrum (&kb, &tape);
+	X->SetModel (Model48K);
+	chk ("el .SZX del 512 sin la ROM del Pentagon: en el 128K",
+	     X->LoadState (Buffer, nSize, "f.szx") == 0 && X->GetModel () == Model128K);
+
 	printf (fails == 0 ? "todo OK\n" : "%d FALLOS\n", fails);
 	return fails != 0;
 }

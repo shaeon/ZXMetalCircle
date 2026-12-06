@@ -77,6 +77,14 @@ The Pentagon 128 (USSR, 1991) is the most widespread Russian Spectrum clone: a 1
 - **Its ROM** (`roms/pentagon.rom`, the one in MAME, ZEsarUX and ESPectrum): 128 BASIC with the Pentagon menu (Tape Loader, 128 BASIC, Calculator, 48 BASIC and TR-DOS) and 48 BASIC. Its copyright is unclear; the other emulators include it and so do we (if a problem ever comes up, it is removed).
 - **Snapshots**: .z80 with hardware 9 and .SZX with machine 7. A 128K one loaded with the Pentagon selected stays on the Pentagon (most Russian 128K .SNA files are Pentagon ones).
 
+### Pentagon 512
+
+The **Pentagon 512** (F7, Pentagon brand, "512", or `model=pentagon512`) is the same Pentagon with **512 KB of RAM**: 32 banks of 16 KB. Bits 6 and 7 of port 7FFD select the banks above 128 KB (they are bits 3 and 4 of the bank number, as in Fuse); bit 5 still locks the port and the screen is still in bank 5 or 7. It uses the Pentagon 128's ROM (the same option, `rompentagon=`) and has the same Beta 128.
+
+- Some demos and programs need it, such as **Bad Apple 512**: on the Pentagon 128 bits 6 and 7 do nothing, the data overwrite each other and picture and sound come out broken, just as on the real machine. On the 512 it looks right.
+- **Snapshots**: only **.SZX** (machine 13, as in Fuse); .z80 and .SNA have no room for 512 KB, so F8 saves .SZX even if another format is chosen. A 128K or Pentagon 128 one loaded with the 512 selected stays on the 512.
+- **Not yet**: the Pentagon 1024 (port EFF7) and the "Gluk" service ROM of the post-1996 512s; it boots to the Pentagon menu, like the 128.
+
 ### Beta 128 and TR-DOS
 
 The Pentagon has the **Beta 128** built in: Technology Research's disk interface with the **TR-DOS** system. Most Russian software comes on **.TRD** disks (the whole disk image) or **.SCL** (the files one after another, smaller).
@@ -90,7 +98,7 @@ The Pentagon has the **Beta 128** built in: Technology Research's disk interface
 - The controller is ESPectrum's **WD1793** (by Juan Carlos González Amestoy and Víctor Iborra, MIT), with its real timings (head steps of 6 to 30 ms and the disk's rotation); with "Accelerated disk" (`diskaccel=1`) the emulator runs faster while the disk is in use, changing nothing for the program.
 - **Snapshots**: if TR-DOS is paged in, it is saved in the .SNA (its byte) and the .SZX (B128 block, as in Fuse); .z80 has no room for it.
 
-**Not yet**: the Pentagon 512 and 1024, and the Beta 128 on other models.
+**Not yet**: the Pentagon 1024 and the Beta 128 on other models.
 
 ## Sinclair ZX81 and ZX80
 

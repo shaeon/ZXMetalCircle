@@ -77,6 +77,14 @@ El Pentagon 128 (URSS, 1991) es el clon ruso del Spectrum más extendido: un 128
 - **Su ROM** (`roms/pentagon.rom`, la de MAME, ZEsarUX y ESPectrum): el 128 BASIC con el menú del Pentagon (Tape Loader, 128 BASIC, Calculator, 48 BASIC y TR-DOS) y el 48 BASIC. Su copyright no está claro; la llevan los demás emuladores y la llevamos también (si algún día hay un problema, se quita).
 - **Snapshots**: .z80 con el hardware 9 y .SZX con la máquina 7. Uno de 128K cargado con el Pentagon puesto se queda en el Pentagon (la mayoría de los .SNA de 128K rusos son de Pentagon).
 
+### Pentagon 512
+
+El **Pentagon 512** (F7, marca Pentagon, «512», o `model=pentagon512`) es el mismo Pentagon con **512 KB de RAM**: 32 bancos de 16 KB. Los bits 6 y 7 del puerto 7FFD eligen los bancos de encima de los 128 KB (son los bits 3 y 4 del número de banco, como en Fuse); el bit 5 sigue bloqueando el puerto y la pantalla sigue en el banco 5 o el 7. Usa la ROM del Pentagon 128 (la misma opción, `rompentagon=`) y lleva su mismo Beta 128.
+
+- Hay demos y programas que lo necesitan, como **Bad Apple 512**: en el Pentagon 128 los bits 6 y 7 no hacen nada, los datos se pisan unos a otros y sale con la imagen y el sonido rotos, igual que en el aparato. En el 512 se ve bien.
+- **Snapshots**: solo en **.SZX** (máquina 13, como Fuse); el .z80 y el .SNA no tienen sitio para los 512 KB, así que F8 graba en .SZX aunque esté elegido otro formato. Uno de 128K o del Pentagon 128 cargado con el 512 puesto se queda en el 512.
+- **Todavía no**: el Pentagon 1024 (puerto EFF7) ni la ROM de servicio «Gluk» de los 512 de después de 1996; arranca con el menú del Pentagon, como el 128.
+
 ### Beta 128 y TR-DOS
 
 El Pentagon lleva dentro el **Beta 128**, la controladora de disco de Technology Research con el sistema **TR-DOS**. La mayoría de los programas rusos vienen en discos **.TRD** (la imagen del disco entera) o **.SCL** (los ficheros seguidos, más pequeño).
@@ -90,7 +98,7 @@ El Pentagon lleva dentro el **Beta 128**, la controladora de disco de Technology
 - El controlador es el **WD1793** de ESPectrum (de Juan Carlos González Amestoy y Víctor Iborra, MIT), con sus tiempos reales (pasos de la cabeza de 6 a 30 ms y la vuelta del disco); con «Disco acelerado» (`diskaccel=1`) el emulador va más deprisa mientras se usa el disco, sin cambiar nada para el programa.
 - **Snapshots**: si TR-DOS está puesto, se guarda en el .SNA (su byte) y en el .SZX (bloque B128, como Fuse); el .z80 no tiene dónde.
 
-**Todavía no**: los Pentagon 512 y 1024, y el Beta 128 en otros modelos.
+**Todavía no**: el Pentagon 1024 y el Beta 128 en otros modelos.
 
 ## Sinclair ZX81 y ZX80
 
