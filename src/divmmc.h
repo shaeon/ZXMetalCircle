@@ -36,6 +36,12 @@ public:
 
 	void SetROM (const u8 *pROM);		// 8 KB (0 = sin divMMC completa)
 	boolean HasROM (void) const		{ return m_bROM; }
+	// esxDOS 0.9.0 para el Timex TC2068 (Hugo Pinto): otra ROM de 8 KB, que
+	// se usa con la ROM del 2068 (UseTimexROM); el resto de la divMMC es igual
+	void SetTimexROM (const u8 *pROM);
+	boolean HasTimexROM (void) const	{ return m_bTimexROM; }
+	void UseTimexROM (boolean bOn)		{ m_pROM = bOn ? m_TimexROM : m_ROM; }
+	boolean IsTimexROM (void) const		{ return m_pROM == m_TimexROM; }
 	void SetEnabled (boolean bOn);		// divmmc=esxdos
 	boolean IsEnabled (void) const		{ return m_bEnabled; }
 	// Conectada, con ROM y en un modelo sin ZXMMC (lo decide CSpectrum; se
@@ -66,7 +72,7 @@ public:
 			{
 				return m_pRAM[3 * 0x2000 + nAddress];
 			}
-			return m_ROM[nAddress];
+			return m_pROM[nAddress];
 		}
 		return m_pRAM[(m_nControl & 0x0F) * 0x2000 + (nAddress - 0x2000)];
 	}
@@ -158,6 +164,9 @@ private:
 	u8 m_nControl;			// puerto 0xE3: CONMEM, MAPRAM, banco
 	u8 m_nData;			// byte recibido en la transferencia anterior
 	u8 m_ROM[0x2000];
+	u8 m_TimexROM[0x2000];
+	boolean m_bTimexROM;
+	const u8 *m_pROM;		// la que se ve: m_ROM o m_TimexROM
 	u8 *m_pRAM;			// 128 KB: 16 bancos de 8 KB
 
 	u16 m_nRTCDate, m_nRTCTime;

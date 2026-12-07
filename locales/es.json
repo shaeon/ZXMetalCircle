@@ -451,6 +451,7 @@
 	"Sonido: |%s|, AY |%s|, vol. |%s|": "Sonido: |%s|, AY |%s|, vol. |%s|",
 	"Cartucho: |%s|": "Cartucho: |%s|",
 	"(snapshot)": "(snapshot)",
+	"divMMC: |esxDOS del TC2068|": "divMMC: |esxDOS del TC2068|",
 	"Periféricos: |no con la ROM del 2068|": "Periféricos: |no con la ROM del 2068|",
 	"Spectranet: |sí|  ULAplus: |%s|": "Spectranet: |sí|  ULAplus: |%s|",
 	"activo": "activo",

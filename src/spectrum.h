@@ -205,10 +205,15 @@ public:
 	// ZXMMC. En el +3e solo se ponen los puertos (sin ROM ni paginación), como
 	// en el ZX-Uno, para los programas que hablan directamente con la tarjeta.
 	void SetDivMMCROM (const u8 *pROM)	{ m_Div.SetROM (pROM); UpdateDivActive (); }
+	// esxDOS para el TC2068 (roms/esxmmc2068.bin): con la ROM del 2068, la
+	// divMMC funciona con ella (los demás periféricos, no)
+	void SetDivMMCTimexROM (const u8 *pROM)	{ m_Div.SetTimexROM (pROM); UpdateDivActive (); }
+	boolean IsDivMMCTimex (void) const	{ return m_Div.IsActive () && m_Div.IsTimexROM (); }
 	void SetDivMMCEnabled (boolean bOn)	{ m_Div.SetEnabled (bOn); UpdateDivActive (); }
 	boolean IsDivMMCActive (void) const	{ return m_Div.IsEnabled () && m_Div.HasROM () && !HasZXMMC (); }
 	boolean IsDivMMCEnabled (void) const	{ return m_Div.IsEnabled (); }	// (en el +3e no se usa)
-	boolean HasDivMMCPorts (void) const	{ return (IsDivMMCActive () && m_bPeripherals) || HasZXMMC (); }
+	boolean HasDivMMCPorts (void) const
+		{ return (IsDivMMCActive () && (m_bPeripherals || (m_Div.IsTimexROM () && m_Div.HasTimexROM ()))) || HasZXMMC (); }
 
 	// Reloj para esxDOS (RTC.SYS de ZXMetalCircle): ver divmmc.h
 	void SetRTC (u16 nDate, u16 nTime)	{ m_Div.SetRTC (nDate, nTime); }
@@ -424,7 +429,14 @@ private:
 	void UpdateBeta128 (void);
 	boolean m_bGluk;
 
-	void UpdateDivActive (void)	{ m_Div.SetActive (IsDivMMCActive () && m_bPeripherals); }
+	// con la ROM del 2068 (sin los periféricos del Spectrum), la divMMC va con
+	// la esxDOS del TC2068, si está
+	void UpdateDivActive (void)
+	{
+		boolean bTimex = !m_bPeripherals && m_bTimexDock;
+		m_Div.UseTimexROM (bTimex);
+		m_Div.SetActive (IsDivMMCActive () && (m_bPeripherals || (bTimex && m_Div.HasTimexROM ())));
+	}
 
 	boolean m_bNMIPending;
 

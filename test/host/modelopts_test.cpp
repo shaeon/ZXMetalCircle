@@ -64,6 +64,9 @@ int main (void)
 	     Shows ("rompentagon") && Shows ("diskaccel") && !Shows ("ay48"));
 	chk ("«Puerto FF» en el 512; por defecto, FF (de fábrica)",
 	     Shows ("pentff") && strcmp (S.GetValue (S.Find ("pentff")), "0") == 0);
+	Model ("tc2068");
+	chk ("TC2068 con su ROM: la divMMC sí (esxDOS del TC2068); la Spectranet, el IF1, el Multiface y la LEC, no",
+	     Shows ("divmmc") && !Shows ("spectranet") && !Shows ("if1") && !Shows ("multiface") && !Shows ("lec"));
 	Model ("pentagon1024");
 	chk ("Pentagon 1024: la ROM del 128, puerto FF y «Acelerar disquetes»",
 	     Shows ("rompentagon") && Shows ("pentff") && Shows ("diskaccel") && !Shows ("ay48"));

@@ -731,6 +731,7 @@ void CKernel::ParseOptions (void)
 		if (pESX != 0)
 		{
 			m_pSpectrum->SetDivMMCROM (pESX);
+			LoadDivMMCTimexROM ();
 			m_pSpectrum->SetDivMMCEnabled (TRUE);
 			m_Logger.Write (FromKernel, LogNotice, "divMMC con esxDOS");
 		}
@@ -2670,6 +2671,18 @@ void CKernel::ToggleSpectranet (void)
 	SyncPeripheralSettings ();
 }
 
+// esxDOS 0.9.0 para el TC2068 (roms/esxmmc2068.bin, de Hugo Pinto): la divMMC
+// con la ROM del 2068. Sin ella, con esa ROM la divMMC no está (como antes)
+void CKernel::LoadDivMMCTimexROM (void)
+{
+	const u8 *pROM = LoadROMFile ("esxmmc2068.bin", 0x2000);
+	if (pROM != 0)
+	{
+		m_pSpectrum->SetDivMMCTimexROM (pROM);	// (la copia)
+		delete [] pROM;
+	}
+}
+
 void CKernel::ToggleDivMMC (void)
 {
 	if (m_pSpectrum->IsDivMMCActive ())
@@ -2703,6 +2716,7 @@ void CKernel::ToggleDivMMC (void)
 	m_pSpectrum->SetLECConnected (FALSE);
 	m_pSpectrum->SetIF1Connected (FALSE);
 	m_pSpectrum->SetDivMMCROM (pESX);
+	LoadDivMMCTimexROM ();
 	m_pSpectrum->SetDivMMCEnabled (TRUE);
 
 	// sin tarjeta montada, la de esxDOS (con lo que haya en la carpeta esxdos_i)

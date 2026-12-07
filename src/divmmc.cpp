@@ -23,6 +23,9 @@ CDivMMC::CDivMMC (CSDCard *pCard)
 	m_nRTCIndex (4)
 {
 	memset (m_ROM, 0, sizeof m_ROM);
+	memset (m_TimexROM, 0, sizeof m_TimexROM);
+	m_bTimexROM = FALSE;
+	m_pROM = m_ROM;
 	m_pRAM = new u8[128 * 1024];
 	memset (m_pRAM, 0, 128 * 1024);
 	memset (m_RTCLatch, 0, sizeof m_RTCLatch);
@@ -39,6 +42,15 @@ void CDivMMC::SetROM (const u8 *pROM)
 	if (pROM != 0)
 	{
 		memcpy (m_ROM, pROM, sizeof m_ROM);
+	}
+}
+
+void CDivMMC::SetTimexROM (const u8 *pROM)
+{
+	m_bTimexROM = pROM != 0;
+	if (pROM != 0)
+	{
+		memcpy (m_TimexROM, pROM, sizeof m_TimexROM);
 	}
 }
 

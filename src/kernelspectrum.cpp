@@ -301,6 +301,10 @@ void CKernel::MachineStatusLines (void)
 	{
 		Line.Format (T ("Cartucho: |%s|"), m_CartridgeName[0] != '\0' ? m_CartridgeName : T ("(snapshot)"));
 	}
+	else if (m_pSpectrum->IsDivMMCTimex ())
+	{
+		Line = T ("divMMC: |esxDOS del TC2068|");
+	}
 	else if (!m_pSpectrum->ArePeripheralsAllowed ())
 	{
 		Line = T ("Periféricos: |no con la ROM del 2068|");

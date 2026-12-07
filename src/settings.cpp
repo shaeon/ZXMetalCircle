@@ -938,7 +938,8 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return ModelIs (MODEL_INVES);
 	}
 	// los periféricos que dependen de la ROM del Spectrum, no con la del 2068
-	if (   strcmp (pKey, "spectranet") == 0 || strcmp (pKey, "divmmc") == 0 || strcmp (pKey, "esxdir") == 0
+	// (la divMMC, sí: con la esxDOS del TC2068)
+	if (   strcmp (pKey, "spectranet") == 0
 	    || strcmp (pKey, "lec") == 0 || strcmp (pKey, "if1") == 0 || strcmp (pKey, "multiface") == 0)
 	{
 		return !ModelIs (MODEL_DOCK) || Is ("spectrumcart", "1");
