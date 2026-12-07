@@ -99,7 +99,8 @@ El **Pentagon 1024** (F7, marca Pentagon, «1024», o `model=pentagon1024`) es e
 - **Programas de 128K**: muchos ponen el bit 5 para bloquear la paginación (el 48 BASIC del menú lo hace), y en el modo de 1 MB eso cambia el banco de C000, como en el aparato. Lo normal es que funcionen igual; si alguno falla, que vaya en el Pentagon 128 o el 512.
 - **Snapshots**: solo en **.SZX** (máquina 14, como Fuse; el EFF7 va en el sitio del 1FFD, como en Fuse). Uno de 128K o del Pentagon 128 cargado con el 1024 puesto se queda en el 1024, en el modo 128K del EFF7 (el bit 5 bloquea, como en el que lo grabó).
 - **Arranca con la Gluk**, como el 512; sus ROMs de BASIC son las del Pentagon 128.
-- Del EFF7 no están el turbo (bit 4) ni el reloj CMOS (bit 7, puertos BFF7 y DFF7): la Gluk dice «NO CMOS».
+- **Reloj CMOS** (bit 7 del EFF7; como en Xpeccy y Unreal Speccy, 0xDFF7 elige el registro y 0xBFF7 lo lee o lo escribe): el КР512ВИ1, el MC146818 soviético, con 64 bytes. La hora es la de la Pi (la de internet, con la zona horaria de la configuración) más la diferencia que ponga un programa al cambiarla, así que la Gluk muestra la fecha y la hora debajo de su menú. BCD o binario, 24 o 12 horas, el bit SET para cambiar la hora y el aviso de fin de actualización (UF) del registro C una vez por segundo; el día de la semana es un contador propio que empieza con el 1 en lunes, como lo cuenta la Gluk. Sin interrupciones (en el Pentagon no llegan al Z80). Lo que guarda la pila (los 50 bytes de memoria, donde la Gluk guarda su configuración, los registros de control y la diferencia de hora) se graba en `saves/pentagon1024.cmos` unos segundos después de cambiar; sin la hora de internet, el reloj sigue desde la que tenía al grabarlo. Un reloj nuevo lleva el byte 0x11 = AA, que la Gluk lee como «reloj en uso»; su tecla 9 lo cambia a «NO CMOS» y al revés.
+- Del EFF7 no está el turbo (bit 4).
 
 ### La ROM de servicio Gluk
 

@@ -99,7 +99,8 @@ The **Pentagon 1024** (F7, Pentagon brand, "1024", or `model=pentagon1024`) is t
 - **128K programs**: many set bit 5 to lock paging (the menu's 48 BASIC does), and in 1 MB mode that changes the bank at C000, as on the real machine. They usually work anyway; if one fails, run it on the Pentagon 128 or 512.
 - **Snapshots**: only **.SZX** (machine 14, as in Fuse; EFF7 goes in the place of 1FFD, as in Fuse). A 128K or Pentagon 128 one loaded with the 1024 selected stays on the 1024, in EFF7's 128K mode (bit 5 locks, as on the machine that saved it).
 - **It boots into Gluk**, like the 512; its BASIC ROMs are the Pentagon 128's.
-- EFF7's turbo (bit 4) and CMOS clock (bit 7, ports BFF7 and DFF7) are not there: Gluk says "NO CMOS".
+- **CMOS clock** (bit 7 of EFF7; as in Xpeccy and Unreal Speccy, 0xDFF7 selects the register and 0xBFF7 reads or writes it): the КР512ВИ1, the Soviet MC146818, with 64 bytes. The time is the Pi's (from the internet, with the time zone in the settings) plus whatever difference a program sets when it changes the time, so Gluk shows the date and time under its menu. BCD or binary, 24 or 12 hours, the SET bit to change the time and the "update ended" flag (UF) of register C once a second; the day of the week is a counter of its own that starts with 1 = Monday, as Gluk counts it. No interrupts (they do not reach the Z80 on the Pentagon). What the battery keeps (the 50 bytes of memory, where Gluk keeps its settings, the control registers and the time difference) is saved in `saves/pentagon1024.cmos` a few seconds after it changes; without internet time the clock carries on from the time it had when it was saved. A new clock comes with byte 0x11 = AA, which Gluk reads as "clock in use"; its key 9 switches it to "NO CMOS" and back.
+- EFF7's turbo (bit 4) is not there.
 
 ### The Gluk service ROM
 

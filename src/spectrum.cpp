@@ -1298,6 +1298,12 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		return 0xFF;
 	}
 
+	// Pentagon 1024: el valor del registro del reloj CMOS (con el bit 7 del EFF7)
+	if (HasCMOS () && (m_Mem.GetPortEFF7 () & 0x80) && (port & 0xF008) == 0xB000)
+	{
+		return m_CMOS.ReadData ();
+	}
+
 	if (ModelHas (m_Model, MODEL_PENTAGON))
 	{
 		// Pentagon: la memoria de vídeo va detrás de un registro, así que los
@@ -1555,6 +1561,19 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 		}
 		m_Mem.SetPortEFF7 (value);
 		UpdatePaging ();
+	}
+
+	// y su reloj CMOS, con el bit 7 del EFF7: DFF7 el registro, BFF7 el valor
+	if (HasCMOS () && (m_Mem.GetPortEFF7 () & 0x80))
+	{
+		if ((port & 0xF008) == 0xD000)
+		{
+			m_CMOS.WriteAddress (value);
+		}
+		else if ((port & 0xF008) == 0xB000)
+		{
+			m_CMOS.WriteData (value);
+		}
 	}
 
 	if (m_Mem.IsPagingLocked ())		// paginación bloqueada

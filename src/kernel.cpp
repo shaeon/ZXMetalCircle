@@ -385,6 +385,8 @@ CKernel::CKernel (void)
 	m_OptionWarning[0] = '\0';
 	m_nSnetSaveFrames = 0;
 	m_nRTCLast = 0;
+	m_nCMOSBase = 0;
+	m_nLastCMOSSave = 0;
 	m_bRebootChoice = FALSE;
 	m_WiFiStep = WiFiStepNone;
 	m_pWiFiConfig = 0;
@@ -931,6 +933,7 @@ void CKernel::ParseOptions (void)
 	// Multiface: ROMs desde la SD; multiface=0 lo desactiva
 	m_pSpectrum->SetMultifaceEnabled (m_Options.GetAppOptionDecimal ("multiface", 1) != 0);
 	LoadMultifaceROMs ();
+	LoadCMOS ();
 
 	// Teclado real por GPIO (montaje de pastbytes): gpiokbd=48 (o 1, 128) para
 	// los de 8 x 5 (48K, Spectrum+, 128, +2 gris), plus3 (o plus2a) para el del
@@ -3428,6 +3431,7 @@ void CKernel::SaveSettings (void)
 void CKernel::FlushToSD (void)
 {
 	SaveDisks (TRUE);
+	SaveCMOS ();
 	SaveMicrodrives (TRUE);
 	if (m_pSpectrum->IsSpectranetEnabled () && m_nSnetSaveFrames > 0)
 	{
@@ -3479,6 +3483,79 @@ void CKernel::UpdateRTC (void)
 	u16 nDate = ((Time.GetYear () - 1980) << 9) | (Time.GetMonth () << 5) | Time.GetMonthDay ();
 	u16 nTime = (Time.GetHours () << 11) | (Time.GetMinutes () << 5) | (Time.GetSeconds () / 2);
 	m_pSpectrum->SetRTC (nDate, nTime);
+}
+
+// Reloj CMOS del Pentagon 1024 (ver cmos.h): lo que guarda su pila va en
+// saves/pentagon1024.cmos: los registros y la diferencia con la hora de la Pi
+// (CMOS_STATE_SIZE) y la hora del chip al grabarlo (8 bytes), que se usa
+// para seguir contando mientras la Pi no tiene la hora de internet.
+#define CMOS_FILE	"SD:/saves/pentagon1024.cmos"
+
+void CKernel::LoadCMOS (void)
+{
+	u8 Buffer[CMOS_STATE_SIZE + 8];
+	if (!m_bSDMounted || !LoadFile (CMOS_FILE, Buffer, sizeof Buffer))
+	{
+		return;
+	}
+	CCMOS *pCMOS = m_pSpectrum->GetCMOS ();
+	if (!pCMOS->SetState (Buffer, CMOS_STATE_SIZE))
+	{
+		return;
+	}
+	u64 nTime = 0, nOffset = 0;
+	for (unsigned i = 0; i < 8; i++)
+	{
+		nTime |= (u64) Buffer[CMOS_STATE_SIZE + i] << (i * 8);
+		nOffset |= (u64) Buffer[CMOS_SIZE + i] << (i * 8);
+	}
+	m_nCMOSBase = (s64) nTime - (s64) nOffset;
+}
+
+// La hora de la Pi para el reloj: la de internet o, sin ella, la del chip al
+// grabarlo más lo que lleva encendida
+void CKernel::UpdateCMOS (void)
+{
+	unsigned nNow = CTimer::Get ()->GetLocalTime ();
+	CTime Time;
+	Time.Set (nNow);
+	s64 nHost = Time.GetYear () >= 2024 ? (s64) nNow : m_nCMOSBase + (s64) CTimer::Get ()->GetUptime ();
+	CCMOS *pCMOS = m_pSpectrum->GetCMOS ();
+	pCMOS->SetHostTime ((u64) nHost);
+
+	// lo que ha cambiado el programa, como mucho cada 3 s
+	u64 nTicks = CTimer::GetClockTicks64 ();
+	if (pCMOS->IsModified () && nTicks - m_nLastCMOSSave >= 3000000)
+	{
+		m_nLastCMOSSave = nTicks;
+		SaveCMOS ();
+	}
+}
+
+void CKernel::SaveCMOS (void)
+{
+	CCMOS *pCMOS = m_pSpectrum->GetCMOS ();
+	if (!m_bSDMounted || !pCMOS->IsModified ())
+	{
+		return;
+	}
+	u8 Buffer[CMOS_STATE_SIZE + 8];
+	pCMOS->GetState (Buffer);
+	u64 nTime = 0;
+	for (unsigned i = 0; i < 8; i++)
+	{
+		nTime |= (u64) Buffer[CMOS_SIZE + i] << (i * 8);		// la diferencia...
+	}
+	nTime += (u64) pCMOS->GetHostTime ();				// ... más la hora de la Pi
+	for (unsigned i = 0; i < 8; i++)
+	{
+		Buffer[CMOS_STATE_SIZE + i] = (u8) (nTime >> (i * 8));
+	}
+	f_mkdir ("SD:/saves");
+	if (WriteFile (CMOS_FILE, Buffer, sizeof Buffer, FALSE))
+	{
+		pCMOS->ClearModified ();
+	}
 }
 
 // Bloque 0x28 de una cinta TZX: lista de opciones (por ejemplo, la parte

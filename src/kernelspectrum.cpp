@@ -41,6 +41,12 @@ void CKernel::MachineFrame (void)
 		UpdateRTC ();
 	}
 
+	// Pentagon 1024: su reloj CMOS
+	if (m_pSpectrum->HasCMOS ())
+	{
+		UpdateCMOS ();
+	}
+
 	// Interface 1: RS232 y red ZX Net hacia la red de la Pi
 	if (m_pSpectrum->IsIF1Connected ())
 	{

@@ -22,6 +22,7 @@
 #include "palette.h"
 #include "ay8912.h"
 #include "tsfm.h"
+#include "cmos.h"
 #include "audiomixer.h"
 #include "tape.h"
 #include "tapedeck.h"
@@ -113,6 +114,10 @@ public:
 	boolean GetTSFM (void) const		{ return (m_nTSFMModels >> m_Model) & 1; }
 	boolean HasTSFM (void) const		{ return m_bTSFM; }
 	CTurboSoundFM *GetTSFMChips (void)	{ return &m_FM; }
+
+	// Pentagon 1024: el reloj CMOS (ver cmos.h)
+	boolean HasCMOS (void) const		{ return ModelHas (m_Model, MODEL_P1024); }
+	CCMOS *GetCMOS (void)			{ return &m_CMOS; }
 
 	// Casete (tapedeck.h)
 	void SetTapeMode (TTapeMode Mode)	{ m_Deck.SetMode (Mode); }
@@ -437,6 +442,7 @@ private:
 	unsigned m_nTurboSoundModels;
 	unsigned m_nAYChip;
 	CTurboSoundFM m_FM;
+	CCMOS m_CMOS;
 	unsigned m_nTSFMModels;
 	boolean m_bTSFM;		// puesta (con la TurboSound)
 	boolean m_bFMStatus;		// 0xFFFD da el estado del FM (bit 1 a 0)

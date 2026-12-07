@@ -224,6 +224,9 @@ private:
 	void CheckTapeModel (void);
 	void OpenTapeSelect (void);
 	void UpdateRTC (void);
+	void LoadCMOS (void);
+	void UpdateCMOS (void);
+	void SaveCMOS (void);
 	void UpdateSystemLines (boolean bOpening);	// pantalla Sistema (kernelsystem.cpp)
 	void CheckPowerWarning (void);			// bajo voltaje: aviso la primera vez
 	void RebootPi (boolean bSaveSettings);
@@ -518,6 +521,8 @@ private:
 	CString			m_LangNames;
 	unsigned		m_nSnetSaveFrames;	// cuadros para guardar la flash (0 = nada)
 	unsigned		m_nRTCLast;		// segundo de la última hora dada a esxDOS
+	s64			m_nCMOSBase;		// reloj del Pentagon 1024 sin hora de internet
+	u64			m_nLastCMOSSave;
 	boolean			m_bModelChoice;		// pregunta: la cinta no va en este modelo
 	boolean			m_bDiskChoice;		// pregunta: formato del disco nuevo
 	boolean			m_bNewDisk720;		// el disco nuevo es de 720K
