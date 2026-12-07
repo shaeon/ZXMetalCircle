@@ -503,7 +503,8 @@ void CULA::BuildTables (void)
 		m_States2Border[i] = ULA_NO_PIXEL;
 	}
 
-	for (int t = m_nFirstBorderUpdate; t < m_nLastBorderUpdate; t += 4)
+	int nStep = T->nBorderStep > 0 ? T->nBorderStep : 4;
+	for (int t = m_nFirstBorderUpdate; t < m_nLastBorderUpdate; t += nStep)
 	{
 		int nPix = TstatesToBorderPix (t);
 		if (   nPix == ULA_NO_PIXEL && T->nTopBorderEnd > 0
@@ -516,12 +517,14 @@ void CULA::BuildTables (void)
 		}
 		// los 8 píxeles, dentro de la imagen: con el papel desplazado (los
 		// Timex) el último paso de la última línea se salía por el final
-		if (nPix != ULA_NO_PIXEL && nPix > SCREEN_WIDTH * SCREEN_HEIGHT - 8)
+		if (nPix != ULA_NO_PIXEL && nPix > SCREEN_WIDTH * SCREEN_HEIGHT - 2 * nStep)
 		{
-			nPix = SCREEN_WIDTH * SCREEN_HEIGHT - 8;
+			nPix = SCREEN_WIDTH * SCREEN_HEIGHT - 2 * nStep;
 		}
-		m_States2Border[t] = m_States2Border[t + 1] =
-		m_States2Border[t + 2] = m_States2Border[t + 3] = nPix;
+		for (int i = 0; i < nStep; i++)
+		{
+			m_States2Border[t + i] = nPix;
+		}
 	}
 
 	// Con menos líneas de borde arriba de las que tiene la imagen y el papel
@@ -656,13 +659,18 @@ void CULA::UpdateBorder (int nTstates, unsigned nBorder)
 
 	TPixel nColor = BorderColor (nBorder);
 
+	// de 4 en 4 t-states (8 píxeles) o, en el Pentagon, de 1 en 1 (2)
+	int nStep = m_pTiming->nBorderStep > 0 ? m_pTiming->nBorderStep : 4;
 	nTstates += m_pTiming->nOutBorderOffset;
-	nTstates &= ~3;
+	if (nStep == 4)
+	{
+		nTstates &= ~3;
+	}
 
 	while (m_nLastChgBorder < nTstates && m_nLastChgBorder < m_nLastBorderUpdate)
 	{
 		int nPix = m_States2Border[m_nLastChgBorder];
-		m_nLastChgBorder += 4;
+		m_nLastChgBorder += nStep;
 
 		if (nPix == ULA_NO_PIXEL)
 		{
@@ -670,7 +678,7 @@ void CULA::UpdateBorder (int nTstates, unsigned nBorder)
 		}
 
 		TPixel *pPixel = &m_Screen[nPix];
-		for (unsigned i = 0; i < 8; i++)
+		for (int i = 0; i < 2 * nStep; i++)
 		{
 			pPixel[i] = nColor;
 		}

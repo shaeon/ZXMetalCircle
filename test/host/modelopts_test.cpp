@@ -102,6 +102,12 @@ int main (void)
 	S.ChooseValue ((unsigned) S.Find ("beta128"), 0);
 	chk ("y quitado, 0", strcmp (S.GetValue (S.Find ("beta128")), "0") == 0);
 
+	Model ("pentagon512");
+	bool bCovox = Shows ("covox");
+	Model ("128k");
+	chk ("«Covox (puerto FB)» en los Pentagon, no en el 128K; por defecto, no",
+	     bCovox && !Shows ("covox") && strcmp (S.GetValue (S.Find ("covox")), "0") == 0);
+
 	Model ("pentagon1024");
 	bool bTurbo = Shows ("pentturbo");
 	Model ("pentagon512");

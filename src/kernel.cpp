@@ -861,6 +861,7 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetIssue2 (m_Options.GetAppOptionDecimal ("issue", 3) == 2);
 	m_pSpectrum->SetAYInterface (m_Options.GetAppOptionDecimal ("ay48", 0) != 0);
 	m_pSpectrum->SetPentagonPortFF (m_Options.GetAppOptionDecimal ("pentff", 0) != 0);
+	m_pSpectrum->SetCovox (m_Options.GetAppOptionDecimal ("covox", 0) != 0);
 	m_pSpectrum->SetPentagonTurbo (m_Options.GetAppOptionDecimal ("pentturbo", 0) != 0);
 	m_pSpectrum->SetGluk (m_Options.GetAppOptionDecimal ("gluk", 1) != 0);
 	m_pSpectrum->SetTurboSoundModels (ModelMaskFromList (m_Options.GetAppOptionString ("turbosound", "0")));
@@ -2966,6 +2967,7 @@ void CKernel::SyncSetting (const char *pKey)
 	else if (strcmp (pKey, "issue") == 0)		pValue = m_pSpectrum->IsIssue2 () ? "2" : "3";
 	else if (strcmp (pKey, "ay48") == 0)		pValue = m_pSpectrum->GetAYInterface () ? "1" : "0";
 	else if (strcmp (pKey, "pentff") == 0)		pValue = m_pSpectrum->GetPentagonPortFF () ? "1" : "0";
+	else if (strcmp (pKey, "covox") == 0)		pValue = m_pSpectrum->GetCovox () ? "1" : "0";
 	else if (strcmp (pKey, "pentturbo") == 0)	pValue = m_pSpectrum->GetPentagonTurbo () ? "1" : "0";
 	else if (strcmp (pKey, "gluk") == 0)		pValue = m_pSpectrum->GetGluk () ? "1" : "0";
 	else if (strcmp (pKey, "turbosound") == 0)
@@ -3113,6 +3115,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "issue") == 0)		m_pSpectrum->SetIssue2 (strcmp (pValue, "2") == 0);
 	else if (strcmp (pKey, "ay48") == 0)		m_pSpectrum->SetAYInterface (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "pentff") == 0)		m_pSpectrum->SetPentagonPortFF (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "covox") == 0)		m_pSpectrum->SetCovox (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "pentturbo") == 0)	m_pSpectrum->SetPentagonTurbo (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "gluk") == 0)		m_pSpectrum->SetGluk (strcmp (pValue, "1") == 0);	// (al hacer reset)
 	else if (strcmp (pKey, "turbosound") == 0)	m_pSpectrum->SetTurboSoundModels (ModelMaskFromList (pValue));
@@ -5820,6 +5823,7 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	SyncSetting ("turbosound");	// y uno con TurboSound (.SZX), el de su modelo
 	SyncSetting ("tsfm");		// (y la FM)
 	SyncSetting ("beta128");	// y uno de 48K/128K con el Beta 128 (.SZX)
+	SyncSetting ("covox");		// y un Pentagon con Covox (.SZX)
 	PokeSetGame (pPath, PokeGameSnapshot);
 	m_nNextFrameTime = 0;
 

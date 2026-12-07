@@ -440,6 +440,8 @@ struct TMachineTiming
 				// llega 212 T antes del papel)
 	bool bGenericULA;	// la imagen con los tiempos de esta tabla, como en el
 				// 48K, aunque la memoria sea la del 128K (el Pentagon)
+	int nBorderStep;	// t-states de cada cambio del borde (0 = 4, 8 píxeles,
+				// la ULA de Sinclair; 1 en el Pentagon: 2 píxeles)
 };
 
 static const TMachineTiming MachineTiming[ModelCount] =
@@ -512,14 +514,20 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	// borde antes del papel (80); el papel, 3648 T después que en el 48K
 	// (ESPectrum, calibrado con demos: 17983 frente a 14335; Fuse dice 17988).
 	// Las líneas empiezan 64 T antes del papel (nPaperCol). Sin contención.
+	// El borde cambia en cualquier t-state (2 píxeles; sin el latch de 8
+	// píxeles de la ULA de Sinclair), como en ESPectrum: un OUT al FE con el
+	// t-state t (después del primer ciclo de E/S) pinta el color nuevo desde
+	// el t + 1, y el borde está 3 T por detrás del papel (su píxel 0, en la
+	// columna 67 de la línea; ESPectrum, y Fuse da 17988 para el primer
+	// píxel): desfase del borde -2 con el papel en la columna 64.
 	{"Pentagon 128", "Pentagon", CodeModel128K, 3500000, 71680, 224, 80, 320,
-	 17984, 17984 + 191 * 224 + 126, 3, 0, 36, true, 64, true, 0, true},
+	 17984, 17984 + 191 * 224 + 126, 3, -2, 36, true, 64, true, 0, true, 1},
 	// Pentagon 512: los mismos tiempos
 	{"Pentagon 512", "Pentagon 512", CodeModel128K, 3500000, 71680, 224, 80, 320,
-	 17984, 17984 + 191 * 224 + 126, 3, 0, 36, true, 64, true, 0, true},
+	 17984, 17984 + 191 * 224 + 126, 3, -2, 36, true, 64, true, 0, true, 1},
 	// Pentagon 1024: los mismos tiempos
 	{"Pentagon 1024", "Pentagon 1024", CodeModel128K, 3500000, 71680, 224, 80, 320,
-	 17984, 17984 + 191 * 224 + 126, 3, 0, 36, true, 64, true, 0, true}
+	 17984, 17984 + 191 * 224 + 126, 3, -2, 36, true, 64, true, 0, true, 1}
 };
 
 // El 48K de Sinclair, inglés o español (no el 16K): la LEC, el altavoz...

@@ -214,6 +214,9 @@ public:
 	// Sin ella, como el de fábrica, el puerto FF da FF.
 	void SetPentagonPortFF (boolean bOn)	{ m_bPentagonPortFF = bOn; }
 	boolean GetPentagonPortFF (void) const	{ return m_bPentagonPortFF; }
+	// Pentagon: el Covox (un DAC de 8 bits en el puerto FB, como en Fuse)
+	void SetCovox (boolean bOn)		{ m_bCovox = bOn; if (!bOn) { m_nCovoxValue = 128; m_Audio.SetCovox (128); } }
+	boolean GetCovox (void) const		{ return m_bCovox; }
 	// Pentagon 1024: el turbo a 7 MHz (el interruptor de la placa, pentturbo=;
 	// con él, el bit 4 del EFF7 a 0 lo pone en marcha)
 	void SetPentagonTurbo (boolean bOn)	{ m_bTurboSwitch = bOn; UpdateCPUTurbo (); }
@@ -455,6 +458,8 @@ private:
 	CPlus3Disk *m_pDisk;
 
 	boolean m_bPentagonPortFF;
+	boolean m_bCovox;
+	u8 m_nCovoxValue;
 	boolean m_bTurboSwitch;		// Pentagon 1024: el turbo permitido (pentturbo=)
 	boolean m_bCPUTurbo;		// la CPU a 7 MHz ahora
 	int m_nHalfT;

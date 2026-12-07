@@ -41,6 +41,7 @@ void CAudioMixer::Reset (void)
 	m_nLastTstate = 0;
 	m_nPhase = 0;
 	m_nBeeper = 0;
+	m_nCovox = 0;
 	m_nAccLeft = m_nAccRight = m_nAccCount = 0;
 	m_nAccBeeper = 0;
 	m_nDCInL = m_nDCOutL = m_nDCInR = m_nDCOutR = 0;
@@ -114,8 +115,8 @@ void CAudioMixer::AdvanceTo (int nTstates)
 		}
 
 		m_nAccBeeper += nBeeper;
-		m_nAccLeft += nLeft;
-		m_nAccRight += nRight;
+		m_nAccLeft += nLeft + m_nCovox;		// (el Covox, a los dos lados)
+		m_nAccRight += nRight + m_nCovox;
 		m_nAccCount++;
 
 		m_nPhase += AY_STEP_TSTATES * AUDIO_SAMPLE_RATE;

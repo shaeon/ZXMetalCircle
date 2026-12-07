@@ -947,6 +947,13 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			p->m_bFMStatus = (pBlock[0] & 0x01) != 0;
 			p->m_FM.SetBlocked ((pBlock[0] & 0x02) != 0);
 		}
+		else if (memcmp (pID, "COVX", 4) == 0 && nLen >= 1 && ModelHas (p->m_Model, MODEL_PENTAGON))
+		{
+			// Covox (Fuse): el valor del DAC; el Pentagon que lo trae lo lleva
+			p->SetCovox (TRUE);		// el kernel lo ve (SyncSetting)
+			p->m_nCovoxValue = pBlock[0];
+			p->m_Audio.SetCovox (pBlock[0]);
+		}
 		else if (memcmp (pID, "PLTT", 4) == 0 && nLen >= 66 && p->m_ULA.m_bULAplusEnabled)
 		{
 			// ULAplus: flags (bit 0 = activa), registro actual y 64 colores
@@ -1356,6 +1363,18 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 		memcpy (q + 1, p->m_FM.GetRegisters (0), 256);
 		memcpy (q + 1 + 256, p->m_FM.GetRegisters (1), 256);
 		nPos += 8 + 1 + 2 * 256;
+	}
+
+	// Covox (como Fuse: el valor del DAC y tres bytes reservados)
+	if (p->m_bCovox && ModelHas (p->m_Model, MODEL_PENTAGON))
+	{
+		NEED (8 + 4);
+		memcpy (pBuffer + nPos, "COVX", 4);
+		PutDWord (pBuffer + nPos + 4, 4);
+		q = pBuffer + nPos + 8;
+		q[0] = p->m_nCovoxValue;
+		q[1] = q[2] = q[3] = 0;
+		nPos += 8 + 4;
 	}
 
 	// ULAplus

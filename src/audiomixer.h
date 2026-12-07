@@ -16,6 +16,7 @@
 
 #define AUDIO_SAMPLE_RATE	48000
 #define AUDIO_MAX_FRAME_SAMPLES	1024	// 48000/50 = 960 + margen
+#define COVOX_SCALE		28	// 256 pasos: de pico a pico, más o menos un canal del AY
 
 class CTurboSoundFM;
 
@@ -36,6 +37,10 @@ public:
 
 	// Cambia el nivel del beeper; llamar antes a AdvanceTo()
 	void SetBeeper (int nLevel)	{ m_nBeeper = nLevel; }
+
+	// Covox (Pentagon, puerto FB): el valor del DAC de 8 bits; llamar antes
+	// a AdvanceTo()
+	void SetCovox (u8 nValue)	{ m_nCovox = ((int) nValue - 128) * COVOX_SCALE; }
 
 	// Sonido de la carga: la señal de la cinta (entrada EAR) también llega al
 	// altavoz, como en el Spectrum real. nFrameStart = t-states absolutos del
@@ -96,6 +101,7 @@ private:
 	int m_nLastTstate;
 	unsigned m_nPhase;
 	int m_nBeeper;
+	int m_nCovox;
 
 	int m_nAccLeft, m_nAccRight, m_nAccCount;
 	int m_nAccBeeper;

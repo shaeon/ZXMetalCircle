@@ -14,6 +14,8 @@
 #include "testutil.h"
 #include "snapshot.h"
 #include <string.h>
+#include <stdlib.h>
+#include <algorithm>
 
 int main (void)
 {
@@ -329,6 +331,73 @@ int main (void)
 	chk ("un snapshot cargado en el 1024 con la Gluk no se queda en ella",
 	     S->LoadState (Buffer, n128, "f.z80") == 0 && !S->IsTRDOSPaged ()
 	     && memcmp (S->m_Mem.ReadChunk (0), Gluk.data (), 0x2000) != 0);
+
+	// Borde del Pentagon como ESPectrum: cambia en cualquier t-state (2
+	// píxeles) y un OUT en t (después del primer ciclo de E/S) pinta desde el
+	// t + 1, con el píxel 0 del borde en la columna 67 de la línea
+	auto FirstRed = [&] (int nLine, int nCol) -> int
+	{
+		S->SetModel (ModelPentagon);
+		S->Reset ();
+		run (1);
+		S->m_ULA.StartFrame ();
+		S->m_nTstates = 10;
+		S->outPort (0x00FE, 0);
+		S->m_nTstates = nLine * 224 + nCol - 1;	// (PreIO: +1)
+		S->outPort (0x00FE, 2);
+		S->m_ULA.EndFrame (2);
+		const TPixel *pRow = S->m_ULA.GetScreen () + (nLine - (80 - BORDER_TOP)) * SCREEN_WIDTH;
+		TPixel Red = S->m_ULA.BorderColor (2);
+		for (int x = 0; x < SCREEN_WIDTH; x++)
+		{
+			if (pRow[x] == Red)
+			{
+				return x - BORDER_LEFT;
+			}
+		}
+		return -9999;
+	};
+	int nX1 = FirstRed (60, 100), nX2 = FirstRed (60, 101), nX3 = FirstRed (60, 102);
+	printf ("borde: OUT en la columna 100 -> x %d, 101 -> %d, 102 -> %d\n", nX1, nX2, nX3);
+	chk ("borde: de 2 en 2 píxeles (un t-state)", nX2 == nX1 + 2 && nX3 == nX1 + 4);
+	chk ("borde: el color nuevo desde t + 1, con el píxel 0 en la columna 67 (ESPectrum)",
+	     nX1 == 2 * (100 + 1 - 67));
+
+	// Covox (covox=): el DAC de 8 bits en el puerto FB; suena en los dos
+	// lados y va en el .SZX (bloque COVX, como Fuse)
+	auto Peak = [&] (u8 nValue) -> int
+	{
+		S->m_Audio.ClearBuffer ();
+		S->m_nTstates = 100;
+		S->outPort (0x00FB, nValue);
+		S->m_Audio.AdvanceTo (S->m_pTiming->nTstatesFrame);
+		S->m_Audio.EndFrame (S->m_pTiming->nTstatesFrame);
+		int nMax = 0;
+		for (unsigned k = 0; k < S->m_Audio.GetFrameCount () * 2; k++)
+		{
+			nMax = std::max (nMax, abs ((int) S->m_Audio.GetBuffer ()[k]));
+		}
+		return nMax;
+	};
+	S->SetModel (ModelPentagon);
+	S->Reset ();
+	run (5);
+	int nQuiet = Peak (0x80);
+	int nOff = Peak (0xFF);
+	S->SetCovox (TRUE);
+	Peak (0x80);
+	int nOn = Peak (0xFF);
+	printf ("Covox: callado %d, sin él %d, con él %d\n", nQuiet, nOff, nOn);
+	chk ("Covox: sin la opción, el FB no suena", nOff <= nQuiet + 50);
+	chk ("Covox: con ella, sí (en los dos lados)", nOn > nQuiet + 1000 && S->m_nCovoxValue == 0xFF);
+	{
+		static u8 Buf[SNAPSHOT_MAX_SIZE];
+		unsigned nSz = S->SaveState (2, Buf, sizeof Buf);
+		S->SetCovox (FALSE);
+		chk (".SZX con COVX: vuelve el Covox con su valor",
+		     S->LoadState (Buf, nSz, "c.szx") == 0 && S->GetCovox () && S->m_nCovoxValue == 0xFF);
+		S->SetCovox (FALSE);
+	}
 
 	// Turbo del 1024 (pentturbo=, el interruptor; bit 4 del EFF7 a 0 lo pone
 	// en marcha, como Xpeccy y Unreal Speccy): la CPU a 7 MHz con el cuadro a

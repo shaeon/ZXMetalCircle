@@ -83,6 +83,7 @@ static TSettingDef Settings[] =
 	{"hdd",		N_("Disco duro al inicio"), SETTINGS_MODEL_PAGE, "none", N_("ninguno"),			"none",	TRUE},
 	{"gluk",	N_("Arranque"),		SETTINGS_MODEL_PAGE, "1|0", N_("Gluk (servicio)|menú del Pentagon"),	"1",	TRUE},
 	{"pentff",	N_("Puerto FF"),		SETTINGS_MODEL_PAGE, "0|1", N_("FF (de fábrica)|atributos (modificación)"),	"0",	TRUE},
+	{"covox",	N_("Covox (puerto FB)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"pentturbo",	N_("Turbo 7 MHz"),		SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (con el EFF7)"),			"0",	TRUE},
 	{"diskaccel",	N_("Acelerar disquetes"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),					"0",	TRUE},
 
@@ -1091,6 +1092,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return ModelIs (MODEL_P512);
 	}
 	if (strcmp (pKey, "pentff") == 0)
+	{
+		return ModelIs (MODEL_PENTAGON);
+	}
+	// el Covox, en los Pentagon
+	if (strcmp (pKey, "covox") == 0)
 	{
 		return ModelIs (MODEL_PENTAGON);
 	}

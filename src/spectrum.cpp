@@ -110,6 +110,8 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bGluk = TRUE;
 	m_nAYChip = 0;
 	m_bPentagonPortFF = FALSE;
+	m_bCovox = FALSE;
+	m_nCovoxValue = 128;
 	m_nBetaModels = 0;
 	m_bTurboSwitch = FALSE;
 	m_bCPUTurbo = FALSE;
@@ -278,6 +280,7 @@ void CSpectrum::Reset (void)
 	m_FM.Reset ();			// TurboSound FM: el FM parado y el registro del SSG
 	m_bFMStatus = FALSE;
 	m_Audio.Reset ();
+	m_Audio.SetCovox (m_nCovoxValue);	// (el latch del Covox no se borra)
 
 	m_CPU.reset ();
 	m_nTstates = 0;
@@ -1614,6 +1617,15 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 		}
 		m_Mem.SetPortEFF7 (value);
 		UpdatePaging ();
+	}
+
+	// Covox (opción covox=): un DAC de 8 bits en el puerto FB (A0-A7, como
+	// Fuse); suena con el AY
+	if (m_bCovox && ModelHas (m_Model, MODEL_PENTAGON) && (port & 0xFF) == 0xFB)
+	{
+		m_Audio.AdvanceTo (m_nTstates);
+		m_Audio.SetCovox (value);
+		m_nCovoxValue = value;
 	}
 
 	// y su reloj CMOS, con el bit 7 del EFF7: DFF7 el registro, BFF7 el valor
