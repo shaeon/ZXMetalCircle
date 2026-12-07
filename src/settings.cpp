@@ -126,6 +126,7 @@ static TSettingDef Settings[] =
 	{"rctrlkey",	N_("Ctrl derecho"),	4, "ss|fire|ext", N_("SYMBOL SHIFT|disparo|modo extendido"), "ss", TRUE},
 	{"altgrkey",	N_("AltGr"),		4, "fire|alt", N_("disparo|Alt (atajos)"),		"fire",	TRUE},
 	{"_padbuttons",	N_("Botones del mando"),	4, "*accion", N_("ENTER: configurar"),	"",	TRUE},
+	{"_padtest",	N_("Probar mandos"),		4, "*accion", N_("ENTER: abrir"),		"",	TRUE},
 	{"f5",		N_("F5 / Alt+F5"),	3, "nmi|files", N_("NMI / ficheros|ficheros / NMI"),	"nmi",	TRUE},
 	{"recreated",	N_("Recreated ZX"),	3, "0|auto|1", N_("no|automático|sí"),			"auto",	TRUE},
 	{"gpiokbd",	N_("Teclado por GPIO"),	3, "48|plus3|0", N_("48K/128|+2A/+3|ninguno"),		"48",	FALSE},

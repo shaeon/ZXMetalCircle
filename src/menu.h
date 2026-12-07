@@ -66,8 +66,13 @@ enum TMenuResult
 	MenuResultFileOptions,		// F2 en el navegador: renombrar, borrar... (GetBrowserSelection)
 	MenuResultOpenSystem,		// S en la ayuda: la pantalla Sistema ya está abierta (el kernel
 					// rellena sus líneas con SetSystemLine)
-	MenuResultProgressCancel	// ESC en la barra de progreso (OpenProgress)
+	MenuResultProgressCancel,	// ESC en la barra de progreso (OpenProgress)
+	MenuResultCustomClose		// ESC en una pantalla que pinta el kernel (OpenCustom)
 };
+
+// Lo de dentro de una pantalla que pinta el kernel (OpenCustom): desde (x, y),
+// nCols columnas y nRows filas de texto
+typedef void TMenuCustomDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
 
 class CMenu : public CTNFSListener
 {
@@ -186,6 +191,12 @@ public:
 	void SetListSelected (unsigned nRow);
 	u8 GetListKey (void) const			{ return m_nListKey; }
 	boolean IsListOpen (void) const			{ return m_Mode == ModeList; }
+
+	// Pantalla que pinta el kernel en cada cuadro (como «Probar mandos»): el
+	// menú pone el marco, el título y la línea de abajo. ESC, ENTER o el
+	// retroceso dan MenuResultCustomClose; F1 cierra el menú
+	void OpenCustom (const char *pTitle, const char *pFooter, TMenuCustomDraw *pDraw, void *pParam);
+	boolean IsCustomOpen (void) const		{ return m_Mode == ModeCustom; }
 	void Close (void)		{ m_Mode = ModeClosed; }
 	boolean IsOpen (void) const	{ return m_Mode != ModeClosed; }
 
@@ -241,7 +252,11 @@ private:
 
 	enum TMode { ModeClosed, ModeBrowser, ModeHelp, ModeKeyHelp, ModeSettings, ModeChoice, ModeUnits,
 		     ModeAbout, ModeTape, ModeInput, ModeList, ModeKeyList, ModeProgress,
-		     ModeSystem };
+		     ModeSystem, ModeCustom };
+	char m_CustomTitle[64];
+	char m_CustomFooter[64];
+	TMenuCustomDraw *m_pCustomDraw;
+	void *m_pCustomParam;
 	unsigned SettingsOnPage (unsigned *pIndex, unsigned nMax) const;
 	void FixSettingsRow (void);
 	TMode m_Mode;

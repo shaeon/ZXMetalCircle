@@ -300,6 +300,11 @@ private:
 	void PokeAskSearch (void);
 	void PokeShowResults (unsigned nSelected);
 	void PadEditPoll (void);
+	// «Probar mandos» (página 5; kernelpadtest.cpp)
+	boolean PadTestMenuResult (TMenuResult Result);
+	void PadTestPoll (void);
+	static void PadTestDrawHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
+	void PadTestDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
 	void UpdatePadPlayers (void);
 	void LoadPadProfile (unsigned nPad, TJoystickMode Mode);	// joysticks/VVVV-PPPP/<tipo>.txt		// a qué jugador va cada mando (pad1, pad2, padextra)
 	void NextJoystick (unsigned nPlayer);
@@ -439,6 +444,11 @@ private:
 	unsigned		m_PadButtonCount[MAX_GAMEPADS];	// botones de cada mando (genéricos)
 	char			m_PadAlias[MAX_GAMEPADS][24];	// el alias de su modelo ("" = ninguno)
 	volatile u8		m_PadStickJoy[MAX_GAMEPADS];	// direcciones del stick (para Alt+D)
+	volatile boolean	m_bPadTest;			// «Probar mandos» abierta
+	volatile u8		m_PadTestJoy[MAX_GAMEPADS];	// lo que da cada mando (JOY_*)
+	unsigned		m_PadTestHoldButtons[MAX_GAMEPADS];
+	unsigned		m_PadTestHoldStart[MAX_GAMEPADS];
+	volatile boolean	m_bPadTestQuit;			// un botón 3 s: salir
 
 	// Pantalla "Botones del mando" (kernelpad.cpp)
 	#define PAD_EDIT_PROFILES	16

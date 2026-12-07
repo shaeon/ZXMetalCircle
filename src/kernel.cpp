@@ -281,6 +281,14 @@ CKernel::CKernel (void)
 		m_PadStickJoy[i] = 0;
 	}
 	m_nPadEdit = -1;
+	m_bPadTest = FALSE;
+	m_bPadTestQuit = FALSE;
+	for (unsigned i = 0; i < MAX_GAMEPADS; i++)
+	{
+		m_PadTestJoy[i] = 0;
+		m_PadTestHoldButtons[i] = 0;
+		m_PadTestHoldStart[i] = 0;
+	}
 	m_nPadEditStage = 0;
 	m_nPadEditPressed = 0;
 	m_nPadEditProfiles = 0;
@@ -1350,6 +1358,27 @@ void CKernel::GamePadStatusHandler (unsigned nDeviceIndex, const TGamePadState *
 
 	pThis->m_Keyboard.SetGamePadState (nDeviceIndex, nJoy);
 	pThis->m_Keyboard.SetPadKeys (nDeviceIndex, Out.Matrix);	// teclas del Spectrum
+
+	// «Probar mandos» abierta: los botones solo se ven (ni navegan ni hacen
+	// nada); el mismo botón (o los mismos) 3 s, sale
+	if (pThis->m_bPadTest)
+	{
+		pThis->m_PadTestJoy[nDeviceIndex] = nJoy;
+		unsigned nNow = CTimer::GetClockTicks ();
+		if (nButtons != pThis->m_PadTestHoldButtons[nDeviceIndex])
+		{
+			pThis->m_PadTestHoldButtons[nDeviceIndex] = nButtons;
+			pThis->m_PadTestHoldStart[nDeviceIndex] = nNow;
+		}
+		else if (nButtons != 0 && nNow - pThis->m_PadTestHoldStart[nDeviceIndex] >= 3 * CLOCKHZ)
+		{
+			pThis->m_bPadTestQuit = TRUE;
+			pThis->m_PadTestHoldButtons[nDeviceIndex] = 0;
+		}
+		pThis->m_PrevPadButtons[nDeviceIndex] = nButtons;
+		pThis->m_PrevPadJoy[nDeviceIndex] = nJoy;
+		return;
+	}
 
 	for (unsigned i = 0; i < Out.nPCKeys; i++)
 	{
@@ -6208,7 +6237,11 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	if (m_Menu.IsOpen ())
 	{
 		TMenuResult Result = m_Menu.HandleKey (rEvent);
-		if (PadEditMenuResult (Result))
+		if (PadTestMenuResult (Result))
+		{
+			// página 5: «Probar mandos»
+		}
+		else if (PadEditMenuResult (Result))
 		{
 			// página 5: la pantalla de botones del mando (antes que nada: usa
 			// listas y la línea de texto, como otras pantallas)
@@ -7611,6 +7644,7 @@ TShutdownMode CKernel::Run (void)
 			{
 				PadEditPoll ();		// "Botones del mando": el botón pulsado (aquí,
 							// porque con el menú abierto el bucle no sigue)
+				PadTestPoll ();		// «Probar mandos»: salir con un botón
 				FileCopyPoll ();	// copiar un fichero (F2), a trozos
 				NetworkHousekeeping ();	// (antes de pintar: su mensaje sale ya)
 				UpdateStatusLines ();

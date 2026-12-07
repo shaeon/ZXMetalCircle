@@ -39,6 +39,8 @@ static char ToLower (char ch)
 
 CMenu::CMenu (CVideo *pVideo)
 :	m_pVideo (pVideo),
+	m_pCustomDraw (0),
+	m_pCustomParam (0),
 	m_Mode (ModeClosed),
 	m_bKeyHelpZX81 (FALSE),
 	m_bKeyHelp2068 (FALSE),
@@ -732,6 +734,17 @@ static void Copy (char *pDest, const char *pSrc, unsigned nSize)
 {
 	strncpy (pDest, pSrc != 0 ? pSrc : "", nSize - 1);
 	pDest[nSize - 1] = '\0';
+}
+
+void CMenu::OpenCustom (const char *pTitle, const char *pFooter, TMenuCustomDraw *pDraw, void *pParam)
+{
+	strncpy (m_CustomTitle, pTitle, sizeof m_CustomTitle - 1);
+	m_CustomTitle[sizeof m_CustomTitle - 1] = '\0';
+	strncpy (m_CustomFooter, pFooter, sizeof m_CustomFooter - 1);
+	m_CustomFooter[sizeof m_CustomFooter - 1] = '\0';
+	m_pCustomDraw = pDraw;
+	m_pCustomParam = pParam;
+	m_Mode = ModeCustom;
 }
 
 void CMenu::OpenList (const char *pTitle, const char *pHelp1, const char *pHelp2)
@@ -1698,6 +1711,20 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		else if (m_nTapeSelected >= m_nTapeTop + TAPE_LIST_LINES)
 		{
 			m_nTapeTop = m_nTapeSelected - TAPE_LIST_LINES + 1;
+		}
+		return Result;
+	}
+
+	if (m_Mode == ModeCustom)
+	{
+		if (nKey == HID_KEY_ESC || nKey == HID_KEY_BACKSPACE || nKey == HID_KEY_ENTER || nKey == 0x58)
+		{
+			Result = MenuResultCustomClose;
+		}
+		else if (nKey == HID_KEY_F1)
+		{
+			m_Mode = ModeClosed;
+			Result = MenuResultClose;
 		}
 		return Result;
 	}
@@ -2714,6 +2741,18 @@ void CMenu::Draw (TPixel *pScreen)
 					    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		}
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2), T ("ENTER poner aquí  Inicio/Fin  ESC volver"),
+				    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+		return;
+	}
+
+	if (m_Mode == ModeCustom)
+	{
+		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), m_CustomTitle, COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+		if (m_pCustomDraw != 0)
+		{
+			(*m_pCustomDraw) (pScreen, tx, ROW_Y (3), TEXT_COLS, PANEL_ROWS - 6, m_pCustomParam);
+		}
+		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2), m_CustomFooter,
 				    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		return;
 	}
