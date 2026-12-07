@@ -1115,13 +1115,20 @@ boolean CMenu::IsRemote (void) const
 }
 
 // Extensiones de cada unidad (pantalla de unidades)
-static boolean IsUnitName (int nUnit, const char *pName)
+boolean CMenu::IsUnitFile (int nUnit, const char *pName)
 {
 	TFileKind Kind =   nUnit == UNIT_TAPE ? FileTape
 			 : IS_UNIT_DISK (nUnit) ? FileDisk
 			 : nUnit == UNIT_HARDDISK ? FileHardDisk
 			 : nUnit == UNIT_CARTRIDGE ? FileCartridge : FileMicrodrive;
 	return GetFileKind (pName) == Kind;
+}
+
+// En el selector de una unidad: los suyos y los ZIP (dentro se eligen los de
+// la unidad)
+static boolean IsUnitName (int nUnit, const char *pName)
+{
+	return CMenu::IsUnitFile (nUnit, pName) || GetFileKind (pName) == FileZip;
 }
 
 void CMenu::OnEntry (const char *pName, boolean bDir)

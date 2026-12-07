@@ -8,7 +8,8 @@ Los `.zip` se cargan directamente desde el selector (F1) o la web, sin descompri
 
 - **Si el ZIP tiene un solo fichero que se pueda cargar**, se carga al elegir el ZIP. Si tiene varios (por ejemplo, las dos caras de un juego), sale una lista para elegir; los demás ficheros (textos, instrucciones) no aparecen.
 - **Cintas, snapshots y cartuchos** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.z80`, `.sna`, `.szx`, `.sp`, `.rom`, `.dck`, `.scr`) se cargan al vuelo, desde memoria, sin escribir nada en la tarjeta.
-- **Discos y cartuchos de Microdrive** (`.dsk`, `.trd`, `.scl`, `.mdr`, `.mdv`), que el programa puede escribir, se sacan a la carpeta `tmp` de la tarjeta (se crea si no existe) y se cargan desde ahí, así que lo que se grabe queda en ese fichero. Si ya está en `tmp`, se pregunta si usar el que hay (con sus cambios) o sobrescribirlo con el del ZIP.
+- **Discos, cartuchos de Microdrive y discos duros** (`.dsk`, `.trd`, `.scl`, `.mdr`, `.mdv`, `.hdf`…; los discos duros, de hasta 64 MB descomprimidos), que el programa puede escribir, se sacan a la carpeta `tmp` de la tarjeta (se crea si no existe) y se cargan desde ahí, así que lo que se grabe queda en ese fichero. Si ya está en `tmp`, se pregunta si usar el que hay (con sus cambios) o sobrescribirlo con el del ZIP.
+- **También desde la pantalla de unidades (Alt+U)**: el selector de cada unidad muestra también los ZIP, y al elegir uno salen solo los de dentro que son de esa unidad (los discos para A:, las cintas para la cinta…); el elegido entra en esa unidad sin reset, como un fichero suelto, y se vuelve a la pantalla de unidades. Si solo hay uno, entra directamente.
 - Se admiten los ZIP normales (sin comprimir o con deflate, que son casi todos), de hasta 32 MB y 512 ficheros. No los cifrados.
 - Si hay muchos ficheros para elegir, la lista se desplaza: cursores, RePág/AvPág, Inicio y Fin; arriba a la derecha se ve en cuál estás («23/100»).
 

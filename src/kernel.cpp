@@ -357,6 +357,7 @@ CKernel::CKernel (void)
 	m_ZXDBQuery[0] = '\0';
 	m_bZipOverwriteChoice = FALSE;
 	m_nZipPending = 0;
+	m_nZipUnit = -1;
 	m_nFPSStart = 0;
 	m_nFPSFrames = 0;
 	m_nFPSx100 = 0;
@@ -2271,6 +2272,7 @@ void CKernel::LoadAnyFile (const char *pPath)
 #define ZIP_MAX_SIZE		(32 * 1024 * 1024)
 #define ZIP_TMP_DIR		"SD:/tmp"
 #define ZIP_PREFIX		"ZIP:"
+#define ZIP_MAX_HARDDISK	(64 * 1024 * 1024)	// un disco duro de un ZIP, a SD:/tmp
 
 // Tamaño de un fichero de la SD o de la entrada del ZIP ya descomprimida
 int CKernel::SourceSize (const char *pPath)
@@ -2311,8 +2313,12 @@ boolean CKernel::ReadSource (const char *pPath, u8 *pBuffer, unsigned nSize)
 	return bOK;
 }
 
-void CKernel::OpenZip (const char *pPath, const char *pEntry)
+// nUnit >= 0: desde la pantalla de unidades (Alt+U): solo los ficheros de esa
+// unidad, y el elegido se monta en ella, sin reset
+void CKernel::OpenZip (const char *pPath, const char *pEntry, int nUnit)
 {
+	m_nZipUnit = nUnit;
+
 	FIL File;
 	if (f_open (&File, pPath, FA_READ | FA_OPEN_EXISTING) != FR_OK)
 	{
@@ -2364,7 +2370,8 @@ void CKernel::OpenZip (const char *pPath, const char *pEntry)
 		const char *pName = m_Zip.GetName (i);
 		const char *pBase = m_Zip.GetBaseName (i);
 		if (   m_Zip.IsDirectory (i) || strncmp (pName, "__MACOSX", 8) == 0
-		    || pBase[0] == '.' || !IsZipLoadable (pBase, 0))
+		    || pBase[0] == '.' || !IsZipLoadable (pBase, 0)
+		    || (nUnit >= 0 && !CMenu::IsUnitFile (nUnit, pBase)))
 		{
 			continue;
 		}
@@ -2373,7 +2380,8 @@ void CKernel::OpenZip (const char *pPath, const char *pEntry)
 
 	if (m_nZipChoices == 0)
 	{
-		ShowMessage (T ("El ZIP no tiene nada que cargar"));
+		ShowMessage (nUnit >= 0 ? T ("El ZIP no tiene nada para esta unidad") : T ("El ZIP no tiene nada que cargar"));
+		m_nZipUnit = -1;
 		return;
 	}
 	if (m_nZipChoices == 1)
@@ -2497,9 +2505,16 @@ void CKernel::LoadZipEntry (unsigned nEntry)
 		return;
 	}
 
+	if (bWritable && GetFileKind (pBase) == FileHardDisk && m_Zip.GetSize (nEntry) > ZIP_MAX_HARDDISK)
+	{
+		ShowMessage (T ("Disco duro demasiado grande para un ZIP (64 MB como mucho)"));
+		m_nZipUnit = -1;
+		return;
+	}
+
 	if (bWritable)
 	{
-		// discos y Microdrive: a SD:/tmp, preguntando si ya están
+		// discos, Microdrive y discos duros: a SD:/tmp, preguntando si ya están
 		f_mkdir (ZIP_TMP_DIR);
 		CString Path;
 		Path.Format ("%s/%s", ZIP_TMP_DIR, pBase);
@@ -2538,7 +2553,29 @@ void CKernel::LoadZipEntry (unsigned nEntry)
 	}
 	strcpy (m_ZipEntryPath, ZIP_PREFIX);
 	strncat (m_ZipEntryPath, pBase, sizeof m_ZipEntryPath - strlen (m_ZipEntryPath) - 1);
-	LoadAnyFile (m_ZipEntryPath);
+	ZipLoaded (m_ZipEntryPath);
+}
+
+// Lo sacado del ZIP: como al abrirlo en el navegador o, desde Alt+U, a su
+// unidad (y vuelta a la pantalla de unidades)
+void CKernel::ZipLoaded (const char *pPath)
+{
+	int nUnit = m_nZipUnit;
+	m_nZipUnit = -1;
+	if (nUnit < 0)
+	{
+		LoadAnyFile (pPath);
+		return;
+	}
+	if (!m_Menu.IsOpen ())
+	{
+		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		OpenMenu ();
+		m_Input.SetCaptured (TRUE);
+	}
+	MountUnit ((unsigned) nUnit, pPath);
+	UpdateUnitLines ();
+	m_Menu.OpenUnits ();
 }
 
 // Saca un disco o cartucho de Microdrive a SD:/tmp (si bOverwrite, o si no
@@ -2567,11 +2604,12 @@ void CKernel::ExtractZipToTmp (unsigned nEntry, boolean bOverwrite)
 		if (!bOK)
 		{
 			ShowMessage (T ("No se pudo sacar el fichero a tmp"));
+			m_nZipUnit = -1;
 			return;
 		}
 	}
 
-	LoadAnyFile (Path);
+	ZipLoaded (Path);
 }
 
 // Spectranet: la flash (firmware y ajustes) está en SD:/spectranet.flash; la
@@ -6199,7 +6237,16 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		else if (Result == MenuResultFileSelected)
 		{
 			int nUnit = m_Menu.TakeUnitTarget ();
-			if (nUnit >= 0)
+			if (nUnit >= 0 && GetFileKind (m_Menu.GetSelectedPath ()) == FileZip)
+			{
+				OpenZip (m_Menu.GetSelectedPath (), 0, nUnit);	// de dentro, los de la unidad
+				if (!m_bZipChoice && !m_bZipOverwriteChoice)
+				{
+					m_nZipUnit = -1;
+					m_Menu.OpenUnits ();	// montado, o no se pudo: a las unidades
+				}
+			}
+			else if (nUnit >= 0)
 			{
 				MountUnit ((unsigned) nUnit, m_Menu.GetSelectedPath ());
 				UpdateUnitLines ();
@@ -6330,8 +6377,16 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 			m_bZipChoice = FALSE;
 			if (Result == MenuResultChoice && m_Menu.GetChoice () < m_nZipChoices)
 			{
-				m_Menu.Close ();
+				if (m_nZipUnit < 0)
+				{
+					m_Menu.Close ();
+				}
 				LoadZipEntry (m_ZipChoice[m_Menu.GetChoice ()]);
+			}
+			else if (m_nZipUnit >= 0)
+			{
+				m_nZipUnit = -1;
+				m_Menu.OpenUnits ();		// ESC: vuelta a las unidades
 			}
 		}
 		else if ((Result == MenuResultChoice || Result == MenuResultChoiceCancel) && m_bZipOverwriteChoice)
@@ -6339,8 +6394,16 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 			m_bZipOverwriteChoice = FALSE;
 			if (Result == MenuResultChoice)
 			{
-				m_Menu.Close ();
+				if (m_nZipUnit < 0)
+				{
+					m_Menu.Close ();
+				}
 				ExtractZipToTmp (m_nZipPending, m_Menu.GetChoice () == 1);
+			}
+			else if (m_nZipUnit >= 0)
+			{
+				m_nZipUnit = -1;
+				m_Menu.OpenUnits ();
 			}
 		}
 		else if ((Result == MenuResultChoice || Result == MenuResultChoiceCancel) && m_bDiskChoice)

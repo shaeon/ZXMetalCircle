@@ -8,7 +8,8 @@
 
 - **If the ZIP holds a single loadable file**, it loads when you choose the ZIP. If it holds several (for example, both sides of a game), a list lets you choose; other files (texts, instructions) are not shown.
 - **Tapes, snapshots and cartridges** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.z80`, `.sna`, `.szx`, `.sp`, `.rom`, `.dck`, `.scr`) load on the fly, from memory, without writing anything to the card.
-- **Disks and Microdrive cartridges** (`.dsk`, `.trd`, `.scl`, `.mdr`, `.mdv`), which the program may write to, are extracted to the `tmp` folder on the card (created if missing) and loaded from there, so whatever is saved stays in that file. If it is already in `tmp`, you are asked whether to use the existing one (with its changes) or overwrite it with the one in the ZIP.
+- **Disks, Microdrive cartridges and hard disks** (`.dsk`, `.trd`, `.scl`, `.mdr`, `.mdv`, `.hdf`…; hard disks up to 64 MB unzipped), which the program may write to, are extracted to the `tmp` folder on the card (created if missing) and loaded from there, so whatever is saved stays in that file. If it is already in `tmp`, you are asked whether to use the existing one (with its changes) or overwrite it with the one in the ZIP.
+- **From the units screen (Alt+U)** too: each drive's file browser also shows the ZIP files, and choosing one lists only what is inside for that drive (the disks for A:, the tapes for the tape…); the chosen file goes into that drive with no reset, as with a loose file, and you are back on the units screen. If there is only one, it goes in straight away.
 - Normal ZIP files are supported (stored or deflate, which is almost all of them), up to 32 MB and 512 files. Not encrypted ones.
 - With many files to choose from, the list scrolls: cursor keys, PgUp/PgDn, Home and End; the top right shows where you are ("23/100").
 

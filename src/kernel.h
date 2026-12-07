@@ -105,7 +105,8 @@ private:
 	boolean LoadSnapshot (const char *pPath);
 	// ZIP: cintas y snapshots al vuelo, discos y Microdrive a SD:/tmp
 	void LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *pMenu, boolean bReset);
-	void OpenZip (const char *pPath, const char *pEntry = 0);	// pEntry: cargar ese, sin preguntar
+	void OpenZip (const char *pPath, const char *pEntry = 0, int nUnit = -1);	// pEntry: cargar ese, sin preguntar
+	void ZipLoaded (const char *pPath);	// cargarlo, o montarlo en la unidad de Alt+U
 	void LoadZipEntry (unsigned nEntry);
 	void ExtractZipToTmp (unsigned nEntry, boolean bOverwrite);
 	int SourceSize (const char *pPath);		// SD o "ZIP:nombre"
@@ -671,6 +672,7 @@ private:
 	char			m_ZXDBQuery[32];
 	boolean			m_bZipOverwriteChoice;	// pregunta: usar el de tmp o sobrescribir
 	unsigned		m_nZipPending;
+	int			m_nZipUnit;		// ZIP abierto desde Alt+U: su unidad (o -1)
 	boolean			m_bIndicators;		// indicators=1: D, H, M1-M8 y grabación
 	boolean			m_bF5Files;		// f5=files: F5 abre los ficheros y Alt+F5 hace la NMI
 	volatile u8		m_LastReport[8];	// último informe USB (modificadores + 6 teclas)

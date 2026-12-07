@@ -39,11 +39,12 @@ static bool OldWeb (const char *n)
 			  ".dsk", ".vhd", ".img", ".raw", ".hdf", ".zip", ".p", ".sp", ".scr", ".trd", ".scl"});
 }
 
-// kernel.cpp, ZipLoadable (y webserver.cpp, IsZipEntryLoadable: la misma lista)
+// kernel.cpp, ZipLoadable (y webserver.cpp, IsZipEntryLoadable: la misma lista);
+// desde el 0205, también los discos duros (a SD:/tmp, como los disquetes)
 static bool OldZip (const char *pName, bool *pWritable)
 {
 	static const char *Ext[] = {".tap", ".tzx", ".pzx", ".csw", ".z80", ".sna", ".szx", ".rom", ".scr",
-				    ".dsk", ".mdr", ".mdv", ".trd", ".scl"};
+				    ".dsk", ".mdr", ".mdv", ".trd", ".scl", ".vhd", ".img", ".raw", ".hdf"};
 	unsigned nLen = strlen (pName);
 	*pWritable = false;
 	if (   (nLen > 2 && strcasecmp (pName + nLen - 2, ".p") == 0)
@@ -166,6 +167,7 @@ int main (void)
 
 	chk ("ZIP: un .dsk se puede escribir", IsZipLoadable ("a.dsk") && ({boolean b; IsZipLoadable ("a.dsk", &b); b;}));
 	chk ("ZIP: un .tap no", ({boolean b; IsZipLoadable ("a.tap", &b); !b;}));
+	chk ("ZIP: un disco duro (.hdf) sí, y se escribe", ({boolean b = FALSE; IsZipLoadable ("a.hdf", &b) && b;}));
 	chk ("web: un .pok no, en el navegador sí", !IsWebLoadable ("a.pok") && IsBrowserFile ("a.pok"));
 	chk ("los del ZX81 y el ZX80 (.p .81 .p81 .o .80), desde el Spectrum",
 	     GetFileKind ("a.81") == FileProgramZX81 && GetFileKind ("a.P81") == FileProgramZX81

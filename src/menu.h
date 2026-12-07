@@ -123,6 +123,7 @@ public:
 	void SetUnitLine (unsigned nUnit, const char *pName);
 	unsigned GetSelectedUnit (void) const	{ return m_nUnitSelected; }
 	int TakeUnitTarget (void)		{ int n = m_nUnitTarget; m_nUnitTarget = -1; return n; }
+	static boolean IsUnitFile (int nUnit, const char *pName);	// de los de esa unidad
 
 	// Lista para elegir una opción (por ejemplo, el bloque 0x28 de una cinta)
 	void OpenChoice (const char *pTitle);
