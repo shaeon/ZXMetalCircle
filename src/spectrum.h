@@ -210,6 +210,10 @@ public:
 	void SetDivMMCTimexROM (const u8 *pROM)	{ m_Div.SetTimexROM (pROM); UpdateDivActive (); }
 	boolean IsDivMMCTimex (void) const	{ return m_Div.IsActive () && m_Div.IsTimexROM (); }
 	void SetDivMMCEnabled (boolean bOn)	{ m_Div.SetEnabled (bOn); UpdateDivActive (); }
+	// divIDE (divmmc=divide) en lugar de la divMMC: la misma paginación, con
+	// 32 KB de RAM y el disco por IDE (la ROM, la esxDOS para divIDE)
+	void SetDivIDE (boolean bIDE)		{ m_Div.SetIDE (bIDE); }
+	boolean IsDivIDE (void) const		{ return m_Div.IsIDE (); }
 	boolean IsDivMMCActive (void) const	{ return m_Div.IsEnabled () && m_Div.HasROM () && !HasZXMMC (); }
 	boolean IsDivMMCEnabled (void) const	{ return m_Div.IsEnabled (); }	// (en el +3e no se usa)
 	boolean HasDivMMCPorts (void) const

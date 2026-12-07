@@ -455,6 +455,8 @@ for MF in mf1.rom mf128.rom mfplus3.rom; do
 done
 cp "$ROOT/third_party/esxdos/ESXMMC.BIN" "$ROOT/sdcard/roms/esxmmc.bin"
 cp "$ROOT/third_party/esxdos/ROMS/esxdos-0.9.0-tc2068-divmmc.bin" "$ROOT/sdcard/roms/esxmmc2068.bin"	# la del TC2068 (Hugo Pinto), con la ROM del 2068
+cp "$ROOT/third_party/esxdos/ROMS/esxdos-0.9.0-divide.bin" "$ROOT/sdcard/roms/esxide.bin"	# la de la divIDE (divmmc=divide)
+cp "$ROOT/third_party/esxdos/ROMS/esxdos-0.9.0-tc2068-divide.bin" "$ROOT/sdcard/roms/esxide2068.bin"
 cp "$ROOT/roms/spectranet.rom" "$ROOT/sdcard/roms/spectranet.rom"
 # Emulador del ZX81 de Paul Farrow (ZX81+ v3.13), con su permiso
 cp "$ROOT/roms/zx81.rom" "$ROOT/sdcard/roms/zx81.rom"

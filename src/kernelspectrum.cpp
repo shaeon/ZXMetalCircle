@@ -303,7 +303,7 @@ void CKernel::MachineStatusLines (void)
 	}
 	else if (m_pSpectrum->IsDivMMCTimex ())
 	{
-		Line = T ("divMMC: |esxDOS del TC2068|");
+		Line = m_pSpectrum->IsDivIDE () ? T ("divIDE: |esxDOS del TC2068|") : T ("divMMC: |esxDOS del TC2068|");
 	}
 	else if (!m_pSpectrum->ArePeripheralsAllowed ())
 	{
@@ -317,7 +317,8 @@ void CKernel::MachineStatusLines (void)
 		}
 		else if (m_pSpectrum->IsDivMMCActive ())
 		{
-			Line.Format (T ("divMMC: |esxDOS|  ULAplus: |%s|"), m_pSpectrum->IsULAplusActive () ? T ("activo") : T ("no"));
+			Line.Format (m_pSpectrum->IsDivIDE () ? T ("divIDE: |esxDOS|  ULAplus: |%s|") : T ("divMMC: |esxDOS|  ULAplus: |%s|"),
+				     m_pSpectrum->IsULAplusActive () ? T ("activo") : T ("no"));
 		}
 		else
 		{

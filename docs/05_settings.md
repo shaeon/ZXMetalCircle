@@ -60,7 +60,7 @@ All the options go on a single line:
 | `lec=` | `1` (LEC memory connected; on the 128K models it is used from 48 BASIC), `0` | `0` |
 | `if1=` | `auto` (connects when a microdrive is inserted), `1` (always), `0` (never) | `auto` |
 | `rs232=`, `zxnet=` | `1`, `0` (Interface 1 RS232 and ZX Net) | `1` |
-| `divmmc=` | `0`, `esxdos` | `0` |
+| `divmmc=` | `0`, `esxdos` (divMMC), `divide` (divIDE: the same disk over IDE, ROM `roms/esxide.bin`) | `0` |
 | `esxdir=` | folder imported into the esxDOS card, `0` for none | `esxdos_i` |
 | `spectranet=` | `1`, `0` | `0` |
 | `savefmt=` | `tap`, `tzx` (format of SAVE recordings) | `tap` |
@@ -102,7 +102,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | 3 Tapes and saving | loading mode, hear loading, SAVE to the SD card, SAVE format, F8 format |
 | 4 Keyboard | F5 / Alt+F5, Recreated ZX, GPIO keyboard*, ZX81 keyboard, mouse sensitivity (greyed out with no mouse or when the Kempston is the joystick's) |
 | 5 Joysticks and pads | players 1 and 2 joysticks, each player's gamepad, extra gamepads, PC cursor keys, keyboard fire, gamepad buttons (see [04_usb_gamepads.md](04_usb_gamepads.md)) |
-| 6 Peripherals | Spectranet, divMMC with esxDOS, import into esxDOS*, LEC memory, Interface 1, Multiface, RS232*, ZX Net*, real cassette*, invert cassette*, cassette GPIO* |
+| 6 Peripherals | Spectranet, esxDOS interface (divMMC or divIDE), import into esxDOS*, LEC memory, Interface 1, Multiface, RS232*, ZX Net*, real cassette*, invert cassette*, cassette GPIO* |
 | 7 Network and time | network*, WiFi network and WiFi country (saved in `wpa_supplicant.conf` and used after a restart, see [10_network.md](10_network.md)), time zone*, summer time*, fixed IP*, mask*, gateway*, DNS*, check HTTPS*, WiFi log* |
 | 8 Peripheral ROMs | Interface 1 ROM*, TR-DOS ROM* (Pentagon), Gluk ROM* (Pentagon 512 and 1024), esxDOS ROM* and Spectranet flash* (those in the `roms` folder with the right size), changes from the Pi (F2 in the file browser) |
 | 9 Web server | web page* (yes, read-only or no) and its password* |

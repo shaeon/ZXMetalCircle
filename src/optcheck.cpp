@@ -93,7 +93,7 @@ static const TOptionDef Options[] =
 	{"updboot",	"0|1"},
 	{"updkeep",	"2|all"},
 	{"updconfig",	"keep|new"},
-	{"divmmc",	"0|esxdos"},
+	{"divmmc",	"0|esxdos|divide"},
 	{"spectranet",	"0|1"},
 	{"lang",	0},
 	{"multicore",	"0|1"},

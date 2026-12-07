@@ -60,7 +60,7 @@ Todas las opciones van en una sola línea:
 | `lec=` | `1` (memoria LEC conectada; en los 128K se usa desde 48 BASIC), `0` | `0` |
 | `if1=` | `auto` (se conecta al insertar un microdrive), `1` (siempre), `0` (nunca) | `auto` |
 | `rs232=`, `zxnet=` | `1`, `0` (RS232 y ZX Net del Interface 1) | `1` |
-| `divmmc=` | `0`, `esxdos` | `0` |
+| `divmmc=` | `0`, `esxdos` (divMMC), `divide` (divIDE: el mismo disco por IDE, ROM `roms/esxide.bin`) | `0` |
 | `esxdir=` | carpeta desde la que se importa a la tarjeta de esxDOS, `0` para ninguna | `esxdos_i` |
 | `spectranet=` | `1`, `0` | `0` |
 | `savefmt=` | `tap`, `tzx` (formato de las grabaciones con SAVE) | `tap` |
@@ -102,7 +102,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 | 3 Cintas y grabación | modo de carga, oír la carga, SAVE a la SD, formato de SAVE, formato de F8 |
 | 4 Teclado | F5 / Alt+F5, Recreated ZX, teclado por GPIO*, teclado del ZX81, sensibilidad del ratón (en gris si no hay ratón o el Kempston es del joystick) |
 | 5 Joysticks y mandos | joystick de los jugadores 1 y 2, mando de cada jugador, mandos de más, cursores del PC, disparo con el teclado, botones del mando (ver [04_usb_gamepads_es.md](04_usb_gamepads_es.md)) |
-| 6 Periféricos | Spectranet, divMMC con esxDOS, importar a esxDOS*, memoria LEC, Interface 1, Multiface, RS232*, ZX Net*, casete real*, invertir casete*, GPIO del casete* |
+| 6 Periféricos | Spectranet, interfaz esxDOS (divMMC o divIDE), importar a esxDOS*, memoria LEC, Interface 1, Multiface, RS232*, ZX Net*, casete real*, invertir casete*, GPIO del casete* |
 | 7 Red y hora | red*, red WiFi y país WiFi (se guardan en `wpa_supplicant.conf` y se usan al reiniciar, ver [10_network_es.md](10_network_es.md)), zona horaria*, horario de verano*, IP fija*, máscara*, puerta de enlace*, DNS*, comprobar HTTPS*, registro WiFi* |
 | 8 ROMs de periféricos | ROM del Interface 1*, de TR-DOS* (Pentagon), Gluk* (Pentagon 512 y 1024), de esxDOS* y flash de la Spectranet* (las de la carpeta `roms` con el tamaño correcto), cambios desde la Pi (F2 en el navegador de ficheros) |
 | 9 Servidor web | página web* (sí, solo lectura o no) y su contraseña* |

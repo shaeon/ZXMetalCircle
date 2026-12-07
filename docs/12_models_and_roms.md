@@ -184,6 +184,8 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | `if1.rom` | 8 KB | Interface 1 (microdrives, RS232, ZX Net, LEC's CP/M) |
 | `mf1.rom`, `mf128.rom`, `mfplus3.rom` | 8 KB | Multiface One, 128 and 3 (F5); without them, F5 does a plain NMI |
 | `esxmmc.bin` | 8 KB | esxDOS 0.9.0 for the divMMC (`divmmc=esxdos`) |
+| `esxide.bin` | 8 KB | esxDOS 0.9.0 for the divIDE (`divmmc=divide`) |
+| `esxmmc2068.bin`, `esxide2068.bin` | 8 KB | esxDOS 0.9.0 for the TC2068 (divMMC and divIDE), with the 2068 ROM |
 | `spectranet.rom` | 128 KB | Spectranet flash with the firmware installed (`spectranet=1`) |
 | `zx81-ed3.rom`, `zx81-ed2.rom`, `zx81-ed1.rom` | 8 KB | Sinclair ZX81 (and ZX80 with the 8K ROM): 3rd, 2nd and 1st edition |
 | `zx80.rom` | 4 KB | Sinclair ZX80 |

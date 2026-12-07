@@ -184,6 +184,8 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 | `if1.rom` | 8 KB | Interface 1 (microdrives, CP/M de LEC) |
 | `mf1.rom`, `mf128.rom`, `mfplus3.rom` | 8 KB | Multiface One, 128 y 3 (F5); sin ellas, F5 hace una NMI normal |
 | `esxmmc.bin` | 8 KB | esxDOS 0.9.0 para la divMMC (`divmmc=esxdos`) |
+| `esxide.bin` | 8 KB | esxDOS 0.9.0 para la divIDE (`divmmc=divide`) |
+| `esxmmc2068.bin`, `esxide2068.bin` | 8 KB | esxDOS 0.9.0 para el TC2068 (divMMC y divIDE), con la ROM del 2068 |
 | `spectranet.rom` | 128 KB | Flash de la Spectranet con el firmware instalado (`spectranet=1`) |
 | `zx81-ed3.rom`, `zx81-ed2.rom`, `zx81-ed1.rom` | 8 KB | Sinclair ZX81 (y ZX80 con la ROM de 8K): 3.ª, 2.ª y 1.ª edición |
 | `zx80.rom` | 4 KB | Sinclair ZX80 |

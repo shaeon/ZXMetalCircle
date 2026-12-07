@@ -131,7 +131,7 @@ static TSettingDef Settings[] =
 
 	// 4 Periféricos (y el casete real)
 	{"spectranet",	N_("Spectranet"),	5, "0|1", N_("no|sí"),					"0",	TRUE},
-	{"divmmc",	N_("divMMC con esxDOS"), 5, "0|esxdos", N_("no|sí"),				"0",	TRUE},
+	{"divmmc",	N_("Interfaz esxDOS"), 5, "0|esxdos|divide", N_("no|divMMC|divIDE"),		"0",	TRUE},
 	{"esxdir",	N_("Importar a esxDOS"), 5, "esxdos_i|0", N_("esxdos_i|no"),		"esxdos_i", FALSE},
 	{"lec",		N_("Memoria LEC"),	5, "0|1", N_("no|sí"),					"0",	TRUE},
 	{"if1",		N_("Interface 1"),	5, "auto|0|1", N_("al usarlo|nunca|siempre"),		"auto",	TRUE},
@@ -1118,7 +1118,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// carpeta de esxDOS: solo con la divMMC
 	if (strcmp (pKey, "esxdir") == 0)
 	{
-		return Is ("divmmc", "esxdos");
+		return !Is ("divmmc", "0");
 	}
 
 	return TRUE;

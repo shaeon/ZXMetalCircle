@@ -720,20 +720,23 @@ void CKernel::ParseOptions (void)
 	// ROMs de la carpeta roms de la SD (todas salvo las del 48K y el 128K)
 	LoadROMs ();
 
-	// divMMC con esxDOS: divmmc=esxdos (ROM en roms/esxmmc.bin o romesx=)
+	// divMMC con esxDOS: divmmc=esxdos (ROM en roms/esxmmc.bin o romesx=); o
+	// divIDE: divmmc=divide (ROM en roms/esxide.bin)
+	m_pSpectrum->SetDivIDE (strcasecmp (m_Options.GetAppOptionString ("divmmc", "0"), "divide") == 0);
 #ifdef ZX_TEST_DIVMMC
 	if (TRUE)		// solo pruebas en QEMU (no lee cmdline.txt)
 #else
-	if (strcasecmp (m_Options.GetAppOptionString ("divmmc", "0"), "esxdos") == 0)
+	if (   strcasecmp (m_Options.GetAppOptionString ("divmmc", "0"), "esxdos") == 0
+	    || m_pSpectrum->IsDivIDE ())
 #endif
 	{
-		const u8 *pESX = LoadROMFile (ROMOption ("romesx", "esxmmc.bin"), 0x2000);
+		const u8 *pESX = LoadDivMMCROM ();
 		if (pESX != 0)
 		{
 			m_pSpectrum->SetDivMMCROM (pESX);
 			LoadDivMMCTimexROM ();
 			m_pSpectrum->SetDivMMCEnabled (TRUE);
-			m_Logger.Write (FromKernel, LogNotice, "divMMC con esxDOS");
+			m_Logger.Write (FromKernel, LogNotice, m_pSpectrum->IsDivIDE () ? "divIDE con esxDOS" : "divMMC con esxDOS");
 		}
 		else
 		{
@@ -2671,11 +2674,20 @@ void CKernel::ToggleSpectranet (void)
 	SyncPeripheralSettings ();
 }
 
-// esxDOS 0.9.0 para el TC2068 (roms/esxmmc2068.bin, de Hugo Pinto): la divMMC
-// con la ROM del 2068. Sin ella, con esa ROM la divMMC no está (como antes)
+// La ROM de esxDOS de la interfaz: la de la divMMC (roms/esxmmc.bin o
+// romesx=) o la de la divIDE (roms/esxide.bin)
+const u8 *CKernel::LoadDivMMCROM (void)
+{
+	return m_pSpectrum->IsDivIDE () ? LoadROMFile ("esxide.bin", 0x2000)
+					: LoadROMFile (ROMOption ("romesx", "esxmmc.bin"), 0x2000);
+}
+
+// esxDOS 0.9.0 para el TC2068 (roms/esxmmc2068.bin y esxide2068.bin, de Hugo
+// Pinto): la divMMC o la divIDE con la ROM del 2068. Sin ella, con esa ROM
+// la interfaz no está (como antes)
 void CKernel::LoadDivMMCTimexROM (void)
 {
-	const u8 *pROM = LoadROMFile ("esxmmc2068.bin", 0x2000);
+	const u8 *pROM = LoadROMFile (m_pSpectrum->IsDivIDE () ? "esxide2068.bin" : "esxmmc2068.bin", 0x2000);
 	if (pROM != 0)
 	{
 		m_pSpectrum->SetDivMMCTimexROM (pROM);	// (la copia)
@@ -2689,7 +2701,7 @@ void CKernel::ToggleDivMMC (void)
 	{
 		m_pSpectrum->SetDivMMCEnabled (FALSE);
 		m_pMachine->Reset ();
-		ShowMessage (T ("divMMC desconectada"));
+		ShowMessage (m_pSpectrum->IsDivIDE () ? T ("divIDE desconectada") : T ("divMMC desconectada"));
 		SyncPeripheralSettings ();
 		return;
 	}
@@ -2701,10 +2713,11 @@ void CKernel::ToggleDivMMC (void)
 		return;
 	}
 
-	const u8 *pESX = LoadROMFile (ROMOption ("romesx", "esxmmc.bin"), 0x2000);
+	const u8 *pESX = LoadDivMMCROM ();
 	if (pESX == 0)
 	{
-		ShowMessage (T ("Falta roms/esxmmc.bin (ver LEEME)"));
+		ShowMessage (m_pSpectrum->IsDivIDE () ? T ("Falta roms/esxide.bin (ver LEEME)")
+						      : T ("Falta roms/esxmmc.bin (ver LEEME)"));
 		SyncPeripheralSettings ();
 		return;
 	}
@@ -2731,14 +2744,22 @@ void CKernel::ToggleDivMMC (void)
 		if (f_stat ("SD:/hdd/esxdos.img", &Info) == FR_OK)
 		{
 			MountHardDisk ("hdd/esxdos.img");	// reinicia la máquina
-			ShowMessage (T ("divMMC conectada (hdd/esxdos.img)"));
+			ShowMessage (m_pSpectrum->IsDivIDE () ? T ("divIDE conectada (hdd/esxdos.img)")
+							      : T ("divMMC conectada (hdd/esxdos.img)"));
 			SyncPeripheralSettings ();
 		return;
 		}
 	}
 
 	m_pMachine->Reset ();
-	ShowMessage (m_HDDPath[0] != '\0' ? T ("divMMC conectada") : T ("divMMC conectada (sin tarjeta)"));
+	if (m_pSpectrum->IsDivIDE ())
+	{
+		ShowMessage (m_HDDPath[0] != '\0' ? T ("divIDE conectada") : T ("divIDE conectada (sin disco)"));
+	}
+	else
+	{
+		ShowMessage (m_HDDPath[0] != '\0' ? T ("divMMC conectada") : T ("divMMC conectada (sin tarjeta)"));
+	}
 	SyncPeripheralSettings ();
 }
 
@@ -2961,7 +2982,8 @@ void CKernel::SyncSetting (const char *pKey)
 		pValue = Cursors[m_Keyboard.GetCursorMode () % CursorModeCount];
 	}
 	else if (strcmp (pKey, "spectranet") == 0)	pValue = m_pSpectrum->IsSpectranetEnabled () ? "1" : "0";
-	else if (strcmp (pKey, "divmmc") == 0)		pValue = m_pSpectrum->IsDivMMCActive () ? "esxdos" : "0";
+	else if (strcmp (pKey, "divmmc") == 0)
+		pValue = !m_pSpectrum->IsDivMMCActive () ? "0" : m_pSpectrum->IsDivIDE () ? "divide" : "esxdos";
 	else if (strcmp (pKey, "lec") == 0)		pValue = m_pSpectrum->IsLECConnected () ? "1" : "0";
 
 	int n = m_Settings.Find (pKey);
@@ -3276,8 +3298,17 @@ void CKernel::ApplySetting (unsigned nIndex)
 	}
 	else if (strcmp (pKey, "divmmc") == 0)
 	{
-		if ((strcmp (pValue, "esxdos") == 0) != m_pSpectrum->IsDivMMCActive ())
+		// no, divMMC (esxdos) o divIDE (divide): se desconecta la que haya y
+		// se conecta la elegida
+		boolean bWant = strcmp (pValue, "0") != 0;
+		boolean bIDE = strcmp (pValue, "divide") == 0;
+		if (m_pSpectrum->IsDivMMCActive () && (!bWant || bIDE != m_pSpectrum->IsDivIDE ()))
 		{
+			ToggleDivMMC ();
+		}
+		if (bWant && !m_pSpectrum->IsDivMMCActive ())
+		{
+			m_pSpectrum->SetDivIDE (bIDE);
 			ToggleDivMMC ();
 		}
 	}
@@ -4507,9 +4538,9 @@ void CKernel::ReloadPeripheralROM (const char *pKey)
 	}
 	else
 	{
-		if (!m_pSpectrum->IsDivMMCEnabled ())
+		if (!m_pSpectrum->IsDivMMCEnabled () || m_pSpectrum->IsDivIDE ())
 		{
-			delete [] pROM;			// se carga al conectar la divMMC
+			delete [] pROM;			// se carga al conectar la divMMC (la divIDE tiene la suya)
 			ShowROMChanged (pKey, FALSE);
 			return;
 		}

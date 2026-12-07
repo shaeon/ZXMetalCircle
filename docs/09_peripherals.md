@@ -29,7 +29,7 @@ Dylan Smith's **Spectranet** (https://spectrum.alioth.net) gives the Spectrum a 
 
 ## Peripherals that page over the ROM
 
-The Spectranet (Alt+T), the divMMC with esxDOS (Alt+X), the LEC memory (Alt+L) and the Interface 1 are connected with their key or on page 6 of the settings (F1, C). They cannot be used at the same time: connecting one disconnects the others. Each change resets the Spectrum. The divMMC is not used on the +3e (there the card goes through the ZXMMC), and on the 128K models the LEC memory is used from 48 BASIC.
+The Spectranet (Alt+T), the divMMC or divIDE with esxDOS (Alt+X), the LEC memory (Alt+L) and the Interface 1 are connected with their key or on page 6 of the settings (F1, C). They cannot be used at the same time: connecting one disconnects the others. Each change resets the Spectrum. The divMMC is not used on the +3e (there the card goes through the ZXMMC), and on the 128K models the LEC memory is used from 48 BASIC.
 
 ## ULAplus
 

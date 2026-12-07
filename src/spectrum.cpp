@@ -1071,10 +1071,20 @@ uint8_t CSpectrum::inPort (uint16_t port)
 					m_pTiming->CodeModel != CodeModel48K && (m_Mem.GetPort7FFD () & 0x08));
 	}
 
-	// divMMC: 0xEB igual que el 0x3F de la ZXMMC
-	if (HasDivMMCPorts () && (port & 0xFF) == 0xEB)
+	// divMMC: 0xEB igual que el 0x3F de la ZXMMC; divIDE: sus registros IDE
+	if (HasDivMMCPorts ())
 	{
-		return m_Div.ReadData ();
+		if (m_Div.IsIDE ())
+		{
+			if (CDivMMC::IsIDEPort (port & 0xFF))
+			{
+				return m_Div.ReadIDE (port & 0xFF);
+			}
+		}
+		else if ((port & 0xFF) == 0xEB)
+		{
+			return m_Div.ReadData ();
+		}
 	}
 
 	// ZXMMC: la lectura de 0x3F devuelve lo recibido en la transferencia

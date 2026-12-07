@@ -176,6 +176,7 @@ private:
 	void InitSpectranet (void);
 	boolean LoadSpectranetFlash (void);
 	void ToggleSpectranet (void);
+	const u8 *LoadDivMMCROM (void);
 	void LoadDivMMCTimexROM (void);
 	void ToggleDivMMC (void);
 	void ToggleLEC (void);

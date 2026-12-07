@@ -11,6 +11,9 @@
 
 CDivMMC::CDivMMC (CSDCard *pCard)
 :	m_pCard (pCard),
+	m_ATA (pCard),
+	m_bIDE (FALSE),
+	m_nBankMask (0x0F),
 	m_bEnabled (FALSE),
 	m_bROM (FALSE),
 	m_bActive (FALSE),
@@ -54,6 +57,17 @@ void CDivMMC::SetTimexROM (const u8 *pROM)
 	}
 }
 
+void CDivMMC::SetIDE (boolean bIDE)
+{
+	if (bIDE != m_bIDE)
+	{
+		memset (m_pRAM, 0, 128 * 1024);
+	}
+	m_bIDE = bIDE;
+	m_nBankMask = bIDE ? 0x03 : 0x0F;
+	Reset ();
+}
+
 void CDivMMC::SetEnabled (boolean bOn)
 {
 	m_bEnabled = bOn;
@@ -65,6 +79,22 @@ void CDivMMC::SetEnabled (boolean bOn)
 // datos SPI
 void CDivMMC::WritePort (u8 nPort, u8 nValue)
 {
+	if (m_bIDE)
+	{
+		if (nPort == 0xE3)
+		{
+			if (m_bActive)
+			{
+				m_nControl = nValue | (m_nControl & 0x40);
+			}
+		}
+		else if (IsIDEPort (nPort))
+		{
+			m_ATA.Write (nPort >> 2, nValue);
+		}
+		return;
+	}
+
 	switch (nPort)
 	{
 	case 0xE3:
