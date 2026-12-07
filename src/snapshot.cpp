@@ -962,10 +962,16 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 				p->m_ULA.m_nULAplusRegister = 0x40;
 			}
 		}
-		else if (memcmp (pID, "B128", 4) == 0 && nLen >= 10 && p->m_Beta.IsConnected ())
+		else if (   memcmp (pID, "B128", 4) == 0 && nLen >= 10
+			 && (p->m_Beta.IsConnected () || (ModelCanBeta (p->m_Model) && p->HasBeta128ROM ())))
 		{
 			// Beta 128 (como Fuse): flags (bit 2 = TR-DOS paginado), unidades,
-			// sistema (0xFF), pista, sector, datos y estado del WD1793
+			// sistema (0xFF), pista, sector, datos y estado del WD1793. Un
+			// 48K o 128K que lo lleva se lo pone a su modelo (beta128=)
+			if (!p->m_Beta.IsConnected ())
+			{
+				p->SetBeta128 (TRUE);		// el kernel lo ve (SyncSetting)
+			}
 			p->m_Beta.SetRegisters (pBlock[5], pBlock[6], pBlock[7], pBlock[8]);
 			if (DWord (pBlock) & 0x04)
 			{

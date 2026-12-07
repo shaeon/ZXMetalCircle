@@ -81,6 +81,8 @@ jobs:
           ./tsfm_test
           g++ $FLAGS -o cmos_test cmos_test.cpp $CORE roms_host.S
           ./cmos_test
+          g++ $FLAGS -o beta48_test beta48_test.cpp $CORE roms_host.S
+          ./beta48_test
           g++ $FLAGS -o memchunk_test memchunk_test.cpp $CORE roms_host.S
           ./memchunk_test
           g++ $FLAGS -o tc2048_test tc2048_test.cpp $CORE roms_host.S

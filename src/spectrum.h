@@ -204,6 +204,11 @@ public:
 	boolean GetGluk (void) const		{ return m_bGluk; }
 	boolean IsGlukActive (void) const	{ return m_Beta.IsServiceActive (); }
 	boolean HasBeta128 (void) const		{ return m_Beta.IsConnected (); }
+	// Beta 128 en los 48K y 128K (beta128=, de cada modelo como turbosound=,
+	// con ModelCanBeta); el Pentagon lo lleva siempre
+	void SetBeta128Models (unsigned nMask)	{ m_nBetaModels = nMask; UpdateBeta128 (); }
+	unsigned GetBeta128Models (void) const	{ return m_nBetaModels; }
+	void SetBeta128 (boolean bOn);		// el del modelo de ahora
 	boolean IsTRDOSPaged (void) const	{ return m_Beta.IsPaged (); }
 	// Pentagon: la modificación «puerto #FF» (registro de atributos; pentff=).
 	// Sin ella, como el de fábrica, el puerto FF da FF.
@@ -474,6 +479,8 @@ private:
 
 	// Beta 128 del Pentagon
 	CBeta128 m_Beta;
+	unsigned m_nBetaModels;
+	boolean Is48BASIC (void) const;
 	void UpdateBeta128 (void);
 	boolean m_bGluk;
 

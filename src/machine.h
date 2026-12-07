@@ -284,14 +284,32 @@ static inline bool ModelCanTurboSound (TModel Model)
 	return !ModelHas (Model, MODEL_TIMEX | MODEL_INVES);
 }
 
-static inline unsigned ModelMaskFromList (const char *pList)
+// El Beta 128 (beta128=), como ESPectrum: en los 16K, 48K, 48ES, TK, 128K,
+// 128K español y +2, con TR-DOS cuando el BASIC de 48K está puesto. No en el
+// +2A/+3/+3e (ESPectrum tampoco: otra paginación), los Timex (su puerto FF),
+// el Inves ni el Pentagon (lo lleva siempre)
+static inline bool ModelCanBeta (TModel Model)
+{
+	switch (Model)
+	{
+	case Model16K: case Model48K: case Model48KEs: case ModelTK90X: case ModelTK95:
+	case Model128K: case Model128KEs: case ModelPlus2:
+		return true;
+	default:
+		return false;
+	}
+}
+
+typedef bool TModelCan (TModel Model);
+
+static inline unsigned ModelMaskFromList (const char *pList, TModelCan *pCan = ModelCanTurboSound)
 {
 	if (strcmp (pList, "1") == 0)
 	{
 		unsigned nMask = 0;
 		for (unsigned i = 0; i < ModelCount; i++)
 		{
-			nMask |= ModelCanTurboSound (ModelList[i].Model) ? 1U << ModelList[i].Model : 0;
+			nMask |= pCan (ModelList[i].Model) ? 1U << ModelList[i].Model : 0;
 		}
 		return nMask;
 	}
@@ -323,9 +341,10 @@ static inline unsigned ModelMaskFromList (const char *pList)
 }
 
 // (la de arriba al revés; "1" si están todos, "0" si ninguno)
-static inline void ModelListFromMask (unsigned nMask, char *pOut, unsigned nSize)
+static inline void ModelListFromMask (unsigned nMask, char *pOut, unsigned nSize, TModelCan *pCan = ModelCanTurboSound)
 {
-	if (nMask == ModelMaskFromList ("1"))
+	nMask &= ModelMaskFromList ("1", pCan);
+	if (nMask == ModelMaskFromList ("1", pCan))
 	{
 		strcpy (pOut, "1");
 		return;
@@ -334,7 +353,7 @@ static inline void ModelListFromMask (unsigned nMask, char *pOut, unsigned nSize
 	unsigned n = 0;
 	for (unsigned i = 0; i < ModelCount; i++)
 	{
-		if ((nMask & (1U << ModelList[i].Model)) && ModelCanTurboSound (ModelList[i].Model))
+		if (nMask & (1U << ModelList[i].Model))
 		{
 			unsigned nLen = strlen (ModelList[i].pKey);
 			if (n + nLen + 2 > nSize)

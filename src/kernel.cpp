@@ -864,6 +864,7 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetGluk (m_Options.GetAppOptionDecimal ("gluk", 1) != 0);
 	m_pSpectrum->SetTurboSoundModels (ModelMaskFromList (m_Options.GetAppOptionString ("turbosound", "0")));
 	m_pSpectrum->SetTSFMModels (ModelMaskFromList (m_Options.GetAppOptionString ("tsfm", "0")));
+	m_pSpectrum->SetBeta128Models (ModelMaskFromList (m_Options.GetAppOptionString ("beta128", "0"), ModelCanBeta));
 	unsigned nSpeed = m_Options.GetAppOptionDecimal ("speed", 1);
 	for (unsigned i = 0; i < sizeof Speeds / sizeof Speeds[0]; i++)
 	{
@@ -2941,6 +2942,12 @@ void CKernel::SyncSetting (const char *pKey)
 		ModelListFromMask (m_pSpectrum->GetTSFMModels (), List, sizeof List);
 		pValue = List;
 	}
+	else if (strcmp (pKey, "beta128") == 0)
+	{
+		static char List[SETTING_VALUE_LEN];
+		ModelListFromMask (m_pSpectrum->GetBeta128Models (), List, sizeof List, ModelCanBeta);
+		pValue = List;
+	}
 	else if (strcmp (pKey, "speed") == 0)
 	{
 		Value.Format ("%u", m_nSpeed);
@@ -3072,6 +3079,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "gluk") == 0)		m_pSpectrum->SetGluk (strcmp (pValue, "1") == 0);	// (al hacer reset)
 	else if (strcmp (pKey, "turbosound") == 0)	m_pSpectrum->SetTurboSoundModels (ModelMaskFromList (pValue));
 	else if (strcmp (pKey, "tsfm") == 0)		m_pSpectrum->SetTSFMModels (ModelMaskFromList (pValue));
+	else if (strcmp (pKey, "beta128") == 0)		m_pSpectrum->SetBeta128Models (ModelMaskFromList (pValue, ModelCanBeta));
 	else if (strcmp (pKey, "speed") == 0)		m_nSpeed = atoi (pValue);
 	else if (strcmp (pKey, "ulaplus") == 0)		m_pSpectrum->SetULAplusEnabled (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "snow") == 0)		m_pSpectrum->SetSnowEnabled (strcmp (pValue, "0") != 0);
@@ -4989,7 +4997,7 @@ void CKernel::SendNMI (void)
 // Las unidades A: y B: son las del Beta 128 con el Pentagon puesto
 boolean CKernel::UseBetaDisks (void) const
 {
-	return IsSpectrumActive () && ModelHas (m_pSpectrum->GetModel (), MODEL_PENTAGON);
+	return IsSpectrumActive () && m_pSpectrum->HasBeta128 ();
 }
 
 boolean CKernel::IsBetaDiskPath (const char *pPath) const
@@ -4999,8 +5007,9 @@ boolean CKernel::IsBetaDiskPath (const char *pPath) const
 			    || strcasecmp (pPath + nLen - 4, ".scl") == 0);
 }
 
-// Disco del Beta 128: el .TRD o .SCL va a la unidad A: (si el modelo no es el
-// Pentagon, se cambia a él). Desde el navegador, como Fuse: reset a TR-DOS,
+// Disco del Beta 128: el .TRD o .SCL va a la unidad A: (si el modelo no lleva
+// el Beta 128, ni el Pentagon ni un 48K/128K con beta128=, se cambia al
+// Pentagon). Desde el navegador, como Fuse: reset a TR-DOS,
 // que arranca el «boot» del disco. Desde la pantalla de unidades solo se
 // pone (salvo que haya que cambiar de modelo). Sin ruta: disco nuevo
 // formateado en la primera unidad libre (A:, luego B:).
@@ -5011,7 +5020,8 @@ void CKernel::InsertBetaDisk (const char *pPath, int nForceUnit)
 		ShowMessage (T ("Falta la ROM de TR-DOS (ver LEEME)"));
 		return;
 	}
-	if (!m_pSpectrum->IsModelAvailable (ModelPentagon))
+	// sin el Beta 128 en el modelo de ahora (beta128=), se pasa al Pentagon
+	if (!UseBetaDisks () && !m_pSpectrum->IsModelAvailable (ModelPentagon))
 	{
 		ShowMessage (T ("Falta la ROM del Pentagon (ver LEEME)"));
 		return;
@@ -5771,6 +5781,7 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	SyncSetting ("ay48");		// un 48K con AY la pone (sin grabarla)
 	SyncSetting ("turbosound");	// y uno con TurboSound (.SZX), el de su modelo
 	SyncSetting ("tsfm");		// (y la FM)
+	SyncSetting ("beta128");	// y uno de 48K/128K con el Beta 128 (.SZX)
 	PokeSetGame (pPath, PokeGameSnapshot);
 	m_nNextFrameTime = 0;
 

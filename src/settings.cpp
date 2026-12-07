@@ -71,6 +71,7 @@ static TSettingDef Settings[] =
 	// (de cada modelo: la lista de los que lo tienen, ver ModelMaskFromList)
 	{"turbosound",	N_("TurboSound (2 AY)"), SETTINGS_MODEL_PAGE, "*models", N_("no|sí"),			"0",	TRUE},
 	{"tsfm",	N_("TurboSound FM"),	SETTINGS_MODEL_PAGE, "*models", N_("no|sí"),			"0",	TRUE},
+	{"beta128",	N_("Beta 128 (TR-DOS)"), SETTINGS_MODEL_PAGE, "*models", N_("no|sí"),			"0",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"snow",	N_("Efecto nieve"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
@@ -536,12 +537,18 @@ unsigned CSettings::ModelBit (void) const
 	return pInfo != 0 ? 1U << pInfo->Model : 0;
 }
 
+// Los modelos que pueden llevarla («1»)
+static TModelCan *PerModelCan (unsigned nIndex)
+{
+	return strcmp (Settings[nIndex].pKey, "beta128") == 0 ? ModelCanBeta : ModelCanTurboSound;
+}
+
 // Pone o quita el modelo elegido en la lista
 void CSettings::SetPerModel (unsigned nIndex, boolean bOn)
 {
-	unsigned nMask = ModelMaskFromList (m_Value[nIndex]);
+	unsigned nMask = ModelMaskFromList (m_Value[nIndex], PerModelCan (nIndex));
 	nMask = bOn ? nMask | ModelBit () : nMask & ~ModelBit ();
-	ModelListFromMask (nMask, m_Value[nIndex], SETTING_VALUE_LEN);
+	ModelListFromMask (nMask, m_Value[nIndex], SETTING_VALUE_LEN, PerModelCan (nIndex));
 	m_bDirty = TRUE;
 }
 
@@ -593,7 +600,7 @@ int CSettings::GetValueItem (unsigned nIndex) const
 {
 	if (IsPerModel (nIndex))
 	{
-		return (ModelMaskFromList (m_Value[nIndex]) & ModelBit ()) != 0 ? 1 : 0;
+		return (ModelMaskFromList (m_Value[nIndex], PerModelCan (nIndex)) & ModelBit ()) != 0 ? 1 : 0;
 	}
 	return nIndex < NUM_SETTINGS ? IndexOf (Settings[nIndex].pValues, m_Value[nIndex]) : -1;
 }
@@ -1108,10 +1115,19 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		}
 		return !ModelIs (MODEL_48K | MODEL_TK) || Is ("ay48", "1");
 	}
+	// el Beta 128 en los 48K y 128K (como ESPectrum; el Pentagon lo lleva siempre)
+	if (strcmp (pKey, "beta128") == 0)
+	{
+		const TModelInfo *pInfo = bZX81 ? 0 : FindModel (m_Value[Find ("model")]);
+		return pInfo != 0 && ModelCanBeta (pInfo->Model);
+	}
 	// acelerar disquetes, en los modelos con disquetera (+3, +3e y Pentagon)
+	// y con el Beta 128 puesto
 	if (strcmp (pKey, "diskaccel") == 0)
 	{
-		return ModelIs (MODEL_DISK | MODEL_PENTAGON);	// (el del Pentagon: el Beta 128)
+		int nBeta = Find ("beta128");
+		return    ModelIs (MODEL_DISK | MODEL_PENTAGON)	// (el del Pentagon: el Beta 128)
+		       || (nBeta >= 0 && IsApplicable ((unsigned) nBeta) && GetValueItem ((unsigned) nBeta) == 1);
 	}
 
 	// negro puro: solo cambia la paleta del 16K/48K (la de los demás ya lo es)

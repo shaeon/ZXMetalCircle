@@ -16,7 +16,7 @@
 
 A screen with what is inserted in each drive: **tape**, the +3 **disk A:** and **disk B:**, **hard disk** (+3e or divMMC), **Interface 2 cartridge** and **microdrives 1 to 8**.
 
-- **ENTER** opens the file browser with only the files for that drive (tapes, `.dsk` or, with the Pentagon, `.trd`/`.scl`, hard disk images, `.rom`, `.mdr`/`.mdv`), and what you choose goes into that drive. So a disk can be inserted into drive **B:** or a cartridge into a given microdrive. After choosing, you go back to the drives screen; ESC in the browser also goes back.
+- **ENTER** opens the file browser with only the files for that drive (tapes, `.dsk` or, with the Beta 128 (Pentagon, or a 48K/128K with `beta128=`), `.trd`/`.scl`, hard disk images, `.rom`, `.mdr`/`.mdv`), and what you choose goes into that drive. So a disk can be inserted into drive **B:** or a cartridge into a given microdrive. After choosing, you go back to the drives screen; ESC in the browser also goes back.
 - **DEL** (or Backspace) empties the drive, saving whatever is pending first (disks, cartridges, what esxDOS wrote).
 - What is mounted here is **for this session only**. The hard disk the Pi boots with is chosen in the settings ("Boot hard disk", in the +3e options: page 1, "Model options"), from the images in the `hdd` folder (those without spaces in their name: `cmdline.txt` separates options with spaces).
 

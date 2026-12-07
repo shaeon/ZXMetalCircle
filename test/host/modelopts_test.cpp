@@ -77,6 +77,31 @@ int main (void)
 	chk ("«Arranque» (la Gluk) en el 512 y el 1024, no en el 128; por defecto, la Gluk",
 	     bGluk && !Shows ("gluk") && strcmp (S.GetValue (S.Find ("gluk")), "1") == 0
 	     && S.Find ("romgluk") >= 0 && S.GetDef ((unsigned) S.Find ("romgluk")).nPage == 7);
+	// Beta 128 (beta128=, de cada modelo): los 48K y 128K, como ESPectrum
+	bool bBeta = true;
+	for (const char *pModel : {"16k", "48k", "48kes", "tk90x", "tk95", "128k", "128kes", "plus2"})
+	{
+		Model (pModel);
+		bBeta = bBeta && Shows ("beta128");
+	}
+	for (const char *pModel : {"plus2a", "plus3", "plus3e", "pentagon", "tc2048", "tc2068", "inves", "zx81"})
+	{
+		Model (pModel);
+		bBeta = bBeta && !Shows ("beta128");
+	}
+	chk ("«Beta 128 (TR-DOS)» en los 48K y 128K; no en el +2A/+3/+3e, el Pentagon, los Timex, el Inves ni el ZX81", bBeta);
+	Model ("48k");
+	bool bAccelOff = !Shows ("diskaccel");
+	S.ChooseValue ((unsigned) S.Find ("beta128"), 1);
+	chk ("beta128: el 48K lo pone (48k) y sale «Acelerar disquetes»",
+	     bAccelOff && strcmp (S.GetValue (S.Find ("beta128")), "48k") == 0 && Shows ("diskaccel"));
+	Model ("128k");
+	chk ("el 128K, aún no", S.GetValueItem ((unsigned) S.Find ("beta128")) == 0 && !Shows ("diskaccel"));
+	S.ChooseValue ((unsigned) S.Find ("beta128"), 0);
+	S.SetValue ("model", "48k");
+	S.ChooseValue ((unsigned) S.Find ("beta128"), 0);
+	chk ("y quitado, 0", strcmp (S.GetValue (S.Find ("beta128")), "0") == 0);
+
 	Model ("pentagon1024");
 	bool bTurbo = Shows ("pentturbo");
 	Model ("pentagon512");

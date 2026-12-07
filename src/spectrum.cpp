@@ -110,6 +110,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bGluk = TRUE;
 	m_nAYChip = 0;
 	m_bPentagonPortFF = FALSE;
+	m_nBetaModels = 0;
 	m_bTurboSwitch = FALSE;
 	m_bCPUTurbo = FALSE;
 	m_nHalfT = 0;
@@ -417,14 +418,42 @@ void CSpectrum::UpdateAY (boolean bForce)
 	m_Audio.Configure (m_pTiming->nClockFreq, bAY ? &m_AY : 0, pAY2);
 }
 
-// El Beta 128 va en el Pentagon (con la ROM de TR-DOS)
+// El Beta 128 va en el Pentagon y, si se pone (beta128=), en los 48K y 128K
+// (con la ROM de TR-DOS)
 void CSpectrum::UpdateBeta128 (void)
 {
 	m_Beta.SetServiceActive (m_bGluk && ModelHas (m_Model, MODEL_P512));
-	if (m_Beta.SetConnected (ModelHas (m_Model, MODEL_PENTAGON) && m_bPeripherals))
+	boolean bOn =    ModelHas (m_Model, MODEL_PENTAGON)
+		      || (ModelCanBeta (m_Model) && ((m_nBetaModels >> m_Model) & 1));
+	if (m_Beta.SetConnected (bOn && m_bPeripherals))
 	{
 		UpdatePaging ();
 	}
+}
+
+void CSpectrum::SetBeta128 (boolean bOn)
+{
+	if (bOn)
+	{
+		m_nBetaModels |= 1U << m_Model;
+	}
+	else
+	{
+		m_nBetaModels &= ~(1U << m_Model);
+	}
+	UpdateBeta128 ();
+}
+
+// La ROM del BASIC de 48K puesta (TR-DOS solo entra con ella): en los de
+// 128K, la ROM 1 (bit 4 del 7FFD); en los de 48K, siempre que no haya un
+// cartucho del Interface 2
+boolean CSpectrum::Is48BASIC (void) const
+{
+	if (m_pTiming->CodeModel == CodeModel48K)
+	{
+		return !m_IF2.IsInserted ();
+	}
+	return (m_Mem.GetPort7FFD () & 0x10) != 0;
 }
 
 void CSpectrum::ResetToTRDOS (void)
@@ -434,7 +463,10 @@ void CSpectrum::ResetToTRDOS (void)
 	{
 		return;
 	}
-	m_Mem.SetPort7FFD (0x10);	// ROM 1: el BASIC de 48K
+	if (m_pTiming->CodeModel != CodeModel48K)
+	{
+		m_Mem.SetPort7FFD (0x10);	// ROM 1: el BASIC de 48K
+	}
 	m_Beta.Page ();
 	UpdatePaging ();		// y el Z80, en 0x0000 tras el reset
 }
@@ -1695,7 +1727,8 @@ uint8_t CSpectrum::breakpoint (uint16_t address, uint8_t opcode)
 	}
 
 	// Beta 128: TR-DOS entra al leer una instrucción en 0x3D00-0x3DFF con la
-	// ROM del BASIC de 48K y sale al leer una de 0x4000 en adelante (Fuse)
+	// ROM del BASIC de 48K y sale al leer una de 0x4000 en adelante (Fuse y
+	// ESPectrum; también en los 48K y 128K con beta128=)
 	if (m_Beta.IsConnected ())
 	{
 		if (m_Beta.IsPaged ())
@@ -1707,7 +1740,7 @@ uint8_t CSpectrum::breakpoint (uint16_t address, uint8_t opcode)
 			m_Beta.Unpage ();
 			UpdatePaging ();
 		}
-		else if ((address & 0xFF00) == 0x3D00 && (m_Mem.GetPort7FFD () & 0x10) && !m_MF.IsPaged ())
+		else if ((address & 0xFF00) == 0x3D00 && Is48BASIC () && !m_MF.IsPaged ())
 		{
 			m_Beta.Page ();
 			UpdatePaging ();

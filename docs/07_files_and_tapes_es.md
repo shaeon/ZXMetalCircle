@@ -16,7 +16,7 @@ Los `.zip` se cargan directamente desde el selector (F1) o la web, sin descompri
 
 Una pantalla con lo que hay metido en cada unidad: **cinta**, **disco A:** y **disco B:** del +3, **disco duro** (+3e o divMMC), **cartucho del Interface 2** y **microdrives 1 a 8**.
 
-- **ENTER** abre el selector solo con los ficheros de esa unidad (cintas, `.dsk` o, con el Pentagon, `.trd`/`.scl`, imágenes de disco duro, `.rom`, `.mdr`/`.mdv`) y lo que eliges va a esa unidad. Así se puede meter un disco en la unidad **B:** o un cartucho en un microdrive concreto. Al elegir, se vuelve a la pantalla de unidades; ESC en el selector también vuelve.
+- **ENTER** abre el selector solo con los ficheros de esa unidad (cintas, `.dsk` o, con el Beta 128 (el Pentagon, o un 48K/128K con `beta128=`), `.trd`/`.scl`, imágenes de disco duro, `.rom`, `.mdr`/`.mdv`) y lo que eliges va a esa unidad. Así se puede meter un disco en la unidad **B:** o un cartucho en un microdrive concreto. Al elegir, se vuelve a la pantalla de unidades; ESC en el selector también vuelve.
 - **SUPR** (o Retroceso) vacía la unidad, grabando antes lo pendiente (discos, cartuchos, lo que haya escrito esxDOS).
 - Lo que se monta aquí vale **solo para esta sesión**. El disco duro con el que arranca la Pi se elige en la configuración ("Disco duro al inicio", en las opciones del +3e: página 1, «Opciones del modelo»), con las imágenes de la carpeta `hdd` (las que no tienen espacios en el nombre: `cmdline.txt` separa las opciones con espacios).
 

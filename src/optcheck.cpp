@@ -65,6 +65,7 @@ static const TOptionDef Options[] =
 	{"pentturbo",	"0|1"},
 	{"gluk",	"0|1"},
 	{"turbosound",	0},		// 0, 1 o una lista de modelos (ver ModelMaskFromList)
+	{"beta128",	0},
 	{"tsfm",	0},		// (igual)
 	{"speed",	"1|2|4|10"},
 	{"border",	"none|standard|full|huge"},
@@ -287,7 +288,8 @@ unsigned CheckOptions (const char *pCmdLine, char *pMessage, unsigned nSize, TOp
 		}
 		else if (   (pDef->pValues != 0 && !ValueAllowed (pDef->pValues, pValue, nValue))
 			 || (strcmp (pDef->pName, "model") == 0 && !ModelAllowed (pValue, nValue))
-			 || (   (strcmp (pDef->pName, "turbosound") == 0 || strcmp (pDef->pName, "tsfm") == 0)
+			 || (   (   strcmp (pDef->pName, "turbosound") == 0 || strcmp (pDef->pName, "tsfm") == 0
+				 || strcmp (pDef->pName, "beta128") == 0)
 			     && !ModelListAllowed (pValue, nValue)))
 		{
 			strcpy (Problem, Token);
