@@ -104,6 +104,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bAY = FALSE;
 	m_pAY2 = 0;
 	m_nTurboSoundModels = 0;
+	m_bGluk = TRUE;
 	m_nAYChip = 0;
 	m_bPentagonPortFF = FALSE;
 	m_pDisk = new CPlus3Disk;
@@ -254,6 +255,10 @@ void CSpectrum::Reset (void)
 	m_LEC.Reset ();
 	m_pDisk->Reset ();
 	m_Beta.Reset ();
+	if (m_Beta.IsServiceActive ())
+	{
+		m_Beta.Page ();		// Pentagon 512/1024 con la Gluk: arranca con ella
+	}
 	m_SDCard.Select (FALSE);
 	m_Div.Reset ();			// CONMEM y MAPRAM se borran con el reset
 	m_Snet.MachineReset ();
@@ -373,6 +378,7 @@ void CSpectrum::UpdateAY (boolean bForce)
 // El Beta 128 va en el Pentagon (con la ROM de TR-DOS)
 void CSpectrum::UpdateBeta128 (void)
 {
+	m_Beta.SetServiceActive (m_bGluk && ModelHas (m_Model, MODEL_P512));
 	if (m_Beta.SetConnected (ModelHas (m_Model, MODEL_PENTAGON) && m_bPeripherals))
 	{
 		UpdatePaging ();
@@ -1475,6 +1481,18 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 
 	PostIO (port);
 
+	// Pentagon 1024: el EFF7 se escribe también con el 7FFD bloqueado (como
+	// MiSTer y Xpeccy)
+	if (ModelHas (m_Model, MODEL_P1024) && (port & 0xF008) == 0xE000)
+	{
+		if ((m_Mem.GetPortEFF7 () ^ value) & 0x01)
+		{
+			m_ULA.UpdateScreen (m_nTstates);	// (16 colores)
+		}
+		m_Mem.SetPortEFF7 (value);
+		UpdatePaging ();
+	}
+
 	if (m_Mem.IsPagingLocked ())		// paginación bloqueada
 	{
 		return;
@@ -1483,24 +1501,7 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 	boolean bPage7FFD = FALSE;
 	if (m_pTiming->CodeModel == CodeModel128K)
 	{
-		if (ModelHas (m_Model, MODEL_P1024))
-		{
-			// Pentagon 1024: el 7FFD, con A14 (como Fuse), y el EFF7
-			bPage7FFD = (port & 0xC002) == 0x4000;
-			if ((port & 0xF008) == 0xE000)
-			{
-				if ((m_Mem.GetPortEFF7 () ^ value) & 0x01)
-				{
-					m_ULA.UpdateScreen (m_nTstates);	// (16 colores)
-				}
-				m_Mem.SetPortEFF7 (value);
-				UpdatePaging ();
-			}
-		}
-		else
-		{
-			bPage7FFD = (port & 0x8002) == 0;
-		}
+		bPage7FFD = (port & 0x8002) == 0;	// (también el Pentagon 1024, como MiSTer y Xpeccy)
 	}
 	else if (m_pTiming->CodeModel == CodeModelPlus3)
 	{

@@ -84,21 +84,31 @@ The **Pentagon 512** (F7, Pentagon brand, "512", or `model=pentagon512`) is the 
 
 - Some demos and programs need it, such as **Bad Apple 512**: on the Pentagon 128 bits 6 and 7 do nothing, the data overwrite each other and picture and sound come out broken, just as on the real machine. On the 512 it looks right.
 - **Snapshots**: only **.SZX** (machine 13, as in Fuse); .z80 and .SNA have no room for 512 KB, so F8 saves .SZX even if another format is chosen. A 128K or Pentagon 128 one loaded with the 512 selected stays on the 512.
-- **It boots to the Pentagon menu**, like the 128. The "Gluk" service ROM of the post-1996 512s is not there yet.
+- **It boots into Gluk** (see "The Gluk service ROM" below), like the post-1996 512s; with "Boot: Pentagon menu" in its options, into the menu, like the 128.
 
 ### Pentagon 1024
 
-The **Pentagon 1024** (F7, Pentagon brand, "1024", or `model=pentagon1024`) is the Pentagon 1024SL v2.2, with **1 MB of RAM**: 64 banks of 16 KB. It is emulated as in Fuse:
+The **Pentagon 1024** (F7, Pentagon brand, "1024", or `model=pentagon1024`) is the Pentagon 1024SL v2.2, with **1 MB of RAM**: 64 banks of 16 KB. It is emulated as in Fuse, MiSTer and Xpeccy (where they disagree, as MiSTer and Xpeccy):
 
-- **Bit 5 of 7FFD is bit 5 of the bank** (with bits 6 and 7, as on the 512), so in 1 MB mode it **does not lock** the port. 7FFD is decoded with A14, as in Fuse.
-- **Port EFF7** (also only while 7FFD is not locked):
+- **Bit 5 of 7FFD is bit 5 of the bank** (with bits 6 and 7, as on the 512), so in 1 MB mode it **does not lock** the port. 7FFD is decoded like the 128's (without A14, as MiSTer and Xpeccy; Fuse needs A14), so a 128 program's `OUT (#FD)` works too.
+- **Port EFF7** (written even when 7FFD is locked, as in MiSTer and Xpeccy; Fuse does not allow it):
   - **bit 2, 128K mode**: bit 5 of 7FFD locks again and no longer counts for the bank, as on a 128;
   - **bit 3**: **RAM 0 instead of the ROM** (0000-3FFF, writable);
   - **bit 0, 16 colours**: the screen in pages 4 and 5 (or 6 and 7 with the second screen), each byte two pixels: ink and bright (bits 0-2 and 6) and paper and flash (bits 3-5 and 7), colours 8-15 being the bright ones. The 8 pixels of a cell come from page 4, page 5, page 4 + 0x2000 and page 5 + 0x2000.
   - A reset sets it back to 0 (1 MB mode, ROM, no 16 colours).
 - **128K programs**: many set bit 5 to lock paging (the menu's 48 BASIC does), and in 1 MB mode that changes the bank at C000, as on the real machine. They usually work anyway; if one fails, run it on the Pentagon 128 or 512.
 - **Snapshots**: only **.SZX** (machine 14, as in Fuse; EFF7 goes in the place of 1FFD, as in Fuse). A 128K or Pentagon 128 one loaded with the 1024 selected stays on the 1024, in EFF7's 128K mode (bit 5 locks, as on the machine that saved it).
-- **The ROM** is the Pentagon 128's, with its menu; the "Gluk" one is not there yet.
+- **It boots into Gluk**, like the 512; its BASIC ROMs are the Pentagon 128's.
+- EFF7's turbo (bit 4) and CMOS clock (bit 7, ports BFF7 and DFF7) are not there: Gluk says "NO CMOS".
+
+### The Gluk service ROM
+
+The post-1996 Pentagon 512 and 1024 carry **Gluk** ("Mr Gluk Reset Service"), a power-on menu: **GLUK BOOT** (lists the files of the disk in A: and starts the one you choose, even if the disk has no `boot`), **trdos**, **48k basic**, **128k menu** and other utilities. Move with Shift + cursors (or CAPS SHIFT + 5-8 on the GPIO keyboard) and ENTER.
+
+- **The ROM** is 6.61 (`roms/gluk.rom`, 16 KB, the one in MiSTer and Unreal Speccy Portable). It can be replaced in the settings (peripheral ROMs, "Gluk ROM") or with `romgluk=`. Without it, they boot to the Pentagon menu.
+- **How it shows**, as in MiSTer, Xpeccy and Unreal Speccy: with TR-DOS in (the Beta 128's DOS signal), bit 4 of 7FFD selects Gluk (0) or TR-DOS (1). Reset sets the DOS signal, so Gluk starts; when TR-DOS is left (outside the ROM) the usual ROMs come back.
+- **"Boot"** in the 512 and 1024 options (`gluk=`): **Gluk (service)** (default) or **Pentagon menu**. It applies at the next reset.
+- Opening a .TRD from the browser still does the reset that goes straight into TR-DOS and starts its `boot`.
 
 ### Beta 128 and TR-DOS
 
@@ -167,6 +177,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | `uk2086.rom` | 24 KB | Unipolbrit Komputer 2086 (HOME + EXROM) |
 | `pentagon.rom` | 32 KB | Pentagon 128 |
 | `trdos.rom` | 16 KB | Beta 128 TR-DOS 5.04T (Pentagon: .TRD and .SCL disks) |
+| `gluk.rom` | 16 KB | Gluk 6.61, the service ROM of the Pentagon 512 and 1024 |
 | `plus2.rom` | 32 KB | Grey +2 |
 | `plus3-41.rom`, `plus3-40.rom`, `plus3-es.rom` | 64 KB | +2A and +3 (and .DSK disks): the 4.1 English, 4.0 English and Spanish ROMs; chosen in each one's "ROM version" (`plus2aver=`, `plus3ver=`) |
 | `plus3e-es.rom` / `plus3e-en.rom` | 64 KB | +3e (and hard disk); chosen with `p3elang=` |

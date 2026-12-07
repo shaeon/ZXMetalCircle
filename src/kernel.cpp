@@ -244,7 +244,7 @@ static const struct { const char *pKey; const char *pDescription; } ShortHelp[] 
 
 // ROMs de los modelos: salen del registro (machine.h, GetModelROMInfo). Las
 // del 48K y el 128K, si no están en roms/, van en el kernel.
-static_assert (ModelROMCount + 4 == ROM_LISTS, "listas de ROMs: las de los modelos y IF1, TR-DOS, esxDOS y Spectranet");
+static_assert (ModelROMCount + 5 == ROM_LISTS, "listas de ROMs: las de los modelos y IF1, TR-DOS, esxDOS, Spectranet y Gluk");
 
 CKernel *CKernel::s_pThis = 0;
 
@@ -854,6 +854,7 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetIssue2 (m_Options.GetAppOptionDecimal ("issue", 3) == 2);
 	m_pSpectrum->SetAYInterface (m_Options.GetAppOptionDecimal ("ay48", 0) != 0);
 	m_pSpectrum->SetPentagonPortFF (m_Options.GetAppOptionDecimal ("pentff", 0) != 0);
+	m_pSpectrum->SetGluk (m_Options.GetAppOptionDecimal ("gluk", 1) != 0);
 	m_pSpectrum->SetTurboSoundModels (ModelMaskFromList (m_Options.GetAppOptionString ("turbosound", "0")));
 	unsigned nSpeed = m_Options.GetAppOptionDecimal ("speed", 1);
 	for (unsigned i = 0; i < sizeof Speeds / sizeof Speeds[0]; i++)
@@ -2886,6 +2887,7 @@ void CKernel::SyncSetting (const char *pKey)
 	else if (strcmp (pKey, "issue") == 0)		pValue = m_pSpectrum->IsIssue2 () ? "2" : "3";
 	else if (strcmp (pKey, "ay48") == 0)		pValue = m_pSpectrum->GetAYInterface () ? "1" : "0";
 	else if (strcmp (pKey, "pentff") == 0)		pValue = m_pSpectrum->GetPentagonPortFF () ? "1" : "0";
+	else if (strcmp (pKey, "gluk") == 0)		pValue = m_pSpectrum->GetGluk () ? "1" : "0";
 	else if (strcmp (pKey, "turbosound") == 0)
 	{
 		static char List[SETTING_VALUE_LEN];
@@ -3018,6 +3020,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "issue") == 0)		m_pSpectrum->SetIssue2 (strcmp (pValue, "2") == 0);
 	else if (strcmp (pKey, "ay48") == 0)		m_pSpectrum->SetAYInterface (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "pentff") == 0)		m_pSpectrum->SetPentagonPortFF (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "gluk") == 0)		m_pSpectrum->SetGluk (strcmp (pValue, "1") == 0);	// (al hacer reset)
 	else if (strcmp (pKey, "turbosound") == 0)	m_pSpectrum->SetTurboSoundModels (ModelMaskFromList (pValue));
 	else if (strcmp (pKey, "speed") == 0)		m_nSpeed = atoi (pValue);
 	else if (strcmp (pKey, "ulaplus") == 0)		m_pSpectrum->SetULAplusEnabled (strcmp (pValue, "1") == 0);
@@ -3083,7 +3086,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	{
 		// ROMs: se cargan ya; la del modelo en uso reinicia el Spectrum
 		if (   strcmp (pKey, "romif1") == 0 || strcmp (pKey, "romesx") == 0
-		    || strcmp (pKey, "romtrdos") == 0)
+		    || strcmp (pKey, "romtrdos") == 0 || strcmp (pKey, "romgluk") == 0)
 		{
 			ReloadPeripheralROM (pKey);
 		}
@@ -3523,7 +3526,7 @@ void CKernel::SetupROMLists (void)
 	// las de los modelos (del registro: la incluida, según el idioma o su
 	// fichero) y las de los periféricos
 	struct TROMList { const char *pKey; unsigned nSize; const char *pDefaultName; };
-	static TROMList ROMs[ModelROMCount + 4];
+	static TROMList ROMs[ModelROMCount + 5];
 	for (unsigned i = 0; i < ModelROMCount; i++)
 	{
 		const TModelInfo &Info = GetModelROMInfo (i);
@@ -3536,6 +3539,7 @@ void CKernel::SetupROMLists (void)
 	ROMs[ModelROMCount + 1] = {"romesx",  0x2000,  "esxmmc.bin"};
 	ROMs[ModelROMCount + 2] = {"romsnet", 0x20000, "spectranet.rom"};
 	ROMs[ModelROMCount + 3] = {"romtrdos", 0x4000, "trdos.rom"};
+	ROMs[ModelROMCount + 4] = {"romgluk", 0x4000, "gluk.rom"};
 	for (unsigned i = 0; i < sizeof ROMs / sizeof ROMs[0] && i < ROM_LISTS; i++)
 	{
 		m_ROMValues[i] = "default";
@@ -4207,8 +4211,9 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 //               Si existe plus3e.rom, tiene preferencia.
 //   if1.rom      8 KB  Interface 1 (microdrives y CP/M de LEC)
 //   trdos.rom   16 KB  TR-DOS del Beta 128 (Pentagon: discos .TRD y .SCL)
+//   gluk.rom    16 KB  la ROM de servicio Gluk 6.61 (Pentagon 512 y 1024)
 // Con rom48=, rom48es=, rom128=, rom128es=, romplus2=, romplus2a=, romplus3=, romplus3e=,
-// rominves=, romtc2048=, romts2068=, romif1= y romtrdos=
+// rominves=, romtc2048=, romts2068=, romif1=, romtrdos= y romgluk=
 // se puede indicar otro fichero de la carpeta roms.
 const u8 *CKernel::LoadROMFile (const char *pName, unsigned nSize)
 {
@@ -4370,6 +4375,17 @@ void CKernel::LoadROMs (void)
 		m_MissingROMs.Append (m_MissingROMs.GetLength () > 0 ? " TR-DOS" : "TR-DOS");
 	}
 
+	const u8 *pGluk = LoadROMFile (ROMOption ("romgluk", "gluk.rom"), 0x4000);
+	if (pGluk != 0)
+	{
+		m_pSpectrum->SetGlukROM (pGluk);	// (la copia)
+		delete [] pGluk;
+	}
+	else
+	{
+		m_MissingROMs.Append (m_MissingROMs.GetLength () > 0 ? " Gluk" : "Gluk");
+	}
+
 	if (m_MissingROMs.GetLength () > 0)
 	{
 		m_Logger.Write (FromKernel, LogWarning, "Faltan ROMs en SD:/roms: %s",
@@ -4423,6 +4439,24 @@ void CKernel::ReloadModelROM (unsigned nROM)
 // conectarlo.
 void CKernel::ReloadPeripheralROM (const char *pKey)
 {
+	if (strcmp (pKey, "romgluk") == 0)
+	{
+		const u8 *pGluk = LoadROMFile (ROMOption ("romgluk", "gluk.rom"), 0x4000);
+		if (pGluk == 0)
+		{
+			ShowMessage (T ("Falta esa ROM en roms/ (o no tiene 16 KB)"));
+			return;
+		}
+		m_pSpectrum->SetGlukROM (pGluk);	// (la copia)
+		delete [] pGluk;
+		boolean bReset = m_pSpectrum->IsGlukActive ();
+		if (bReset)
+		{
+			m_pSpectrum->Reset ();
+		}
+		ShowROMChanged (pKey, bReset);
+		return;
+	}
 	if (strcmp (pKey, "romtrdos") == 0)
 	{
 		const u8 *pTRDOS = LoadROMFile (ROMOption ("romtrdos", "trdos.rom"), 0x4000);

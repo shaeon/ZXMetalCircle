@@ -46,6 +46,7 @@ Todas las opciones van en una sola línea:
 | `multicore=` | `1` (ampliación de la imagen en el núcleo 1, Pi 2/3/4), `0` | `1` |
 | `issue=` | `3` (Issue 3), `2` (Issue 2, solo afecta al 16K/48K) | `3` |
 | `pentff=` | `0` (Pentagon: el puerto FF da FF, como el de fábrica), `1` (con la modificación «puerto #FF»: da el atributo que se pinta; para el Arkanoid original y otros juegos que lo leen) | `0` |
+| `gluk=` | `1` (los Pentagon 512 y 1024 arrancan con la ROM de servicio Gluk, `roms/gluk.rom`), `0` (con el menú del Pentagon). Otra ROM Gluk: `romgluk=` | `1` |
 | `ay48=` | `1` (interfaz AY en los 16K, 48K, 48ES, TK90X y TK95, en los puertos del 128K: 0xFFFD y 0xBFFD, como el Melodik; la música de 128K de los juegos de 48K que la tienen), `0` | `0` |
 | `turbosound=` | los modelos que llevan TurboSound, separados por comas (`pentagon,128k`; los nombres de `model=`), `1` (todos los que pueden) o `0` (ninguno). TurboSound: un segundo AY en los puertos del 128K, que se elige escribiendo FE en 0xFFFD, y el primero otra vez con FF; música de seis canales. En los modelos con AY en esos puertos y en los 48K con la interfaz AY; en la configuración, «TurboSound (2 AY)» en las opciones de cada modelo | `0` |
 | `speed=` | `1`, `2`, `4`, `10` | `1` |
@@ -103,7 +104,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 | 5 Joysticks y mandos | joystick de los jugadores 1 y 2, mando de cada jugador, mandos de más, cursores del PC, disparo con el teclado, botones del mando (ver [04_usb_gamepads_es.md](04_usb_gamepads_es.md)) |
 | 6 Periféricos | Spectranet, divMMC con esxDOS, importar a esxDOS*, memoria LEC, Interface 1, Multiface, RS232*, ZX Net*, casete real*, invertir casete*, GPIO del casete* |
 | 7 Red y hora | red*, red WiFi y país WiFi (se guardan en `wpa_supplicant.conf` y se usan al reiniciar, ver [10_network_es.md](10_network_es.md)), zona horaria*, horario de verano*, IP fija*, máscara*, puerta de enlace*, DNS*, comprobar HTTPS*, registro WiFi* |
-| 8 ROMs de periféricos | ROM del Interface 1*, de TR-DOS* (Pentagon), de esxDOS* y flash de la Spectranet* (las de la carpeta `roms` con el tamaño correcto), cambios desde la Pi (F2 en el navegador de ficheros) |
+| 8 ROMs de periféricos | ROM del Interface 1*, de TR-DOS* (Pentagon), Gluk* (Pentagon 512 y 1024), de esxDOS* y flash de la Spectranet* (las de la carpeta `roms` con el tamaño correcto), cambios desde la Pi (F2 en el navegador de ficheros) |
 | 9 Servidor web | página web* (sí, solo lectura o no) y su contraseña* |
 | 10 Actualización | buscar e instalar, paquete guardado, buscar al arrancar, paquetes guardados, configuración al actualizar |
 
@@ -114,7 +115,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
   - **128K, 128K español y +2**: ROM, TurboSound y efecto nieve;
   - **+2A**: ROM, versión de la ROM (4.1 inglés, 4.0 inglés o española) y TurboSound;
   - **+3**: ROM, versión de la ROM, TurboSound y acelerar disquetes;
-  - **Pentagon 128, 512 y 1024**: ROM, TurboSound, puerto FF y acelerar disquetes (el Beta 128);
+  - **Pentagon 128, 512 y 1024**: ROM, TurboSound, arranque (la Gluk; solo el 512 y el 1024), puerto FF y acelerar disquetes (el Beta 128);
   - **+3e**: ROM, TurboSound, idioma del +3e, disco duro al inicio y acelerar disquetes;
   - **TK90X y TK95**: ULA del TK, ROM del TK90X, idioma de su ROM, interfaz AY y TurboSound (con la interfaz AY);
   - **Inves**: ROM y error de brillo.

@@ -67,6 +67,13 @@ int main (void)
 	Model ("pentagon1024");
 	chk ("Pentagon 1024: la ROM del 128, puerto FF y «Acelerar disquetes»",
 	     Shows ("rompentagon") && Shows ("pentff") && Shows ("diskaccel") && !Shows ("ay48"));
+	bool bGluk = Shows ("gluk");
+	Model ("pentagon512");
+	bGluk = bGluk && Shows ("gluk");
+	Model ("pentagon");
+	chk ("«Arranque» (la Gluk) en el 512 y el 1024, no en el 128; por defecto, la Gluk",
+	     bGluk && !Shows ("gluk") && strcmp (S.GetValue (S.Find ("gluk")), "1") == 0
+	     && S.Find ("romgluk") >= 0 && S.GetDef ((unsigned) S.Find ("romgluk")).nPage == 7);
 	Model ("pentagon");
 	bool bFF = Shows ("pentff");
 	Model ("128k");
@@ -223,8 +230,8 @@ int main (void)
 	{
 		nPage8 += S.GetDef (i).nPage == 7;
 	}
-	chk ("«ROMs de periféricos»: 5 opciones (con la de TR-DOS)",
-	     nPage8 == 5 && strcmp (CSettings::GetPageTitle (7), "ROMs de periféricos") == 0
+	chk ("«ROMs de periféricos»: 6 opciones (con las de TR-DOS y la Gluk)",
+	     nPage8 == 6 && strcmp (CSettings::GetPageTitle (7), "ROMs de periféricos") == 0
 	     && S.Find ("romtrdos") >= 0 && S.GetDef ((unsigned) S.Find ("romtrdos")).nPage == 7);
 
 	// kbdfire= (la opción de antes) se quita al guardar: ya está en tabkey=,

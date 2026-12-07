@@ -17,6 +17,8 @@
 
 CBeta128::CBeta128 (void)
 :	m_bROM (FALSE),
+	m_bServiceROM (FALSE),
+	m_bServiceOn (FALSE),
 	m_bConnected (FALSE),
 	m_bPaged (FALSE),
 	m_nSystem (0),
@@ -49,6 +51,12 @@ void CBeta128::SetROM (const u8 *pROM)
 	m_bROM = TRUE;
 }
 
+void CBeta128::SetServiceROM (const u8 *pROM)
+{
+	memcpy (m_ServiceROM, pROM, sizeof m_ServiceROM);
+	m_bServiceROM = TRUE;
+}
+
 boolean CBeta128::SetConnected (boolean bConnected)
 {
 	m_bConnected = bConnected && m_bROM;
@@ -74,7 +82,8 @@ void CBeta128::Map (CMemory &rMem) const
 {
 	if (m_bPaged && m_bConnected)
 	{
-		rMem.MapSlot (0, m_ROM, rMem.GetROMSink ());
+		boolean bService = m_bServiceOn && !(rMem.GetPort7FFD () & 0x10);
+		rMem.MapSlot (0, bService ? m_ServiceROM : m_ROM, rMem.GetROMSink ());
 	}
 }
 

@@ -446,6 +446,7 @@ cp "$ROOT/roms/ts2068.rom" "$ROOT/sdcard/roms/ts2068.rom"	# de Fuse: tc2068-0.ro
 cp "$ROOT/roms/uk2086.rom" "$ROOT/sdcard/roms/uk2086.rom"	# de MAME: uk2086_h.rom + ts2068_x.rom
 cp "$ROOT/roms/pentagon.rom" "$ROOT/sdcard/roms/pentagon.rom"	# de MAME/ZEsarUX/ESPectrum: 128p-0 (124ad9e0) + 128p-1 (b96a36be)
 cp "$ROOT/roms/trdos.rom" "$ROOT/sdcard/roms/trdos.rom"	# TR-DOS 5.04T (e212d1e0), la del Beta 128 del Pentagon, como ZEsarUX
+cp "$ROOT/roms/gluk.rom" "$ROOT/sdcard/roms/gluk.rom"	# Gluk 6.61 (la de MiSTer y Unreal Speccy Portable), servicio del Pentagon 512 y 1024
 # TK90X y TK95 (Microdigital): las originales y las v3 de Rodolfo Guerra
 cp "$ROOT/roms/"tk*.rom "$ROOT/sdcard/roms/"
 # ROMs del Multiface (© Romantic Robot)

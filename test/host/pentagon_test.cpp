@@ -205,9 +205,10 @@ int main (void)
 	chk ("el .SZX del 512 sin la ROM del Pentagon: en el 128K",
 	     X->LoadState (Buffer, nSize, "f.szx") == 0 && X->GetModel () == Model128K);
 
-	// Pentagon 1024SL v2.2 (como Fuse): 64 bancos; el bit 5 del 7FFD es el bit 5
-	// del banco (no bloquea) salvo en el modo 128K (bit 2 del EFF7); el 7FFD
-	// con A14; el EFF7: bit 3, la RAM 0 en 0000; bit 0, 16 colores
+	// Pentagon 1024SL v2.2 (como Fuse, MiSTer y Xpeccy): 64 bancos; el bit 5 del
+	// 7FFD es el bit 5 del banco (no bloquea) salvo en el modo 128K (bit 2 del
+	// EFF7); el 7FFD como el del 128 y el EFF7 sin bloqueo (MiSTer y Xpeccy);
+	// el EFF7: bit 3, la RAM 0 en 0000; bit 0, 16 colores
 	chk ("Pentagon 1024: con la ROM del 128", S->IsModelAvailable (ModelPentagon1024));
 	S->SetModel (ModelPentagon1024);
 	S->Reset ();
@@ -227,15 +228,17 @@ int main (void)
 	}
 	chk ("64 bancos en C000 (bits 0-2, 6, 7 y 5 del 7FFD); el bit 5 no bloquea", bBanks && !S->m_Mem.IsPagingLocked ());
 	S->outPort (0x7FFD, 0x00);
-	S->outPort (0x3FFD, 0x03);			// sin A14: no es el 7FFD
-	chk ("el 7FFD necesita A14 (como Fuse)", S->m_Mem.GetPagedBank () == 0);
+	S->outPort (0x3FFD, 0x03);			// sin A14: también (OUT (#FD) del 128)
+	chk ("el 7FFD, como el del 128 (sin A14, como MiSTer y Xpeccy)", S->m_Mem.GetPagedBank () == 3);
+	S->outPort (0x7FFD, 0x00);
 	S->outPort (0xEFF7, 0x04);			// modo 128K
 	S->outPort (0x7FFD, 0x23);
 	S->outPort (0x7FFD, 0x05);
 	chk ("modo 128K (bit 2 del EFF7): el bit 5 bloquea y no cuenta para el banco",
 	     S->m_Mem.IsPagingLocked () && S->m_Mem.GetPagedBank () == 3);
 	S->outPort (0xEFF7, 0x00);
-	chk ("y bloqueado, el EFF7 tampoco cambia", S->m_Mem.GetPortEFF7 () == 0x04);
+	chk ("el EFF7 se escribe aunque esté bloqueado (MiSTer y Xpeccy): vuelve al modo de 1 MB",
+	     S->m_Mem.GetPortEFF7 () == 0x00 && !S->m_Mem.IsPagingLocked ());
 	S->Reset ();
 	run (5);
 	chk ("el reset lo deja en el modo de 1 MB, sin bloquear", S->m_Mem.GetPortEFF7 () == 0 && !S->m_Mem.IsPagingLocked ());
@@ -292,6 +295,40 @@ int main (void)
 	chk ("uno de 128K con el 1024 puesto: en el 1024, en su modo 128K (el bit 5 bloquea)",
 	     U->LoadState (Buffer, n128, "f.z80") == 0 && U->GetModel () == ModelPentagon1024
 	     && U->m_Mem.GetPortEFF7 () == 0x04 && U->m_Mem.GetPagedBank () == 1 && U->m_Mem.IsPagingLocked ());
+
+	// La Gluk (roms/gluk.rom, 6.61) en el 512 y el 1024: el reset deja puesta la
+	// señal DOS y, con el bit 4 del 7FFD a 0, se ve la Gluk; con él a 1, TR-DOS;
+	// al salir (fuera de la ROM), las de siempre. Con «Arranque: menú del
+	// Pentagon» o en el 128, el menú.
+	std::vector<u8> TRDOS = ReadFile (ROMDIR "trdos.rom"), Gluk = ReadFile (ROMDIR "gluk.rom");
+	chk ("gluk.rom de 16 KB", Gluk.size () == 0x4000);
+	S->SetBeta128ROM (TRDOS.data ());
+	S->SetGlukROM (Gluk.data ());
+	S->SetModel (ModelPentagon1024);
+	S->Reset ();
+	chk ("1024 con la Gluk: el reset arranca en ella", S->IsGlukActive () && S->IsTRDOSPaged ()
+	     && memcmp (S->m_Mem.ReadChunk (0), Gluk.data (), 0x2000) == 0);
+	S->outPort (0x7FFD, 0x10);
+	chk ("con el bit 4 a 1, TR-DOS", memcmp (S->m_Mem.ReadChunk (0), TRDOS.data (), 0x2000) == 0);
+	run (50);
+	chk ("y la Gluk sigue con su menú (sin salir de la ROM ni colgarse)", S->GetModel () == ModelPentagon1024);
+	S->SetModel (ModelPentagon512);
+	S->Reset ();
+	chk ("en el 512, también", S->IsTRDOSPaged () && memcmp (S->m_Mem.ReadChunk (0), Gluk.data (), 0x2000) == 0);
+	S->SetGluk (false);
+	S->Reset ();
+	chk ("Arranque: menú del Pentagon: sin la Gluk", !S->IsGlukActive () && !S->IsTRDOSPaged ()
+	     && memcmp (S->m_Mem.ReadChunk (0), ROM.data (), 0x2000) == 0);
+	S->SetGluk (true);
+	S->SetModel (ModelPentagon);
+	S->Reset ();
+	chk ("en el Pentagon 128, nunca", !S->IsGlukActive () && !S->IsTRDOSPaged ());
+	S->SetModel (ModelPentagon1024);
+	S->Reset ();
+	n128 = V->SaveState (0, Buffer, sizeof Buffer);
+	chk ("un snapshot cargado en el 1024 con la Gluk no se queda en ella",
+	     S->LoadState (Buffer, n128, "f.z80") == 0 && !S->IsTRDOSPaged ()
+	     && memcmp (S->m_Mem.ReadChunk (0), Gluk.data (), 0x2000) != 0);
 
 	printf (fails == 0 ? "todo OK\n" : "%d FALLOS\n", fails);
 	return fails != 0;

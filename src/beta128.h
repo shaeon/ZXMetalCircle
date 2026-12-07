@@ -45,6 +45,16 @@ public:
 	void SetROM (const u8 *pROM);
 	boolean HasROM (void) const		{ return m_bROM; }
 
+	// Pentagon 512 y 1024 con la ROM de servicio Gluk (MiSTer, Xpeccy,
+	// Unreal Speccy): con TR-DOS paginado (la señal DOS), el bit 4 del 7FFD
+	// elige la Gluk (0) o TR-DOS (1); al hacer reset, la señal DOS está
+	// puesta y arranca la Gluk. Al salir de TR-DOS (fuera de la ROM), las de
+	// siempre.
+	void SetServiceROM (const u8 *pROM);
+	boolean HasServiceROM (void) const	{ return m_bServiceROM; }
+	void SetServiceActive (boolean bOn)	{ m_bServiceOn = bOn && m_bServiceROM; }
+	boolean IsServiceActive (void) const	{ return m_bServiceOn && m_bConnected; }
+
 	// Conectada (el modelo la lleva y hay ROM). TRUE si deja de estar
 	// paginada (hay que recalcular las páginas).
 	boolean SetConnected (boolean bConnected);
@@ -105,6 +115,9 @@ private:
 
 private:
 	boolean m_bROM;
+	boolean m_bServiceROM;
+	boolean m_bServiceOn;
+	u8 m_ServiceROM[0x4000];
 	boolean m_bConnected;
 	boolean m_bPaged;
 	u8 m_nSystem;			// último valor del puerto 0xFF

@@ -94,6 +94,7 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	pSpectrum->m_bBuiltInDock = FALSE;
 	pSpectrum->SetModel (Model);		// incluye reset (y pone el «Cartucho Spectrum», si está elegido)
 	pSpectrum->UnpageMultiface ();
+	pSpectrum->m_Beta.Unpage ();		// (el reset con la Gluk la deja puesta; el snapshot dice)
 
 	// un snapshot de 128K o del Pentagon 128 en el 1024: en el modo 128K del
 	// EFF7 (el bit 5 del 7FFD bloquea, como en el que lo grabó)

@@ -181,6 +181,13 @@ public:
 	// de TR-DOS (roms/trdos.rom) no hay Beta 128.
 	void SetBeta128ROM (const u8 *pROM)	{ m_Beta.SetROM (pROM); UpdateBeta128 (); }
 	boolean HasBeta128ROM (void) const	{ return m_Beta.HasROM (); }
+	// La ROM de servicio Gluk (roms/gluk.rom) y si los Pentagon 512 y 1024
+	// arrancan con ella (gluk=1, la opción del modelo «Arranque»)
+	void SetGlukROM (const u8 *pROM)	{ m_Beta.SetServiceROM (pROM); UpdateBeta128 (); }
+	boolean HasGlukROM (void) const		{ return m_Beta.HasServiceROM (); }
+	void SetGluk (boolean bOn)		{ m_bGluk = bOn; UpdateBeta128 (); }
+	boolean GetGluk (void) const		{ return m_bGluk; }
+	boolean IsGlukActive (void) const	{ return m_Beta.IsServiceActive (); }
 	boolean HasBeta128 (void) const		{ return m_Beta.IsConnected (); }
 	boolean IsTRDOSPaged (void) const	{ return m_Beta.IsPaged (); }
 	// Pentagon: la modificación «puerto #FF» (registro de atributos; pentff=).
@@ -415,6 +422,7 @@ private:
 	// Beta 128 del Pentagon
 	CBeta128 m_Beta;
 	void UpdateBeta128 (void);
+	boolean m_bGluk;
 
 	void UpdateDivActive (void)	{ m_Div.SetActive (IsDivMMCActive () && m_bPeripherals); }
 

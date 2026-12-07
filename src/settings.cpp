@@ -79,6 +79,7 @@ static TSettingDef Settings[] =
 	{"tklang",	N_("Idioma ROM del TK"),	SETTINGS_MODEL_PAGE, "auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl",
 					   N_("automático|español|inglés|portugués|catalán|checo|alemán|esperanto|euskera|gallego|italiano|neerlandés|noruego|polaco|rumano|ruso|sueco|valenciano"), "auto", TRUE},
 	{"hdd",		N_("Disco duro al inicio"), SETTINGS_MODEL_PAGE, "none", N_("ninguno"),			"none",	TRUE},
+	{"gluk",	N_("Arranque"),		SETTINGS_MODEL_PAGE, "1|0", N_("Gluk (servicio)|menú del Pentagon"),	"1",	TRUE},
 	{"pentff",	N_("Puerto FF"),		SETTINGS_MODEL_PAGE, "0|1", N_("FF (de fábrica)|atributos (modificación)"),	"0",	TRUE},
 	{"diskaccel",	N_("Acelerar disquetes"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),					"0",	TRUE},
 
@@ -163,6 +164,7 @@ static TSettingDef Settings[] =
 	// cada una)
 	{"romif1",	N_("ROM Interface 1"),	7, "default", "if1.rom",				"default", TRUE},
 	{"romtrdos",	N_("ROM TR-DOS (Pentagon)"), 7, "default", "trdos.rom",				"default", TRUE},
+	{"romgluk",	N_("ROM Gluk (Pentagon 512/1024)"), 7, "default", "gluk.rom",			"default", TRUE},
 	{"romesx",	N_("ROM de esxDOS"),	7, "default", "esxmmc.bin",				"default", TRUE},
 	{"romsnet",	N_("Flash Spectranet"),	7, "default", "spectranet.rom",				"default", FALSE},
 	{"filechanges",	N_("Cambios desde la Pi"), 7, "1|0", N_("sí (F2)|no"),		"1",	TRUE},
@@ -444,7 +446,7 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			{
 				{"rom48es", "48es.rom"}, {"rom128es", "128es.rom"}, {"rominves", "inves.rom"}, {"romtc2048", "tc2048.rom"}, {"romts2068", "ts2068.rom"}, {"romuk2086", "uk2086.rom"}, {"rompentagon", "pentagon.rom"},
 				{"romplus2", "plus2.rom"}, {"romplus2a", "plus2a.rom"}, {"romplus3", "plus3.rom"},
-				{"romif1", "if1.rom"}, {"romtrdos", "trdos.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
+				{"romif1", "if1.rom"}, {"romtrdos", "trdos.rom"}, {"romgluk", "gluk.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
 			};
 			for (unsigned i = 0; i < sizeof Defaults / sizeof Defaults[0]; i++)
 			{
@@ -1073,6 +1075,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	}
 
 	// el puerto FF del Pentagon (la modificación «puerto #FF»)
+	// el arranque con la Gluk, en los Pentagon 512 y 1024
+	if (strcmp (pKey, "gluk") == 0)
+	{
+		return ModelIs (MODEL_P512);
+	}
 	if (strcmp (pKey, "pentff") == 0)
 	{
 		return ModelIs (MODEL_PENTAGON);
