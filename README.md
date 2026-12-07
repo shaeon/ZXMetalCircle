@@ -43,6 +43,7 @@ The licence and the credits can also be seen in the emulator itself: F1 and then
 - **MAME** (https://github.com/mamedev/mame): uPD765 controller and floppy PLL (BSD-3-Clause, Olivier Galibert); the .DSK reading and the MFM track generation follow its code. Licence text in `third_party/mame/LICENSE`.
 - **WD1793** (the Pentagon's Beta 128 controller, `src/wd1793.cpp`): ESPectrum's, © 2017 Juan Carlos González Amestoy, adapted to ESPectrum by Víctor Iborra (MIT); here with the disks in memory. The TR-DOS paging follows Fuse.
 - **ZX81 and ZX80**: the ULA (the picture made by the CPU, the NMI and its wait states, and the TV that looks for the syncs) is picozx81's (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 or later), which comes from sz81/z81 (Russell Marks and others) and EightyOne (Michael D. Wynne and others); ported to z80cpp. The ZX81 ROMs (1st, 2nd and 3rd edition) and the ZX80 one (© Sinclair Research, written by Nine Tiles) are included as in those emulators.
+- **ymfm** (https://github.com/aaronsgiles/ymfm): the FM part of the YM2203 for TurboSound FM (BSD-3-Clause, Aaron Giles), in `third_party/ymfm` with its licence text.
 - **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, with a fix by its author (the Q register after the DD and FD prefixes).
 - **ULA, contention, floating bus, paging and AY-3-8912**: ported to C++ from José Luis Sánchez's [JSpeccy](https://github.com/jsanchezv/JSpeccy).
 - **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish Spectrum+, Spanish 128K, Spanish +2A/+3, Inves Spectrum+ and Pentagon 128 ones and TR-DOS 5.04T, ZEsarUX's (César Hernández; the Pentagon's, also in MAME and ESPectrum, and TR-DOS have an unclear copyright); the Gluk 6.61 service ROM of the Pentagon 512 and 1024 (Mr Gluk), the one in Unreal Speccy Portable and MiSTer (same situation). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
@@ -58,7 +59,7 @@ Copyright (C) 2026 Shaeon (Carlos Palmero).
 
 This program is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License** as published by the Free Software Foundation, either **version 3** of the License, or (at your option) any later version. See [LICENSE](LICENSE).
 
-Version 3 is required because the Circle library and z80cpp are licensed under the GPL v3. Third-party code keeps its own copyright notices and licenses, all compatible with the GPL v3: Fuse (GPL v2 or later), SpectRusty (LGPL v3 or later), MAME uPD765 and floppy PLL (BSD-3-Clause), Mbed TLS (Apache-2.0), jsmn (MIT), Spectranet firmware (MIT).
+Version 3 is required because the Circle library and z80cpp are licensed under the GPL v3. Third-party code keeps its own copyright notices and licenses, all compatible with the GPL v3: Fuse (GPL v2 or later), SpectRusty (LGPL v3 or later), MAME uPD765 and floppy PLL (BSD-3-Clause), ymfm (BSD-3-Clause), Mbed TLS (Apache-2.0), jsmn (MIT), Spectranet firmware (MIT).
 
 The ROMs and system files distributed with the emulator are not covered by the GPL and belong to their respective owners: the Sinclair and Amstrad ROMs are distributed with Amstrad's permission for use in emulators; the +3e ROMs with Garry Lancaster's permission; Paul Farrow's ZX81 emulator with his permission, as long as the emulator is not sold; esxDOS (Papaya Dezign) for non-commercial use; the LEC CP/M by Jiří Lamač, free for non-profit use with credit. The Raspberry Pi firmware and the WiFi firmware are downloaded by `build.sh` and keep their own licences (`LICENCE.broadcom` and the files in `firmware/`).
 
@@ -81,7 +82,7 @@ Done:
 - ULAplus: 64-colour mode, including palette changes in mid-frame.
 - **Snow effect** on the 16K, 48K, 128K (English and Spanish) and grey +2, as on the real machine (Weiv's phase table): with the I register in slow memory, the Z80's refresh disturbs the ULA's screen fetch. `snow=0` turns it off.
 - Selectable border size (none, standard, full, huge) and scanlines.
-- Beeper and AY-3-8912 at 48 kHz, through HDMI or the 3.5 mm jack (PWM). The AY has selectable stereo (ABC, ACB, BAC or mono), and TurboSound (two AYs, six channels) is optional. The beeper goes through a speaker model taken from Fuse.
+- Beeper and AY-3-8912 at 48 kHz, through HDMI or the 3.5 mm jack (PWM). The AY has selectable stereo (ABC, ACB, BAC or mono), and TurboSound (two AYs, six channels) and TurboSound FM (two YM2203, twelve channels) are optional. The beeper goes through a speaker model taken from Fuse.
 - Loading sound: the tape signal is heard through the speaker, as on the real Spectrum.
 - Issue 2 or Issue 3 keyboard and emulation speed x1, x2, x4 or x10.
 - TAP, TZX, PZX and CSW tapes with three loading modes:
@@ -248,6 +249,7 @@ src/tnfsbrowser.*  TNFS servers in the file browser (Circle UDP)
 src/download/      HTTPS client, ZXDB search, ZIP; circleglue.* joins Mbed TLS with Circle
 third_party/mbedtls/ Mbed TLS 3.6 (zxmc_config.h: reduced configuration)
 third_party/mame/  MAME's uPD765 and PLL, compatibility layer, .DSK images
+third_party/ymfm/  ymfm (YM2203 FM, TurboSound FM)
 src/zxkeyboard.*   USB keyboard -> Spectrum matrix and joysticks
 src/recreated.*    Recreated ZX Spectrum keyboard (game layer, by VID:PID or detection)
 src/gpiokeyboard.* real keyboard and joysticks through GPIO

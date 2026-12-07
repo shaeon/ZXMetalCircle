@@ -70,6 +70,7 @@ static TSettingDef Settings[] =
 	{"ay48",	N_("Interfaz AY"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (puertos del 128K)"),		"0",	TRUE},
 	// (de cada modelo: la lista de los que lo tienen, ver ModelMaskFromList)
 	{"turbosound",	N_("TurboSound (2 AY)"), SETTINGS_MODEL_PAGE, "*models", N_("no|sí"),			"0",	TRUE},
+	{"tsfm",	N_("TurboSound FM"),	SETTINGS_MODEL_PAGE, "*models", N_("no|sí"),			"0",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"snow",	N_("Efecto nieve"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
@@ -1087,6 +1088,12 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	}
 	// TurboSound: con el AY en los puertos del 128K (el de serie o la
 	// interfaz AY); no en los Timex (el del 2068 va en F5 y F6) ni el ZX81
+	// TurboSound FM: con la TurboSound puesta en ese modelo
+	if (strcmp (pKey, "tsfm") == 0)
+	{
+		int nTS = Find ("turbosound");
+		return nTS >= 0 && IsApplicable ((unsigned) nTS) && GetValueItem ((unsigned) nTS) == 1;
+	}
 	if (strcmp (pKey, "turbosound") == 0)
 	{
 		if (bZX81 || FindModel (m_Value[Find ("model")]) == 0 || ModelIs (MODEL_TIMEX | MODEL_INVES))

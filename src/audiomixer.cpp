@@ -7,6 +7,7 @@
 // (at your option) any later version.
 //
 #include "audiomixer.h"
+#include "tsfm.h"
 
 #define AY_STEP_TSTATES	16
 #define TAPE_LEVEL	2500	// la cinta suena más baja que el beeper
@@ -15,6 +16,7 @@ CAudioMixer::CAudioMixer (void)
 :	m_nClockFreq (3500000),
 	m_pAY (0),
 	m_pAY2 (0),
+	m_pFM (0),
 	m_pTape (0),
 	m_pEarInput (0),
 	m_bTapeSound (TRUE),
@@ -195,6 +197,12 @@ void CAudioMixer::Emit (void)
 
 	int nL = m_nAccLeft / m_nAccCount + nBeeper;
 	int nR = m_nAccRight / m_nAccCount + nBeeper;
+	if (m_pFM != 0)
+	{
+		int nFM = m_pFM->Sample ();	// TurboSound FM (mono)
+		nL += nFM;
+		nR += nFM;
+	}
 	m_nAccLeft = m_nAccRight = m_nAccCount = 0;
 	m_nAccBeeper = 0;
 

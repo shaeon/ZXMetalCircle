@@ -127,6 +127,16 @@ int main (void)
 	S.Step (nTS, -1);
 	chk ("TurboSound: de cada modelo (pentagon; el 128K no; 128k,pentagon; quitado del Pentagon, 128k)",
 	     bPent && b128 && bBoth && strcmp (S.GetValue (nTS), "128k") == 0 && S.GetValueItem (nTS) == 0);
+	// TurboSound FM: solo con la TurboSound puesta en ese modelo
+	Model ("pentagon");
+	S.SetValue ("turbosound", "128k");
+	bool bNoFM = !Shows ("tsfm");
+	S.SetValue ("turbosound", "pentagon");
+	int nFM = S.Find ("tsfm");
+	S.ChooseValue (nFM, 1);
+	chk ("TurboSound FM: con la TurboSound del modelo; de cada modelo (tsfm=pentagon)",
+	     bNoFM && Shows ("tsfm") && strcmp (S.GetValue (nFM), "pentagon") == 0);
+	S.SetValue ("tsfm", "0");
 	S.SetValue ("turbosound", "1");
 	Model ("plus3");
 	chk ("TurboSound: 1 = todos; el nombre, sí", S.GetValueItem (nTS) == 1 && strcmp (S.GetValueName (nTS), "sí") == 0);

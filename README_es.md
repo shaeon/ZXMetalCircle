@@ -49,6 +49,7 @@ La licencia y los créditos también se ven en el propio emulador: F1 y luego **
 - **MAME** (https://github.com/mamedev/mame): controlador uPD765 y PLL de disquete (BSD-3-Clause, Olivier Galibert); la lectura de .DSK y la generación de pistas MFM siguen su código. Texto de la licencia en `third_party/mame/LICENSE`.
 - **WD1793** (el controlador del Beta 128 del Pentagon, `src/wd1793.cpp`): el de ESPectrum, © 2017 Juan Carlos González Amestoy, adaptado a ESPectrum por Víctor Iborra (MIT); aquí, con los discos en memoria. La paginación de TR-DOS sigue a Fuse.
 
+- **ymfm** (https://github.com/aaronsgiles/ymfm): la parte FM del YM2203 para el TurboSound FM (BSD-3-Clause, Aaron Giles), en `third_party/ymfm` con el texto de su licencia.
 - **CPU Z80**: [z80cpp](https://github.com/jsanchezv/z80cpp) de José Luis Sánchez (GPL 3), en `third_party/z80cpp`, con un arreglo de su autor (el registro Q tras los prefijos DD y FD).
 - **ULA, contención, bus flotante, paginación y AY-3-8912**: portados a C++ desde [JSpeccy](https://github.com/jsanchezv/JSpeccy), de José Luis Sánchez.
 - **ROMs**: las de JSpeccy (Spectrum e Interface 1); las del Spectrum+ español, el 128K español, el +2A/+3 español, el Inves Spectrum+ y el Pentagon 128 y el TR-DOS 5.04T, las de ZEsarUX (César Hernández; la del Pentagon, también en MAME y ESPectrum, y la de TR-DOS tienen un copyright poco claro); la ROM de servicio Gluk 6.61 de los Pentagon 512 y 1024 (Mr Gluk), la de Unreal Speccy Portable y MiSTer (en la misma situación). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
@@ -64,7 +65,7 @@ Copyright (C) 2026 Shaeon (Carlos Palmero).
 
 Este programa es software libre: puede redistribuirse y/o modificarse bajo los términos de la **Licencia Pública General de GNU** publicada por la Free Software Foundation, ya sea la **versión 3** de la Licencia o (a su elección) cualquier versión posterior. Ver [LICENSE](LICENSE).
 
-Hace falta la versión 3 porque la librería Circle y z80cpp tienen licencia GPL v3. El código de terceros conserva sus avisos de copyright y sus licencias, todas compatibles con la GPL v3: Fuse (GPL v2 o posterior), SpectRusty (LGPL v3 o posterior), uPD765 y PLL de disquete de MAME (BSD-3-Clause), Mbed TLS (Apache-2.0), jsmn (MIT), firmware de la Spectranet (MIT).
+Hace falta la versión 3 porque la librería Circle y z80cpp tienen licencia GPL v3. El código de terceros conserva sus avisos de copyright y sus licencias, todas compatibles con la GPL v3: Fuse (GPL v2 o posterior), SpectRusty (LGPL v3 o posterior), uPD765 y PLL de disquete de MAME (BSD-3-Clause), ymfm (BSD-3-Clause), Mbed TLS (Apache-2.0), jsmn (MIT), firmware de la Spectranet (MIT).
 
 Las ROMs y los ficheros de sistema que acompañan al emulador no están cubiertos por la GPL y son de sus respectivos dueños: las ROMs de Sinclair y Amstrad se distribuyen con permiso de Amstrad para su uso en emuladores; las del +3e, con permiso de Garry Lancaster; el emulador de ZX81 de Paul Farrow, con su permiso, mientras el emulador no se venda; esxDOS (Papaya Dezign), para uso no comercial; el CP/M del LEC de Jiří Lamač, gratuito sin ánimo de lucro y citando al autor. El firmware de la Raspberry Pi y el de la WiFi los descarga `build.sh` y conservan sus licencias (`LICENCE.broadcom` y los ficheros de `firmware/`).
 
@@ -87,7 +88,7 @@ Hecho:
 - ULAplus: modo de 64 colores, incluidos los cambios de paleta en mitad del cuadro.
 - **Efecto nieve** en el 16K, 48K, 128K (inglés y español) y +2 gris, como en la máquina real (tabla de fases de Weiv): con el registro I en memoria lenta, el refresco del Z80 estorba la lectura de la pantalla de la ULA. `snow=0` lo quita.
 - Tamaño de borde seleccionable (sin borde, estándar, completo, enorme) y scanlines.
-- Beeper y AY-3-8912 a 48 kHz, por HDMI o por el jack de 3,5 mm (PWM). El AY tiene reparto estéreo seleccionable (ABC, ACB, BAC o mono), y el TurboSound (dos AY, seis canales) es opcional. El beeper pasa por un modelo del altavoz tomado de Fuse.
+- Beeper y AY-3-8912 a 48 kHz, por HDMI o por el jack de 3,5 mm (PWM). El AY tiene reparto estéreo seleccionable (ABC, ACB, BAC o mono), y el TurboSound (dos AY, seis canales) y el TurboSound FM (dos YM2203, doce canales) son opcionales. El beeper pasa por un modelo del altavoz tomado de Fuse.
 - Sonido de la carga: la señal de la cinta se oye por el altavoz, como en el Spectrum real.
 - Teclado Issue 2 o Issue 3 y velocidad de emulación x1, x2, x4 o x10.
 - Cintas TAP, TZX, PZX y CSW con tres modos de carga:
@@ -254,6 +255,7 @@ src/tnfsbrowser.* servidores TNFS en el selector (UDP de Circle)
 src/download/     cliente HTTPS, búsqueda en ZXDB, ZIP; circleglue.* une Mbed TLS con Circle
 third_party/mbedtls/ Mbed TLS 3.6 (zxmc_config.h: configuración reducida)
 third_party/mame/ uPD765 y PLL de MAME, capa de compatibilidad, imágenes .DSK
+third_party/ymfm/ ymfm (FM del YM2203, TurboSound FM)
 src/zxkeyboard.*  teclado USB -> matriz del Spectrum y joysticks
 src/recreated.*   teclado Recreated ZX Spectrum (capa de juego, por VID:PID o detección)
 src/gpiokeyboard.* teclado real y joysticks por GPIO

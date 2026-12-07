@@ -49,6 +49,7 @@ All the options go on a single line:
 | `gluk=` | `1` (Pentagon 512 and 1024 boot into the Gluk service ROM, `roms/gluk.rom`), `0` (into the Pentagon menu). Another Gluk ROM: `romgluk=` | `1` |
 | `ay48=` | `1` (AY interface on the 16K, 48K, 48ES, TK90X and TK95, on the 128K ports: 0xFFFD and 0xBFFD, like the Melodik; the 128K music of the 48K games that have it), `0` | `0` |
 | `turbosound=` | the models fitted with TurboSound, separated by commas (`pentagon,128k`; the `model=` names), `1` (every model that can have it) or `0` (none). TurboSound: a second AY on the 128K ports, selected by writing FE to 0xFFFD and the first one again with FF; six-channel music. On the models with an AY on those ports and on the 48K ones with the AY interface; in the settings, «TurboSound (2 AY)» in each model's options | `0` |
+| `tsfm=` | the models whose TurboSound is the **TurboSound FM** (two YM2203: each one adds three FM channels to its AY), with the same names as `turbosound=`, `1` or `0`. It only counts on models that have TurboSound; in the settings, «TurboSound FM» in each model's options. It costs CPU: on a Pi Zero or Pi 1 it may not keep up | `0` |
 | `speed=` | `1`, `2`, `4`, `10` | `1` |
 | `ulaplus=` | `1` (ULAplus available), `0` (disabled) | `1` |
 | `snow=` | `1` (16K, 48K, 128K and +2 snow effect, like the real machine), `0` (no snow) | `1` |
@@ -110,14 +111,14 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 
 - **Brand and model** (page 1): "Brand" is that of the chosen model (Sinclair, Amstrad, Microdigital, Investrónica, Timex, Pentagon, ZX80/ZX81). With left and right, "Brand" moves to the next brand with its first model, and "Model" moves between the models of the same brand. ENTER on "Brand" opens the same chooser as F7, with the brands and their models; ENTER on "Model" goes straight to the models of its brand, where 0 takes you to the brands (ESC goes back to the settings).
 - **Model options** (page 1): ENTER opens a screen with the options that only the model chosen in "Model" has (the title says which), and ESC goes back to page 1. The line shows "ENTER: 48K", or "no options" in grey on the ZX81. PgUp and PgDn do not reach this screen, which is not one more page; G and R work the same. The first line is the model's **ROM** (those in the `roms` folder with the right size). The `cmdline.txt` options keep their names:
-  - **16K and 48K**: ROM (the same for both), Issue 2/3 keyboard, AY interface, TurboSound (with the AY interface), snow effect and pure black;
-  - **Spanish Spectrum+ (48ES)**: ROM, AY interface, TurboSound (with the AY interface) and snow effect;
-  - **128K, Spanish 128K and +2**: ROM, TurboSound and snow effect;
-  - **+2A**: ROM, ROM version (4.1 English, 4.0 English or Spanish) and TurboSound;
-  - **+3**: ROM, ROM version, TurboSound and accelerate floppies;
-  - **Pentagon 128, 512 and 1024**: ROM, TurboSound, boot (Gluk; 512 and 1024 only), port FF and accelerate floppies (the Beta 128);
-  - **+3e**: ROM, TurboSound, +3e language, boot hard disk and accelerate floppies;
-  - **TK90X and TK95**: TK ULA, TK90X ROM, its ROM language, AY interface and TurboSound (with the AY interface);
+  - **16K and 48K**: ROM (the same for both), Issue 2/3 keyboard, AY interface, TurboSound and TurboSound FM (with the AY interface), snow effect and pure black;
+  - **Spanish Spectrum+ (48ES)**: ROM, AY interface, TurboSound and TurboSound FM (with the AY interface) and snow effect;
+  - **128K, Spanish 128K and +2**: ROM, TurboSound (and TurboSound FM) and snow effect;
+  - **+2A**: ROM, ROM version (4.1 English, 4.0 English or Spanish) and TurboSound (and TurboSound FM);
+  - **+3**: ROM, ROM version, TurboSound (and TurboSound FM) and accelerate floppies;
+  - **Pentagon 128, 512 and 1024**: ROM, TurboSound (and TurboSound FM), boot (Gluk; 512 and 1024 only), port FF and accelerate floppies (the Beta 128);
+  - **+3e**: ROM, TurboSound (and TurboSound FM), +3e language, boot hard disk and accelerate floppies;
+  - **TK90X and TK95**: TK ULA, TK90X ROM, its ROM language, AY interface and TurboSound and TurboSound FM (with the AY interface);
   - **Inves**: ROM and bright error.
 - If the chosen model did not start because its ROM was missing, choosing one in its options that is there (or a version that is there) switches to it.
 - Up and down to choose; **left and right** (or ENTER) to change the value; **PgUp and PgDn** (or Tab) to change page.

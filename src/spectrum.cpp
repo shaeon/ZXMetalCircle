@@ -104,6 +104,9 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bAY = FALSE;
 	m_pAY2 = 0;
 	m_nTurboSoundModels = 0;
+	m_nTSFMModels = 0;
+	m_bTSFM = FALSE;
+	m_bFMStatus = FALSE;
 	m_bGluk = TRUE;
 	m_nAYChip = 0;
 	m_bPentagonPortFF = FALSE;
@@ -268,6 +271,8 @@ void CSpectrum::Reset (void)
 	m_AY.Reset ();
 	m_AY2.Reset ();
 	m_nAYChip = 0;			// TurboSound: el reset elige el primero
+	m_FM.Reset ();			// TurboSound FM: el FM parado y el registro del SSG
+	m_bFMStatus = FALSE;
 	m_Audio.Reset ();
 
 	m_CPU.reset ();
@@ -352,11 +357,33 @@ void CSpectrum::SetTurboSound (boolean bOn)
 	UpdateAY ();
 }
 
+void CSpectrum::SetTSFM (boolean bOn)
+{
+	if (bOn)
+	{
+		m_nTSFMModels |= 1U << m_Model;
+	}
+	else
+	{
+		m_nTSFMModels &= ~(1U << m_Model);
+	}
+	UpdateAY ();
+}
+
 void CSpectrum::UpdateAY (boolean bForce)
 {
 	boolean bAY = m_pTiming->bHasAY || (m_bAYInterface && AYInterfaceFits (m_Model));
 	// TurboSound: con el AY en los puertos del 128K
 	CAY8912 *pAY2 = bAY && GetTurboSound () && !m_bTimexDock ? &m_AY2 : 0;
+	boolean bTSFM = pAY2 != 0 && GetTSFM ();
+	if (bTSFM != m_bTSFM || bForce)
+	{
+		m_FM.Reset ();
+		m_bFMStatus = FALSE;
+		m_bTSFM = bTSFM;
+		m_FM.SetClock (m_pTiming->nClockFreq);
+		m_Audio.SetFM (bTSFM ? &m_FM : 0);
+	}
 	if (bAY == m_bAY && pAY2 == m_pAY2 && !bForce)
 	{
 		return;
@@ -1247,14 +1274,14 @@ uint8_t CSpectrum::inPort (uint16_t port)
 	{
 		if ((port & 0xC002) == 0xC000)
 		{
-			return SelectedAY ().ReadRegister ();
+			return m_bTSFM && m_bFMStatus ? m_FM.ReadStatus (m_nAYChip) : SelectedAY ().ReadRegister ();
 		}
 
 		// En el +2A/+3, leer 0xBFFD devuelve lo mismo que 0xFFFD
 		if (   m_pTiming->CodeModel == CodeModelPlus3
 		    && (port & 0xC002) == 0x8000)
 		{
-			return SelectedAY ().ReadRegister ();
+			return m_bTSFM && m_bFMStatus ? m_FM.ReadStatus (m_nAYChip) : SelectedAY ().ReadRegister ();
 		}
 	}
 
@@ -1473,7 +1500,27 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 	{
 		if (port & 0x4000)
 		{
-			if (m_pAY2 != 0 && (value & 0xFE) == 0xFE)
+			if (m_bTSFM)
+			{
+				// TurboSound FM: 11111<fm><stat><sel>, o el registro (del
+				// SSG, 0x00-0x0F, o del FM)
+				if ((value & 0xF8) == 0xF8)
+				{
+					m_nAYChip = value & 1 ? 0 : 1;
+					m_bFMStatus = !(value & 0x02);
+					m_Audio.AdvanceTo (m_nTstates);
+					m_FM.SetBlocked ((value & 0x04) != 0);
+				}
+				else
+				{
+					m_FM.WriteAddress (m_nAYChip, value);
+					if (value < 0x10)
+					{
+						SelectedAY ().SetAddressLatch (value);
+					}
+				}
+			}
+			else if (m_pAY2 != 0 && (value & 0xFE) == 0xFE)
 			{
 				m_nAYChip = value & 1 ? 0 : 1;	// TurboSound: FF el 1.º, FE el 2.º
 			}
@@ -1485,7 +1532,14 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 		else
 		{
 			m_Audio.AdvanceTo (m_nTstates);
-			SelectedAY ().WriteRegister (value);
+			if (m_bTSFM && m_FM.GetAddress (m_nAYChip) >= 0x10)
+			{
+				m_FM.WriteData (m_nAYChip, value);	// TurboSound FM: un registro del FM
+			}
+			else
+			{
+				SelectedAY ().WriteRegister (value);
+			}
 		}
 	}
 

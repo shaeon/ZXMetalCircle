@@ -21,6 +21,7 @@
 #include "divmmc.h"
 #include "palette.h"
 #include "ay8912.h"
+#include "tsfm.h"
 #include "audiomixer.h"
 #include "tape.h"
 #include "tapedeck.h"
@@ -103,6 +104,15 @@ public:
 	boolean HasTurboSound (void) const	{ return m_pAY2 != 0; }
 	CAY8912 *GetAY2 (void)			{ return &m_AY2; }
 	unsigned GetTurboSoundChip (void) const	{ return m_nAYChip; }
+	// TurboSound FM (tsfm=, de cada modelo como turbosound=): los dos AY son
+	// YM2203, con tres canales FM cada uno (CTurboSoundFM). Solo con la
+	// TurboSound puesta en ese modelo
+	void SetTSFMModels (unsigned nMask)	{ m_nTSFMModels = nMask; UpdateAY (); }
+	unsigned GetTSFMModels (void) const	{ return m_nTSFMModels; }
+	void SetTSFM (boolean bOn);		// el del modelo de ahora
+	boolean GetTSFM (void) const		{ return (m_nTSFMModels >> m_Model) & 1; }
+	boolean HasTSFM (void) const		{ return m_bTSFM; }
+	CTurboSoundFM *GetTSFMChips (void)	{ return &m_FM; }
 
 	// Casete (tapedeck.h)
 	void SetTapeMode (TTapeMode Mode)	{ m_Deck.SetMode (Mode); }
@@ -426,6 +436,10 @@ private:
 	CAY8912 *m_pAY2;
 	unsigned m_nTurboSoundModels;
 	unsigned m_nAYChip;
+	CTurboSoundFM m_FM;
+	unsigned m_nTSFMModels;
+	boolean m_bTSFM;		// puesta (con la TurboSound)
+	boolean m_bFMStatus;		// 0xFFFD da el estado del FM (bit 1 a 0)
 	CAY8912 &SelectedAY (void)		{ return m_nAYChip != 0 ? m_AY2 : m_AY; }
 
 	// Beta 128 del Pentagon

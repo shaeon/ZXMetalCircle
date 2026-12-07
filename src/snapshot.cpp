@@ -936,6 +936,17 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			p->m_AY2.SetAddressLatch (pBlock[1]);
 			p->m_nAYChip = pBlock[0] & 0x01;
 		}
+		else if (   memcmp (pID, "TSFM", 4) == 0 && nLen >= 1 + 2 * 256
+			 && p->m_pAY2 != 0)
+		{
+			// TurboSound FM (bloque nuestro, después del «AY2»): bit 0, 0xFFFD
+			// da el estado; bit 1, el FM parado; y los registros del FM de
+			// los dos chips (las notas empiezan sin sonar)
+			p->SetTSFM (TRUE);		// el kernel lo ve (SyncSetting)
+			p->m_FM.SetRegisters (pBlock + 1, pBlock + 1 + 256);
+			p->m_bFMStatus = (pBlock[0] & 0x01) != 0;
+			p->m_FM.SetBlocked ((pBlock[0] & 0x02) != 0);
+		}
 		else if (memcmp (pID, "PLTT", 4) == 0 && nLen >= 66 && p->m_ULA.m_bULAplusEnabled)
 		{
 			// ULAplus: flags (bit 0 = activa), registro actual y 64 colores
@@ -1326,6 +1337,19 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 			q[2 + nReg] = p->m_AY2.GetRegister (nReg);
 		}
 		nPos += 8 + 18;
+	}
+
+	// TurboSound FM: los registros del FM, en otro bloque nuestro
+	if (p->m_bTSFM)
+	{
+		NEED (8 + 1 + 2 * 256);
+		memcpy (pBuffer + nPos, "TSFM", 4);
+		PutDWord (pBuffer + nPos + 4, 1 + 2 * 256);
+		q = pBuffer + nPos + 8;
+		q[0] = (p->m_bFMStatus ? 0x01 : 0) | (p->m_FM.IsBlocked () ? 0x02 : 0);
+		memcpy (q + 1, p->m_FM.GetRegisters (0), 256);
+		memcpy (q + 1 + 256, p->m_FM.GetRegisters (1), 256);
+		nPos += 8 + 1 + 2 * 256;
 	}
 
 	// ULAplus

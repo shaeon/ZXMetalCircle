@@ -49,6 +49,7 @@ Todas las opciones van en una sola línea:
 | `gluk=` | `1` (los Pentagon 512 y 1024 arrancan con la ROM de servicio Gluk, `roms/gluk.rom`), `0` (con el menú del Pentagon). Otra ROM Gluk: `romgluk=` | `1` |
 | `ay48=` | `1` (interfaz AY en los 16K, 48K, 48ES, TK90X y TK95, en los puertos del 128K: 0xFFFD y 0xBFFD, como el Melodik; la música de 128K de los juegos de 48K que la tienen), `0` | `0` |
 | `turbosound=` | los modelos que llevan TurboSound, separados por comas (`pentagon,128k`; los nombres de `model=`), `1` (todos los que pueden) o `0` (ninguno). TurboSound: un segundo AY en los puertos del 128K, que se elige escribiendo FE en 0xFFFD, y el primero otra vez con FF; música de seis canales. En los modelos con AY en esos puertos y en los 48K con la interfaz AY; en la configuración, «TurboSound (2 AY)» en las opciones de cada modelo | `0` |
+| `tsfm=` | los modelos cuyo TurboSound es el **TurboSound FM** (dos YM2203: cada uno añade tres canales FM a su AY), con los mismos nombres que `turbosound=`, `1` o `0`. Solo cuenta en los modelos que llevan TurboSound; en la configuración, «TurboSound FM» en las opciones de cada modelo. Gasta CPU: en una Pi Zero o una Pi 1 puede no dar abasto | `0` |
 | `speed=` | `1`, `2`, `4`, `10` | `1` |
 | `ulaplus=` | `1` (ULAplus disponible), `0` (desactivado) | `1` |
 | `snow=` | `1` (efecto nieve del 16K, 48K, 128K y +2, como la máquina real), `0` (sin nieve) | `1` |
@@ -110,14 +111,14 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 
 - **Marca y modelo** (página 1): «Marca» es la del modelo elegido (Sinclair, Amstrad, Microdigital, Investrónica, Timex, Pentagon, ZX80/ZX81). Con izquierda y derecha, en «Marca» se pasa a la siguiente marca con su primer modelo, y en «Modelo» se pasa de un modelo a otro de la misma marca. ENTER en «Marca» abre el mismo selector que F7, con las marcas y sus modelos; ENTER en «Modelo» va directamente a los modelos de su marca, y ahí el 0 lleva a las marcas (ESC vuelve a la configuración).
 - **Opciones del modelo** (página 1): ENTER abre una pantalla con las opciones que solo tiene el modelo elegido en «Modelo» (el título dice cuál), y ESC vuelve a la página 1. En la línea sale «ENTER: 48K», o «sin opciones» en gris en el ZX81. RePág y AvPág no llegan a esta pantalla, que no es una página más; G y R funcionan igual. La primera línea es la **ROM** del modelo (las de la carpeta `roms` con el tamaño correcto). Las opciones de `cmdline.txt` no cambian de nombre:
-  - **16K y 48K**: ROM (la misma para los dos), teclado Issue 2/3, interfaz AY, TurboSound (con la interfaz AY), efecto nieve y negro puro;
-  - **Spectrum+ español (48ES)**: ROM, interfaz AY, TurboSound (con la interfaz AY) y efecto nieve;
-  - **128K, 128K español y +2**: ROM, TurboSound y efecto nieve;
-  - **+2A**: ROM, versión de la ROM (4.1 inglés, 4.0 inglés o española) y TurboSound;
-  - **+3**: ROM, versión de la ROM, TurboSound y acelerar disquetes;
-  - **Pentagon 128, 512 y 1024**: ROM, TurboSound, arranque (la Gluk; solo el 512 y el 1024), puerto FF y acelerar disquetes (el Beta 128);
-  - **+3e**: ROM, TurboSound, idioma del +3e, disco duro al inicio y acelerar disquetes;
-  - **TK90X y TK95**: ULA del TK, ROM del TK90X, idioma de su ROM, interfaz AY y TurboSound (con la interfaz AY);
+  - **16K y 48K**: ROM (la misma para los dos), teclado Issue 2/3, interfaz AY, TurboSound y TurboSound FM (con la interfaz AY), efecto nieve y negro puro;
+  - **Spectrum+ español (48ES)**: ROM, interfaz AY, TurboSound y TurboSound FM (con la interfaz AY) y efecto nieve;
+  - **128K, 128K español y +2**: ROM, TurboSound (y TurboSound FM) y efecto nieve;
+  - **+2A**: ROM, versión de la ROM (4.1 inglés, 4.0 inglés o española) y TurboSound (y TurboSound FM);
+  - **+3**: ROM, versión de la ROM, TurboSound (y TurboSound FM) y acelerar disquetes;
+  - **Pentagon 128, 512 y 1024**: ROM, TurboSound (y TurboSound FM), arranque (la Gluk; solo el 512 y el 1024), puerto FF y acelerar disquetes (el Beta 128);
+  - **+3e**: ROM, TurboSound (y TurboSound FM), idioma del +3e, disco duro al inicio y acelerar disquetes;
+  - **TK90X y TK95**: ULA del TK, ROM del TK90X, idioma de su ROM, interfaz AY y TurboSound y TurboSound FM (con la interfaz AY);
   - **Inves**: ROM y error de brillo.
 - Si el modelo elegido no arrancó porque le faltaba la ROM, al elegirle una que sí está en sus opciones (o una versión que sí está) se pasa a él.
 - Cursores arriba y abajo para elegir; **izquierda y derecha** (o ENTER) para cambiar el valor; **RePág y AvPág** (o Tab) para cambiar de página.

@@ -17,6 +17,8 @@
 #define AUDIO_SAMPLE_RATE	48000
 #define AUDIO_MAX_FRAME_SAMPLES	1024	// 48000/50 = 960 + margen
 
+class CTurboSoundFM;
+
 class CAudioMixer
 {
 public:
@@ -25,6 +27,8 @@ public:
 	// pAY == 0 -> sin AY; pAY2: el segundo del TurboSound (suenan sumados,
 	// con el modo estéreo del primero)
 	void Configure (unsigned nClockFreq, CAY8912 *pAY, CAY8912 *pAY2 = 0);
+	// TurboSound FM: su FM se suma al AY (0 = no)
+	void SetFM (CTurboSoundFM *pFM)		{ m_pFM = pFM; }
 	void Reset (void);
 
 	// Avanza la generación de audio hasta el t-state indicado del cuadro actual
@@ -82,6 +86,7 @@ private:
 	unsigned m_nClockFreq;
 	CAY8912 *m_pAY;
 	CAY8912 *m_pAY2;
+	CTurboSoundFM *m_pFM;
 	CTape *m_pTape;
 	CEarInput *m_pEarInput;
 	boolean m_bTapeSound;
