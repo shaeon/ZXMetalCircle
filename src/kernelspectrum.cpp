@@ -215,6 +215,7 @@ void CKernel::MachineStatusLines (void)
 		     (   m_pSpectrum->IsIssue2 () && m_pSpectrum->GetTiming ()->CodeModel == CodeModel48K
 		      && !ModelHas (m_pSpectrum->GetModel (), MODEL_INVES | MODEL_TIMEX))
 		     ? (m_pSpectrum->IsLECConnected () ? " +LEC" : " (Issue 2)")
+		     : m_pSpectrum->IsCPUTurbo () ? T (", turbo 7 MHz")
 		     : (m_pSpectrum->IsLECConnected () && IsSinclair48K (m_pSpectrum->GetModel ()) ? " +LEC" : ""));
 	m_Menu.SetStatusLine (0, Line);
 

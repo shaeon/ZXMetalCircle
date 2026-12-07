@@ -77,6 +77,11 @@ int main (void)
 	chk ("«Arranque» (la Gluk) en el 512 y el 1024, no en el 128; por defecto, la Gluk",
 	     bGluk && !Shows ("gluk") && strcmp (S.GetValue (S.Find ("gluk")), "1") == 0
 	     && S.Find ("romgluk") >= 0 && S.GetDef ((unsigned) S.Find ("romgluk")).nPage == 7);
+	Model ("pentagon1024");
+	bool bTurbo = Shows ("pentturbo");
+	Model ("pentagon512");
+	chk ("«Turbo 7 MHz» solo en el 1024; por defecto, no",
+	     bTurbo && !Shows ("pentturbo") && strcmp (S.GetValue (S.Find ("pentturbo")), "0") == 0);
 	Model ("pentagon");
 	bool bFF = Shows ("pentff");
 	Model ("128k");

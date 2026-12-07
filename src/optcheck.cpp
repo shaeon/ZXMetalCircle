@@ -62,6 +62,7 @@ static const TOptionDef Options[] =
 	{"issue",	"2|3"},
 	{"ay48",	"0|1"},
 	{"pentff",	"0|1"},
+	{"pentturbo",	"0|1"},
 	{"gluk",	"0|1"},
 	{"turbosound",	0},		// 0, 1 o una lista de modelos (ver ModelMaskFromList)
 	{"tsfm",	0},		// (igual)

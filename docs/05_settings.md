@@ -45,6 +45,7 @@ All the options go on a single line:
 | `indicators=` | `1` (the D, H, M1-M8 and recording dot at the top of the picture), `0` (none of them; the keyboard extended-mode icon is still shown) | `1` |
 | `multicore=` | `1` (image scaling on core 1, Pi 2/3/4), `0` | `1` |
 | `issue=` | `3` (Issue 3), `2` (Issue 2, only affects the 16K/48K) | `3` |
+| `pentturbo=` | `0` or `1`: Pentagon 1024, the board's turbo switch; with `1`, bit 4 of port EFF7 at 0 puts the CPU at 7 MHz (frame, screen and sound stay at 3.5 MHz). In the settings, «Turbo 7 MHz» in the model's options | `0` |
 | `pentff=` | `0` (Pentagon: port FF returns FF, like the stock machine), `1` (with the "port #FF" mod: it returns the attribute being drawn; for the original Arkanoid and other games that read it) | `0` |
 | `gluk=` | `1` (Pentagon 512 and 1024 boot into the Gluk service ROM, `roms/gluk.rom`), `0` (into the Pentagon menu). Another Gluk ROM: `romgluk=` | `1` |
 | `ay48=` | `1` (AY interface on the 16K, 48K, 48ES, TK90X and TK95, on the 128K ports: 0xFFFD and 0xBFFD, like the Melodik; the 128K music of the 48K games that have it), `0` | `0` |
@@ -116,7 +117,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
   - **128K, Spanish 128K and +2**: ROM, TurboSound (and TurboSound FM) and snow effect;
   - **+2A**: ROM, ROM version (4.1 English, 4.0 English or Spanish) and TurboSound (and TurboSound FM);
   - **+3**: ROM, ROM version, TurboSound (and TurboSound FM) and accelerate floppies;
-  - **Pentagon 128, 512 and 1024**: ROM, TurboSound (and TurboSound FM), boot (Gluk; 512 and 1024 only), port FF and accelerate floppies (the Beta 128);
+  - **Pentagon 128, 512 and 1024**: ROM, TurboSound (and TurboSound FM), boot (Gluk; 512 and 1024 only), port FF, 7 MHz turbo (1024 only) and accelerate floppies (the Beta 128);
   - **+3e**: ROM, TurboSound (and TurboSound FM), +3e language, boot hard disk and accelerate floppies;
   - **TK90X and TK95**: TK ULA, TK90X ROM, its ROM language, AY interface and TurboSound and TurboSound FM (with the AY interface);
   - **Inves**: ROM and bright error.

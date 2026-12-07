@@ -330,6 +330,38 @@ int main (void)
 	     S->LoadState (Buffer, n128, "f.z80") == 0 && !S->IsTRDOSPaged ()
 	     && memcmp (S->m_Mem.ReadChunk (0), Gluk.data (), 0x2000) != 0);
 
+	// Turbo del 1024 (pentturbo=, el interruptor; bit 4 del EFF7 a 0 lo pone
+	// en marcha, como Xpeccy y Unreal Speccy): la CPU a 7 MHz con el cuadro a
+	// 3,5 MHz. Un bucle DI / INC HL / JR (18 T por vuelta) cuenta las vueltas
+	// de un cuadro
+	auto Loops = [&] (u8 nEFF7) -> unsigned
+	{
+		S->outPort (0xEFF7, nEFF7);
+		S->m_Mem.Write (0x8000, 0xF3); S->m_Mem.Write (0x8001, 0x23);
+		S->m_Mem.Write (0x8002, 0x18); S->m_Mem.Write (0x8003, 0xFD);
+		S->m_CPU.setRegPC (0x8000);
+		run (1);
+		S->m_CPU.setRegHL (0);
+		run (1);
+		return S->m_CPU.getRegHL ();
+	};
+	S->SetModel (ModelPentagon1024);
+	S->Reset ();
+	unsigned nNormal = Loops (0x10);
+	chk ("sin el interruptor: 3,5 MHz (71680 / 18 vueltas)", !S->IsCPUTurbo () && nNormal >= 3980 && nNormal <= 3983
+	     && Loops (0x00) == nNormal);
+	S->SetPentagonTurbo (TRUE);
+	unsigned nTurbo = Loops (0x00);
+	chk ("con él y el bit 4 a 0: 7 MHz, el doble de vueltas", S->IsCPUTurbo () && nTurbo >= 2 * nNormal - 2 && nTurbo <= 2 * nNormal + 2);
+	chk ("el bit 4 a 1 lo quita", Loops (0x10) == nNormal && !S->IsCPUTurbo ());
+	S->outPort (0xEFF7, 0x00);
+	S->Reset ();
+	chk ("el reset pone el EFF7 a 0: con el interruptor, turbo", S->IsCPUTurbo ());
+	S->SetModel (ModelPentagon512);
+	S->Reset ();
+	chk ("el 512, sin turbo", !S->IsCPUTurbo ());
+	S->SetPentagonTurbo (FALSE);
+
 	printf (fails == 0 ? "todo OK\n" : "%d FALLOS\n", fails);
 	return fails != 0;
 }

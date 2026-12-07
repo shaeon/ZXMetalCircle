@@ -110,6 +110,9 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bGluk = TRUE;
 	m_nAYChip = 0;
 	m_bPentagonPortFF = FALSE;
+	m_bTurboSwitch = FALSE;
+	m_bCPUTurbo = FALSE;
+	m_nHalfT = 0;
 	m_pDisk = new CPlus3Disk;
 	m_Mem.SetTimexDock (&m_Dock);
 	m_bNMIPending = FALSE;
@@ -315,9 +318,21 @@ void CSpectrum::UpdateTimexPaging (void)
 	UpdatePaging ();
 }
 
+// Pentagon 1024: con el interruptor del turbo, el bit 4 del EFF7 a 0 pone la
+// CPU a 7 MHz (Xpeccy y Unreal Speccy: el 1 lo quita)
+void CSpectrum::UpdateCPUTurbo (void)
+{
+	m_bCPUTurbo = m_bTurboSwitch && ModelHas (m_Model, MODEL_P1024) && !(m_Mem.GetPortEFF7 () & 0x10);
+	if (!m_bCPUTurbo)
+	{
+		m_nHalfT = 0;
+	}
+}
+
 void CSpectrum::UpdatePaging (void)
 {
 	m_Mem.UpdatePaging ();
+	UpdateCPUTurbo ();
 	m_ULA.SetScreenPage (m_Mem.GetScreenPage ());
 	// Pentagon 1024 con 16 colores (bit 0 del EFF7): la pantalla en las
 	// páginas 4 y 5, o 6 y 7 (la de la pantalla y la de antes)
@@ -690,7 +705,7 @@ inline void CSpectrum::Contend (uint16_t nAddress, int nTstates)
 	{
 		m_nTstates += m_ULA.Delay (m_nTstates);
 	}
-	m_nTstates += nTstates;
+	AddCPU (nTstates);
 }
 
 inline boolean CSpectrum::IsScreenWrite (uint16_t nAddress) const
@@ -856,13 +871,13 @@ void CSpectrum::addressOnBus (uint16_t address, int32_t wstates)
 	}
 	else
 	{
-		m_nTstates += wstates;
+		AddCPU (wstates);
 	}
 }
 
 void CSpectrum::interruptHandlingTime (int32_t wstates)
 {
-	m_nTstates += wstates;
+	AddCPU (wstates);
 
 	// Inves: en el refresco que sigue al M1 de la INT el TAHC10 cree ver una
 	// escritura y pone en la RAM, en la dirección I:R, lo que hay en el bus:
@@ -920,11 +935,17 @@ void CSpectrum::PreIO (uint16_t nPort)
 	{
 		m_nTstates += m_ULA.Delay (m_nTstates);
 	}
-	m_nTstates++;
+	AddCPU (1);
 }
 
 void CSpectrum::PostIO (uint16_t nPort)
 {
+	if (m_bCPUTurbo)
+	{
+		AddCPU (3);		// (Pentagon 1024: sin contención)
+		return;
+	}
+
 	if (m_bTKMicro)
 	{
 		m_nTstates += 3 + TKIOContention (nPort);	// ULA de Microdigital

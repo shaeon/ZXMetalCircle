@@ -209,6 +209,11 @@ public:
 	// Sin ella, como el de fábrica, el puerto FF da FF.
 	void SetPentagonPortFF (boolean bOn)	{ m_bPentagonPortFF = bOn; }
 	boolean GetPentagonPortFF (void) const	{ return m_bPentagonPortFF; }
+	// Pentagon 1024: el turbo a 7 MHz (el interruptor de la placa, pentturbo=;
+	// con él, el bit 4 del EFF7 a 0 lo pone en marcha)
+	void SetPentagonTurbo (boolean bOn)	{ m_bTurboSwitch = bOn; UpdateCPUTurbo (); }
+	boolean GetPentagonTurbo (void) const	{ return m_bTurboSwitch; }
+	boolean IsCPUTurbo (void) const		{ return m_bCPUTurbo; }
 	CBeta128 *GetBeta128 (void)		{ return &m_Beta; }
 	boolean IsBetaInUse (void) const
 		{ return m_Beta.RecentlyUsed (GetAbsoluteTstates (), m_pTiming->nClockFreq); }
@@ -381,6 +386,22 @@ private:
 	void PostIO (uint16_t nPort);
 
 	inline void Contend (uint16_t nAddress, int nTstates);
+	// los ciclos de la CPU: con el turbo del Pentagon 1024, a 7 MHz cada uno
+	// es medio t-state del cuadro (que sigue a 3,5 MHz)
+	inline void AddCPU (int nCycles)
+	{
+		if (m_bCPUTurbo)
+		{
+			m_nHalfT += nCycles;
+			m_nTstates += m_nHalfT >> 1;
+			m_nHalfT &= 1;
+		}
+		else
+		{
+			m_nTstates += nCycles;
+		}
+	}
+	void UpdateCPUTurbo (void);
 	inline void WriteByte (uint16_t nAddress, uint8_t nValue);
 	u8 Plus3FloatingBus (void);
 	unsigned TKIOContention (u16 nPort) const;
@@ -429,6 +450,9 @@ private:
 	CPlus3Disk *m_pDisk;
 
 	boolean m_bPentagonPortFF;
+	boolean m_bTurboSwitch;		// Pentagon 1024: el turbo permitido (pentturbo=)
+	boolean m_bCPUTurbo;		// la CPU a 7 MHz ahora
+	int m_nHalfT;
 
 	// AY: el del modelo o el de la interfaz (ay48=)
 	boolean m_bAYInterface;

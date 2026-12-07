@@ -45,6 +45,7 @@ Todas las opciones van en una sola línea:
 | `indicators=` | `1` (la D, la H, M1-M8 y el punto de grabación arriba de la imagen), `0` (sin ellos; el icono del modo extendido del teclado sigue saliendo) | `1` |
 | `multicore=` | `1` (ampliación de la imagen en el núcleo 1, Pi 2/3/4), `0` | `1` |
 | `issue=` | `3` (Issue 3), `2` (Issue 2, solo afecta al 16K/48K) | `3` |
+| `pentturbo=` | `0` o `1`: el interruptor del turbo de la placa del Pentagon 1024; con `1`, el bit 4 del puerto EFF7 a 0 pone la CPU a 7 MHz (el cuadro, la pantalla y el sonido siguen a 3,5 MHz). En la configuración, «Turbo 7 MHz» en las opciones del modelo | `0` |
 | `pentff=` | `0` (Pentagon: el puerto FF da FF, como el de fábrica), `1` (con la modificación «puerto #FF»: da el atributo que se pinta; para el Arkanoid original y otros juegos que lo leen) | `0` |
 | `gluk=` | `1` (los Pentagon 512 y 1024 arrancan con la ROM de servicio Gluk, `roms/gluk.rom`), `0` (con el menú del Pentagon). Otra ROM Gluk: `romgluk=` | `1` |
 | `ay48=` | `1` (interfaz AY en los 16K, 48K, 48ES, TK90X y TK95, en los puertos del 128K: 0xFFFD y 0xBFFD, como el Melodik; la música de 128K de los juegos de 48K que la tienen), `0` | `0` |
@@ -116,7 +117,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
   - **128K, 128K español y +2**: ROM, TurboSound (y TurboSound FM) y efecto nieve;
   - **+2A**: ROM, versión de la ROM (4.1 inglés, 4.0 inglés o española) y TurboSound (y TurboSound FM);
   - **+3**: ROM, versión de la ROM, TurboSound (y TurboSound FM) y acelerar disquetes;
-  - **Pentagon 128, 512 y 1024**: ROM, TurboSound (y TurboSound FM), arranque (la Gluk; solo el 512 y el 1024), puerto FF y acelerar disquetes (el Beta 128);
+  - **Pentagon 128, 512 y 1024**: ROM, TurboSound (y TurboSound FM), arranque (la Gluk; solo el 512 y el 1024), puerto FF, turbo 7 MHz (solo el 1024) y acelerar disquetes (el Beta 128);
   - **+3e**: ROM, TurboSound (y TurboSound FM), idioma del +3e, disco duro al inicio y acelerar disquetes;
   - **TK90X y TK95**: ULA del TK, ROM del TK90X, idioma de su ROM, interfaz AY y TurboSound y TurboSound FM (con la interfaz AY);
   - **Inves**: ROM y error de brillo.
