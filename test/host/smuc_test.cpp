@@ -99,7 +99,7 @@ int main (void)
 	S->UpdatePaging ();
 
 	// sin disco, el estado da FF (como Unreal Speccy): la ProfROM no espera
-	S->GetSDCard ()->Eject ();
+	S->GetSDCard ()->Insert (0);
 	M->Reset ();
 	chk ("sin disco, el estado del IDE: FF", IDEIn (7) == 0xFF);
 	S->GetSDCard ()->Insert (&Disk);
