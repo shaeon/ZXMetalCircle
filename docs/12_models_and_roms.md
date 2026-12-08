@@ -202,6 +202,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | `scorpion.rom` | 64 KB | Scorpion ZS-256 (with its TR-DOS) |
 | `profrom.rom` | 256 KB | Scorpion ProfROM 4.01 (`scorpprof=1`) |
 | `gs.rom` | 32 KB | General Sound 1.05a (`gs=`) |
+| `opense.rom` | 16 KB | OpenSE BASIC 3.2.1, a free ROM for the 16K and 48K (`rom48=opense.rom`) |
 | `trdos.rom` | 16 KB | Beta 128 TR-DOS 5.04T (Pentagon: .TRD and .SCL disks) |
 | `gluk.rom` | 16 KB | Gluk 6.61, the service ROM of the Pentagon 512 and 1024 |
 | `plus2.rom` | 32 KB | Grey +2 |
@@ -226,3 +227,5 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 At boot, "Missing ROMs: …" appears. Everything is explained in `roms/README.txt`, in case someone deletes a ROM by mistake.
 
 **Your own ROMs**: `48.rom` and `128.rom` replace the ones built into the kernel, and `plus3e.rom` takes priority over the per-language +3e ones. If the ROM of the default +2A or +3 version is missing, `plus2a.rom` or `plus3.rom` is used (the old names: 4.1 and 4.0). Each model's ROM can also be chosen in its options (F1, C, page 1, "Model options"). With `rom48=`, `rom128=`, `rom128es=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=`, `rominves=` and `romif1=` you can name another file in the folder (for example `romplus3e=zxp3.rom`). The tape traps only work if the ROM has the standard routines in place.
+
+**OpenSE BASIC** (`opense.rom`): a free ROM (GPL-2 or later) for the 16K and 48K, by Andrew Owen (Source Solutions, 2011-2020; now maintained by Chris Smith), built from ZX80, ZX81, SAM Coupé and original code, not Sinclair's; the source code is at [zxdesign.itch.io/opense](https://zxdesign.itch.io/opense). The one on the SD card is 3.2.1 from Debian's `opense-basic` package. It is chosen in "ROM" of the 48K options (or with `rom48=opense.rom`). It is very compatible and adds improvements (ULAplus, among others), but commands are typed letter by letter (`load ""`, `print`), not with one key per command. The tape traps work (its routines are where Sinclair's are): instant, fast and real loading, and SAVE; esxDOS also boots with it. Its author warns that esxDOS virtual tape (`.tapein`) does not work well with it.

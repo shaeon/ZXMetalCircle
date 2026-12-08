@@ -139,6 +139,8 @@ jobs:
           ./if1_snet_test
           g++ $FLAGS -o tapedeck_test tapedeck_test.cpp $CORE roms_host.S
           ./tapedeck_test
+          g++ $FLAGS -o opense_test opense_test.cpp $CORE roms_host.S
+          ./opense_test
           g++ $FLAGS -o filetypes_test filetypes_test.cpp $S/filetypes.cpp $CORE roms_host.S
           ./filetypes_test
           g++ $FLAGS -o state_test state_test.cpp $CORE roms_host.S

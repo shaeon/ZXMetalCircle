@@ -202,6 +202,7 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 | `scorpion.rom` | 64 KB | Scorpion ZS-256 (con su TR-DOS) |
 | `profrom.rom` | 256 KB | ProfROM 4.01 del Scorpion (`scorpprof=1`) |
 | `gs.rom` | 32 KB | General Sound 1.05a (`gs=`) |
+| `opense.rom` | 16 KB | OpenSE BASIC 3.2.1, ROM libre para el 16K y el 48K (`rom48=opense.rom`) |
 | `trdos.rom` | 16 KB | TR-DOS 5.04T del Beta 128 (Pentagon: discos .TRD y .SCL) |
 | `gluk.rom` | 16 KB | Gluk 6.61, la ROM de servicio de los Pentagon 512 y 1024 |
 | `plus2.rom` | 32 KB | +2 gris |
@@ -226,3 +227,5 @@ Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emul
 Al arrancar aparece "Faltan ROMs: …". Todo está explicado en `roms/LEEME.txt` (`roms/README.txt` en inglés), por si alguien borra una ROM sin querer.
 
 **ROMs propias**: `48.rom` y `128.rom` sustituyen a las incluidas en el kernel, y `plus3e.rom` tiene preferencia sobre las del +3e por idioma. Si falta la ROM de la versión por defecto del +2A o del +3, se usa `plus2a.rom` o `plus3.rom` (los nombres de antes: la 4.1 y la 4.0). La ROM de cada modelo se elige también en sus opciones (F1, C, página 1, «Opciones del modelo»). Con `rom48=`, `rom128=`, `rom128es=`, `romplus2=`, `romplus2a=`, `romplus3=`, `romplus3e=`, `rominves=` y `romif1=` se puede indicar otro fichero de la carpeta (por ejemplo `romplus3e=zxp3.rom`). Las trampas de cinta solo actúan si la ROM tiene las rutinas estándar en su sitio.
+
+**OpenSE BASIC** (`opense.rom`): una ROM libre (GPL-2 o posterior) para el 16K y el 48K, de Andrew Owen (Source Solutions, 2011-2020; ahora la mantiene Chris Smith), hecha con código del ZX80, del ZX81, del SAM Coupé y propio, no con el de Sinclair; el código fuente está en [zxdesign.itch.io/opense](https://zxdesign.itch.io/opense). La de la SD es la 3.2.1 del paquete `opense-basic` de Debian. Se elige en «ROM» de las opciones del 48K (o con `rom48=opense.rom`). Es muy compatible y trae mejoras (ULAplus, entre otras), pero las órdenes se escriben letra a letra (`load ""`, `print`), no con una tecla por orden. Las trampas de cinta funcionan (sus rutinas están donde en la de Sinclair): carga instantánea, rápida y real, y SAVE; esxDOS también arranca con ella. Su autor avisa de que la cinta virtual de esxDOS (`.tapein`) va mal con ella.

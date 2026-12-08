@@ -439,6 +439,7 @@ rm -f "$ROOT/sdcard/roms/plus2a.rom" "$ROOT/sdcard/roms/plus3.rom"	# (los nombre
 cat "$ROOT/roms/plus3e-es-"[0-3].rom > "$ROOT/sdcard/roms/plus3e-es.rom"
 cat "$ROOT/roms/plus3e-en-"[0-3].rom > "$ROOT/sdcard/roms/plus3e-en.rom"
 cp "$ROOT/roms/if1-2.rom" "$ROOT/sdcard/roms/if1.rom"
+cp "$ROOT/roms/opense.rom" "$ROOT/sdcard/roms/opense.rom"	# OpenSE BASIC 3.2.1 (GPL-2+), la del paquete opense-basic de Debian (CRC32 ecae4c34): ROM libre para el 48K
 cp "$ROOT/roms/48es.rom" "$ROOT/sdcard/roms/48es.rom"	# Spectrum+ español (= 48es.rom de ZEsarUX, CRC32 f051746e)
 cp "$ROOT/roms/inves.rom" "$ROOT/sdcard/roms/inves.rom"
 cp "$ROOT/roms/tc2048.rom" "$ROOT/sdcard/roms/tc2048.rom"	# de Fuse (CRC32 f1b5fa67)

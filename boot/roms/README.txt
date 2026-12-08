@@ -199,6 +199,13 @@ only work if the ROM has the standard routines in place.
              Evgeny Muchkin, 2007), ZEsarUX's gs105a.rom, 32 KB.
              CRC32: 1cd490c6. Its copyright is unclear; the other emulators
              include it. Only with gs= (64-bit version).
+ opense.rom    OpenSE BASIC 3.2.1 (Andrew Owen, Source Solutions, 2011-2020;
+             now maintained by Chris Smith), a free ROM for the 16K and 48K
+             (GPL-2 or later; the source code is at
+             https://zxdesign.itch.io/opense and in Debian's opense-basic
+             package, where this one comes from). CRC32: ecae4c34. Chosen in
+             "ROM" of the 48K options (rom48=opense.rom). Commands are typed
+             letter by letter. The tape traps work.
  profrom.rom   Scorpion ProfROM 4.01 (MOA, 1997), the first 256 KB of
              Unreal Speccy's scorp_prof401.rom: four sets of the Scorpion's
              four ROMs. CRC32: 520f4c15. Its copyright is unclear; the other

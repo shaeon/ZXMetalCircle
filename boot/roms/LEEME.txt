@@ -200,6 +200,13 @@ solo funcionan si la ROM tiene las rutinas estandar en su sitio.
              y Evgeny Muchkin, 2007), la gs105a.rom de ZEsarUX, 32 KB.
              CRC32: 1cd490c6. Su copyright no esta claro; la llevan los
              demas emuladores. Solo con gs= (version de 64 bits).
+ opense.rom    OpenSE BASIC 3.2.1 (Andrew Owen, Source Solutions, 2011-2020;
+             ahora la mantiene Chris Smith), ROM libre para el 16K y el 48K
+             (GPL-2 o posterior; el codigo fuente, en
+             https://zxdesign.itch.io/opense y en el paquete opense-basic de
+             Debian, de donde sale esta). CRC32: ecae4c34. Se elige en
+             "ROM" de las opciones del 48K (rom48=opense.rom). Las ordenes se
+             escriben letra a letra. Las trampas de cinta funcionan.
  profrom.rom   ProfROM 4.01 del Scorpion (MOA, 1997), los primeros 256 KB
              de scorp_prof401.rom de Unreal Speccy: cuatro juegos de las
              cuatro ROMs del Scorpion. CRC32: 520f4c15. Su copyright no
