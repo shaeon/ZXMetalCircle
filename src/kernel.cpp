@@ -5085,7 +5085,8 @@ boolean CKernel::IsBetaDiskPath (const char *pPath) const
 // formateado en la primera unidad libre (A:, luego B:).
 void CKernel::InsertBetaDisk (const char *pPath, int nForceUnit)
 {
-	if (!m_pSpectrum->HasBeta128ROM ())
+	// (el Scorpion lleva su TR-DOS en su ROM)
+	if (!m_pSpectrum->HasBeta128ROM () && !UseBetaDisks ())
 	{
 		ShowMessage (T ("Falta la ROM de TR-DOS (ver LEEME)"));
 		return;
@@ -6080,6 +6081,7 @@ static const struct { TModel Model; u8 nId; } TZXMachines[] =
 	{ModelPentagon,	0x08},		// Pentagon 128
 	{ModelPentagon512, 0x08},	// (el TZX no tiene código para el 512)
 	{ModelPentagon1024, 0x08},
+	{ModelScorpion,	0x14},		// ZS Scorpion 256
 	{ModelPlus2,	0x04},
 	{ModelPlus3,	0x05},		// +2A/+3
 	{ModelPlus2A,	0x05},

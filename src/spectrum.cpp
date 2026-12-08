@@ -208,6 +208,9 @@ void CSpectrum::SetModel (TModel Model)
 	}
 
 	m_Mem.SetModel (Model, m_pTiming, m_pModelROM[Model]);
+	// Scorpion: el Beta 128 va dentro, con la TR-DOS de la página 3 de su ROM
+	m_Beta.SetModelROM (  ModelHas (Model, MODEL_SCORPION) && m_pModelROM[Model] != 0
+			    ? m_pModelROM[Model] + 3 * 0x4000 : 0);
 	UpdateBeta128 ();
 	if (!m_bTimexDock)
 	{
@@ -421,12 +424,12 @@ void CSpectrum::UpdateAY (boolean bForce)
 	m_Audio.Configure (m_pTiming->nClockFreq, bAY ? &m_AY : 0, pAY2);
 }
 
-// El Beta 128 va en el Pentagon y, si se pone (beta128=), en los 48K y 128K
-// (con la ROM de TR-DOS)
+// El Beta 128 va en el Pentagon y el Scorpion y, si se pone (beta128=), en
+// los 48K y 128K (con la ROM de TR-DOS)
 void CSpectrum::UpdateBeta128 (void)
 {
 	m_Beta.SetServiceActive (m_bGluk && ModelHas (m_Model, MODEL_P512));
-	boolean bOn =    ModelHas (m_Model, MODEL_PENTAGON)
+	boolean bOn =    ModelHas (m_Model, MODEL_PENTAGON | MODEL_SCORPION)
 		      || (ModelCanBeta (m_Model) && ((m_nBetaModels >> m_Model) & 1));
 	if (m_Beta.SetConnected (bOn && m_bPeripherals))
 	{
@@ -449,12 +452,17 @@ void CSpectrum::SetBeta128 (boolean bOn)
 
 // La ROM del BASIC de 48K puesta (TR-DOS solo entra con ella): en los de
 // 128K, la ROM 1 (bit 4 del 7FFD); en los de 48K, siempre que no haya un
-// cartucho del Interface 2
+// cartucho del Interface 2; en el Scorpion, además, sin el monitor ni la RAM
+// 0 en 0000 (bits 0 y 1 del 1FFD, como ZEsarUX)
 boolean CSpectrum::Is48BASIC (void) const
 {
 	if (m_pTiming->CodeModel == CodeModel48K)
 	{
 		return !m_IF2.IsInserted ();
+	}
+	if (ModelHas (m_Model, MODEL_SCORPION) && (m_Mem.GetPort1FFD () & 0x03))
+	{
+		return FALSE;
 	}
 	return (m_Mem.GetPort7FFD () & 0x10) != 0;
 }
@@ -1371,6 +1379,13 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		return m_bPentagonPortFF && (port & 0xFF) == 0xFF ? m_ULA.AttributePort (m_nTstates) : 0xFF;
 	}
 
+	if (ModelHas (m_Model, MODEL_SCORPION))
+	{
+		// Scorpion: sin contención; los puertos libres dan el atributo que
+		// se pinta (FF en el borde), como el bus flotante de ZEsarUX
+		return m_ULA.AttributePort (m_nTstates);
+	}
+
 	if (m_bInves || m_bTimex)
 	{
 		return 0xFF;		// Inves y Timex: sin bus flotante, los puertos libres dan FF
@@ -1641,13 +1656,27 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 		}
 	}
 
+	// Scorpion: el 1FFD (A15 y A14 a 0, A12 a 1, A5 a 1, A2 A1 A0 a 101,
+	// como ZEsarUX; el 7FFD, igual con A14 a 1) no se bloquea con el bit 5
+	// del 7FFD
+	boolean bScorpion = ModelHas (m_Model, MODEL_SCORPION);
+	if (bScorpion && (port & 0xD027) == 0x1025)
+	{
+		m_Mem.SetPort1FFD (value);
+		UpdatePaging ();
+	}
+
 	if (m_Mem.IsPagingLocked ())		// paginación bloqueada
 	{
 		return;
 	}
 
 	boolean bPage7FFD = FALSE;
-	if (m_pTiming->CodeModel == CodeModel128K)
+	if (bScorpion)
+	{
+		bPage7FFD = (port & 0xD027) == 0x5025;
+	}
+	else if (m_pTiming->CodeModel == CodeModel128K)
 	{
 		bPage7FFD = (port & 0x8002) == 0;	// (también el Pentagon 1024, como MiSTer y Xpeccy)
 	}

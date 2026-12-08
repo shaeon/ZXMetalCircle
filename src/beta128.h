@@ -45,6 +45,10 @@ public:
 	void SetROM (const u8 *pROM);
 	boolean HasROM (void) const		{ return m_bROM; }
 
+	// Scorpion ZS-256: TR-DOS va en la página 3 de su ROM (0: la de
+	// trdos.rom). Con ella no hace falta trdos.rom.
+	void SetModelROM (const u8 *pROM)	{ m_pModelROM = pROM; }
+
 	// Pentagon 512 y 1024 con la ROM de servicio Gluk (MiSTer, Xpeccy,
 	// Unreal Speccy): con TR-DOS paginado (la señal DOS), el bit 4 del 7FFD
 	// elige la Gluk (0) o TR-DOS (1); al hacer reset, la señal DOS está
@@ -64,7 +68,7 @@ public:
 	boolean IsPaged (void) const		{ return m_bPaged; }
 	void Page (void)			{ m_bPaged = m_bConnected; }	// falta UpdatePaging
 	void Unpage (void)			{ m_bPaged = FALSE; }		// ídem
-	u8 Read (u16 nAddress) const		{ return m_ROM[nAddress & 0x3FFF]; }
+	u8 Read (u16 nAddress) const		{ return GetROM ()[nAddress & 0x3FFF]; }
 	void Map (CMemory &rMem) const;
 
 	// Puertos: TRUE si es suyo (con TR-DOS paginado)
@@ -115,6 +119,7 @@ private:
 
 private:
 	boolean m_bROM;
+	const u8 *m_pModelROM;		// la TR-DOS del modelo (o 0)
 	boolean m_bServiceROM;
 	boolean m_bServiceOn;
 	u8 m_ServiceROM[0x4000];
@@ -132,6 +137,7 @@ private:
 	u64 m_nLastUse;			// último acceso con el disco en marcha
 
 	u8 m_ROM[0x4000];
+	const u8 *GetROM (void) const		{ return m_pModelROM != 0 ? m_pModelROM : m_ROM; }
 };
 
 #endif

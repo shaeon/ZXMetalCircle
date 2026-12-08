@@ -80,6 +80,9 @@ emuladores del ZX81.
  pentagon.rom    32768 bytes  Pentagon 128         En F7, "(falta la ROM)".
                                                    model=pentagon: en 48K.
 
+ scorpion.rom    65536 bytes  Scorpion ZS-256      En F7, "(falta la ROM)".
+                                                   model=scorpion: en 48K.
+
  trdos.rom       16384 bytes  TR-DOS 5.04T del     El Pentagon va sin disco
                               Beta 128 (Pentagon)  (ni .TRD ni .SCL).
 
@@ -187,3 +190,11 @@ solo funcionan si la ROM tiene las rutinas estandar en su sitio.
              la de ZEsarUX (gb_rom_4_trdos_504t). CRC32: e212d1e0. Como la
              del Pentagon, su copyright no esta claro; la llevan los demas
              emuladores. Vale otra de 16 KB (romtrdos=).
+ scorpion.rom  ROM 2.3j del Scorpion ZS-256, la de ZEsarUX
+             (scorpion_2.3j.rom): el 128 BASIC, el 48 BASIC, el monitor de
+             servicio y la TR-DOS del Scorpion, de 16 KB cada una, seguidas.
+             CRC32: 8150d000. Su copyright no esta claro; la llevan los
+             demas emuladores. El Scorpion usa su TR-DOS, no trdos.rom.
+             Es la que usa ZEsarUX para el ZS-256; la 2.95, posterior (la
+             del Turbo+), se para al arrancar un disco (espera un hardware
+             que el ZS-256 no tiene), tambien en ZEsarUX.

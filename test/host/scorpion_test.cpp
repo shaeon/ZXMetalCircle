@@ -1,0 +1,193 @@
+// Scorpion ZS-256, con roms/scorpion.rom (la 2.3j de ZEsarUX: BASIC 128,
+// BASIC 48, el monitor y TR-DOS):
+//
+//  - Los tiempos (69888 T, 224 por línea) y 256 KB (16 bancos).
+//  - El 1FFD (A15 y A14 a 0, A12 a 1, A5 a 1, A2-A0 101, como ZEsarUX):
+//    bit 0, la RAM 0 en 0000; bit 1, la ROM del monitor; bit 4, los bancos
+//    8-15. El bit 5 del 7FFD bloquea el 7FFD, no el 1FFD.
+//  - TR-DOS (la página 3 de su ROM, sin trdos.rom) entra en 0x3D00-0x3DFF con
+//    el BASIC de 48K y sin los bits 0 y 1 del 1FFD; sale en 0x4000 o más.
+//  - Arranca en su menú y su «128 TR-DOS» arranca el «boot» del disco.
+//  - .Z80 (hardware 10, 16 páginas y el 1FFD) y .SZX (máquina 10); el .SNA,
+//    no.
+//
+//   (con las mismas FLAGS y CORE que las demás pruebas de la Action)
+//   g++ $FLAGS -o scorpion_test scorpion_test.cpp $CORE roms_host.S
+#include "testutil.h"
+#include "snapshot.h"
+#include <string.h>
+
+// Un programa de BASIC: líneas ya tokenizadas
+static void Line (std::vector<u8> &v, unsigned nLine, std::initializer_list<u8> Body)
+{
+	v.push_back (nLine >> 8);
+	v.push_back (nLine & 0xFF);
+	unsigned nLen = Body.size () + 1;
+	v.push_back (nLen & 0xFF);
+	v.push_back (nLen >> 8);
+	for (u8 b : Body) v.push_back (b);
+	v.push_back (0x0D);
+}
+
+#define NUM5(n)	0x0E, 0, 0, (u8) ((n) & 0xFF), (u8) ((n) >> 8), 0
+
+// Un .TRD de 80 pistas y dos caras con el programa "boot"
+static std::vector<u8> MakeTRD (const std::vector<u8> &Prog)
+{
+	std::vector<u8> TRD (80 * 2 * 4096, 0);
+	unsigned nLen = Prog.size ();
+	unsigned nSectors = (nLen + 4 + 255) / 256;
+	u8 *e = &TRD[0];
+	memcpy (e, "boot    B", 9);
+	e[9] = nLen & 0xFF;  e[10] = nLen >> 8;
+	e[11] = nLen & 0xFF; e[12] = nLen >> 8;
+	e[13] = nSectors;
+	e[14] = 0; e[15] = 1;
+	memcpy (&TRD[4096], Prog.data (), nLen);
+	u8 *pAuto = &TRD[4096 + nLen];
+	pAuto[0] = 0x80; pAuto[1] = 0xAA; pAuto[2] = 10; pAuto[3] = 0;
+	CBeta128::MakeDiskInfo (&TRD[0], 1, 16 + nSectors, "PRUEBA");
+	return TRD;
+}
+
+// OUT (port),A en 0x8000 y un bucle en 0x8003
+static void Out (u16 nPort, u8 nValue)
+{
+	S->m_Mem.Write (0x8000, 0xED); S->m_Mem.Write (0x8001, 0x79);	// OUT (C),A
+	S->m_Mem.Write (0x8002, 0x18); S->m_Mem.Write (0x8003, 0xFE);
+	S->m_CPU.setRegBC (nPort);
+	S->m_CPU.setRegA (nValue);
+	S->m_CPU.setRegPC (0x8000);
+	S->m_CPU.execute ();
+}
+
+// Un JP 0x3D2F en 0x8000 (TR-DOS: un RET a 0x8003, donde hay un bucle)
+static void JumpTo3D (void)
+{
+	S->m_Mem.Write (0x8000, 0xC3); S->m_Mem.Write (0x8001, 0x2F); S->m_Mem.Write (0x8002, 0x3D);
+	S->m_Mem.Write (0x8003, 0x18); S->m_Mem.Write (0x8004, 0xFE);
+	S->m_Mem.Write (0x9000, 0x03); S->m_Mem.Write (0x9001, 0x80);
+	S->m_CPU.setRegSP (0x9000);
+	S->m_CPU.setRegPC (0x8000);
+}
+
+int main (void)
+{
+	std::vector<u8> ROM = ReadFile (ROMDIR "scorpion.rom");
+	chk ("scorpion.rom de 64 KB", ROM.size () == 0x10000);
+	if (ROM.size () != 0x10000) return 1;
+
+	chk ("el modelo: «scorpion» y «zs256», en los rusos, con su ROM",
+	     FindModel ("scorpion") != 0 && FindModel ("zs256") == FindModel ("scorpion")
+	     && FindModel ("scorpion")->Model == ModelScorpion && ModelList[ModelScorpion].Family == ModelFamilyPentagon
+	     && strcmp (ModelList[ModelScorpion].pROMFile, "scorpion.rom") == 0 && ModelList[ModelScorpion].nROMSize == 0x10000);
+	chk ("la familia se llama «Rusos»", strcmp (ModelFamilyName[ModelFamilyPentagon], "Rusos") == 0);
+	chk ("tiempos: 69888 T, 224 por línea, 312 líneas, sin contención, INT de 36 T",
+	     MachineTiming[ModelScorpion].nTstatesFrame == 69888 && MachineTiming[ModelScorpion].nTstatesLine == 224
+	     && MachineTiming[ModelScorpion].nScanLines == 312 && MachineTiming[ModelScorpion].bNoContention
+	     && MachineTiming[ModelScorpion].nLengthINT == 36 && MachineTiming[ModelScorpion].bHasAY);
+
+	S = new CSpectrum (&kb, &tape);
+	S->SetModel (ModelScorpion);
+	chk ("sin su ROM, el 128K", S->GetModel () == Model128K);
+	S->SetModelROM (ModelScorpion, ROM.data ());
+	S->SetModel (ModelScorpion);
+	S->Reset ();
+	chk ("con ella, el Scorpion, con el Beta 128 sin trdos.rom", S->GetModel () == ModelScorpion && S->HasBeta128 () && !S->HasBeta128ROM ());
+	chk ("16 bancos", S->m_Mem.GetRAMBanks () == 16);
+
+	// paginación
+	chk ("tras el reset, la ROM 0 (BASIC 128)", S->peek8 (0x0000) == ROM[0] && S->peek8 (0x1234) == ROM[0x1234]);
+	Out (0x7FFD, 0x10);
+	chk ("7FFD bit 4: la ROM 1 (BASIC 48)", S->peek8 (0x1234) == ROM[0x5234]);
+	Out (0x1FFD, 0x02);
+	chk ("1FFD bit 1: el monitor (ROM 2), con el bit 4 del 7FFD", S->peek8 (0x1234) == ROM[0x9234]);
+	Out (0x1FFD, 0x00);
+	Out (0x7FFD, 0x13);
+	S->m_Mem.Write (0xC000, 0x33);
+	Out (0x1FFD, 0x10);
+	chk ("1FFD bit 4: el banco 8+3 en C000", S->m_Mem.GetPagedBank () == 11 && S->peek8 (0xC000) != 0x33);
+	S->m_Mem.Write (0xC000, 0xBB);
+	chk ("y es el banco 11", S->m_Mem.m_RAM[11][0] == 0xBB && S->m_Mem.m_RAM[3][0] == 0x33);
+	Out (0x1FFD, 0x11);
+	chk ("1FFD bit 0: la RAM 0 en 0000 (escribible)", S->peek8 (0x0000) == S->m_Mem.m_RAM[0][0]);
+	S->m_Mem.Write (0x0010, 0x5A);
+	chk ("y se escribe", S->m_Mem.m_RAM[0][0x10] == 0x5A);
+	Out (0x1FFD, 0x00);
+	chk ("el 1FFD a 0: la ROM otra vez", S->peek8 (0x1234) == ROM[0x5234]);
+	Out (0x7FFD, 0x30);		// bloqueo
+	Out (0x7FFD, 0x01);
+	chk ("7FFD bit 5: el 7FFD bloqueado", S->m_Mem.GetPort7FFD () == 0x30);
+	Out (0x1FFD, 0x10);
+	chk ("pero el 1FFD no (bancos 8-15)", S->m_Mem.GetPort1FFD () == 0x10 && S->m_Mem.GetPagedBank () == 8);
+	Out (0xFFFD, 0x00);
+	chk ("el FFFD (AY) no toca el 7FFD ni el 1FFD", S->m_Mem.GetPort7FFD () == 0x30 && S->m_Mem.GetPort1FFD () == 0x10);
+	Out (0x0FFD, 0x02);
+	chk ("ni el 0FFD (el 1FFD lleva A12 a 1)", S->m_Mem.GetPort1FFD () == 0x10);
+
+	// TR-DOS
+	S->Reset ();
+	Out (0x7FFD, 0x10);
+	JumpTo3D ();
+	S->m_CPU.execute ();		// el JP
+	S->m_CPU.execute ();		// la instrucción en 0x3D2F
+	chk ("0x3D2F con el BASIC 48: TR-DOS (la página 3 de la ROM)", S->IsTRDOSPaged () && S->peek8 (0x0123) == ROM[0xC123]);
+	run (1);
+	chk ("y sale con el RET a 0x8003", !S->IsTRDOSPaged () && S->m_CPU.getRegPC () >= 0x8003 && S->m_CPU.getRegPC () <= 0x8004);
+	Out (0x1FFD, 0x02);
+	JumpTo3D ();
+	run (1);
+	chk ("con el monitor (1FFD bit 1), no entra", !S->IsTRDOSPaged () && S->m_CPU.getRegPC () != 0x8003);
+	Out (0x1FFD, 0x01);
+	S->m_Mem.Write (0x3D2F, 0x18); S->m_Mem.Write (0x3D30, 0xFE);	// (en la RAM 0)
+	JumpTo3D ();
+	run (1);
+	chk ("con la RAM 0 (1FFD bit 0), tampoco", !S->IsTRDOSPaged ());
+
+	// puertos libres: el atributo que se pinta (FF en el borde)
+	S->Reset ();
+	chk ("un puerto libre en el borde: FF", S->inPort (0x00FF) == 0xFF);
+
+	// el menú y el «boot» del disco
+	std::vector<u8> Prog;
+	Line (Prog, 10, {0xF4, '3', '2', '7', '6', '8', NUM5 (32768), ',', '1', '2', '3', NUM5 (123)});	// POKE
+	Line (Prog, 20, {0xE2});									// STOP
+	std::vector<u8> TRD = MakeTRD (Prog);
+	S->Reset ();
+	chk ("el .TRD entra", S->m_Beta.Insert (0, TRD.data (), TRD.size ()) == 0);
+	run (150);
+	chk ("arranca en su menú (en la pantalla)", InkPixels (0, 23) > 300);
+	press ({ENTER});
+	run (500);
+	chk ("«128 TR-DOS»: el «boot» del disco (POKE 32768,123)", S->peek8 (32768) == 123);
+	S->m_Mem.Write (32768, 0);
+	S->ResetToTRDOS ();
+	run (500);
+	chk ("reset a TR-DOS (al abrir un .TRD): también el «boot»", S->peek8 (32768) == 123);
+
+	// snapshots
+	static u8 Buffer[SNAPSHOT_MAX_SIZE];
+	Out (0x1FFD, 0x10);
+	Out (0x7FFD, 0x15);
+	S->m_Mem.m_RAM[13][0x100] = 0xA5;
+	S->m_Mem.m_RAM[8][0x200] = 0x5A;
+	unsigned nZ80 = S->SaveState (0, Buffer, sizeof Buffer);
+	chk (".Z80: hardware 10", nZ80 > 0 && Buffer[34] == 10 && Buffer[30] == 55 && Buffer[86] == 0x10);
+	CSpectrum *U = new CSpectrum (&kb, &tape);
+	U->SetModelROM (ModelScorpion, ROM.data ());
+	U->SetModel (Model48K);
+	chk (".Z80: vuelve al Scorpion con sus 16 bancos y el 1FFD",
+	     U->LoadState (Buffer, nZ80, "s.z80") == 0 && U->GetModel () == ModelScorpion
+	     && U->m_Mem.GetPort1FFD () == 0x10 && U->m_Mem.GetPort7FFD () == 0x15
+	     && U->m_Mem.m_RAM[13][0x100] == 0xA5 && U->m_Mem.m_RAM[8][0x200] == 0x5A);
+	unsigned nSZX = S->SaveState (2, Buffer, sizeof Buffer);
+	chk (".SZX: máquina 10", nSZX > 0 && Buffer[6] == 10);
+	U->SetModel (Model48K);
+	chk (".SZX: vuelve igual",
+	     U->LoadState (Buffer, nSZX, "s.szx") == 0 && U->GetModel () == ModelScorpion
+	     && U->m_Mem.GetPort1FFD () == 0x10 && U->m_Mem.m_RAM[13][0x100] == 0xA5 && U->m_Mem.m_RAM[8][0x200] == 0x5A);
+	chk (".SNA: no (va en .SZX)", S->SaveState (1, Buffer, sizeof Buffer) == 0);
+
+	printf ("%s\n", fails ? "FALLOS" : "todo bien");
+	return fails != 0;
+}

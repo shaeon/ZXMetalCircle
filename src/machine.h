@@ -48,6 +48,8 @@ enum TModel
 	ModelPentagon,		// Pentagon 128 (URSS, 1991): el clon ruso más extendido (guia-pentagon.md)
 	ModelPentagon512,	// Pentagon 512: el 128 con 512 KB (bits 6 y 7 del 7FFD)
 	ModelPentagon1024,	// Pentagon 1024SL v2.2: 1 MB (bit 5 del 7FFD) y el puerto EFF7
+	ModelScorpion,		// Scorpion ZS-256 (Leningrado, 1991): 256 KB, el puerto 1FFD,
+				// ROM de 64 KB con el monitor y TR-DOS, sin contención
 	ModelCount
 };
 
@@ -70,13 +72,14 @@ enum TModelFamily
 	ModelFamilyMicrodigital,	// TK90X, TK95
 	ModelFamilyInvestronica,	// Inves Spectrum+
 	ModelFamilyTimex,		// TC2048, TC2068, TS2068
-	ModelFamilyPentagon,		// Pentagon 128 y 512 (luego el 1024)
+	ModelFamilyPentagon,		// «Rusos»: los Pentagon 128, 512 y 1024 y el Scorpion ZS-256
 	ModelFamilyZX8x,		// ZX81 y la ZX81+ (no están en ModelList: ver OtherModelList)
 	ModelFamilyCount
 };
 
-// Nombre de cada familia en F7 (nombres propios: no se traducen)
-static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica", "Timex", "Pentagon", "ZX80/ZX81"};
+// Nombre de cada familia en F7 (nombres propios: no se traducen, salvo
+// «Rusos», que se pasa por T () al enseñarlo; ver ModelFamilyLabel)
+static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica", "Timex", N_("Rusos"), "ZX80/ZX81"};
 
 #define MODEL_DISK	(1 << 0)	// disquetera del +3
 #define MODEL_ZXMMC	(1 << 1)	// ZXMMC (+3e): su disco duro, sin la DivMMC
@@ -98,6 +101,10 @@ static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "A
 #define MODEL_P1024	(1 << 11)	// Pentagon 1024SL v2.2 (también MODEL_P512): 64 bancos,
 					// el bit 5 del 7FFD es el bit 5 del banco y el puerto EFF7
 					// (modo 128K, RAM en 0000 y 16 colores), como Fuse
+#define MODEL_SCORPION	(1 << 12)	// Scorpion ZS-256: 16 bancos, el puerto 1FFD (bit 0 la RAM 0
+					// en 0000, bit 1 la ROM del monitor, bit 4 los bancos 8-15),
+					// ROM de 64 KB con su TR-DOS (el Beta 128 lo lleva dentro),
+					// sin contención, bus flotante solo en el puerto FF
 
 // «Versión de la ROM» del +2A y el +3 (plus2aver=, plus3ver=): 41 (4.1 inglés),
 // 40 (4.0 inglés) o es (española), de roms/plus3-41.rom, plus3-40.rom o
@@ -178,15 +185,19 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	// el Pentagon 128 (1991), el clon ruso más extendido: un 128K sin
 	// contención, con sus tiempos (71680 T por cuadro) y su ROM, la de MAME,
 	// ZEsarUX y ESPectrum (128p-0 con el menú y TR-DOS, 128p-1)
-	{ModelPentagon, "pentagon", "pentagon128", ModelFamilyPentagon, MODEL_PENTAGON, "128",
+	{ModelPentagon, "pentagon", "pentagon128", ModelFamilyPentagon, MODEL_PENTAGON, "P128",
 	 "rompentagon", "pentagon.rom", 0x8000, "Pentagon"},
 	// el Pentagon 512: el mismo con 512 KB de RAM (la ROM, la del 128, como
 	// el 16K con la del 48K)
-	{ModelPentagon512, "pentagon512", "p512", ModelFamilyPentagon, MODEL_PENTAGON | MODEL_P512, "512",
+	{ModelPentagon512, "pentagon512", "p512", ModelFamilyPentagon, MODEL_PENTAGON | MODEL_P512, "P512",
 	 0,           0,            0,       0},
 	// el Pentagon 1024SL v2.2: 1 MB, con la misma ROM
-	{ModelPentagon1024, "pentagon1024", "p1024", ModelFamilyPentagon, MODEL_PENTAGON | MODEL_P512 | MODEL_P1024, "1024",
-	 0,           0,            0,       0}
+	{ModelPentagon1024, "pentagon1024", "p1024", ModelFamilyPentagon, MODEL_PENTAGON | MODEL_P512 | MODEL_P1024, "P1024",
+	 0,           0,            0,       0},
+	// el Scorpion ZS-256 (1991): su ROM 2.3j de 64 KB (BASIC 128, BASIC 48,
+	// el monitor y TR-DOS), la de ZEsarUX
+	{ModelScorpion, "scorpion", "zs256", ModelFamilyPentagon, MODEL_SCORPION, "ZS256",
+	 "romscorpion", "scorpion.rom", 0x10000, "Scorpion"}
 };
 
 // Fila de ModelList de cada TModel (el valor de TModel no es el orden de F7),
@@ -211,7 +222,8 @@ static constexpr unsigned char ModelRow[ModelCount] =
 	2,	// Model48KEs
 	16,	// ModelPentagon
 	17,	// ModelPentagon512
-	18	// ModelPentagon1024
+	18,	// ModelPentagon1024
+	19	// ModelScorpion
 };
 
 static constexpr bool ModelRowsMatch (unsigned i = 0)
@@ -340,7 +352,9 @@ static inline unsigned ModelMaskFromList (const char *pList, TModelCan *pCan = M
 	return nMask;
 }
 
-// (la de arriba al revés; "1" si están todos, "0" si ninguno)
+// (la de arriba al revés; "1" si están todos, "0" si ninguno). Cada modelo,
+// con el más corto de sus dos nombres (p512, zs256; no +2a), para que la lista quepa
+// en la opción (SETTING_VALUE_LEN)
 static inline void ModelListFromMask (unsigned nMask, char *pOut, unsigned nSize, TModelCan *pCan = ModelCanTurboSound)
 {
 	nMask &= ModelMaskFromList ("1", pCan);
@@ -355,7 +369,13 @@ static inline void ModelListFromMask (unsigned nMask, char *pOut, unsigned nSize
 	{
 		if (nMask & (1U << ModelList[i].Model))
 		{
-			unsigned nLen = strlen (ModelList[i].pKey);
+			const char *pName = ModelList[i].pKey;
+			if (   ModelList[i].pAlias != 0 && ModelList[i].pAlias[0] != '+'
+			    && strlen (ModelList[i].pAlias) < strlen (pName))
+			{
+				pName = ModelList[i].pAlias;
+			}
+			unsigned nLen = strlen (pName);
 			if (n + nLen + 2 > nSize)
 			{
 				break;
@@ -364,7 +384,7 @@ static inline void ModelListFromMask (unsigned nMask, char *pOut, unsigned nSize
 			{
 				pOut[n++] = ',';
 			}
-			strcpy (pOut + n, ModelList[i].pKey);
+			strcpy (pOut + n, pName);
 			n += nLen;
 		}
 	}
@@ -527,7 +547,12 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	 17984, 17984 + 191 * 224 + 126, 3, -2, 36, true, 64, true, 0, true, 1},
 	// Pentagon 1024: los mismos tiempos
 	{"Pentagon 1024", "Pentagon 1024", CodeModel128K, 3500000, 71680, 224, 80, 320,
-	 17984, 17984 + 191 * 224 + 126, 3, -2, 36, true, 64, true, 0, true, 1}
+	 17984, 17984 + 191 * 224 + 126, 3, -2, 36, true, 64, true, 0, true, 1},
+	// Scorpion ZS-256: como ZEsarUX (y Xpeccy), los tiempos del 48K (224 T
+	// por línea, 312 líneas, el papel en la línea 64) sin contención, con
+	// INT de 36 T; la imagen, como la del 48K
+	{"Scorpion ZS-256", "Scorpion", CodeModel128K, 3500000, 69888, 224, 64, 312,
+	 14336, 57246, 3, 0, 36, true, 0, true, 0, true}
 };
 
 // El 48K de Sinclair, inglés o español (no el 16K): la LEC, el altavoz...

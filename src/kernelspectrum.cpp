@@ -109,8 +109,13 @@ unsigned CKernel::MachineStateFormat (unsigned nFormat)
 	{
 		return 0;
 	}
-	// el cartucho del Timex y la RAM de los Pentagon 512 y 1024 solo caben en el .SZX
-	return m_pSpectrum->HasDockContents () || ModelHas (m_pSpectrum->GetModel (), MODEL_P512) ? 2 : nFormat;
+	// el cartucho del Timex y la RAM de los Pentagon 512 y 1024 solo caben en
+	// el .SZX; la del Scorpion, en el .Z80 o el .SZX (no en el .SNA)
+	if (m_pSpectrum->HasDockContents () || ModelHas (m_pSpectrum->GetModel (), MODEL_P512))
+	{
+		return 2;
+	}
+	return nFormat == 1 && ModelHas (m_pSpectrum->GetModel (), MODEL_SCORPION) ? 2 : nFormat;
 }
 
 // F8 con el formato de snapformat: Z80 y SNA no guardan la paleta de la

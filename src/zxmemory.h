@@ -121,16 +121,21 @@ public:
 	u8 GetPort7FFD (void) const			{ return m_nPort7FFD; }
 	// El banco de C000 en los 128K: 0-7, o 0-31 en el Pentagon 512 (los bits 6
 	// y 7 del 7FFD son los bits 3 y 4 del banco, como en Fuse), o 0-63 en el
-	// 1024 (y el bit 5, el bit 5 del banco, salvo en el modo 128K del EFF7)
+	// 1024 (y el bit 5, el bit 5 del banco, salvo en el modo 128K del EFF7),
+	// o 0-15 en el Scorpion (el bit 4 del 1FFD suma 8)
 	unsigned GetPagedBank (void) const
 	{
 		return   (m_nPort7FFD & 7)
 		       | (ModelHas (m_Model, MODEL_P512) ? (m_nPort7FFD & 0xC0) >> 3 : 0)
-		       | (Is1024Mode () ? m_nPort7FFD & 0x20 : 0);
+		       | (Is1024Mode () ? m_nPort7FFD & 0x20 : 0)
+		       | (ModelHas (m_Model, MODEL_SCORPION) ? (m_nPort1FFD & 0x10) >> 1 : 0);
 	}
 	// Bancos de RAM del modelo
 	unsigned GetRAMBanks (void) const
-		{ return ModelHas (m_Model, MODEL_P1024) ? 64 : ModelHas (m_Model, MODEL_P512) ? 32 : 8; }
+	{
+		return   ModelHas (m_Model, MODEL_P1024) ? 64 : ModelHas (m_Model, MODEL_P512) ? 32
+		       : ModelHas (m_Model, MODEL_SCORPION) ? 16 : 8;
+	}
 	// Pentagon 1024: el puerto EFF7 (se guarda en el sitio del 1FFD, como
 	// en el .SZX de Fuse): bit 0, 16 colores; bit 2, modo 128K (el bit 5 del
 	// 7FFD bloquea, como siempre); bit 3, la RAM 0 en lugar de la ROM
@@ -139,6 +144,8 @@ public:
 	boolean Is1024Mode (void) const
 		{ return ModelHas (m_Model, MODEL_P1024) && !(m_nPort1FFD & 0x04); }
 	void SetPort7FFD (u8 nValue)			{ m_nPort7FFD = nValue; }
+	// (y el 1FFD del Scorpion: bit 0, la RAM 0 en 0000; bit 1, la ROM del
+	// monitor; bit 4, los bancos 8-15; el bloqueo del 7FFD no lo bloquea)
 	u8 GetPort1FFD (void) const			{ return m_nPort1FFD; }
 	void SetPort1FFD (u8 nValue)			{ m_nPort1FFD = nValue; }
 	// (el Pentagon 1024 no se bloquea en el modo de 1 MB: el bit 5 es del banco)

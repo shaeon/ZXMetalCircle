@@ -710,6 +710,7 @@
 	"No hay programa: elige uno (F1)": "No program: choose one (F1)",
 	"Grabado: saves/%s": "Saved: saves/%s",
 	"Error al grabar %s": "Error saving %s",
+	"Rusos": "Russian",
 	"%u bytes": "%u bytes",
 	"Emulador de ZX Spectrum para Raspberry": "ZX Spectrum emulator for the Raspberry",
 	"Pi, sin sistema operativo (bare metal).": "Pi with no operating system (bare metal)",

@@ -68,7 +68,7 @@ Microdigital's TK90X and TK95 (Brazil) were ZX Spectrum 48K clones. Choose them 
 
 ## Pentagon 128
 
-The Pentagon 128 (USSR, 1991) is the most widespread Russian Spectrum clone: a 128K made by hobbyists that was copied all over the country. Choose it with F7 (brand "Pentagon", number 6) or with `model=pentagon`. What sets it apart from Sinclair's 128K, and is emulated:
+The Pentagon 128 (USSR, 1991) is the most widespread Russian Spectrum clone: a 128K made by hobbyists that was copied all over the country. Choose it with F7 (brand "Russian", number 6, "P128") or with `model=pentagon`. What sets it apart from Sinclair's 128K, and is emulated:
 
 - **Its timings**: 3.5 MHz, 224 T per line and 320 lines: 71680 T per frame, **48.83 frames a second** (20480 us; as in ESPectrum, the real clock; Fuse runs it at 3.584 MHz to get 50). The 36 T INT comes at the start of vertical blanking, 16 lines earlier than on the Spectrum; then 64 border lines, 192 of paper and 48 of border below (in the image, the last 8 lines of the bottom border, which do not exist, are drawn in the border colour).
 - **The border changes on any t-state** (2 pixels), not every 8 pixels like Sinclair's ULA, with ESPectrum's timing (calibrated with demos): an OUT to port FE shows the new colour from the next t-state, with the first pixel of the border line 3 T after the screen fetch (Fuse puts the first pixel at 17988).
@@ -82,7 +82,7 @@ The Pentagon 128 (USSR, 1991) is the most widespread Russian Spectrum clone: a 1
 
 ### Pentagon 512
 
-The **Pentagon 512** (F7, Pentagon brand, "512", or `model=pentagon512`) is the same Pentagon with **512 KB of RAM**: 32 banks of 16 KB. Bits 6 and 7 of port 7FFD select the banks above 128 KB (they are bits 3 and 4 of the bank number, as in Fuse); bit 5 still locks the port and the screen is still in bank 5 or 7. It uses the Pentagon 128's ROM (the same option, `rompentagon=`) and has the same Beta 128.
+The **Pentagon 512** (F7, "Russian" brand, "P512", or `model=pentagon512`) is the same Pentagon with **512 KB of RAM**: 32 banks of 16 KB. Bits 6 and 7 of port 7FFD select the banks above 128 KB (they are bits 3 and 4 of the bank number, as in Fuse); bit 5 still locks the port and the screen is still in bank 5 or 7. It uses the Pentagon 128's ROM (the same option, `rompentagon=`) and has the same Beta 128.
 
 - Some demos and programs need it, such as **Bad Apple 512**: on the Pentagon 128 bits 6 and 7 do nothing, the data overwrite each other and picture and sound come out broken, just as on the real machine. On the 512 it looks right.
 - **Snapshots**: only **.SZX** (machine 13, as in Fuse); .z80 and .SNA have no room for 512 KB, so F8 saves .SZX even if another format is chosen. A 128K or Pentagon 128 one loaded with the 512 selected stays on the 512.
@@ -90,7 +90,7 @@ The **Pentagon 512** (F7, Pentagon brand, "512", or `model=pentagon512`) is the 
 
 ### Pentagon 1024
 
-The **Pentagon 1024** (F7, Pentagon brand, "1024", or `model=pentagon1024`) is the Pentagon 1024SL v2.2, with **1 MB of RAM**: 64 banks of 16 KB. It is emulated as in Fuse, MiSTer and Xpeccy (where they disagree, as MiSTer and Xpeccy):
+The **Pentagon 1024** (F7, "Russian" brand, "P1024", or `model=pentagon1024`) is the Pentagon 1024SL v2.2, with **1 MB of RAM**: 64 banks of 16 KB. It is emulated as in Fuse, MiSTer and Xpeccy (where they disagree, as MiSTer and Xpeccy):
 
 - **Bit 5 of 7FFD is bit 5 of the bank** (with bits 6 and 7, as on the 512), so in 1 MB mode it **does not lock** the port. 7FFD is decoded like the 128's (without A14, as MiSTer and Xpeccy; Fuse needs A14), so a 128 program's `OUT (#FD)` works too.
 - **Port EFF7** (written even when 7FFD is locked, as in MiSTer and Xpeccy; Fuse does not allow it):
@@ -127,6 +127,18 @@ The Pentagon has the **Beta 128** built in: Technology Research's disk interface
 - **Saving**: what TR-DOS writes to a .TRD is saved to its file on the SD card a few seconds after the disk is used (and when it is ejected or changed). .SCL files are **read-only**, as in ESPectrum. **Alt+F** inserts a new formatted disk (80 tracks, two sides), saved as `saves/disk_NNN.trd` when written; **Alt+E** ejects the disks.
 - The controller is ESPectrum's **WD1793** (by Juan Carlos González Amestoy and Víctor Iborra, MIT), with its real timings (head steps of 6 to 30 ms and the disk's rotation); with "Accelerated disk" (`diskaccel=1`) the emulator runs faster while the disk is in use, changing nothing for the program.
 - **Snapshots**: if TR-DOS is paged in, it is saved in the .SNA (its byte) and the .SZX (B128 block, as in Fuse); .z80 has no room for it.
+
+## Scorpion ZS-256
+
+The Scorpion ZS-256 (Leningrad, 1991) is, after the Pentagon, the best-known Russian clone: a 128K with **256 KB of RAM**, a 64 KB ROM with a **service monitor** and the **Beta 128 built in**. Choose it with F7 ("Russian" brand, number 6, "ZS256") or with `model=scorpion` (or `zs256`). It is emulated as in ZEsarUX and Xpeccy:
+
+- **256 KB of RAM**: 16 banks of 16 KB. Port **7FFD** is the 128K one (bits 0-2, the bank at C000; bit 3, the screen; bit 4, the ROM; bit 5 locks it) and port **1FFD** adds: bit 0 puts RAM 0 in place of the ROM, bit 1 puts in the monitor and bit 4 adds 8 to the bank at C000. Locking 7FFD does not lock 1FFD. The ports are decoded as in ZEsarUX (7FFD: A15 at 0, A14 at 1, A12 at 1, A5 at 1 and A2-A0 at 101; 1FFD, the same with A14 at 0).
+- **Its timings**: the 48K ones (224 t-states per line, 312 lines, 69888 per frame), **no contention** and a 36 t-state INT, as in ZEsarUX.
+- **Its ROM** (`roms/scorpion.rom`, ZEsarUX's 2.3j, 64 KB): 128 BASIC with its menu (128 TR-DOS, 128 BASIC, Calculator, 48 BASIC, 48 TR-DOS), 48 BASIC, the monitor and its TR-DOS. It is the one ZEsarUX uses for the ZS-256; the later 2.95 (the Turbo+ one) stops when booting a disk, in ZEsarUX as well, because it waits for hardware the ZS-256 does not have. Another 64 KB one can be set in its options (F7, 6, 4 and SPACE) or with `romscorpion=`. Without it, F7 marks it "(ROM missing)". Its copyright is unclear; the other emulators include it.
+- **The Beta 128 is built in**, with the TR-DOS in its ROM (page 3; `trdos.rom` is not needed). TR-DOS comes in as on the Pentagon (at 3D00-3DFF with 48 BASIC paged in) when 1FFD has neither the monitor nor RAM 0 in. Everything in "Beta 128 and TR-DOS" applies too: .TRD and .SCL, A: to D: in Alt+U, Alt+F, Alt+E and saving. Disks are booted with **128 TR-DOS** in its menu (or 48 TR-DOS).
+- **Unowned ports** return the attribute being drawn (FF in the border), like ZEsarUX's floating bus.
+- **Snapshots**: .z80 with hardware 10 (the 16 pages and 1FFD) and .SZX with machine 10, as in Fuse; .SNA has no room for 256 KB, so F8 saves it as .SZX when .SNA is chosen. A 128K one loaded with the Scorpion on stays on the Scorpion. TZX tapes that say they are for the "ZS Scorpion 256" choose it.
+- **Not yet**: the MAGIC button (F5, the NMI that brings in the monitor) and the Covox; they will come later.
 
 
 ## Sinclair ZX81 and ZX80
@@ -180,6 +192,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | `ts2068.rom` | 24 KB | Timex TC2068 and TS2068 (HOME + EXROM) |
 | `uk2086.rom` | 24 KB | Unipolbrit Komputer 2086 (HOME + EXROM) |
 | `pentagon.rom` | 32 KB | Pentagon 128 |
+| `scorpion.rom` | 64 KB | Scorpion ZS-256 (with its TR-DOS) |
 | `trdos.rom` | 16 KB | Beta 128 TR-DOS 5.04T (Pentagon: .TRD and .SCL disks) |
 | `gluk.rom` | 16 KB | Gluk 6.61, the service ROM of the Pentagon 512 and 1024 |
 | `plus2.rom` | 32 KB | Grey +2 |

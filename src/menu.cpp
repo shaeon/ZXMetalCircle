@@ -518,8 +518,8 @@ void CMenu::ModelFamilies (int nSelect)
 
 		// el nombre a 13 caracteres, no bytes («Investrónica» lleva una ó de
 		// dos; el Format de Circle no tiene %*s)
-		CString Item (ModelFamilyName[f]);
-		for (unsigned n = UTF8Length (ModelFamilyName[f]); n < 13; n++)
+		CString Item (T (ModelFamilyName[f]));
+		for (unsigned n = UTF8Length (T (ModelFamilyName[f])); n < 13; n++)
 		{
 			Item.Append (" ");
 		}
@@ -555,7 +555,7 @@ void CMenu::ModelFamily (unsigned nFamily)
 {
 	m_nModelFamily = (int) nFamily;
 	CString Title;
-	Title.Format ("%s > %s", m_ModelTitle, ModelFamilyName[nFamily]);
+	Title.Format ("%s > %s", m_ModelTitle, T (ModelFamilyName[nFamily]));
 	OpenChoice (Title);
 	SetChoiceMarked ();
 

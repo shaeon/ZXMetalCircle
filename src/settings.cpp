@@ -50,6 +50,7 @@ static TSettingDef Settings[] =
 	{"romts2068",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "ts2068.rom",				"default", TRUE},
 	{"romuk2086",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "uk2086.rom",				"default", TRUE},
 	{"rompentagon",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "pentagon.rom",			"default", TRUE},
+	{"romscorpion",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "scorpion.rom",			"default", TRUE},
 	{"spectrumcart", N_("Cartucho Spectrum"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"plus2aver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "41", TRUE},
 	{"plus3ver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "40", TRUE},
@@ -386,7 +387,7 @@ const char *CSettings::GetValueName (unsigned nIndex) const
 	{
 		// la marca del modelo elegido (los otros, ZX80/ZX81)
 		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
-		return pInfo != 0 ? ModelFamilyName[pInfo->Family] : ModelFamilyName[ModelFamilyZX8x];
+		return T (pInfo != 0 ? ModelFamilyName[pInfo->Family] : ModelFamilyName[ModelFamilyZX8x]);
 	}
 	if (nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "_modelopts") == 0)
 	{
@@ -449,7 +450,7 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			// primera de la lista, "default"
 			static const char *Defaults[][2] =
 			{
-				{"rom48es", "48es.rom"}, {"rom128es", "128es.rom"}, {"rominves", "inves.rom"}, {"romtc2048", "tc2048.rom"}, {"romts2068", "ts2068.rom"}, {"romuk2086", "uk2086.rom"}, {"rompentagon", "pentagon.rom"},
+				{"rom48es", "48es.rom"}, {"rom128es", "128es.rom"}, {"rominves", "inves.rom"}, {"romtc2048", "tc2048.rom"}, {"romts2068", "ts2068.rom"}, {"romuk2086", "uk2086.rom"}, {"rompentagon", "pentagon.rom"}, {"romscorpion", "scorpion.rom"},
 				{"romplus2", "plus2.rom"}, {"romplus2a", "plus2a.rom"}, {"romplus3", "plus3.rom"},
 				{"romif1", "if1.rom"}, {"romtrdos", "trdos.rom"}, {"romgluk", "gluk.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
 			};
@@ -1133,7 +1134,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "diskaccel") == 0)
 	{
 		int nBeta = Find ("beta128");
-		return    ModelIs (MODEL_DISK | MODEL_PENTAGON)	// (el del Pentagon: el Beta 128)
+		return    ModelIs (MODEL_DISK | MODEL_PENTAGON | MODEL_SCORPION)	// (el de los rusos: el Beta 128)
 		       || (nBeta >= 0 && IsApplicable ((unsigned) nBeta) && GetValueItem ((unsigned) nBeta) == 1);
 	}
 
