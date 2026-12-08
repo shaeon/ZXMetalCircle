@@ -501,6 +501,7 @@ private:
 	boolean m_bTurboSwitch;		// Pentagon 1024: el turbo permitido (pentturbo=)
 	boolean m_bCPUTurbo;		// la CPU a 7 MHz ahora
 	boolean m_bScorpionTurbo;	// Scorpion: con el Turbo+ (scorpturbo=)
+	boolean m_bEvenM1;		// Scorpion: los M1 de la RAM, en t-state par
 	boolean m_bScorpionFast;	// y con los 7 MHz elegidos (lectura del 7FFD)
 	u8 *m_pProfROM;			// la ProfROM (256 KB) o 0
 	boolean m_bProfWanted;		// scorpprof=

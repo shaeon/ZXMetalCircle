@@ -118,6 +118,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bTurboSwitch = FALSE;
 	m_bCPUTurbo = FALSE;
 	m_bScorpionTurbo = FALSE;
+	m_bEvenM1 = FALSE;
 	m_bScorpionFast = FALSE;
 	m_pProfROM = 0;
 	m_bProfWanted = FALSE;
@@ -284,6 +285,7 @@ void CSpectrum::SetModel (TModel Model)
 	m_bTKMicro = ModelHas (Model, MODEL_TK) && m_nTKULA != TKULAFerranti;
 	m_bInves = ModelHas (Model, MODEL_INVES);
 	m_bTimex = ModelHas (Model, MODEL_TIMEX);
+	m_bEvenM1 = ModelHas (Model, MODEL_SCORPION);
 	m_ULA.SetULAplusEnabled (m_bULAplusWanted && !m_bTimex);
 	m_nScreenEnd = m_bTimex ? 0x3B00 : 0x1B00;
 	m_bTimexDock = ModelHas (Model, MODEL_DOCK);
@@ -899,6 +901,15 @@ void CSpectrum::TapeWriteByte (void *pParam, u16 nAddress, u8 nValue)
 
 uint8_t CSpectrum::fetchOpcode (uint16_t address)
 {
+	// Scorpion: la RAM es de la CPU un t-state de cada dos (H1, el otro es
+	// del vídeo) y el Z80 coge el código medio t-state antes que un dato, así
+	// que un M1 de la RAM que empieza en un t-state impar espera uno (WAIT_
+	// de la lógica de la placa turbo, SC15.1 de 1996; «Even M1»). Los datos,
+	// la E/S, la ROM y el acuse de la INT, no. Con el turbo, ver Turbo+
+	if (m_bEvenM1 && (m_nTstates & 1) && !m_bCPUTurbo && m_Mem.IsRAMAddr (address))
+	{
+		m_nTstates++;
+	}
 	Contend (address, 4);
 	if (m_bSnow || m_bSnow128)
 	{

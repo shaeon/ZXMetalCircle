@@ -81,6 +81,12 @@ public:
 	void Write (u16 nAddress, u8 nValue)	{ m_pWriteChunk[nAddress >> 13][nAddress & 0x1FFF] = nValue; }
 	boolean IsContendedAddr (u16 nAddress) const	{ return m_bContendedChunk[nAddress >> 13]; }
 	boolean IsContendedPort (u16 nPort) const	{ return m_bContendedIOChunk[nPort >> 13]; }
+	// Se lee de la RAM de la máquina (no de una ROM ni de un periférico)
+	boolean IsRAMAddr (u16 nAddress) const
+	{
+		const u8 *p = m_pReadChunk[nAddress >> 13];
+		return p >= m_RAM[0] && p < m_RAM[RAM_BANKS];
+	}
 
 	// La página de 16 KB de cada cuarto (para comparar con la pantalla, la
 	// ROM de LD-BYTES...; los accesos van por Read y Write)

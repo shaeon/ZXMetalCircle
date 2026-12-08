@@ -12,6 +12,9 @@
 //    pone el monitor y entra en su 0x0066; «0. Continue program» vuelve.
 //  - El Turbo+: 7 MHz al leer el 7FFD, 3,5 al leer el 1FFD; el AY R14.
 //  - Con la divMMC, 0x3D00-0x3DFF es suyo y la NMI también.
+//  - «Even M1»: un M1 de la RAM (también la RAM 0 en 0000) que empieza en un
+//    t-state impar espera uno; de la ROM, no; LD A,n en un bucle de la RAM
+//    cuenta 8.
 //  - El Covox en el puerto DD; su Kempston da 0 sin el joystick.
 //  - .Z80 (hardware 10, 16 páginas y el 1FFD) y .SZX (máquina 10); el .SNA,
 //    no.
@@ -235,6 +238,37 @@ int main (void)
 	chk ("Turbo+: el registro 14 del AY, la paginación", (S->inPort (0xFFFD) & 0x3F) == (0x0D | 0x10 | 0x20));
 	S->SetScorpionTurbo (FALSE);
 	chk ("sin él, no", (S->inPort (0xFFFD) & 0x3F) != (0x0D | 0x10 | 0x20));
+	S->Reset ();
+
+	// «Even M1» (lógica SC15.1 de la placa turbo): cada M1 de la RAM empieza
+	// en t-state par
+	auto Fetch = [&] (u16 nAddress, int nStart) -> int
+	{
+		S->m_nTstates = nStart;
+		S->fetchOpcode (nAddress);
+		return S->m_nTstates - nStart;
+	};
+	chk ("M1 de la RAM en t-state impar: 5 T; en par: 4", Fetch (0x8000, 1001) == 5 && Fetch (0x8000, 1000) == 4);
+	chk ("M1 de la ROM en impar: 4 T", Fetch (0x0000, 1001) == 4);
+	chk ("una lectura de datos de la RAM en impar: 3 T",
+	     (S->m_nTstates = 1001, S->peek8 (0x8000), S->m_nTstates == 1004));
+	Out (0x1FFD, 0x01);
+	chk ("la RAM 0 en 0000 (bit 0 del 1FFD): también espera", Fetch (0x0000, 1001) == 5);
+	Out (0x1FFD, 0x00);
+	// Un bucle INC HL / LD A,n / JR (6 + 7 + 12 = 25 T): en la RAM, 26
+	auto OddLoops = [&] (void) -> unsigned
+	{
+		S->m_Mem.Write (0x8000, 0xF3);
+		S->m_Mem.Write (0x8001, 0x23); S->m_Mem.Write (0x8002, 0x3E); S->m_Mem.Write (0x8003, 0x00);
+		S->m_Mem.Write (0x8004, 0x18); S->m_Mem.Write (0x8005, 0xFB);
+		S->m_CPU.setRegPC (0x8000);
+		run (1);
+		S->m_CPU.setRegHL (0);
+		run (1);
+		return S->m_CPU.getRegHL ();
+	};
+	unsigned nOdd = OddLoops ();
+	chk ("INC HL / LD A,n / JR en la RAM: 26 T la vuelta (69888 / 26)", nOdd >= 2686 && nOdd <= 2689);
 	S->Reset ();
 	run (250);
 
