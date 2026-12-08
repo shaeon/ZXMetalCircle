@@ -72,7 +72,7 @@ On the 16K, 48K, 128K and grey +2, if a program leaves the I register pointing a
   - Examples: the huge border at 1200 lines goes from x3 (76 %) to x3.95 (99 %); at 1080 lines, every border fills the screen.
   - On the Pi 1 and the Zero, with less power, the integer magnifications with a small framebuffer are kept.
   - On the 4-core Pis this scaling runs on core 1 (see "Several cores").
-- **Sharpness**: `config.txt` has `scaling_kernel=8`, which makes the GPU enlarge with the nearest-neighbour method. Without that line, the GPU smooths the image when enlarging it and, without scanlines, the letters look blurred.
+- **Sharpness**: `config.txt` has `scaling_kernel=8`, which makes the GPU enlarge with the nearest-neighbour method. Without that line, the GPU smooths the image when enlarging it and, without scanlines, the letters look blurred. It can be changed from the settings (page 2, "GPU scaling"): **sharp (8)**, nearest neighbour; **soft (6)**, the GPU's own without the line; and **very soft (3)**, sinc without side lobes, closer to a TV set. It is the only setting that goes to `config.txt` instead of `cmdline.txt`: the GPU reads it before the emulator starts, so it applies when the Pi restarts, and saving asks whether to restart now. The emulator changes only that line (the first one outside the `[pi3]`, etc. sections; if missing, it adds it before them) and leaves the previous file in `config.bak`. On boot, a value other than 8, 6 or 3 is shown as the closest one.
 - If the screen is too small, the emulator says so and does not turn them on. Writing more pixels per frame costs some CPU; on a Pi Zero it may be noticeable.
 
 ## Sound

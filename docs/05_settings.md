@@ -106,7 +106,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | Page | Options |
 | --- | --- |
 | 1 Machine | language, **brand**, model, **model options** (see below), speed, ULAplus |
-| 2 Video and sound | border, scanlines, drive indicators, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12*, video on core 1* |
+| 2 Video and sound | border, scanlines, GPU scaling* (in `config.txt`, see [11_picture_and_sound.md](11_picture_and_sound.md)), drive indicators, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12*, video on core 1* |
 | 3 Tapes and saving | loading mode, hear loading, SAVE to the SD card, SAVE format, F8 format |
 | 4 Keyboard | F5 / Alt+F5, Recreated ZX, GPIO keyboard*, ZX81 keyboard, mouse sensitivity (greyed out with no mouse or when the Kempston is the joystick's) |
 | 5 Joysticks and pads | players 1 and 2 joysticks, each player's gamepad, extra gamepads, PC cursor keys, keyboard fire, gamepad buttons, test gamepads (see [04_usb_gamepads.md](04_usb_gamepads.md)) |

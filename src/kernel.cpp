@@ -7,6 +7,9 @@
 // (at your option) any later version.
 //
 #include "kernel.h"
+#include "configtxt.h"
+
+#define CONFIG_TXT_MAX	16384		// lo más grande de config.txt que se lee
 #include "webserver.h"
 #include "webfiles.h"
 #include <circle/sound/pwmsoundbasedevice.h>
@@ -397,6 +400,8 @@ CKernel::CKernel (void)
 	m_nCMOSBase[0] = m_nCMOSBase[1] = 0;
 	m_nLastCMOSSave = 0;
 	m_bRebootChoice = FALSE;
+	m_bConfigRebootChoice = FALSE;
+	m_bConfigTxtSaved = FALSE;
 	m_WiFiStep = WiFiStepNone;
 	m_pWiFiConfig = 0;
 	m_WiFiSSID[0] = '\0';
@@ -1833,6 +1838,22 @@ void CKernel::UpdateStatusLines (void)
 	m_Menu.SetStatusLine (9, Line);
 }
 
+// Un fichero de texto entero, terminado en 0; FALSE si no está o no cabe
+boolean CKernel::ReadTextFile (const char *pPath, char *pBuffer, unsigned nSize)
+{
+	FIL File;
+	if (f_open (&File, pPath, FA_READ | FA_OPEN_EXISTING) != FR_OK)
+	{
+		return FALSE;
+	}
+	UINT nRead = 0;
+	boolean bOK =    f_size (&File) < nSize
+		      && f_read (&File, pBuffer, nSize - 1, &nRead) == FR_OK;
+	f_close (&File);
+	pBuffer[bOK ? nRead : 0] = '\0';
+	return bOK;
+}
+
 boolean CKernel::LoadFile (const char *pPath, u8 *pBuffer, unsigned nSize)
 {
 	FIL File;
@@ -2938,6 +2959,22 @@ void CKernel::LoadSettings (void)
 		}
 	}
 	m_Settings.SetGPIO26Pins (HasGPIO26Pins ());
+
+	// el escalado de la GPU, de config.txt (sin la línea, la GPU usa el 6;
+	// con otro valor, sale el parecido, pero solo se escribe si se cambia)
+	m_ConfigScaling = "6";
+	static char Config[CONFIG_TXT_MAX];
+	if (m_bSDMounted && ReadTextFile ("SD:/config.txt", Config, sizeof Config))
+	{
+		char Value[8];
+		if (ConfigTxtGet (Config, "scaling_kernel", Value, sizeof Value))
+		{
+			int n = atoi (Value);
+			m_ConfigScaling = n >= 8 ? "8" : n >= 5 ? "6" : "3";
+		}
+	}
+	m_Settings.SetValue ("scaling_kernel", m_ConfigScaling);
+
 	m_Settings.ClearDirty ();
 	m_bSettingsLoaded = TRUE;
 	m_Menu.SetSettings (&m_Settings);
@@ -3518,8 +3555,69 @@ void CKernel::SaveSettings (void)
 	}
 
 	m_Settings.ClearDirty ();
-	ShowMessage (T ("Guardado en cmdline.txt (copia: cmdline.bak)"));
 	m_Logger.Write (FromKernel, LogNotice, "cmdline.txt: %s", New);
+
+	// el escalado de la GPU va en config.txt, y solo si ha cambiado
+	m_bConfigTxtSaved = FALSE;
+	int nScaling = m_Settings.Find ("scaling_kernel");
+	if (nScaling >= 0 && strcmp (m_Settings.GetValue (nScaling), m_ConfigScaling) != 0)
+	{
+		if (!WriteConfigTxt ("scaling_kernel", m_Settings.GetValue (nScaling)))
+		{
+			ShowMessage (T ("No se ha podido cambiar config.txt"));
+			return;
+		}
+		m_ConfigScaling = m_Settings.GetValue (nScaling);
+		m_bConfigTxtSaved = TRUE;
+	}
+	ShowMessage (m_bConfigTxtSaved ? T ("Guardado en cmdline.txt y config.txt")
+				       : T ("Guardado en cmdline.txt (copia: cmdline.bak)"));
+}
+
+// Cambia una opción de config.txt (ver configtxt.h) sin dejar la SD sin él:
+// el nuevo va a config.tmp; si se ha escrito entero, el de antes pasa a
+// config.bak y config.tmp a config.txt. TRUE si ha ido bien
+boolean CKernel::WriteConfigTxt (const char *pKey, const char *pValue)
+{
+	static char Old[CONFIG_TXT_MAX];
+	static char New[CONFIG_TXT_MAX + 64];
+	if (!m_bSDMounted || !ReadTextFile ("SD:/config.txt", Old, sizeof Old))
+	{
+		return FALSE;			// (o es más grande de lo que cabe)
+	}
+	if (!ConfigTxtSet (Old, pKey, pValue, New, sizeof New))
+	{
+		return FALSE;
+	}
+	unsigned nLength = strlen (New);
+
+	f_chmod ("SD:/config.tmp", 0, AM_RDO);
+	if (!WriteFile ("SD:/config.tmp", (const u8 *) New, nLength, FALSE))
+	{
+		f_unlink ("SD:/config.tmp");
+		return FALSE;
+	}
+	FILINFO Info;
+	if (f_stat ("SD:/config.tmp", &Info) != FR_OK || Info.fsize != nLength)
+	{
+		f_unlink ("SD:/config.tmp");
+		return FALSE;
+	}
+	f_chmod ("SD:/config.bak", 0, AM_RDO);
+	f_unlink ("SD:/config.bak");
+	f_chmod ("SD:/config.txt", 0, AM_RDO);
+	if (f_rename ("SD:/config.txt", "SD:/config.bak") != FR_OK)
+	{
+		f_unlink ("SD:/config.tmp");
+		return FALSE;
+	}
+	if (f_rename ("SD:/config.tmp", "SD:/config.txt") != FR_OK)
+	{
+		f_rename ("SD:/config.bak", "SD:/config.txt");	// (el de antes, otra vez)
+		return FALSE;
+	}
+	m_Logger.Write (FromKernel, LogNotice, "config.txt: %s=%s", pKey, pValue);
+	return TRUE;
 }
 
 // Reinicia la Raspberry Pi desde la configuración (tras confirmarlo): antes
@@ -6581,6 +6679,18 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		{
 			// página 10 (actualización) y sus preguntas
 		}
+		else if ((Result == MenuResultChoice || Result == MenuResultChoiceCancel) && m_bConfigRebootChoice)
+		{
+			m_bConfigRebootChoice = FALSE;
+			if (Result == MenuResultChoice && m_Menu.GetChoice () == 0)
+			{
+				RebootPi (FALSE);		// (ya está todo guardado)
+			}
+			else
+			{
+				m_Menu.OpenSettings ();
+			}
+		}
 		else if (Result == MenuResultChoice && m_bRebootChoice)
 		{
 			m_bRebootChoice = FALSE;
@@ -6652,6 +6762,16 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		else if (Result == MenuResultSaveSettings)
 		{
 			SaveSettings ();
+			if (m_bConfigTxtSaved)
+			{
+				// lo de config.txt (el escalado), al reiniciar: se pregunta
+				m_bConfigTxtSaved = FALSE;
+				m_bConfigRebootChoice = TRUE;
+				m_Menu.OpenChoice (T ("Escalado guardado en config.txt"));
+				m_Menu.SetChoiceNote (T ("Se aplica al reiniciar la Pi"));
+				m_Menu.SetChoiceItem (0, T ("Reiniciar ahora"));
+				m_Menu.SetChoiceItem (1, T ("Más tarde"));
+			}
 		}
 
 		if (!m_Menu.IsOpen ())

@@ -190,6 +190,7 @@ private:
 	char			m_Speaker[8];		// speaker=: auto, beeper, tv u off
 	void ApplySetting (unsigned nIndex);
 	void SaveSettings (void);
+	boolean WriteConfigTxt (const char *pKey, const char *pValue);
 	void SetupEsxFolder (void);
 	void SetupLanguages (void);
 	void OpenUnitsScreen (void);
@@ -376,6 +377,7 @@ private:
 	void HandleGPIOKeyboard (void);
 	void LoadMultifaceROMs (void);
 	boolean LoadFile (const char *pPath, u8 *pBuffer, unsigned nSize);
+	boolean ReadTextFile (const char *pPath, char *pBuffer, unsigned nSize);
 	void DrawIndicators (TPixel *pScreen);
 	void OpenMenu (void);		// prepara la pantalla para un menú
 	void OpenModelOptionsScreen (void);	// ESPACIO en F7: elegir el modelo y sus opciones
@@ -539,6 +541,9 @@ private:
 	boolean			m_bNewDisk720;		// el disco nuevo es de 720K
 	TModel			m_SuggestedModel;
 	boolean			m_bRebootChoice;	// la lista abierta es la del reinicio
+	boolean			m_bConfigRebootChoice;	// ... o la de reiniciar por config.txt
+	boolean			m_bConfigTxtSaved;	// el último guardado cambió config.txt
+	CString			m_ConfigScaling;	// scaling_kernel= de config.txt (8, 6 o 3)
 	char			m_OptionWarning[44];	// aviso de cmdline.txt al arrancar
 	unsigned		m_nWarningFrames;	// cuadros que le quedan al aviso
 	CEarSource		*m_pEarSource;

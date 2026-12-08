@@ -73,6 +73,9 @@ public:
 	// se ejecutan con ENTER y nunca se escriben en cmdline.txt. Lo que se ve
 	// a la derecha lo pone el kernel con SetActionText.
 	static boolean IsAction (unsigned nIndex);
+	// Opciones que van en config.txt (las lee el firmware al arrancar), no
+	// en cmdline.txt: scaling_kernel=. Las lee y las escribe el kernel
+	static boolean IsConfigTxt (unsigned nIndex);
 	// Filas de mando (pValues = "*pad"): "auto" o el id (vid:pid) de un mando;
 	// las flechas pasan por los conectados, que pone el kernel con SetPads
 	static boolean IsPad (unsigned nIndex);

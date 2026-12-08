@@ -95,6 +95,8 @@ static TSettingDef Settings[] =
 	// 1 Imagen y sonido
 	{"border",	N_("Borde"),		1, "none|standard|full|huge", N_("sin borde|estándar|completo|enorme"), "full", TRUE},
 	{"scanlines",	N_("Scanlines"),	1, "0|1", N_("no|sí"),					"0",	TRUE},
+	// (en config.txt, no en cmdline.txt: ver IsConfigTxt)
+	{"scaling_kernel", N_("Escalado de la GPU"), 1, "8|6|3", N_("nítido (8)|suave (6)|muy suave (3)"), "8",	FALSE},
 	{"pureblack",	N_("Negro puro (48K)"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"invesbright",	N_("Error de brillo"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (aproximado)"),		"0",	TRUE},
 	{"indicators",	N_("Indicadores de unidad"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
@@ -315,6 +317,11 @@ boolean CSettings::IsEditable (unsigned nIndex)
 }
 
 // Opción de texto libre (contraseña): letras minúsculas y números
+boolean CSettings::IsConfigTxt (unsigned nIndex)
+{
+	return nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "scaling_kernel") == 0;
+}
+
 boolean CSettings::IsAction (unsigned nIndex)
 {
 	return nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pValues, "*accion") == 0;
@@ -761,7 +768,7 @@ void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 			if (   strlen (Settings[i].pKey) == nName
 			    && strncasecmp (Settings[i].pKey, pToken, nName) == 0)
 			{
-				if (!Done[i])
+				if (!Done[i] && !IsConfigTxt (i))	// (las de config.txt, fuera)
 				{
 					strcpy (Item, Settings[i].pKey);
 					strcat (Item, "=");
@@ -792,7 +799,7 @@ void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 	// Opciones de la tabla que no estaban y no tienen el valor por defecto
 	for (unsigned i = 0; i < NUM_SETTINGS; i++)
 	{
-		if (Done[i] || IsAction (i) || strcasecmp (m_Value[i], Settings[i].pDefault) == 0)
+		if (Done[i] || IsAction (i) || IsConfigTxt (i) || strcasecmp (m_Value[i], Settings[i].pDefault) == 0)
 		{
 			continue;
 		}
