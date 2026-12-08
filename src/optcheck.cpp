@@ -64,6 +64,7 @@ static const TOptionDef Options[] =
 	{"pentff",	"0|1"},
 	{"covox",	"0|1"},
 	{"pentturbo",	"0|1"},
+	{"tkmem",	"0|1"},
 	{"scorpturbo",	"0|1"},
 	{"scorpprof",	"0|1"},
 	{"smuc",	"0|1"},

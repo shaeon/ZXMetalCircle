@@ -879,6 +879,7 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetCovox (m_Options.GetAppOptionDecimal ("covox", 0) != 0);
 	m_pSpectrum->SetGeneralSound (m_Options.GetAppOptionDecimal ("gs", 0));
 	m_pSpectrum->SetPentagonTurbo (m_Options.GetAppOptionDecimal ("pentturbo", 0) != 0);
+	m_pSpectrum->SetTKMEM (m_Options.GetAppOptionDecimal ("tkmem", 0) != 0);
 	m_pSpectrum->SetScorpionTurbo (m_Options.GetAppOptionDecimal ("scorpturbo", 0) != 0);
 	m_pSpectrum->SetScorpionProfROM (m_Options.GetAppOptionDecimal ("scorpprof", 0) != 0);
 	m_pSpectrum->SetGluk (m_Options.GetAppOptionDecimal ("gluk", 1) != 0);
@@ -3040,6 +3041,7 @@ void CKernel::SyncSetting (const char *pKey)
 	else if (strcmp (pKey, "pentff") == 0)		pValue = m_pSpectrum->GetPentagonPortFF () ? "1" : "0";
 	else if (strcmp (pKey, "covox") == 0)		pValue = m_pSpectrum->GetCovox () ? "1" : "0";
 	else if (strcmp (pKey, "pentturbo") == 0)	pValue = m_pSpectrum->GetPentagonTurbo () ? "1" : "0";
+	else if (strcmp (pKey, "tkmem") == 0)		pValue = m_pSpectrum->GetTKMEM () ? "1" : "0";
 	else if (strcmp (pKey, "scorpturbo") == 0)	pValue = m_pSpectrum->GetScorpionTurbo () ? "1" : "0";
 	else if (strcmp (pKey, "scorpprof") == 0)	pValue = m_pSpectrum->GetScorpionProfROM () ? "1" : "0";
 	else if (strcmp (pKey, "smuc") == 0)		pValue = m_pSpectrum->GetSMUC () ? "1" : "0";
@@ -3196,6 +3198,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "pentff") == 0)		m_pSpectrum->SetPentagonPortFF (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "covox") == 0)		m_pSpectrum->SetCovox (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "pentturbo") == 0)	m_pSpectrum->SetPentagonTurbo (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "tkmem") == 0)		m_pSpectrum->SetTKMEM (strcmp (pValue, "1") == 0);	// (con un TK, reset)
 	else if (strcmp (pKey, "scorpturbo") == 0)	m_pSpectrum->SetScorpionTurbo (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "scorpprof") == 0)	m_pSpectrum->SetScorpionProfROM (strcmp (pValue, "1") == 0);	// (reset)
 	else if (strcmp (pKey, "smuc") == 0)		m_pSpectrum->SetSMUC (strcmp (pValue, "1") == 0);

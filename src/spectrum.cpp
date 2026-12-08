@@ -119,6 +119,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bCPUTurbo = FALSE;
 	m_bScorpionTurbo = FALSE;
 	m_bEvenM1 = FALSE;
+	m_bTKMEMWanted = FALSE;
 	m_bScorpionFast = FALSE;
 	m_pProfROM = 0;
 	m_bProfWanted = FALSE;
@@ -200,6 +201,17 @@ void CSpectrum::SetProfROM (const u8 *pROM)
 	ApplyScorpionROM ();
 	UpdateBeta128 ();
 	UpdatePaging ();
+}
+
+void CSpectrum::SetTKMEM (boolean bOn)
+{
+	boolean bChange = bOn != m_bTKMEMWanted;
+	m_bTKMEMWanted = bOn;
+	if (bChange && ModelHas (m_Model, MODEL_TK))
+	{
+		m_Mem.SetTKMEM (bOn);
+		Reset ();
+	}
 }
 
 void CSpectrum::SetScorpionProfROM (boolean bOn)
@@ -297,6 +309,7 @@ void CSpectrum::SetModel (TModel Model)
 	}
 
 	m_Mem.SetModel (Model, m_pTiming, m_pModelROM[Model]);
+	m_Mem.SetTKMEM (m_bTKMEMWanted && ModelHas (Model, MODEL_TK));
 	// Scorpion: el Beta 128 va dentro, con la TR-DOS de la página 3 de su ROM
 	// (o de la ProfROM)
 	m_nProfBank = 0;
@@ -891,6 +904,10 @@ inline void CSpectrum::WriteByte (uint16_t nAddress, uint8_t nValue)
 	}
 
 	m_Mem.Write (nAddress, nValue);
+	if ((nAddress & 0xC000) == 0x4000 && m_Mem.IsTKMEM ())
+	{
+		m_Mem.Bank (5)[nAddress & 0x3FFF] = nValue;	// TKMEM-128: el espejo
+	}
 }
 
 // La carga instantánea escribe como el Z80 (la imagen, la divMMC...)
@@ -1948,7 +1965,11 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 	}
 
 	boolean bPage7FFD = FALSE;
-	if (bScorpion)
+	if (m_Mem.IsTKMEM ())
+	{
+		bPage7FFD = (port & 0x8003) == 0x0001;	// TKMEM-128: A15 = 0, A1 = 0, A0 = 1
+	}
+	else if (bScorpion)
 	{
 		bPage7FFD = (port & 0xD027) == 0x5025;
 	}

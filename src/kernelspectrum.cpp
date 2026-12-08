@@ -109,9 +109,11 @@ unsigned CKernel::MachineStateFormat (unsigned nFormat)
 	{
 		return 0;
 	}
-	// el cartucho del Timex y la RAM de los Pentagon 512 y 1024 solo caben en
-	// el .SZX; la del Scorpion, en el .Z80 o el .SZX (no en el .SNA)
-	if (m_pSpectrum->HasDockContents () || ModelHas (m_pSpectrum->GetModel (), MODEL_P512))
+	// el cartucho del Timex, la RAM de los Pentagon 512 y 1024 y la de la
+	// TKMEM-128 solo caben en el .SZX; la del Scorpion, en el .Z80 o el .SZX
+	// (no en el .SNA)
+	if (   m_pSpectrum->HasDockContents () || ModelHas (m_pSpectrum->GetModel (), MODEL_P512)
+	    || m_pSpectrum->IsTKMEMActive ())
 	{
 		return 2;
 	}

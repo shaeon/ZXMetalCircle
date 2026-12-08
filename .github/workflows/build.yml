@@ -85,6 +85,8 @@ jobs:
           ./beta48_test
           g++ $FLAGS -o scorpion_test scorpion_test.cpp $CORE roms_host.S
           ./scorpion_test
+          g++ $FLAGS -o tkmem_test tkmem_test.cpp $CORE roms_host.S
+          ./tkmem_test
           g++ $FLAGS -o smuc_test smuc_test.cpp $CORE roms_host.S
           ./smuc_test
           g++ $FLAGS -o gs_test gs_test.cpp $CORE roms_host.S

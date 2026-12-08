@@ -40,6 +40,7 @@
 #include <circle/types.h>
 
 #define RAM_BANKS		64	// bancos de 16 KB: los del Pentagon 1024 (512: 32; el resto, 8)
+#define TKMEM_LOW_BANK		8	// la RAM interna del TK con la TKMEM-128
 
 class CMemory
 {
@@ -140,8 +141,17 @@ public:
 	unsigned GetRAMBanks (void) const
 	{
 		return   ModelHas (m_Model, MODEL_P1024) ? 64 : ModelHas (m_Model, MODEL_P512) ? 32
-		       : ModelHas (m_Model, MODEL_SCORPION) ? 16 : 8;
+		       : ModelHas (m_Model, MODEL_SCORPION) ? 16 : m_bTKMEM ? TKMEM_LOW_BANK + 1 : 8;
 	}
+	// TK90X/TK95 con la TKMEM-128 (de TK Fan, Flávio Matsumoto y Eduardo
+	// Luccas, sobre la de Velesoft): 8 bancos de 16 KB fuera, por el 7FFD.
+	// 4000-7FFF es la RAM interna del TK (TKMEM_LOW_BANK, la de la pantalla);
+	// 8000-BFFF, el banco 2; C000-FFFF, el que digan los bits 0-2 (y el bit 5
+	// bloquea). Lo escrito en 4000-7FFF va también al banco 5 (lo hace
+	// CSpectrum); lo escrito en el banco 5 en C000, no a la interna.
+	// Después, UpdatePaging
+	void SetTKMEM (boolean bOn)			{ m_bTKMEM = bOn; }
+	boolean IsTKMEM (void) const			{ return m_bTKMEM; }
 	// Pentagon 1024: el puerto EFF7 (se guarda en el sitio del 1FFD, como
 	// en el .SZX de Fuse): bit 0, 16 colores; bit 2, modo 128K (el bit 5 del
 	// 7FFD bloquea, como siempre); bit 3, la RAM 0 en lugar de la ROM
@@ -194,6 +204,7 @@ private:
 	TModel m_Model;
 	const TMachineTiming *m_pTiming;
 
+	boolean m_bTKMEM;
 	u8 m_RAM[RAM_BANKS][0x4000];	// 8 en los 128K; 32 en el Pentagon 512; 64 en el 1024
 	u8 m_ROMSink[0x4000];		// destino de las escrituras en ROM
 	u8 m_NoRAM[0x4000];		// memoria inexistente (16K): se lee 0xFF

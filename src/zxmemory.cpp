@@ -29,6 +29,7 @@ CMemory::CMemory (void)
 	m_bEXROM (FALSE),
 	m_pDock (0)
 {
+	m_bTKMEM = FALSE;
 	memset (m_RAM, 0, sizeof m_RAM);
 	memset (m_ROMSink, 0, sizeof m_ROMSink);
 	memset (m_NoRAM, 0xFF, sizeof m_NoRAM);
@@ -155,6 +156,13 @@ void CMemory::UpdatePaging (void)
 			m_pReadPage[2] = m_pReadPage[3] = m_NoRAM;	// las escrituras se pierden
 		}
 		m_pScreenPage = m_RAM[5];
+		if (m_bTKMEM)
+		{
+			// TKMEM-128: la RAM interna abajo (y la pantalla, siempre: el
+			// bit 3 no hace nada) y el banco del 7FFD arriba
+			m_pReadPage[1] = m_pScreenPage = m_RAM[TKMEM_LOW_BANK];
+			m_pReadPage[3] = m_RAM[m_nPort7FFD & 7];
+		}
 		break;
 
 	case CodeModel128K:

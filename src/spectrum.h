@@ -250,6 +250,12 @@ public:
 	void SetScorpionTurbo (boolean bOn)	{ m_bScorpionTurbo = bOn; UpdateCPUTurbo (); }
 	boolean GetScorpionTurbo (void) const	{ return m_bScorpionTurbo; }
 	boolean IsScorpionTurbo (void) const	{ return m_bScorpionTurbo && ModelHas (m_Model, MODEL_SCORPION); }
+	// TK90X y TK95 con la TKMEM-128 (tkmem=; ver CMemory::SetTKMEM): el
+	// puerto 7FFD con A15 = 0, A1 = 0 y A0 = 1, solo de escritura. Con un TK
+	// puesto, cambiarla hace un reset
+	void SetTKMEM (boolean bOn);
+	boolean GetTKMEM (void) const		{ return m_bTKMEMWanted; }
+	boolean IsTKMEMActive (void) const	{ return m_Mem.IsTKMEM (); }
 	// Scorpion con la ProfROM (scorpprof=, roms/profrom.rom de 256 KB): cuatro
 	// juegos de las cuatro ROMs de 16 KB; con el monitor puesto, leer de
 	// 0x0100, 0x0104, 0x0108 o 0x010C cambia de juego (ver ProfROMSwitch)
@@ -505,7 +511,8 @@ private:
 	boolean m_bTurboSwitch;		// Pentagon 1024: el turbo permitido (pentturbo=)
 	boolean m_bCPUTurbo;		// la CPU a 7 MHz ahora
 	boolean m_bScorpionTurbo;	// Scorpion: con el Turbo+ (scorpturbo=)
-	boolean m_bEvenM1;		// Scorpion: los M1 de la RAM, en t-state par
+	boolean m_bEvenM1;
+	boolean m_bTKMEMWanted;		// la TKMEM-128 en los TK (tkmem=)		// Scorpion: los M1 de la RAM, en t-state par
 	boolean m_bScorpionFast;	// y con los 7 MHz elegidos (lectura del 7FFD)
 	u8 *m_pProfROM;			// la ProfROM (256 KB) o 0
 	boolean m_bProfWanted;		// scorpprof=

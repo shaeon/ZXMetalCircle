@@ -662,7 +662,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 {
-	if (ModelHas (p->m_Model, MODEL_P512))
+	if (ModelHas (p->m_Model, MODEL_P512) || p->m_Mem.IsTKMEM ())
 	{
 		return 0;		// el .z80 no tiene sitio para los 512 KB ni 1 MB (va en .SZX)
 	}
@@ -845,7 +845,15 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			return N_("Fichero .SZX truncado");
 		}
 
-		if (memcmp (pID, "Z80R", 4) == 0 && nLen >= 37)
+		if (memcmp (pID, "TKMM", 4) == 0 && nLen >= 2)
+		{
+			// TKMEM-128 (ver SaveSZX): el TK con ella (el kernel lo ve,
+			// SyncSetting), antes de los registros y las páginas
+			p->m_bTKMEMWanted = TRUE;
+			SetModel (p, pBlock[1] == 1 ? ModelTK95 : ModelTK90X);
+			p->m_Mem.m_nPort7FFD = pBlock[0];
+		}
+		else if (memcmp (pID, "Z80R", 4) == 0 && nLen >= 37)
 		{
 			CPU.setRegAF (Word (pBlock + 0));
 			CPU.setRegBC (Word (pBlock + 2));
@@ -1079,7 +1087,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 unsigned CSnapshot::SaveSNA (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 {
-	if (ModelHas (p->m_Model, MODEL_P512 | MODEL_SCORPION))
+	if (ModelHas (p->m_Model, MODEL_P512 | MODEL_SCORPION) || p->m_Mem.IsTKMEM ())
 	{
 		return 0;		// ni el .SNA (los Pentagon 512 y 1024 y el Scorpion van en .SZX)
 	}
@@ -1210,6 +1218,20 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	memset (pBuffer + nPos + 8, 0, 36);
 	strcpy ((char *) pBuffer + nPos + 8, "ZXCircle");
 	nPos += 8 + 36;
+
+	// TK90X/TK95 con la TKMEM-128 (bloque nuestro, antes de los registros: el
+	// .SZX no tiene TK; la máquina va como 48K): el 7FFD y el modelo (0 el
+	// TK90X, 1 el TK95). Las páginas van todas, la 8 es la RAM interna
+	if (p->m_Mem.IsTKMEM ())
+	{
+		NEED (8 + 4);
+		memcpy (pBuffer + nPos, "TKMM", 4);
+		PutDWord (pBuffer + nPos + 4, 4);
+		pBuffer[nPos + 8] = p->m_Mem.m_nPort7FFD;
+		pBuffer[nPos + 9] = p->m_Model == ModelTK95 ? 1 : 0;
+		pBuffer[nPos + 10] = pBuffer[nPos + 11] = 0;
+		nPos += 8 + 4;
+	}
 
 	// Registros del Z80
 	NEED (8 + 37);
@@ -1406,7 +1428,7 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	const u8 *pPages;
 	unsigned nPages;
 	if (p->m_Model == Model16K)	{ pPages = Pages16K;  nPages = 1; }
-	else if (Is48 (p->m_Model))	{ pPages = Pages48K;  nPages = 3; }
+	else if (Is48 (p->m_Model) && !p->m_Mem.IsTKMEM ())	{ pPages = Pages48K;  nPages = 3; }
 	else				{ pPages = PagesAll;  nPages = p->m_Mem.GetRAMBanks (); }
 
 	for (unsigned i = 0; i < nPages; i++)
