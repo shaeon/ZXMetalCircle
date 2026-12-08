@@ -39,6 +39,9 @@ public:
 	u8 Read (unsigned nRegister);
 	void Write (unsigned nRegister, u8 nValue);
 
+	// ¿Contesta alguien? (el maestro elegido y con disco)
+	boolean IsAnswering (void) const	{ return MasterSelected () && Device () != 0; }
+
 	// (para las pruebas)
 	u32 GetLastSector (void) const		{ return m_nLBA; }
 	u8 GetLastCommand (void) const		{ return m_nLastCommand; }

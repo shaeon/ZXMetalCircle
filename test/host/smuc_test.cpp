@@ -3,7 +3,8 @@
 //
 //  - Los puertos de la SMUC solo con TR-DOS puesto y en el Scorpion con
 //    smuc=1.
-//  - El disco IDE (el de la tarjeta): IDENTIFY y leer y escribir un sector
+//  - El disco IDE (el de la tarjeta): sin él (o con el esclavo), el estado
+//    da FF, como Unreal Speccy; IDENTIFY y leer y escribir un sector
 //    por el registro de datos de 16 bits (el byte alto en 0xD8BE).
 //  - El reloj (0xDFBA, el registro o el valor según el bit 7 de 0xFFBA).
 //  - La EEPROM 24C16 por I2C en 0xFFBA (SDA bit 4, SCL bit 6; lee SDA en el
@@ -96,6 +97,14 @@ int main (void)
 	chk ("con TR-DOS, 0x5FBE (su versión): 0x57", S->inPort (0x5FBE) == 0x57 && S->inPort (0x5FBA) == 0x3F);
 	S->m_Beta.Unpage ();
 	S->UpdatePaging ();
+
+	// sin disco, el estado da FF (como Unreal Speccy): la ProfROM no espera
+	S->GetSDCard ()->Eject ();
+	M->Reset ();
+	chk ("sin disco, el estado del IDE: FF", IDEIn (7) == 0xFF);
+	S->GetSDCard ()->Insert (&Disk);
+	IDEOut (6, 0xF0);
+	chk ("con el esclavo elegido, también FF", IDEIn (7) == 0xFF);
 
 	// IDE: IDENTIFY
 	M->Reset ();

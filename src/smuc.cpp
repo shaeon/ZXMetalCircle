@@ -209,13 +209,20 @@ u8 CSMUC::In (u16 nPort)
 	// el IDE
 	if (m_nSystem & 0x80)
 	{
-		return (nPort & 0x0100) ? 0xFF : m_ATA.Read (7);	// el estado (alternativo)
+		// el estado (alternativo); sin disco (o con el esclavo), FF
+		return (nPort & 0x0100) || !m_ATA.IsAnswering () ? 0xFF : m_ATA.Read (7);
 	}
 	if (!(nPort & 0x2000))
 	{
 		return m_nReadHigh;
 	}
 	unsigned nRegister = (nPort >> 8) & 7;
+	if (nRegister == 7 && !m_ATA.IsAnswering ())
+	{
+		// sin disco (o con el esclavo), el estado da FF, como Unreal Speccy:
+		// la ProfROM no se queda 16 s esperando a un disco que no está
+		return 0xFF;
+	}
 	if (nRegister != 0)
 	{
 		return m_ATA.Read (nRegister);
