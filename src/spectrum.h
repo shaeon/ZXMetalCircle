@@ -432,6 +432,10 @@ private:
 	void PostIO (uint16_t nPort);
 
 	inline void Contend (uint16_t nAddress, int nTstates);
+	// Scorpion con el Turbo+ a 7 MHz: las esperas de su lógica (SC15.1)
+	enum TScorpCycle { ScorpM1RAM, ScorpData, ScorpIO };
+	void ScorpionTurboWait (TScorpCycle Cycle);
+	boolean ScorpionPaper (unsigned nTick) const;
 	// los ciclos de la CPU: con el turbo del Pentagon 1024, a 7 MHz cada uno
 	// es medio t-state del cuadro (que sigue a 3,5 MHz)
 	inline void AddCPU (int nCycles)

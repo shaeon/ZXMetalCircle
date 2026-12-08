@@ -906,9 +906,16 @@ uint8_t CSpectrum::fetchOpcode (uint16_t address)
 	// que un M1 de la RAM que empieza en un t-state impar espera uno (WAIT_
 	// de la lógica de la placa turbo, SC15.1 de 1996; «Even M1»). Los datos,
 	// la E/S, la ROM y el acuse de la INT, no. Con el turbo, ver Turbo+
-	if (m_bEvenM1 && (m_nTstates & 1) && !m_bCPUTurbo && m_Mem.IsRAMAddr (address))
+	if (m_bEvenM1 && m_Mem.IsRAMAddr (address))
 	{
-		m_nTstates++;
+		if (!m_bCPUTurbo)
+		{
+			m_nTstates += m_nTstates & 1;
+		}
+		else
+		{
+			ScorpionTurboWait (ScorpM1RAM);
+		}
 	}
 	Contend (address, 4);
 	if (m_bSnow || m_bSnow128)
@@ -956,6 +963,10 @@ void CSpectrum::SetSpectranetEnabled (boolean bOn)
 
 uint8_t CSpectrum::peek8 (uint16_t address)
 {
+	if (m_bEvenM1 && m_bCPUTurbo && m_Mem.IsRAMAddr (address))
+	{
+		ScorpionTurboWait (ScorpData);
+	}
 	Contend (address, 3);
 	if (m_bPlus3Bus && m_Mem.IsContendedAddr (address))
 	{
@@ -977,20 +988,94 @@ uint8_t CSpectrum::peek8 (uint16_t address)
 	return nValue;
 }
 
+// Scorpion con el Turbo+: la lógica de la placa (SC15.1, ZS Company, 1996,
+// el listado del mensaje #40 de deathsoft en zx-pk, hilo 940) a 7 MHz. Todo va
+// en ciclos del reloj de 7 MHz (ticks, medio t-state del cuadro). El contador
+// del vídeo da H0 (cambia cada tick) y H1 (cada dos); en cada tick, la lógica
+// ve el valor de antes: n = (tick + 3) & 3, H0 = bit 0, H1 = bit 1 (la fase
+// sale de que, sin turbo, el reloj de la CPU es H0 retrasado un tick y el M1
+// de la RAM en t-state par no espera). H1M = H1 en el papel (BORDER_ = 1) y 0
+// en el borde: la RAM es del vídeo cuando H1M = 1. WAIT_ se calcula en cada
+// tick y el Z80 lo mira en la bajada de T2 (y de cada TW):
+//  - M1 de la RAM: «IORQ_ & !M1_ & H0 & !H1M & !WAIT_.Q». Solo suelta si ya
+//    esperaba, así que espera al menos un tick, hasta el primero con n = 1.
+//  - Lecturas de la RAM y todas las escrituras: «IORQ_ & M1_ & !H0 & !H1M»,
+//    desde el tick de T2: n = 0 en el papel, n = 0 o 2 en el borde. Las
+//    lecturas de la ROM, no («IORQ_ & !WR_EN & RAM_»).
+//  - E/S: al bajar IORQ_ nada suelta WAIT_ hasta que Pin13 (registrado,
+//    «!IORQ_ & TRB & !WAIT_.Q») lo hace un tick después: dos ticks más.
+// El acuse de la INT y los ciclos internos, sin cambios. Nadie lo ha medido
+// en una máquina real
+boolean CSpectrum::ScorpionPaper (unsigned nTick) const
+{
+	int nT = (int) (nTick >> 1) - m_pTiming->nFirstScrByte;
+	if (nT < 0 || nT >= 192 * m_pTiming->nTstatesLine)
+	{
+		return FALSE;
+	}
+	return nT % m_pTiming->nTstatesLine < 128;
+}
+
+void CSpectrum::ScorpionTurboWait (TScorpCycle Cycle)
+{
+	unsigned nT1 = 2 * (unsigned) m_nTstates + m_nHalfT;	// tick de T1
+	unsigned nWait = 0;
+	switch (Cycle)
+	{
+	case ScorpM1RAM:
+		nWait = 1;
+		while (((nT1 + 1 + nWait + 3) & 3) != 1)
+		{
+			nWait++;
+		}
+		break;
+
+	case ScorpData:
+		for (;;)
+		{
+			unsigned nTick = nT1 + 1 + nWait;
+			unsigned n = (nTick + 3) & 3;
+			if ((n & 1) == 0 && ((n & 2) == 0 || !ScorpionPaper (nTick)))
+			{
+				break;
+			}
+			nWait++;
+		}
+		break;
+
+	case ScorpIO:
+		nWait = 2;
+		break;
+	}
+	AddCPU (nWait);
+}
+
 void CSpectrum::poke8 (uint16_t address, uint8_t value)
 {
+	if (m_bEvenM1 && m_bCPUTurbo)
+	{
+		ScorpionTurboWait (ScorpData);
+	}
 	Contend (address, 3);
 	WriteByte (address, value);
 }
 
 uint16_t CSpectrum::peek16 (uint16_t address)
 {
+	if (m_bEvenM1 && m_bCPUTurbo && m_Mem.IsRAMAddr (address))
+	{
+		ScorpionTurboWait (ScorpData);
+	}
 	Contend (address, 3);
 	uint8_t nLSB = (address < 0x4000 && m_Div.IsPaged ()) ? m_Div.Read (address)
 		     : (address < 0x4000 && m_Snet.IsEnabled () && m_Snet.IsPaged ()) ? m_Snet.Read (address)
 							: m_Mem.Read (address);
 
 	address++;
+	if (m_bEvenM1 && m_bCPUTurbo && m_Mem.IsRAMAddr (address))
+	{
+		ScorpionTurboWait (ScorpData);
+	}
 	Contend (address, 3);
 	uint8_t nMSB = (address < 0x4000 && m_Div.IsPaged ()) ? m_Div.Read (address)
 		     : (address < 0x4000 && m_Snet.IsEnabled () && m_Snet.IsPaged ()) ? m_Snet.Read (address)
@@ -1013,10 +1098,18 @@ uint16_t CSpectrum::peek16 (uint16_t address)
 
 void CSpectrum::poke16 (uint16_t address, RegisterPair word)
 {
+	if (m_bEvenM1 && m_bCPUTurbo)
+	{
+		ScorpionTurboWait (ScorpData);
+	}
 	Contend (address, 3);
 	WriteByte (address, word.byte8.lo);
 
 	address++;
+	if (m_bEvenM1 && m_bCPUTurbo)
+	{
+		ScorpionTurboWait (ScorpData);
+	}
 	Contend (address, 3);
 	WriteByte (address, word.byte8.hi);
 }
@@ -1104,6 +1197,10 @@ void CSpectrum::PostIO (uint16_t nPort)
 {
 	if (m_bCPUTurbo)
 	{
+		if (m_bEvenM1)
+		{
+			ScorpionTurboWait (ScorpIO);
+		}
 		AddCPU (3);		// (Pentagon 1024: sin contención)
 		return;
 	}

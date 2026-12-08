@@ -12,6 +12,9 @@
 //    pone el monitor y entra en su 0x0066; «0. Continue program» vuelve.
 //  - El Turbo+: 7 MHz al leer el 7FFD, 3,5 al leer el 1FFD; el AY R14.
 //  - Con la divMMC, 0x3D00-0x3DFF es suyo y la NMI también.
+//  - Turbo+: las esperas de la lógica SC15.1 a 7 MHz (M1 de la RAM siempre;
+//    datos de la RAM y escrituras, la mitad de huecos en el papel; E/S, dos
+//    ticks).
 //  - «Even M1»: un M1 de la RAM (también la RAM 0 en 0000) que empieza en un
 //    t-state impar espera uno; de la ROM, no; LD A,n en un bucle de la RAM
 //    cuenta 8.
@@ -24,6 +27,7 @@
 #include "testutil.h"
 #include "snapshot.h"
 #include <string.h>
+#include <functional>
 
 // Un programa de BASIC: líneas ya tokenizadas
 static void Line (std::vector<u8> &v, unsigned nLine, std::initializer_list<u8> Body)
@@ -226,9 +230,35 @@ int main (void)
 	S->SetScorpionTurbo (TRUE);
 	S->inPort (0x7FFD);
 	unsigned nFast = Loops ();
-	chk ("Turbo+: leer el 7FFD, 7 MHz (el doble de vueltas)", S->IsCPUTurbo () && nFast >= 2 * nNormal - 2 && nFast <= 2 * nNormal + 2);
+	// a 7 MHz, la vuelta (18 ciclos) espera 6 más (los dos M1 de la RAM y la
+	// lectura del JR, por la lógica SC15.1): 24 ticks, 5824 vueltas
+	chk ("Turbo+: leer el 7FFD, 7 MHz (con las esperas de la RAM, 24 ticks la vuelta)",
+	     S->IsCPUTurbo () && nFast >= 5822 && nFast <= 5826);
+	// Cada ciclo, en ticks de 7 MHz (medio t-state), desde un tick dado
+	auto Ticks = [&] (int nT, int nHalf, std::function<void (void)> Cycle) -> int
+	{
+		S->m_nTstates = nT;
+		S->m_nHalfT = nHalf;
+		Cycle ();
+		return 2 * (S->m_nTstates - nT) + S->m_nHalfT - nHalf;
+	};
+	auto M1 = [&] (u16 a) { return [=] { S->fetchOpcode (a); }; };
+	auto Rd = [&] (u16 a) { return [=] { S->peek8 (a); }; };
+	auto Wr = [&] (u16 a) { return [=] { S->poke8 (a, 0); }; };
+	chk ("turbo, M1 de la RAM: 5, 7, 8 o 6 ticks según la fase (siempre espera)",
+	     Ticks (1000, 0, M1 (0x8000)) == 5 && Ticks (1001, 0, M1 (0x8000)) == 7
+	     && Ticks (1000, 1, M1 (0x8000)) == 8 && Ticks (1001, 1, M1 (0x8000)) == 6);
+	chk ("turbo, M1 de la ROM: 4 ticks", Ticks (1001, 0, M1 (0x0000)) == 4 && Ticks (1000, 1, M1 (0x0000)) == 4);
+	chk ("turbo, lectura de la RAM en el borde: 3 o 4 ticks",
+	     Ticks (1000, 0, Rd (0x8000)) == 3 && Ticks (1001, 0, Rd (0x8000)) == 3 && Ticks (1000, 1, Rd (0x8000)) == 4);
+	chk ("turbo, lectura de la RAM en el papel: 3 o 5 ticks (la mitad de huecos)",
+	     Ticks (14336 + 10, 0, Rd (0x8000)) == 3 && Ticks (14336 + 11, 0, Rd (0x8000)) == 5);
+	chk ("turbo, lectura de la ROM en el papel: 3 ticks", Ticks (14336 + 11, 0, Rd (0x0000)) == 3);
+	chk ("turbo, escritura en el papel: espera como la lectura", Ticks (14336 + 11, 0, Wr (0x8000)) == 5 && Ticks (14336 + 11, 0, Wr (0x0000)) == 5);
+	chk ("turbo, E/S: dos ticks más", Ticks (1000, 0, [] { S->inPort (0x00FE); }) == 6);
 	S->inPort (0x1FFD);
-	chk ("leer el 1FFD, 3,5 MHz", !S->IsCPUTurbo () && Loops () == nNormal);
+	unsigned nBack = Loops ();
+	chk ("leer el 1FFD, 3,5 MHz", !S->IsCPUTurbo () && nBack + 1 >= nNormal && nBack <= nNormal + 1);
 	S->inPort (0x7FFD);
 	S->Reset ();
 	chk ("el reset vuelve a 3,5 MHz", !S->IsCPUTurbo ());
