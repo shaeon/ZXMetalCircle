@@ -126,6 +126,12 @@ void CSnapshot::Finish (CSpectrum *pSpectrum)
 	pSpectrum->DockChanged ();		// (el cartucho del .SZX)
 	pSpectrum->UpdatePaging ();
 	pSpectrum->m_Audio.Reset ();
+	pSpectrum->m_Audio.SetCovox (pSpectrum->m_nCovoxValue);		// (los DAC siguen como estaban)
+	for (unsigned i = 0; i < 4; i++)
+	{
+		pSpectrum->m_Audio.SetSoundrive (i, pSpectrum->m_SoundriveValue[i]);
+	}
+	pSpectrum->m_Audio.SetSpecDrum (pSpectrum->m_nSpecDrumValue);
 	pSpectrum->m_CPU.setHalted (false);
 	pSpectrum->m_CPU.setPendingEI (false);
 	pSpectrum->m_CPU.setNMI (false);
@@ -966,6 +972,24 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			p->m_nCovoxValue = pBlock[0];
 			p->m_Audio.SetCovox (pBlock[0]);
 		}
+		else if (memcmp (pID, "DRUM", 4) == 0 && nLen >= 1 && ModelCanSpecDrum (p->m_Model))
+		{
+			// SpecDrum (Fuse): el valor del DAC (el kernel lo ve, SyncSetting)
+			p->SetSpecDrum (TRUE);
+			p->m_nSpecDrumValue = pBlock[0];
+		}
+		else if (   memcmp (pID, "SDRV", 4) == 0 && nLen >= 5 && pBlock[0] >= 1 && pBlock[0] <= 2
+			 && ModelCanSoundrive (p->m_Model))
+		{
+			// Soundrive (bloque nuestro): el modo y los cuatro DAC (el
+			// kernel ve el modo, SyncSetting)
+			p->SetSoundrive (pBlock[0]);
+			for (unsigned i = 0; i < 4; i++)
+			{
+				p->m_SoundriveValue[i] = pBlock[1 + i];
+				p->m_Audio.SetSoundrive (i, pBlock[1 + i]);
+			}
+		}
 		else if (memcmp (pID, "PLTT", 4) == 0 && nLen >= 66 && p->m_ULA.m_bULAplusEnabled)
 		{
 			// ULAplus: flags (bit 0 = activa), registro actual y 64 colores
@@ -1402,6 +1426,28 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 		q[0] = p->m_nCovoxValue;
 		q[1] = q[2] = q[3] = 0;
 		nPos += 8 + 4;
+	}
+
+	// SpecDrum (como Fuse: el valor del DAC)
+	if (p->m_bSpecDrum && ModelCanSpecDrum (p->m_Model))
+	{
+		NEED (8 + 1);
+		memcpy (pBuffer + nPos, "DRUM", 4);
+		PutDWord (pBuffer + nPos + 4, 1);
+		pBuffer[nPos + 8] = p->m_nSpecDrumValue;
+		nPos += 8 + 1;
+	}
+
+	// Soundrive (bloque nuestro): el modo y los cuatro DAC
+	if (p->m_nSoundrive != 0 && ModelCanSoundrive (p->m_Model))
+	{
+		NEED (8 + 5);
+		memcpy (pBuffer + nPos, "SDRV", 4);
+		PutDWord (pBuffer + nPos + 4, 5);
+		q = pBuffer + nPos + 8;
+		q[0] = p->m_nSoundrive;
+		memcpy (q + 1, p->m_SoundriveValue, 4);
+		nPos += 8 + 5;
 	}
 
 	// ULAplus

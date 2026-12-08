@@ -312,6 +312,18 @@ static inline bool ModelCanBeta (TModel Model)
 	}
 }
 
+// Las tarjetas de sonido de 8 bits, en los modelos para los que se hicieron
+// (si hace falta, se añaden más): el SpecDrum de Cheetah, en los de Sinclair
+// y el TC2048 (como Fuse); el Soundrive, en los rusos
+static inline bool ModelCanSpecDrum (TModel Model)
+{
+	return GetModelInfo (Model).Family == ModelFamilySinclair || Model == ModelTC2048;
+}
+static inline bool ModelCanSoundrive (TModel Model)
+{
+	return ModelHas (Model, MODEL_PENTAGON | MODEL_SCORPION);
+}
+
 typedef bool TModelCan (TModel Model);
 
 static inline unsigned ModelMaskFromList (const char *pList, TModelCan *pCan = ModelCanTurboSound)

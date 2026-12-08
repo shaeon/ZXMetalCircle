@@ -69,6 +69,8 @@ static const TOptionDef Options[] =
 	{"scorpprof",	"0|1"},
 	{"smuc",	"0|1"},
 	{"gs",		"0|128|512|1024|2048"},
+	{"soundrive",	"0|1|2"},
+	{"specdrum",	"0|1"},
 	{"gluk",	"0|1"},
 	{"turbosound",	0},		// 0, 1 o una lista de modelos (ver ModelMaskFromList)
 	{"beta128",	0},

@@ -102,6 +102,8 @@ static TSettingDef Settings[] =
 	{"invesbright",	N_("Error de brillo"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (aproximado)"),		"0",	TRUE},
 	{"indicators",	N_("Indicadores de unidad"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"aystereo",	N_("Sonido AY"),	1, "abc|acb|bac|mono", "ABC|ACB|BAC|mono",		"abc",	TRUE},
+	{"specdrum",	N_("SpecDrum"),	1, "0|1", N_("no|sí (puerto DF)"),			"0",	TRUE},
+	{"soundrive",	N_("Soundrive"),	1, "0|1|2", N_("no|0F 1F 4F 5F|F1 F3 F9 FB"),	"0",	TRUE},
 	{"volume",	N_("Volumen"),		1, "100|90|80|70|60|50|40|30|20|10|0",
 					   "100 %|90 %|80 %|70 %|60 %|50 %|40 %|30 %|20 %|10 %|0 %",	"100",	TRUE},
 	{"speaker",	N_("Altavoz"),		1, "auto|beeper|tv|off", N_("automático|el del 48K|televisor|sin modelo"), "auto", TRUE},
@@ -1106,6 +1108,14 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "tklang") == 0)
 	{
 		return ModelIs (MODEL_TK);
+	}
+	// las tarjetas de sonido de 8 bits, en sus modelos (ModelCanSpecDrum y
+	// ModelCanSoundrive)
+	if (strcmp (pKey, "specdrum") == 0 || strcmp (pKey, "soundrive") == 0)
+	{
+		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+		return    pInfo != 0
+		       && (strcmp (pKey, "specdrum") == 0 ? ModelCanSpecDrum (pInfo->Model) : ModelCanSoundrive (pInfo->Model));
 	}
 	// la TKMEM-128, en el TK90X y el TK95
 	if (strcmp (pKey, "tkmem") == 0)

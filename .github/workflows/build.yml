@@ -91,6 +91,8 @@ jobs:
           ./smuc_test
           g++ $FLAGS -o gs_test gs_test.cpp $CORE roms_host.S
           ./gs_test
+          g++ $FLAGS -o soundrive_test soundrive_test.cpp $CORE roms_host.S
+          ./soundrive_test
           g++ $FLAGS -o memchunk_test memchunk_test.cpp $CORE roms_host.S
           ./memchunk_test
           g++ $FLAGS -o tc2048_test tc2048_test.cpp $CORE roms_host.S

@@ -878,6 +878,8 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetPentagonPortFF (m_Options.GetAppOptionDecimal ("pentff", 0) != 0);
 	m_pSpectrum->SetCovox (m_Options.GetAppOptionDecimal ("covox", 0) != 0);
 	m_pSpectrum->SetGeneralSound (m_Options.GetAppOptionDecimal ("gs", 0));
+	m_pSpectrum->SetSoundrive (m_Options.GetAppOptionDecimal ("soundrive", 0));
+	m_pSpectrum->SetSpecDrum (m_Options.GetAppOptionDecimal ("specdrum", 0) != 0);
 	m_pSpectrum->SetPentagonTurbo (m_Options.GetAppOptionDecimal ("pentturbo", 0) != 0);
 	m_pSpectrum->SetTKMEM (m_Options.GetAppOptionDecimal ("tkmem", 0) != 0);
 	m_pSpectrum->SetScorpionTurbo (m_Options.GetAppOptionDecimal ("scorpturbo", 0) != 0);
@@ -3051,6 +3053,12 @@ void CKernel::SyncSetting (const char *pKey)
 		pValue = Value;
 	}
 	else if (strcmp (pKey, "gluk") == 0)		pValue = m_pSpectrum->GetGluk () ? "1" : "0";
+	else if (strcmp (pKey, "specdrum") == 0)	pValue = m_pSpectrum->GetSpecDrum () ? "1" : "0";
+	else if (strcmp (pKey, "soundrive") == 0)
+	{
+		Value.Format ("%u", m_pSpectrum->GetSoundrive ());
+		pValue = Value;
+	}
 	else if (strcmp (pKey, "turbosound") == 0)
 	{
 		static char List[SETTING_VALUE_LEN];
@@ -3203,6 +3211,8 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "scorpprof") == 0)	m_pSpectrum->SetScorpionProfROM (strcmp (pValue, "1") == 0);	// (reset)
 	else if (strcmp (pKey, "smuc") == 0)		m_pSpectrum->SetSMUC (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "gs") == 0)		m_pSpectrum->SetGeneralSound (atoi (pValue));
+	else if (strcmp (pKey, "soundrive") == 0)	m_pSpectrum->SetSoundrive (atoi (pValue));
+	else if (strcmp (pKey, "specdrum") == 0)	m_pSpectrum->SetSpecDrum (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "gluk") == 0)		m_pSpectrum->SetGluk (strcmp (pValue, "1") == 0);	// (al hacer reset)
 	else if (strcmp (pKey, "turbosound") == 0)	m_pSpectrum->SetTurboSoundModels (ModelMaskFromList (pValue));
 	else if (strcmp (pKey, "tsfm") == 0)		m_pSpectrum->SetTSFMModels (ModelMaskFromList (pValue));

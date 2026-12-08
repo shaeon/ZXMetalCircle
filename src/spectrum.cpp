@@ -114,6 +114,10 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bPentagonPortFF = FALSE;
 	m_bCovox = FALSE;
 	m_nCovoxValue = 128;
+	m_nSoundrive = 0;
+	for (unsigned i = 0; i < 4; i++) m_SoundriveValue[i] = 128;
+	m_bSpecDrum = FALSE;
+	m_nSpecDrumValue = 128;
 	m_nBetaModels = 0;
 	m_bTurboSwitch = FALSE;
 	m_bCPUTurbo = FALSE;
@@ -201,6 +205,29 @@ void CSpectrum::SetProfROM (const u8 *pROM)
 	ApplyScorpionROM ();
 	UpdateBeta128 ();
 	UpdatePaging ();
+}
+
+void CSpectrum::SetSoundrive (unsigned nMode)
+{
+	m_nSoundrive = nMode <= 2 ? nMode : 0;
+	if (m_nSoundrive == 0)
+	{
+		for (unsigned i = 0; i < 4; i++)
+		{
+			m_SoundriveValue[i] = 128;
+			m_Audio.SetSoundrive (i, 128);
+		}
+	}
+}
+
+void CSpectrum::SetSpecDrum (boolean bOn)
+{
+	m_bSpecDrum = bOn;
+	if (!bOn)
+	{
+		m_nSpecDrumValue = 128;
+		m_Audio.SetSpecDrum (128);
+	}
 }
 
 void CSpectrum::SetTKMEM (boolean bOn)
@@ -389,6 +416,11 @@ void CSpectrum::Reset (void)
 	m_bFMStatus = FALSE;
 	m_Audio.Reset ();
 	m_Audio.SetCovox (m_nCovoxValue);	// (el latch del Covox no se borra)
+	for (unsigned i = 0; i < 4; i++)
+	{
+		m_Audio.SetSoundrive (i, m_SoundriveValue[i]);	// (ni los del Soundrive)
+	}
+	m_Audio.SetSpecDrum (m_nSpecDrumValue);		// (ni el del SpecDrum)
 
 	m_CPU.reset ();
 	m_nTstates = 0;
@@ -1934,6 +1966,34 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 		m_Audio.AdvanceTo (m_nTstates);
 		m_Audio.SetCovox (value);
 		m_nCovoxValue = value;
+	}
+
+	// SpecDrum (specdrum=): su DAC en el DF
+	if (m_bSpecDrum && (port & 0xFF) == 0xDF && ModelCanSpecDrum (m_Model))
+	{
+		m_Audio.AdvanceTo (m_nTstates);
+		m_Audio.SetSpecDrum (value);
+		m_nSpecDrumValue = value;
+	}
+
+	// Soundrive (soundrive=): cuatro DAC, en el modo 1 o en el 2
+	if (m_nSoundrive != 0 && ModelCanSoundrive (m_Model))
+	{
+		int nDAC = -1;
+		if (m_nSoundrive == 1 && (port & 0x21) == 0x01)
+		{
+			nDAC = ((port >> 5) & 2) | ((port >> 4) & 1);	// A6 el lado, A4 el canal
+		}
+		else if (m_nSoundrive == 2 && (port & 0x05) == 0x01)
+		{
+			nDAC = ((port >> 2) & 2) | ((port >> 1) & 1);	// A3 el lado, A1 el canal
+		}
+		if (nDAC >= 0)
+		{
+			m_Audio.AdvanceTo (m_nTstates);
+			m_Audio.SetSoundrive (nDAC, value);
+			m_SoundriveValue[nDAC] = value;
+		}
 	}
 
 	// y su reloj CMOS, con el bit 7 del EFF7: DFF7 el registro, BFF7 el valor

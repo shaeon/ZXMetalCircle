@@ -41,6 +41,14 @@ public:
 	// Covox (Pentagon, puerto FB): el valor del DAC de 8 bits; llamar antes
 	// a AdvanceTo()
 	void SetCovox (u8 nValue)	{ m_nCovox = ((int) nValue - 128) * COVOX_SCALE; }
+	// SpecDrum: su DAC de 8 bits (a los dos lados); llamar antes a AdvanceTo()
+	void SetSpecDrum (u8 nValue)	{ m_nSpecDrum = ((int) nValue - 128) * COVOX_SCALE; }
+	// Soundrive: sus cuatro DAC de 8 bits (0 y 1 a la izquierda, 2 y 3 a la
+	// derecha), cada uno como el Covox; llamar antes a AdvanceTo()
+	void SetSoundrive (unsigned nDAC, u8 nValue)
+	{
+		m_nSoundrive[nDAC & 3] = ((int) nValue - 128) * COVOX_SCALE;
+	}
 
 	// Sonido de la carga: la señal de la cinta (entrada EAR) también llega al
 	// altavoz, como en el Spectrum real. nFrameStart = t-states absolutos del
@@ -107,6 +115,8 @@ private:
 	unsigned m_nPhase;
 	int m_nBeeper;
 	int m_nCovox;
+	int m_nSoundrive[4];
+	int m_nSpecDrum;
 
 	int m_nAccLeft, m_nAccRight, m_nAccCount;
 	int m_nAccBeeper;
