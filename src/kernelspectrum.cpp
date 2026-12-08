@@ -41,7 +41,7 @@ void CKernel::MachineFrame (void)
 		UpdateRTC ();
 	}
 
-	// Pentagon 1024: su reloj CMOS
+	// Pentagon 1024 y SMUC del Scorpion: sus relojes CMOS
 	if (m_pSpectrum->HasCMOS ())
 	{
 		UpdateCMOS ();

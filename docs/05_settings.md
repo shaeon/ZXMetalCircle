@@ -47,6 +47,9 @@ All the options go on a single line:
 | `issue=` | `3` (Issue 3), `2` (Issue 2, only affects the 16K/48K) | `3` |
 | `covox=` | `0` or `1`: the Covox of the Pentagons and the Scorpion, an 8-bit DAC on port FB (DD on the Scorpion) that sounds with the AY. In the settings, «Covox» in the model's options | `0` |
 | `pentturbo=` | `0` or `1`: Pentagon 1024, the board's turbo switch; with `1`, bit 4 of port EFF7 at 0 puts the CPU at 7 MHz (frame, screen and sound stay at 3.5 MHz). In the settings, «Turbo 7 MHz» in the model's options | `0` |
+| `scorpturbo=` | `0` or `1`: the Scorpion ZS-256 Turbo+: reading port 7FFD runs the CPU at 7 MHz and reading 1FFD brings it back to 3.5 MHz. In the settings, «Turbo+ (7 MHz)» in the model's options | `0` |
+| `scorpprof=` | `0` or `1`: the Scorpion with ProfROM 4.01 (`roms/profrom.rom`, another one with `romprof=`). In the settings, «ProfROM» in the model's options | `0` |
+| `smuc=` | `0` or `1`: the Scorpion's SMUC: the mounted hard disk over IDE, its clock and its EEPROM, on the TR-DOS ports. In the settings, «SMUC (hard disk)» in the model's options | `0` |
 | `pentff=` | `0` (Pentagon: port FF returns FF, like the stock machine), `1` (with the "port #FF" mod: it returns the attribute being drawn; for the original Arkanoid and other games that read it) | `0` |
 | `gluk=` | `1` (Pentagon 512 and 1024 boot into the Gluk service ROM, `roms/gluk.rom`), `0` (into the Pentagon menu). Another Gluk ROM: `romgluk=` | `1` |
 | `ay48=` | `1` (AY interface on the 16K, 48K, 48ES, TK90X and TK95, on the 128K ports: 0xFFFD and 0xBFFD, like the Melodik; the 128K music of the 48K games that have it), `0` | `0` |

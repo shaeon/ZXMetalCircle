@@ -1,4 +1,4 @@
-// Scorpion ZS-256, con roms/scorpion.rom (la 2.3j de ZEsarUX: BASIC 128,
+// Scorpion ZS-256, con roms/scorpion.rom (la 2.95 de ZEsarUX: BASIC 128,
 // BASIC 48, el monitor y TR-DOS):
 //
 //  - Los tiempos (69888 T, 224 por línea) y 256 KB (16 bancos).
@@ -10,6 +10,7 @@
 //  - Arranca en su menú y su «128 TR-DOS» arranca el «boot» del disco.
 //  - El botón MAGIC (la NMI de F5): espera a leer una instrucción de la RAM,
 //    pone el monitor y entra en su 0x0066; «0. Continue program» vuelve.
+//  - El Turbo+: 7 MHz al leer el 7FFD, 3,5 al leer el 1FFD; el AY R14.
 //  - Con la divMMC, 0x3D00-0x3DFF es suyo y la NMI también.
 //  - El Covox en el puerto DD; su Kempston da 0 sin el joystick.
 //  - .Z80 (hardware 10, 16 páginas y el 1FFD) y .SZX (máquina 10); el .SNA,
@@ -155,7 +156,7 @@ int main (void)
 	// botón MAGIC (F5): espera a leer de la RAM, pone el monitor y la NMI;
 	// «0. Continue program» vuelve
 	S->Reset ();
-	run (150);
+	run (250);
 	chk ("la NMI es el MAGIC (sin divMMC ni Spectranet) y la atiende", S->IsMagic () && S->IsNMIAttended () && !S->IsMultifaceAvailable ());
 	S->TriggerNMI ();
 	for (int i = 0; i < 5000 && S->IsMagicPending (); i++) S->m_CPU.execute ();
@@ -192,7 +193,7 @@ int main (void)
 	std::vector<u8> TRD = MakeTRD (Prog);
 	S->Reset ();
 	chk ("el .TRD entra", S->m_Beta.Insert (0, TRD.data (), TRD.size ()) == 0);
-	run (150);
+	run (250);
 	chk ("arranca en su menú (en la pantalla)", InkPixels (0, 23) > 300);
 	press ({ENTER});
 	run (500);
@@ -201,6 +202,41 @@ int main (void)
 	S->ResetToTRDOS ();
 	run (500);
 	chk ("reset a TR-DOS (al abrir un .TRD): también el «boot»", S->peek8 (32768) == 123);
+
+	// Turbo+ (scorpturbo=): leer el 7FFD pone 7 MHz, leer el 1FFD 3,5 MHz;
+	// el registro 14 del AY lee la paginación. Un bucle DI / INC HL / JR (18 T)
+	auto Loops = [&] (void) -> unsigned
+	{
+		S->m_Mem.Write (0x8000, 0xF3); S->m_Mem.Write (0x8001, 0x23);
+		S->m_Mem.Write (0x8002, 0x18); S->m_Mem.Write (0x8003, 0xFD);
+		S->m_CPU.setRegPC (0x8000);
+		run (1);
+		S->m_CPU.setRegHL (0);
+		run (1);
+		return S->m_CPU.getRegHL ();
+	};
+	S->Reset ();
+	run (5);
+	unsigned nNormal = Loops ();
+	S->inPort (0x7FFD);
+	chk ("sin el Turbo+, leer el 7FFD no cambia nada", !S->IsCPUTurbo () && Loops () == nNormal && nNormal >= 3880 && nNormal <= 3883);
+	S->SetScorpionTurbo (TRUE);
+	S->inPort (0x7FFD);
+	unsigned nFast = Loops ();
+	chk ("Turbo+: leer el 7FFD, 7 MHz (el doble de vueltas)", S->IsCPUTurbo () && nFast >= 2 * nNormal - 2 && nFast <= 2 * nNormal + 2);
+	S->inPort (0x1FFD);
+	chk ("leer el 1FFD, 3,5 MHz", !S->IsCPUTurbo () && Loops () == nNormal);
+	S->inPort (0x7FFD);
+	S->Reset ();
+	chk ("el reset vuelve a 3,5 MHz", !S->IsCPUTurbo ());
+	Out (0x7FFD, 0x1D);
+	Out (0x1FFD, 0x10);
+	Out (0xFFFD, 14);
+	chk ("Turbo+: el registro 14 del AY, la paginación", (S->inPort (0xFFFD) & 0x3F) == (0x0D | 0x10 | 0x20));
+	S->SetScorpionTurbo (FALSE);
+	chk ("sin él, no", (S->inPort (0xFFFD) & 0x3F) != (0x0D | 0x10 | 0x20));
+	S->Reset ();
+	run (250);
 
 	// con la divMMC, 0x3D00-0x3DFF es suyo (como ZEsarUX): esxDOS atiende la
 	// llamada del 48 BASIC del Scorpion a 0x3DFD y arranca
@@ -218,7 +254,7 @@ int main (void)
 	chk ("con la divMMC, 0x3D2F: la divMMC, no TR-DOS", S->m_Div.IsPaged () && !S->IsTRDOSPaged ());
 	S->SetDivMMCEnabled (FALSE);
 	S->Reset ();
-	run (150);
+	run (250);
 
 	// snapshots
 	static u8 Buffer[SNAPSHOT_MAX_SIZE];

@@ -77,6 +77,8 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_nBusValue (0xFF),
 	m_Div (&m_SDCard),
 	m_ZXMMC (&m_SDCard),
+	m_SMUC (&m_SDCard),
+	m_bSMUCWanted (FALSE),
 	m_Deck (pTape, m_CPU, m_Mem, m_Div, TapeWriteByte, this),
 	m_bDiskAccel (FALSE),
 	m_bTKDiode (FALSE),
@@ -115,6 +117,11 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_nBetaModels = 0;
 	m_bTurboSwitch = FALSE;
 	m_bCPUTurbo = FALSE;
+	m_bScorpionTurbo = FALSE;
+	m_bScorpionFast = FALSE;
+	m_pProfROM = 0;
+	m_bProfWanted = FALSE;
+	m_nProfBank = 0;
 	m_nHalfT = 0;
 	m_pDisk = new CPlus3Disk;
 	m_Mem.SetTimexDock (&m_Dock);
@@ -139,6 +146,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 CSpectrum::~CSpectrum (void)
 {
 	delete m_pDisk;
+	delete [] m_pProfROM;
 	m_pKeyboard = 0;
 	m_pTape = 0;
 }
@@ -152,7 +160,85 @@ const u8 *CSpectrum::GetROMFont (void) const
 boolean CSpectrum::IsModelAvailable (TModel Model) const
 {
 	return    Model == Model16K || Model == Model48K || Model == Model128K
-	       || m_pModelROM[Model] != 0;
+	       || m_pModelROM[Model] != 0
+	       || (Model == ModelScorpion && m_bProfWanted && m_pProfROM != 0);
+}
+
+// Scorpion: sus cuatro ROMs (las de scorpion.rom o un juego de la ProfROM) y
+// la TR-DOS del Beta 128, la cuarta
+void CSpectrum::ApplyScorpionROM (void)
+{
+	const u8 *pBase = IsProfROMActive () ? m_pProfROM + m_nProfBank * 0x10000 : m_pModelROM[ModelScorpion];
+	if (ModelHas (m_Model, MODEL_SCORPION) && pBase != 0)
+	{
+		m_Mem.SetScorpionROM (pBase);
+		m_Beta.SetModelROM (pBase + 3 * 0x4000);
+	}
+	else
+	{
+		m_Beta.SetModelROM (0);
+	}
+}
+
+void CSpectrum::SetProfROM (const u8 *pROM)
+{
+	if (pROM != 0 && m_pProfROM == 0)
+	{
+		m_pProfROM = new u8[0x40000];
+	}
+	if (pROM == 0)
+	{
+		delete [] m_pProfROM;
+		m_pProfROM = 0;
+	}
+	else
+	{
+		memcpy (m_pProfROM, pROM, 0x40000);
+	}
+	m_nProfBank = 0;
+	ApplyScorpionROM ();
+	UpdateBeta128 ();
+	UpdatePaging ();
+}
+
+void CSpectrum::SetScorpionProfROM (boolean bOn)
+{
+	boolean bChange = bOn != m_bProfWanted;
+	m_bProfWanted = bOn;
+	m_nProfBank = 0;
+	if (bChange && ModelHas (m_Model, MODEL_SCORPION) && m_pProfROM != 0)
+	{
+		ApplyScorpionROM ();
+		UpdateBeta128 ();
+		Reset ();
+	}
+}
+
+// ProfROM (como Unreal Speccy y Xpeccy): con el monitor (la ROM 2) puesto,
+// una lectura de 0x0100, 0x0104, 0x0108 o 0x010C (no de instrucción) cambia
+// el juego de ROMs según esta tabla (fila: la dirección; columna: el juego de
+// ahora)
+void CSpectrum::ProfROMSwitch (u16 nAddress)
+{
+	if (   !IsProfROMActive () || m_Mem.GetROMNumber () != 2 || (m_Mem.GetPort1FFD () & 0x01)
+	    || m_Beta.IsPaged () || m_Div.IsPaged () || (m_Snet.IsEnabled () && m_Snet.IsPaged ()))
+	{
+		return;
+	}
+	static const u8 Next[4][4] =
+	{
+		{0, 1, 2, 3},
+		{3, 3, 3, 2},
+		{2, 2, 0, 1},
+		{1, 0, 1, 0}
+	};
+	unsigned nBank = Next[(nAddress >> 2) & 3][m_nProfBank & 3];
+	if (nBank != m_nProfBank)
+	{
+		m_nProfBank = nBank;
+		ApplyScorpionROM ();
+		UpdatePaging ();
+	}
 }
 
 void CSpectrum::SetModelROM (TModel Model, const u8 *pROM)
@@ -210,8 +296,9 @@ void CSpectrum::SetModel (TModel Model)
 
 	m_Mem.SetModel (Model, m_pTiming, m_pModelROM[Model]);
 	// Scorpion: el Beta 128 va dentro, con la TR-DOS de la página 3 de su ROM
-	m_Beta.SetModelROM (  ModelHas (Model, MODEL_SCORPION) && m_pModelROM[Model] != 0
-			    ? m_pModelROM[Model] + 3 * 0x4000 : 0);
+	// (o de la ProfROM)
+	m_nProfBank = 0;
+	ApplyScorpionROM ();
 	UpdateBeta128 ();
 	if (!m_bTimexDock)
 	{
@@ -274,6 +361,7 @@ void CSpectrum::Reset (void)
 	}
 	m_SDCard.Select (FALSE);
 	m_Div.Reset ();			// CONMEM y MAPRAM se borran con el reset
+	m_SMUC.Reset ();
 	m_Snet.MachineReset ();
 	UpdateDivActive ();
 	UpdatePaging ();
@@ -289,6 +377,8 @@ void CSpectrum::Reset (void)
 	m_CPU.reset ();
 	m_nTstates = 0;
 	m_bMagicPending = FALSE;
+	m_bScorpionFast = FALSE;	// (Turbo+: el reset vuelve a 3,5 MHz)
+	UpdateCPUTurbo ();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -328,10 +418,12 @@ void CSpectrum::UpdateTimexPaging (void)
 }
 
 // Pentagon 1024: con el interruptor del turbo, el bit 4 del EFF7 a 0 pone la
-// CPU a 7 MHz (Xpeccy y Unreal Speccy: el 1 lo quita)
+// CPU a 7 MHz (Xpeccy y Unreal Speccy: el 1 lo quita). Scorpion Turbo+: con
+// la última lectura del 7FFD (ver inPort)
 void CSpectrum::UpdateCPUTurbo (void)
 {
-	m_bCPUTurbo = m_bTurboSwitch && ModelHas (m_Model, MODEL_P1024) && !(m_Mem.GetPortEFF7 () & 0x10);
+	m_bCPUTurbo =    (m_bTurboSwitch && ModelHas (m_Model, MODEL_P1024) && !(m_Mem.GetPortEFF7 () & 0x10))
+		      || (IsScorpionTurbo () && m_bScorpionFast);
 	if (!m_bCPUTurbo)
 	{
 		m_nHalfT = 0;
@@ -865,7 +957,12 @@ uint8_t CSpectrum::peek8 (uint16_t address)
 	{
 		return m_Snet.Read (address);
 	}
-	return m_Mem.Read (address);
+	u8 nValue = m_Mem.Read (address);
+	if ((address & 0xFFF3) == 0x0100 && m_pProfROM != 0)
+	{
+		ProfROMSwitch (address);	// (después de leer)
+	}
+	return nValue;
 }
 
 void CSpectrum::poke8 (uint16_t address, uint8_t value)
@@ -886,6 +983,12 @@ uint16_t CSpectrum::peek16 (uint16_t address)
 	uint8_t nMSB = (address < 0x4000 && m_Div.IsPaged ()) ? m_Div.Read (address)
 		     : (address < 0x4000 && m_Snet.IsEnabled () && m_Snet.IsPaged ()) ? m_Snet.Read (address)
 							: m_Mem.Read (address);
+
+	if (m_pProfROM != 0)
+	{
+		if (((address - 1) & 0xFFF3) == 0x0100) ProfROMSwitch (address - 1);
+		if ((address & 0xFFF3) == 0x0100) ProfROMSwitch (address);
+	}
 
 	if (m_bPlus3Bus)
 	{
@@ -1132,6 +1235,12 @@ uint8_t CSpectrum::inPort (uint16_t port)
 	PreIO (port);
 	PostIO (port);
 
+	// SMUC del Scorpion: con TR-DOS paginado, xxBA y xxBE
+	if (m_Beta.IsPaged () && CSMUC::IsPort (port) && IsSMUCActive ())
+	{
+		return m_SMUC.In (port);
+	}
+
 	// Beta 128: con TR-DOS paginado, 0x1F, 0x3F, 0x5F, 0x7F (WD1793) y 0xFF
 	if (m_Beta.IsPort (port))
 	{
@@ -1249,6 +1358,20 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		}
 	}
 
+	// Scorpion: su Kempston de serie (A0 = 1, A5 = A6 = A7 = 0, como
+	// ZEsarUX) lleva en D5-D7 el registro de estado del Beta 128 (INTRQ en
+	// D7 y DRQ en D6, como Unreal Speccy): su monitor espera ahí al
+	// controlador de disco. D0-D4, el joystick (0 si no es el Kempston)
+	if (ModelHas (m_Model, MODEL_SCORPION) && (port & 0x00E1) == 0x0001)
+	{
+		u8 nValue = m_pKeyboard->GetJoystickMode () == JoystickKempston ? m_pKeyboard->ReadKempston () & 0x1F : 0x00;
+		if (m_Beta.IsConnected ())
+		{
+			nValue |= m_Beta.ReadSystem (GetAbsoluteTstates ()) & 0xE0;
+		}
+		return nValue;
+	}
+
 	// Kempston: decodificado solo por A5 = 0, como el interfaz original, el
 	// core zxp3 de Kyp y lo que propone José Luis Sánchez. Hay juegos españoles
 	// que no leen el 0x1F: Las Tres Luces de Glaurung lee el 0xDF y Silent
@@ -1284,13 +1407,6 @@ uint8_t CSpectrum::inPort (uint16_t port)
 	    && (port & 0x00FF) == 0x7F)
 	{
 		return m_pKeyboard->ReadFuller ();
-	}
-
-	// Scorpion: su Kempston de serie (A0 = 1, A5 = A6 = A7 = 0, como
-	// ZEsarUX): 0 sin el joystick Kempston elegido (su monitor lo lee)
-	if (ModelHas (m_Model, MODEL_SCORPION) && (port & 0x00E1) == 0x0001)
-	{
-		return 0x00;
 	}
 
 	// ULA: teclado y EAR (en los Timex, solo el 0xFE)
@@ -1349,6 +1465,15 @@ uint8_t CSpectrum::inPort (uint16_t port)
 	{
 		if ((port & 0xC002) == 0xC000)
 		{
+			// Scorpion Turbo+: el puerto A del AY (registro 14) lee la
+			// paginación (D0-D3 los del 7FFD, D4 el bit 4 del 1FFD, D5 la
+			// ROM), como ZEsarUX y Xpeccy
+			if (   IsScorpionTurbo () && m_nAYChip == 0 && !(m_bTSFM && m_bFMStatus)
+			    && m_AY.GetAddressLatch () == 14)
+			{
+				return   (m_AY.ReadRegister () & 0xC0) | (m_Mem.GetPort7FFD () & 0x0F)
+				       | (m_Mem.GetPort1FFD () & 0x10) | ((m_Mem.GetPort7FFD () & 0x10) << 1);
+			}
 			return m_bTSFM && m_bFMStatus ? m_FM.ReadStatus (m_nAYChip) : SelectedAY ().ReadRegister ();
 		}
 
@@ -1390,6 +1515,14 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		return m_bPentagonPortFF && (port & 0xFF) == 0xFF ? m_ULA.AttributePort (m_nTstates) : 0xFF;
 	}
 
+	// Scorpion Turbo+ (como ZEsarUX y Xpeccy): leer el 7FFD pone la CPU a
+	// 7 MHz y leer el 1FFD la vuelve a 3,5 MHz
+	if (IsScorpionTurbo () && ((port & 0xD027) == 0x5025 || (port & 0xD027) == 0x1025))
+	{
+		m_bScorpionFast = (port & 0xD027) == 0x5025;
+		UpdateCPUTurbo ();
+	}
+
 	if (ModelHas (m_Model, MODEL_SCORPION))
 	{
 		// Scorpion: sin contención; los puertos libres dan el atributo que
@@ -1424,6 +1557,13 @@ uint8_t CSpectrum::inPort (uint16_t port)
 void CSpectrum::outPort (uint16_t port, uint8_t value)
 {
 	PreIO (port);
+
+	if (m_Beta.IsPaged () && CSMUC::IsPort (port) && IsSMUCActive ())
+	{
+		m_SMUC.Out (port, value);
+		PostIO (port);
+		return;
+	}
 
 	if (m_Beta.IsPort (port))
 	{

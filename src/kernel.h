@@ -205,7 +205,7 @@ private:
 	boolean IsSettingsModel (TModel Model);
 	void ReloadPeripheralROM (const char *pKey);
 	void ShowROMChanged (const char *pKey, boolean bReset);
-#define ROM_LISTS 19
+#define ROM_LISTS 20
 	CString			m_ROMValues[ROM_LISTS];	// ROMs de SD:/roms para la configuración
 	CString			m_ROMNames[ROM_LISTS];
 	CString			m_EsxDirValues;		// carpetas para esxdir=
@@ -532,7 +532,7 @@ private:
 	CString			m_LangNames;
 	unsigned		m_nSnetSaveFrames;	// cuadros para guardar la flash (0 = nada)
 	unsigned		m_nRTCLast;		// segundo de la última hora dada a esxDOS
-	s64			m_nCMOSBase;		// reloj del Pentagon 1024 sin hora de internet
+	s64			m_nCMOSBase[CMOS_CHIPS];	// los relojes sin hora de internet
 	u64			m_nLastCMOSSave;
 	boolean			m_bModelChoice;		// pregunta: la cinta no va en este modelo
 	boolean			m_bDiskChoice;		// pregunta: formato del disco nuevo

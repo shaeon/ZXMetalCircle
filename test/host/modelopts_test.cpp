@@ -285,8 +285,8 @@ int main (void)
 	{
 		nPage8 += S.GetDef (i).nPage == 7;
 	}
-	chk ("«ROMs de periféricos»: 6 opciones (con las de TR-DOS y la Gluk)",
-	     nPage8 == 6 && strcmp (CSettings::GetPageTitle (7), "ROMs de periféricos") == 0
+	chk ("«ROMs de periféricos»: 7 opciones (con las de TR-DOS, la Gluk y la ProfROM)",
+	     nPage8 == 7 && S.Find ("romprof") >= 0 && S.GetDef ((unsigned) S.Find ("romprof")).nPage == 7 && strcmp (CSettings::GetPageTitle (7), "ROMs de periféricos") == 0
 	     && S.Find ("romtrdos") >= 0 && S.GetDef ((unsigned) S.Find ("romtrdos")).nPage == 7);
 
 	// kbdfire= (la opción de antes) se quita al guardar: ya está en tabkey=,

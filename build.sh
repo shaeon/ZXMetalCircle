@@ -445,7 +445,8 @@ cp "$ROOT/roms/tc2048.rom" "$ROOT/sdcard/roms/tc2048.rom"	# de Fuse (CRC32 f1b5f
 cp "$ROOT/roms/ts2068.rom" "$ROOT/sdcard/roms/ts2068.rom"	# de Fuse: tc2068-0.rom + tc2068-1.rom
 cp "$ROOT/roms/uk2086.rom" "$ROOT/sdcard/roms/uk2086.rom"	# de MAME: uk2086_h.rom + ts2068_x.rom
 cp "$ROOT/roms/pentagon.rom" "$ROOT/sdcard/roms/pentagon.rom"	# de MAME/ZEsarUX/ESPectrum: 128p-0 (124ad9e0) + 128p-1 (b96a36be)
-cp "$ROOT/roms/scorpion.rom" "$ROOT/sdcard/roms/scorpion.rom"	# Scorpion ZS-256 2.3j de ZEsarUX (CRC32 8150d000): BASIC 128, BASIC 48, monitor y TR-DOS
+cp "$ROOT/roms/scorpion.rom" "$ROOT/sdcard/roms/scorpion.rom"	# Scorpion ZS-256 2.95 de ZEsarUX (CRC32 0c6c1ef6): BASIC 128, BASIC 48, monitor y TR-DOS
+cp "$ROOT/roms/profrom.rom" "$ROOT/sdcard/roms/profrom.rom"	# ProfROM 4.01 del Scorpion (MOA, 1997), los primeros 256 KB de scorp_prof401.rom de Unreal Speccy (CRC32 520f4c15)
 cp "$ROOT/roms/trdos.rom" "$ROOT/sdcard/roms/trdos.rom"	# TR-DOS 5.04T (e212d1e0), la del Beta 128 del Pentagon, como ZEsarUX
 cp "$ROOT/roms/gluk.rom" "$ROOT/sdcard/roms/gluk.rom"	# Gluk 6.61 (la de MiSTer y Unreal Speccy Portable), servicio del Pentagon 512 y 1024
 # TK90X y TK95 (Microdigital): las originales y las v3 de Rodolfo Guerra

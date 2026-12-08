@@ -156,6 +156,18 @@ public:
 	TModel GetModel (void) const			{ return m_Model; }
 	TCodeModel GetCodeModel (void) const		{ return m_pTiming->CodeModel; }
 
+	// Scorpion: sus cuatro ROMs de 16 KB (las de su ROM o un juego de la
+	// ProfROM); después, UpdatePaging
+	void SetScorpionROM (const u8 *pROM)
+	{
+		for (unsigned i = 0; i < 4; i++)
+		{
+			m_ROM[i] = pROM + i * 0x4000;
+		}
+		m_pBasicROM = m_ROM[1];
+		m_pTapeROM = m_pBasicROM;
+	}
+
 	// La ROM que se ve abajo (0-1 en el 128K, 0-3 en el +2A/+3; 0 en el 48K)
 	unsigned GetROMNumber (void) const;
 

@@ -47,7 +47,7 @@ jobs:
           sed 's#"roms/#"../../roms/#' ../../src/roms.S > roms_host.S
           echo '.section .note.GNU-stack,"",@progbits' >> roms_host.S
           S=../../src; M=../../third_party/mame
-          CORE="$S/spectrum.cpp $S/ula.cpp $S/zxmemory.cpp $S/pagers.cpp $S/timexdock.cpp $S/divmmc.cpp $S/ata.cpp $S/tapedeck.cpp $S/snapshot.cpp $S/ay8912.cpp $S/tsfm.cpp $S/cmos.cpp $S/audiomixer.cpp $S/tape.cpp $S/hostinput.cpp $S/zxkeyboard.cpp \
+          CORE="$S/spectrum.cpp $S/ula.cpp $S/zxmemory.cpp $S/pagers.cpp $S/timexdock.cpp $S/divmmc.cpp $S/ata.cpp $S/smuc.cpp $S/tapedeck.cpp $S/snapshot.cpp $S/ay8912.cpp $S/tsfm.cpp $S/cmos.cpp $S/audiomixer.cpp $S/tape.cpp $S/hostinput.cpp $S/zxkeyboard.cpp \
                 $S/interface1.cpp $S/plus3disk.cpp $S/beta128.cpp $S/wd1793.cpp $S/sdcard.cpp $S/spectranet.cpp $S/earinput.cpp \
                 $S/zxnet.cpp $M/*.cpp $M/compat/*.cpp $S/inflate.cpp ../../third_party/z80cpp/z80.cpp ../../third_party/ymfm/ymfm_opn.cpp ../../third_party/ymfm/ymfm_ssg.cpp ../../third_party/ymfm/ymfm_adpcm.cpp"
           FLAGS="-O2 -std=c++17 -DWITH_BREAKPOINT_SUPPORT -I. -I$S -I../../third_party/z80cpp -I../../third_party/ymfm -I$M/compat -I$M"
@@ -85,6 +85,8 @@ jobs:
           ./beta48_test
           g++ $FLAGS -o scorpion_test scorpion_test.cpp $CORE roms_host.S
           ./scorpion_test
+          g++ $FLAGS -o smuc_test smuc_test.cpp $CORE roms_host.S
+          ./smuc_test
           g++ $FLAGS -o memchunk_test memchunk_test.cpp $CORE roms_host.S
           ./memchunk_test
           g++ $FLAGS -o tc2048_test tc2048_test.cpp $CORE roms_host.S

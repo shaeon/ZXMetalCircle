@@ -33,6 +33,7 @@
 
 #define CMOS_SIZE		64
 #define CMOS_STATE_SIZE		(CMOS_SIZE + 8)		// los registros y la diferencia (s64)
+#define CMOS_CHIPS		2	// el del Pentagon 1024 y el de la SMUC del Scorpion
 
 class CCMOS
 {

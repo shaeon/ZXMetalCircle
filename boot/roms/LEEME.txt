@@ -190,11 +190,14 @@ solo funcionan si la ROM tiene las rutinas estandar en su sitio.
              la de ZEsarUX (gb_rom_4_trdos_504t). CRC32: e212d1e0. Como la
              del Pentagon, su copyright no esta claro; la llevan los demas
              emuladores. Vale otra de 16 KB (romtrdos=).
- scorpion.rom  ROM 2.3j del Scorpion ZS-256, la de ZEsarUX
-             (scorpion_2.3j.rom): el 128 BASIC, el 48 BASIC, el monitor de
+ scorpion.rom  ROM 2.95 del Scorpion ZS-256, la de ZEsarUX
+             (scorpion_2.95.rom): el 128 BASIC, el 48 BASIC, el monitor de
              servicio y la TR-DOS del Scorpion, de 16 KB cada una, seguidas.
-             CRC32: 8150d000. Su copyright no esta claro; la llevan los
+             CRC32: 0c6c1ef6. Su copyright no esta claro; la llevan los
              demas emuladores. El Scorpion usa su TR-DOS, no trdos.rom.
-             Es la que usa ZEsarUX para el ZS-256; la 2.95, posterior (la
-             del Turbo+), se para al arrancar un disco (espera un hardware
-             que el ZS-256 no tiene), tambien en ZEsarUX.
+             Vale tambien la 2.3j de ZEsarUX (romscorpion=).
+ profrom.rom   ProfROM 4.01 del Scorpion (MOA, 1997), los primeros 256 KB
+             de scorp_prof401.rom de Unreal Speccy: cuatro juegos de las
+             cuatro ROMs del Scorpion. CRC32: 520f4c15. Su copyright no
+             esta claro; la llevan los demas emuladores. Solo con
+             scorpprof=1.

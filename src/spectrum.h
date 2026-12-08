@@ -23,6 +23,7 @@
 #include "ay8912.h"
 #include "tsfm.h"
 #include "cmos.h"
+#include "smuc.h"
 #include "audiomixer.h"
 #include "tape.h"
 #include "tapedeck.h"
@@ -123,8 +124,15 @@ public:
 	CTurboSoundFM *GetTSFMChips (void)	{ return &m_FM; }
 
 	// Pentagon 1024: el reloj CMOS (ver cmos.h)
-	boolean HasCMOS (void) const		{ return ModelHas (m_Model, MODEL_P1024); }
-	CCMOS *GetCMOS (void)			{ return &m_CMOS; }
+	// Relojes CMOS: el del Pentagon 1024 (0) y el de la SMUC del Scorpion (1)
+	boolean HasCMOS (void) const		{ return ModelHas (m_Model, MODEL_P1024) || IsSMUCActive (); }
+	CCMOS *GetCMOS (unsigned nChip = 0)	{ return nChip == 0 ? &m_CMOS : m_SMUC.GetCMOS (); }
+	// Scorpion: la SMUC (smuc=): disco duro IDE (el de la tarjeta), reloj y
+	// EEPROM, en los puertos de DOS (con TR-DOS puesto)
+	void SetSMUC (boolean bOn)		{ m_bSMUCWanted = bOn; }
+	boolean GetSMUC (void) const		{ return m_bSMUCWanted; }
+	boolean IsSMUCActive (void) const	{ return m_bSMUCWanted && ModelHas (m_Model, MODEL_SCORPION); }
+	CSMUC *GetSMUCDevice (void)		{ return &m_SMUC; }
 
 	// Casete (tapedeck.h)
 	void SetTapeMode (TTapeMode Mode)	{ m_Deck.SetMode (Mode); }
@@ -230,6 +238,21 @@ public:
 	void SetPentagonTurbo (boolean bOn)	{ m_bTurboSwitch = bOn; UpdateCPUTurbo (); }
 	boolean GetPentagonTurbo (void) const	{ return m_bTurboSwitch; }
 	boolean IsCPUTurbo (void) const		{ return m_bCPUTurbo; }
+	// Scorpion ZS-256 Turbo+ (scorpturbo=): leer el 7FFD pone 7 MHz y leer
+	// el 1FFD, 3,5 MHz; el registro 14 del AY lee la paginación
+	void SetScorpionTurbo (boolean bOn)	{ m_bScorpionTurbo = bOn; UpdateCPUTurbo (); }
+	boolean GetScorpionTurbo (void) const	{ return m_bScorpionTurbo; }
+	boolean IsScorpionTurbo (void) const	{ return m_bScorpionTurbo && ModelHas (m_Model, MODEL_SCORPION); }
+	// Scorpion con la ProfROM (scorpprof=, roms/profrom.rom de 256 KB): cuatro
+	// juegos de las cuatro ROMs de 16 KB; con el monitor puesto, leer de
+	// 0x0100, 0x0104, 0x0108 o 0x010C cambia de juego (ver ProfROMSwitch)
+	void SetProfROM (const u8 *pROM);	// (la copia; 0 la quita)
+	boolean HasProfROM (void) const		{ return m_pProfROM != 0; }
+	void SetScorpionProfROM (boolean bOn);	// (con el Scorpion puesto, reset)
+	boolean GetScorpionProfROM (void) const	{ return m_bProfWanted; }
+	boolean IsProfROMActive (void) const
+		{ return m_bProfWanted && m_pProfROM != 0 && ModelHas (m_Model, MODEL_SCORPION); }
+	unsigned GetProfROMBank (void) const	{ return m_nProfBank; }
 	CBeta128 *GetBeta128 (void)		{ return &m_Beta; }
 	boolean IsBetaInUse (void) const
 		{ return m_Beta.RecentlyUsed (GetAbsoluteTstates (), m_pTiming->nClockFreq); }
@@ -470,6 +493,13 @@ private:
 	u8 m_nCovoxValue;
 	boolean m_bTurboSwitch;		// Pentagon 1024: el turbo permitido (pentturbo=)
 	boolean m_bCPUTurbo;		// la CPU a 7 MHz ahora
+	boolean m_bScorpionTurbo;	// Scorpion: con el Turbo+ (scorpturbo=)
+	boolean m_bScorpionFast;	// y con los 7 MHz elegidos (lectura del 7FFD)
+	u8 *m_pProfROM;			// la ProfROM (256 KB) o 0
+	boolean m_bProfWanted;		// scorpprof=
+	unsigned m_nProfBank;		// el juego de ROMs de la ProfROM (0-3)
+	void ApplyScorpionROM (void);
+	void ProfROMSwitch (u16 nAddress);
 	int m_nHalfT;
 
 	// AY: el del modelo o el de la interfaz (ay48=)
@@ -516,6 +546,8 @@ private:
 	CSDCard m_SDCard;
 	CDivMMC m_Div;
 	CZXMMC m_ZXMMC;
+	CSMUC m_SMUC;			// Scorpion: SMUC (smuc=), con el disco de la tarjeta
+	boolean m_bSMUCWanted;
 
 	// casete (después de m_CPU, m_Mem y m_Div)
 	CTapeDeck m_Deck;

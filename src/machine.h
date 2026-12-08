@@ -194,7 +194,7 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	// el Pentagon 1024SL v2.2: 1 MB, con la misma ROM
 	{ModelPentagon1024, "pentagon1024", "p1024", ModelFamilyPentagon, MODEL_PENTAGON | MODEL_P512 | MODEL_P1024, "P1024",
 	 0,           0,            0,       0},
-	// el Scorpion ZS-256 (1991): su ROM 2.3j de 64 KB (BASIC 128, BASIC 48,
+	// el Scorpion ZS-256 (1991): su ROM 2.95 de 64 KB (BASIC 128, BASIC 48,
 	// el monitor y TR-DOS), la de ZEsarUX
 	{ModelScorpion, "scorpion", "zs256", ModelFamilyPentagon, MODEL_SCORPION, "ZS256",
 	 "romscorpion", "scorpion.rom", 0x10000, "Scorpion"}

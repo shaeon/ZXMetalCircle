@@ -82,6 +82,9 @@ public:
 		return n == 0x03 || n == 0x23 || n == 0x43 || n == 0x63 || n == 0xE3;
 	}
 	u8 In (u16 nPort, u64 nTstates);
+	// El registro de sistema (INTRQ en D7, DRQ en D6) sin TR-DOS paginado: el
+	// Scorpion lo lee también en su puerto 1F
+	u8 ReadSystem (u64 nTstates)		{ return In (0xFF, nTstates); }
 	void Out (u16 nPort, u8 nValue, u64 nTstates);
 
 	// Avanza el controlador hasta nTstates (al final de cada cuadro)

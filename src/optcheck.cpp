@@ -64,6 +64,9 @@ static const TOptionDef Options[] =
 	{"pentff",	"0|1"},
 	{"covox",	"0|1"},
 	{"pentturbo",	"0|1"},
+	{"scorpturbo",	"0|1"},
+	{"scorpprof",	"0|1"},
+	{"smuc",	"0|1"},
 	{"gluk",	"0|1"},
 	{"turbosound",	0},		// 0, 1 o una lista de modelos (ver ModelMaskFromList)
 	{"beta128",	0},
@@ -123,6 +126,7 @@ static const TOptionDef Options[] =
 	{"romif1",	0},
 	{"romtrdos",	0},
 	{"romgluk",	0},
+	{"romprof",	0},
 	{"romesx",	0},
 	{"sounddev",	"sndhdmi|sndpwm|sndusb|none"},
 	// de Circle

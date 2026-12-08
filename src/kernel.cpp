@@ -244,7 +244,7 @@ static const struct { const char *pKey; const char *pDescription; } ShortHelp[] 
 
 // ROMs de los modelos: salen del registro (machine.h, GetModelROMInfo). Las
 // del 48K y el 128K, si no están en roms/, van en el kernel.
-static_assert (ModelROMCount + 5 == ROM_LISTS, "listas de ROMs: las de los modelos y IF1, TR-DOS, esxDOS, Spectranet y Gluk");
+static_assert (ModelROMCount + 6 == ROM_LISTS, "listas de ROMs: las de los modelos y IF1, TR-DOS, esxDOS, Spectranet, Gluk y ProfROM");
 
 CKernel *CKernel::s_pThis = 0;
 
@@ -394,7 +394,7 @@ CKernel::CKernel (void)
 	m_OptionWarning[0] = '\0';
 	m_nSnetSaveFrames = 0;
 	m_nRTCLast = 0;
-	m_nCMOSBase = 0;
+	m_nCMOSBase[0] = m_nCMOSBase[1] = 0;
 	m_nLastCMOSSave = 0;
 	m_bRebootChoice = FALSE;
 	m_WiFiStep = WiFiStepNone;
@@ -771,6 +771,8 @@ void CKernel::ParseOptions (void)
 				       : strcasecmp (pULA, "ferranti") == 0 ? TKULAFerranti : TKULA50Hz);
 	}
 	m_pSpectrum->SetModel (Model);
+	// la SMUC del Scorpion, antes de montar el disco duro (es suyo)
+	m_pSpectrum->SetSMUC (m_Options.GetAppOptionDecimal ("smuc", 0) != 0);
 
 	// Tarjeta SD: hdd=hdd/imagen.vhd. Con divmmc=esxdos y sin hdd=, se usa
 	// hdd/esxdos.img (la tarjeta de esxDOS que viene en la SD)
@@ -871,6 +873,8 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetPentagonPortFF (m_Options.GetAppOptionDecimal ("pentff", 0) != 0);
 	m_pSpectrum->SetCovox (m_Options.GetAppOptionDecimal ("covox", 0) != 0);
 	m_pSpectrum->SetPentagonTurbo (m_Options.GetAppOptionDecimal ("pentturbo", 0) != 0);
+	m_pSpectrum->SetScorpionTurbo (m_Options.GetAppOptionDecimal ("scorpturbo", 0) != 0);
+	m_pSpectrum->SetScorpionProfROM (m_Options.GetAppOptionDecimal ("scorpprof", 0) != 0);
 	m_pSpectrum->SetGluk (m_Options.GetAppOptionDecimal ("gluk", 1) != 0);
 	m_pSpectrum->SetTurboSoundModels (ModelMaskFromList (m_Options.GetAppOptionString ("turbosound", "0")));
 	m_pSpectrum->SetTSFMModels (ModelMaskFromList (m_Options.GetAppOptionString ("tsfm", "0")));
@@ -2998,6 +3002,9 @@ void CKernel::SyncSetting (const char *pKey)
 	else if (strcmp (pKey, "pentff") == 0)		pValue = m_pSpectrum->GetPentagonPortFF () ? "1" : "0";
 	else if (strcmp (pKey, "covox") == 0)		pValue = m_pSpectrum->GetCovox () ? "1" : "0";
 	else if (strcmp (pKey, "pentturbo") == 0)	pValue = m_pSpectrum->GetPentagonTurbo () ? "1" : "0";
+	else if (strcmp (pKey, "scorpturbo") == 0)	pValue = m_pSpectrum->GetScorpionTurbo () ? "1" : "0";
+	else if (strcmp (pKey, "scorpprof") == 0)	pValue = m_pSpectrum->GetScorpionProfROM () ? "1" : "0";
+	else if (strcmp (pKey, "smuc") == 0)		pValue = m_pSpectrum->GetSMUC () ? "1" : "0";
 	else if (strcmp (pKey, "gluk") == 0)		pValue = m_pSpectrum->GetGluk () ? "1" : "0";
 	else if (strcmp (pKey, "turbosound") == 0)
 	{
@@ -3146,6 +3153,9 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "pentff") == 0)		m_pSpectrum->SetPentagonPortFF (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "covox") == 0)		m_pSpectrum->SetCovox (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "pentturbo") == 0)	m_pSpectrum->SetPentagonTurbo (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "scorpturbo") == 0)	m_pSpectrum->SetScorpionTurbo (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "scorpprof") == 0)	m_pSpectrum->SetScorpionProfROM (strcmp (pValue, "1") == 0);	// (reset)
+	else if (strcmp (pKey, "smuc") == 0)		m_pSpectrum->SetSMUC (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "gluk") == 0)		m_pSpectrum->SetGluk (strcmp (pValue, "1") == 0);	// (al hacer reset)
 	else if (strcmp (pKey, "turbosound") == 0)	m_pSpectrum->SetTurboSoundModels (ModelMaskFromList (pValue));
 	else if (strcmp (pKey, "tsfm") == 0)		m_pSpectrum->SetTSFMModels (ModelMaskFromList (pValue));
@@ -3214,7 +3224,8 @@ void CKernel::ApplySetting (unsigned nIndex)
 	{
 		// ROMs: se cargan ya; la del modelo en uso reinicia el Spectrum
 		if (   strcmp (pKey, "romif1") == 0 || strcmp (pKey, "romesx") == 0
-		    || strcmp (pKey, "romtrdos") == 0 || strcmp (pKey, "romgluk") == 0)
+		    || strcmp (pKey, "romtrdos") == 0 || strcmp (pKey, "romgluk") == 0
+		    || strcmp (pKey, "romprof") == 0)
 		{
 			ReloadPeripheralROM (pKey);
 		}
@@ -3566,47 +3577,65 @@ void CKernel::UpdateRTC (void)
 	m_pSpectrum->SetRTC (nDate, nTime);
 }
 
-// Reloj CMOS del Pentagon 1024 (ver cmos.h): lo que guarda su pila va en
-// saves/pentagon1024.cmos: los registros y la diferencia con la hora de la Pi
+// Relojes CMOS (ver cmos.h): el del Pentagon 1024 y el de la SMUC del
+// Scorpion. Lo que guarda su pila va en saves/pentagon1024.cmos o
+// saves/scorpion.cmos: los registros y la diferencia con la hora de la Pi
 // (CMOS_STATE_SIZE) y la hora del chip al grabarlo (8 bytes), que se usa
-// para seguir contando mientras la Pi no tiene la hora de internet.
-#define CMOS_FILE	"SD:/saves/pentagon1024.cmos"
+// para seguir contando mientras la Pi no tiene la hora de internet. La
+// EEPROM de la SMUC (la configuración de la ProfROM), en saves/scorpion.nvram.
+static const char *CMOSFile[CMOS_CHIPS] = {"SD:/saves/pentagon1024.cmos", "SD:/saves/scorpion.cmos"};
+#define NVRAM_FILE	"SD:/saves/scorpion.nvram"
 
 void CKernel::LoadCMOS (void)
 {
-	u8 Buffer[CMOS_STATE_SIZE + 8];
-	if (!m_bSDMounted || !LoadFile (CMOS_FILE, Buffer, sizeof Buffer))
+	for (unsigned nChip = 0; nChip < CMOS_CHIPS; nChip++)
 	{
-		return;
+		u8 Buffer[CMOS_STATE_SIZE + 8];
+		if (!m_bSDMounted || !LoadFile (CMOSFile[nChip], Buffer, sizeof Buffer))
+		{
+			continue;
+		}
+		CCMOS *pCMOS = m_pSpectrum->GetCMOS (nChip);
+		if (!pCMOS->SetState (Buffer, CMOS_STATE_SIZE))
+		{
+			continue;
+		}
+		u64 nTime = 0, nOffset = 0;
+		for (unsigned i = 0; i < 8; i++)
+		{
+			nTime |= (u64) Buffer[CMOS_STATE_SIZE + i] << (i * 8);
+			nOffset |= (u64) Buffer[CMOS_SIZE + i] << (i * 8);
+		}
+		m_nCMOSBase[nChip] = (s64) nTime - (s64) nOffset;
 	}
-	CCMOS *pCMOS = m_pSpectrum->GetCMOS ();
-	if (!pCMOS->SetState (Buffer, CMOS_STATE_SIZE))
+
+	static u8 NVRAM[SMUC_NVRAM_SIZE];
+	if (m_bSDMounted && LoadFile (NVRAM_FILE, NVRAM, sizeof NVRAM))
 	{
-		return;
+		m_pSpectrum->GetSMUCDevice ()->GetEEPROM ()->SetMemory (NVRAM);
 	}
-	u64 nTime = 0, nOffset = 0;
-	for (unsigned i = 0; i < 8; i++)
-	{
-		nTime |= (u64) Buffer[CMOS_STATE_SIZE + i] << (i * 8);
-		nOffset |= (u64) Buffer[CMOS_SIZE + i] << (i * 8);
-	}
-	m_nCMOSBase = (s64) nTime - (s64) nOffset;
 }
 
-// La hora de la Pi para el reloj: la de internet o, sin ella, la del chip al
-// grabarlo más lo que lleva encendida
+// La hora de la Pi para los relojes: la de internet o, sin ella, la del
+// chip al grabarlo más lo que lleva encendida
 void CKernel::UpdateCMOS (void)
 {
 	unsigned nNow = CTimer::Get ()->GetLocalTime ();
 	CTime Time;
 	Time.Set (nNow);
-	s64 nHost = Time.GetYear () >= 2024 ? (s64) nNow : m_nCMOSBase + (s64) CTimer::Get ()->GetUptime ();
-	CCMOS *pCMOS = m_pSpectrum->GetCMOS ();
-	pCMOS->SetHostTime ((u64) nHost);
+	boolean bInternet = Time.GetYear () >= 2024;
+	boolean bModified = m_pSpectrum->GetSMUCDevice ()->GetEEPROM ()->IsModified ();
+	for (unsigned nChip = 0; nChip < CMOS_CHIPS; nChip++)
+	{
+		s64 nHost = bInternet ? (s64) nNow : m_nCMOSBase[nChip] + (s64) CTimer::Get ()->GetUptime ();
+		CCMOS *pCMOS = m_pSpectrum->GetCMOS (nChip);
+		pCMOS->SetHostTime ((u64) nHost);
+		bModified = bModified || pCMOS->IsModified ();
+	}
 
 	// lo que ha cambiado el programa, como mucho cada 3 s
 	u64 nTicks = CTimer::GetClockTicks64 ();
-	if (pCMOS->IsModified () && nTicks - m_nLastCMOSSave >= 3000000)
+	if (bModified && nTicks - m_nLastCMOSSave >= 3000000)
 	{
 		m_nLastCMOSSave = nTicks;
 		SaveCMOS ();
@@ -3615,27 +3644,44 @@ void CKernel::UpdateCMOS (void)
 
 void CKernel::SaveCMOS (void)
 {
-	CCMOS *pCMOS = m_pSpectrum->GetCMOS ();
-	if (!m_bSDMounted || !pCMOS->IsModified ())
+	if (!m_bSDMounted)
 	{
 		return;
 	}
-	u8 Buffer[CMOS_STATE_SIZE + 8];
-	pCMOS->GetState (Buffer);
-	u64 nTime = 0;
-	for (unsigned i = 0; i < 8; i++)
+	for (unsigned nChip = 0; nChip < CMOS_CHIPS; nChip++)
 	{
-		nTime |= (u64) Buffer[CMOS_SIZE + i] << (i * 8);		// la diferencia...
+		CCMOS *pCMOS = m_pSpectrum->GetCMOS (nChip);
+		if (!pCMOS->IsModified ())
+		{
+			continue;
+		}
+		u8 Buffer[CMOS_STATE_SIZE + 8];
+		pCMOS->GetState (Buffer);
+		u64 nTime = 0;
+		for (unsigned i = 0; i < 8; i++)
+		{
+			nTime |= (u64) Buffer[CMOS_SIZE + i] << (i * 8);		// la diferencia...
+		}
+		nTime += (u64) pCMOS->GetHostTime ();				// ... más la hora de la Pi
+		for (unsigned i = 0; i < 8; i++)
+		{
+			Buffer[CMOS_STATE_SIZE + i] = (u8) (nTime >> (i * 8));
+		}
+		f_mkdir ("SD:/saves");
+		if (WriteFile (CMOSFile[nChip], Buffer, sizeof Buffer, FALSE))
+		{
+			pCMOS->ClearModified ();
+		}
 	}
-	nTime += (u64) pCMOS->GetHostTime ();				// ... más la hora de la Pi
-	for (unsigned i = 0; i < 8; i++)
+
+	CSMUCEEPROM *pEEPROM = m_pSpectrum->GetSMUCDevice ()->GetEEPROM ();
+	if (pEEPROM->IsModified ())
 	{
-		Buffer[CMOS_STATE_SIZE + i] = (u8) (nTime >> (i * 8));
-	}
-	f_mkdir ("SD:/saves");
-	if (WriteFile (CMOS_FILE, Buffer, sizeof Buffer, FALSE))
-	{
-		pCMOS->ClearModified ();
+		f_mkdir ("SD:/saves");
+		if (WriteFile (NVRAM_FILE, pEEPROM->GetMemory (), SMUC_NVRAM_SIZE, FALSE))
+		{
+			pEEPROM->ClearModified ();
+		}
 	}
 }
 
@@ -3737,7 +3783,7 @@ void CKernel::SetupROMLists (void)
 	// las de los modelos (del registro: la incluida, según el idioma o su
 	// fichero) y las de los periféricos
 	struct TROMList { const char *pKey; unsigned nSize; const char *pDefaultName; };
-	static TROMList ROMs[ModelROMCount + 5];
+	static TROMList ROMs[ModelROMCount + 6];
 	for (unsigned i = 0; i < ModelROMCount; i++)
 	{
 		const TModelInfo &Info = GetModelROMInfo (i);
@@ -3751,6 +3797,7 @@ void CKernel::SetupROMLists (void)
 	ROMs[ModelROMCount + 2] = {"romsnet", 0x20000, "spectranet.rom"};
 	ROMs[ModelROMCount + 3] = {"romtrdos", 0x4000, "trdos.rom"};
 	ROMs[ModelROMCount + 4] = {"romgluk", 0x4000, "gluk.rom"};
+	ROMs[ModelROMCount + 5] = {"romprof", 0x40000, "profrom.rom"};
 	for (unsigned i = 0; i < sizeof ROMs / sizeof ROMs[0] && i < ROM_LISTS; i++)
 	{
 		m_ROMValues[i] = "default";
@@ -4597,6 +4644,18 @@ void CKernel::LoadROMs (void)
 		m_MissingROMs.Append (m_MissingROMs.GetLength () > 0 ? " Gluk" : "Gluk");
 	}
 
+	// la ProfROM del Scorpion (256 KB; sin ella, scorpprof= no hace nada)
+	const u8 *pProf = LoadROMFile (ROMOption ("romprof", "profrom.rom"), 0x40000);
+	if (pProf != 0)
+	{
+		m_pSpectrum->SetProfROM (pProf);	// (la copia)
+		delete [] pProf;
+	}
+	else
+	{
+		m_MissingROMs.Append (m_MissingROMs.GetLength () > 0 ? " ProfROM" : "ProfROM");
+	}
+
 	if (m_MissingROMs.GetLength () > 0)
 	{
 		m_Logger.Write (FromKernel, LogWarning, "Faltan ROMs en SD:/roms: %s",
@@ -4650,6 +4709,24 @@ void CKernel::ReloadModelROM (unsigned nROM)
 // conectarlo.
 void CKernel::ReloadPeripheralROM (const char *pKey)
 {
+	if (strcmp (pKey, "romprof") == 0)
+	{
+		const u8 *pProf = LoadROMFile (ROMOption ("romprof", "profrom.rom"), 0x40000);
+		if (pProf == 0)
+		{
+			ShowMessage (T ("Falta esa ROM en roms/ (o no tiene 256 KB)"));
+			return;
+		}
+		m_pSpectrum->SetProfROM (pProf);	// (la copia)
+		delete [] pProf;
+		boolean bReset = m_pSpectrum->IsProfROMActive ();
+		if (bReset)
+		{
+			m_pSpectrum->Reset ();
+		}
+		ShowROMChanged (pKey, bReset);
+		return;
+	}
 	if (strcmp (pKey, "romgluk") == 0)
 	{
 		const u8 *pGluk = LoadROMFile (ROMOption ("romgluk", "gluk.rom"), 0x4000);
@@ -4781,7 +4858,8 @@ void CKernel::MountHardDisk (const char *pPath)
 	u8 Sector[512];
 	boolean bPlus3e =    m_HardDisk.ReadSector (0, Sector)
 			  && memcmp (Sector, "PLUSIDEDOS", 10) == 0;
-	boolean bEsxDOS = !bPlus3e && m_pSpectrum->IsDivMMCActive ();
+	// (o de la SMUC del Scorpion)
+	boolean bEsxDOS = !bPlus3e && (m_pSpectrum->IsDivMMCActive () || m_pSpectrum->IsSMUCActive ());
 
 	if (!bEsxDOS && !m_pSpectrum->IsModelAvailable (ModelPlus3E))
 	{
