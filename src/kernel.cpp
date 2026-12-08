@@ -5061,7 +5061,7 @@ void CKernel::SendNMI (void)
 		return;
 	}
 	m_pSpectrum->TriggerNMI ();
-	ShowMessage (m_pSpectrum->IsMultifaceAvailable () ? "Multiface" : "NMI");
+	ShowMessage (m_pSpectrum->IsMultifaceAvailable () ? "Multiface" : m_pSpectrum->IsMagic () ? "MAGIC" : "NMI");
 }
 
 // Las unidades A: y B: son las del Beta 128 con el Pentagon puesto

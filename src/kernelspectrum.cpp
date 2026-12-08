@@ -333,6 +333,10 @@ void CKernel::MachineStatusLines (void)
 			Line.Format (m_pSpectrum->IsDivIDE () ? T ("divIDE: |esxDOS|  ULAplus: |%s|") : T ("divMMC: |esxDOS|  ULAplus: |%s|"),
 				     m_pSpectrum->IsULAplusActive () ? T ("activo") : T ("no"));
 		}
+		else if (m_pSpectrum->IsMagic ())
+		{
+			Line.Format (T ("NMI: |MAGIC (F5)|  ULAplus: |%s|"), m_pSpectrum->IsULAplusActive () ? T ("activo") : T ("no"));
+		}
 		else
 		{
 			Line.Format (T ("Multiface: |%s|  ULAplus: |%s|"),

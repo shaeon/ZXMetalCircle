@@ -8,6 +8,10 @@
 //  - TR-DOS (la página 3 de su ROM, sin trdos.rom) entra en 0x3D00-0x3DFF con
 //    el BASIC de 48K y sin los bits 0 y 1 del 1FFD; sale en 0x4000 o más.
 //  - Arranca en su menú y su «128 TR-DOS» arranca el «boot» del disco.
+//  - El botón MAGIC (la NMI de F5): espera a leer una instrucción de la RAM,
+//    pone el monitor y entra en su 0x0066; «0. Continue program» vuelve.
+//  - Con la divMMC, 0x3D00-0x3DFF es suyo y la NMI también.
+//  - El Covox en el puerto DD; su Kempston da 0 sin el joystick.
 //  - .Z80 (hardware 10, 16 páginas y el 1FFD) y .SZX (máquina 10); el .SNA,
 //    no.
 //
@@ -148,6 +152,39 @@ int main (void)
 	S->Reset ();
 	chk ("un puerto libre en el borde: FF", S->inPort (0x00FF) == 0xFF);
 
+	// botón MAGIC (F5): espera a leer de la RAM, pone el monitor y la NMI;
+	// «0. Continue program» vuelve
+	S->Reset ();
+	run (150);
+	chk ("la NMI es el MAGIC (sin divMMC ni Spectranet) y la atiende", S->IsMagic () && S->IsNMIAttended () && !S->IsMultifaceAvailable ());
+	S->TriggerNMI ();
+	for (int i = 0; i < 5000 && S->IsMagicPending (); i++) S->m_CPU.execute ();
+	chk ("MAGIC: entra en el 0x0066 con el monitor (1FFD bit 1)", !S->IsMagicPending () && S->m_CPU.getRegPC () == 0x0066
+	     && (S->m_Mem.GetPort1FFD () & 0x03) == 0x02 && S->peek8 (0x0066) == ROM[0x8066]);
+	run (100);
+	unsigned nMonitor = InkPixels (0, 23);
+	chk ("y sale el menú del monitor", nMonitor > 1000);
+	press ({key ('0')});
+	run (100);
+	chk ("«0. Continue program»: vuelve al menú, sin el monitor", (S->m_Mem.GetPort1FFD () & 0x02) == 0 && InkPixels (0, 23) < nMonitor);
+	Out (0x7FFD, 0x10);
+	Out (0x00FE, 0x00);
+	S->m_Mem.Write (0x8000, 0x18); S->m_Mem.Write (0x8001, 0xFE);	// JR $ en la RAM
+	S->m_CPU.setRegPC (0x8000);
+	S->m_CPU.setIFF1 (false); S->m_CPU.setIFF2 (false);
+	S->TriggerNMI ();
+	S->m_CPU.execute ();
+	chk ("con el programa en la RAM, la NMI enseguida", S->m_CPU.getRegPC () == 0x0066);
+
+	// Covox en el DD (con covox=), no en el FB
+	S->SetCovox (TRUE);
+	Out (0x00FB, 0x40);
+	chk ("Covox: el FB no es suyo", S->m_nCovoxValue == 128);
+	Out (0x00DD, 0x40);
+	chk ("Covox: el DD sí", S->m_nCovoxValue == 0x40);
+	S->SetCovox (FALSE);
+	chk ("su Kempston: 0 sin el joystick", S->inPort (0x001F) == 0x00);
+
 	// el menú y el «boot» del disco
 	std::vector<u8> Prog;
 	Line (Prog, 10, {0xF4, '3', '2', '7', '6', '8', NUM5 (32768), ',', '1', '2', '3', NUM5 (123)});	// POKE
@@ -164,6 +201,24 @@ int main (void)
 	S->ResetToTRDOS ();
 	run (500);
 	chk ("reset a TR-DOS (al abrir un .TRD): también el «boot»", S->peek8 (32768) == 123);
+
+	// con la divMMC, 0x3D00-0x3DFF es suyo (como ZEsarUX): esxDOS atiende la
+	// llamada del 48 BASIC del Scorpion a 0x3DFD y arranca
+	std::vector<u8> ESX = ReadFile (ROMDIR "esxmmc.bin");
+	S->SetDivMMCROM (ESX.data ());
+	S->SetDivMMCEnabled (TRUE);
+	chk ("con la divMMC, la NMI es suya (no el MAGIC)", !S->IsMagic ());
+	S->Reset ();
+	run (5);
+	Out (0x7FFD, 0x10);
+	Out (0x1FFD, 0x00);
+	JumpTo3D ();
+	S->m_CPU.execute ();
+	S->m_CPU.execute ();
+	chk ("con la divMMC, 0x3D2F: la divMMC, no TR-DOS", S->m_Div.IsPaged () && !S->IsTRDOSPaged ());
+	S->SetDivMMCEnabled (FALSE);
+	S->Reset ();
+	run (150);
 
 	// snapshots
 	static u8 Buffer[SNAPSHOT_MAX_SIZE];

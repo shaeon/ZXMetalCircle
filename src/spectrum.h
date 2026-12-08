@@ -74,7 +74,14 @@ public:
 	// del comienzo del cuadro: con la divMMC, una NMI que llega mientras
 	// esxDOS atiende esa interrupción se ignora (como en la máquina real si el
 	// botón se pulsa en ese instante)
-	void TriggerNMI (void)			{ m_bNMIPending = TRUE; }
+	// En el Scorpion (sin divMMC ni Spectranet) es el botón MAGIC: ver
+	// IsMagic y breakpoint
+	void TriggerNMI (void)			{ if (IsMagic ()) m_bMagicPending = TRUE; else m_bNMIPending = TRUE; }
+	// Scorpion: la NMI es su botón MAGIC (el monitor), salvo con la divMMC o
+	// la Spectranet, que la usan para lo suyo
+	boolean IsMagic (void) const
+		{ return ModelHas (m_Model, MODEL_SCORPION) && !m_Div.IsActive () && !m_Snet.IsEnabled (); }
+	boolean IsMagicPending (void) const	{ return m_bMagicPending; }
 
 	// Ejecuta un cuadro completo (50 Hz) y genera imagen y sonido
 	void RunFrame (void) override;
@@ -152,7 +159,7 @@ public:
 	// Sin ninguno, la NMI sola resetea el 48K (la ROM salta a 0) o no hace
 	// nada (128K): F5 abre entonces el navegador.
 	boolean IsNMIAttended (void) const
-		{ return IsMultifaceAvailable () || m_Div.IsActive () || m_Snet.IsEnabled (); }
+		{ return IsMultifaceAvailable () || m_Div.IsActive () || m_Snet.IsEnabled () || IsMagic (); }
 	boolean IsMultifacePaged (void) const		{ return m_MF.IsPaged (); }
 
 	// Interface 2: cartucho ROM de 16 KB que sustituye a la ROM del Spectrum
@@ -214,7 +221,8 @@ public:
 	// Sin ella, como el de fábrica, el puerto FF da FF.
 	void SetPentagonPortFF (boolean bOn)	{ m_bPentagonPortFF = bOn; }
 	boolean GetPentagonPortFF (void) const	{ return m_bPentagonPortFF; }
-	// Pentagon: el Covox (un DAC de 8 bits en el puerto FB, como en Fuse)
+	// Pentagon y Scorpion: el Covox (un DAC de 8 bits en el puerto FB, como
+	// en Fuse, o en el DD en el Scorpion, como ZEsarUX)
 	void SetCovox (boolean bOn)		{ m_bCovox = bOn; if (!bOn) { m_nCovoxValue = 128; m_Audio.SetCovox (128); } }
 	boolean GetCovox (void) const		{ return m_bCovox; }
 	// Pentagon 1024: el turbo a 7 MHz (el interruptor de la placa, pentturbo=;
@@ -499,6 +507,7 @@ private:
 	}
 
 	boolean m_bNMIPending;
+	boolean m_bMagicPending;	// Scorpion: MAGIC pulsado, espera a leer de la RAM
 
 	// Spectranet
 	CSpectranet m_Snet;

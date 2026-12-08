@@ -45,7 +45,7 @@ All the options go on a single line:
 | `indicators=` | `1` (the D, H, M1-M8 and recording dot at the top of the picture), `0` (none of them; the keyboard extended-mode icon is still shown) | `1` |
 | `multicore=` | `1` (image scaling on core 1, Pi 2/3/4), `0` | `1` |
 | `issue=` | `3` (Issue 3), `2` (Issue 2, only affects the 16K/48K) | `3` |
-| `covox=` | `0` or `1`: the Covox of the Pentagons, an 8-bit DAC on port FB that sounds with the AY. In the settings, «Covox (port FB)» in the model's options | `0` |
+| `covox=` | `0` or `1`: the Covox of the Pentagons and the Scorpion, an 8-bit DAC on port FB (DD on the Scorpion) that sounds with the AY. In the settings, «Covox» in the model's options | `0` |
 | `pentturbo=` | `0` or `1`: Pentagon 1024, the board's turbo switch; with `1`, bit 4 of port EFF7 at 0 puts the CPU at 7 MHz (frame, screen and sound stay at 3.5 MHz). In the settings, «Turbo 7 MHz» in the model's options | `0` |
 | `pentff=` | `0` (Pentagon: port FF returns FF, like the stock machine), `1` (with the "port #FF" mod: it returns the attribute being drawn; for the original Arkanoid and other games that read it) | `0` |
 | `gluk=` | `1` (Pentagon 512 and 1024 boot into the Gluk service ROM, `roms/gluk.rom`), `0` (into the Pentagon menu). Another Gluk ROM: `romgluk=` | `1` |

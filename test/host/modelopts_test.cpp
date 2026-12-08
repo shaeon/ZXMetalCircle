@@ -104,9 +104,15 @@ int main (void)
 
 	Model ("pentagon512");
 	bool bCovox = Shows ("covox");
+	Model ("scorpion");
+	bool bCovoxZS = Shows ("covox");
+	bool bFFZS = Shows ("pentff");
+	bool bTSZS = Shows ("turbosound") && Shows ("divmmc");
 	Model ("128k");
-	chk ("«Covox (puerto FB)» en los Pentagon, no en el 128K; por defecto, no",
-	     bCovox && !Shows ("covox") && strcmp (S.GetValue (S.Find ("covox")), "0") == 0);
+	chk ("«Covox» en los Pentagon y el Scorpion, no en el 128K; por defecto, no",
+	     bCovox && bCovoxZS && !Shows ("covox") && strcmp (S.GetValue (S.Find ("covox")), "0") == 0);
+	chk ("el «Puerto FF» del Pentagon, no en el Scorpion (el suyo da siempre el atributo)", !bFFZS);
+	chk ("el Scorpion, con TurboSound y divMMC", bTSZS);
 
 	Model ("pentagon1024");
 	bool bTurbo = Shows ("pentturbo");

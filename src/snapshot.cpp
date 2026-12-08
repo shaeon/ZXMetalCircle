@@ -951,7 +951,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			p->m_bFMStatus = (pBlock[0] & 0x01) != 0;
 			p->m_FM.SetBlocked ((pBlock[0] & 0x02) != 0);
 		}
-		else if (memcmp (pID, "COVX", 4) == 0 && nLen >= 1 && ModelHas (p->m_Model, MODEL_PENTAGON))
+		else if (memcmp (pID, "COVX", 4) == 0 && nLen >= 1 && ModelHas (p->m_Model, MODEL_PENTAGON | MODEL_SCORPION))
 		{
 			// Covox (Fuse): el valor del DAC; el Pentagon que lo trae lo lleva
 			p->SetCovox (TRUE);		// el kernel lo ve (SyncSetting)
@@ -1371,7 +1371,7 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	}
 
 	// Covox (como Fuse: el valor del DAC y tres bytes reservados)
-	if (p->m_bCovox && ModelHas (p->m_Model, MODEL_PENTAGON))
+	if (p->m_bCovox && ModelHas (p->m_Model, MODEL_PENTAGON | MODEL_SCORPION))
 	{
 		NEED (8 + 4);
 		memcpy (pBuffer + nPos, "COVX", 4);

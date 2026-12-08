@@ -119,6 +119,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_pDisk = new CPlus3Disk;
 	m_Mem.SetTimexDock (&m_Dock);
 	m_bNMIPending = FALSE;
+	m_bMagicPending = FALSE;
 	m_FallbackFrom = ModelCount;
 	for (unsigned i = 0; i < ModelCount; i++)
 	{
@@ -287,6 +288,7 @@ void CSpectrum::Reset (void)
 
 	m_CPU.reset ();
 	m_nTstates = 0;
+	m_bMagicPending = FALSE;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -496,8 +498,10 @@ void CSpectrum::ResetToTRDOS (void)
 
 boolean CSpectrum::IsMultifaceAvailable (void) const
 {
-	// con la divMMC, la NMI es suya (el navegador de esxDOS)
-	return m_MF.IsReady () && !m_Div.IsActive () && !m_Snet.IsEnabled () && m_bPeripherals;
+	// con la divMMC, la NMI es suya (el navegador de esxDOS); en el Scorpion,
+	// de su botón MAGIC
+	return    m_MF.IsReady () && !m_Div.IsActive () && !m_Snet.IsEnabled () && m_bPeripherals
+	       && !ModelHas (m_Model, MODEL_SCORPION);
 }
 
 // TC2068/TS2068: un .DCK (0 si va bien, o el error); se hace reset
@@ -1282,6 +1286,13 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		return m_pKeyboard->ReadFuller ();
 	}
 
+	// Scorpion: su Kempston de serie (A0 = 1, A5 = A6 = A7 = 0, como
+	// ZEsarUX): 0 sin el joystick Kempston elegido (su monitor lo lee)
+	if (ModelHas (m_Model, MODEL_SCORPION) && (port & 0x00E1) == 0x0001)
+	{
+		return 0x00;
+	}
+
 	// ULA: teclado y EAR (en los Timex, solo el 0xFE)
 	if ((port & 0x0001) == 0 && (!m_bTimex || (port & 0xFF) == 0xFE))
 	{
@@ -1635,8 +1646,10 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 	}
 
 	// Covox (opción covox=): un DAC de 8 bits en el puerto FB (A0-A7, como
-	// Fuse); suena con el AY
-	if (m_bCovox && ModelHas (m_Model, MODEL_PENTAGON) && (port & 0xFF) == 0xFB)
+	// Fuse) o, en el Scorpion, en el DD (como ZEsarUX); suena con el AY
+	if (   m_bCovox
+	    && (   (ModelHas (m_Model, MODEL_PENTAGON) && (port & 0xFF) == 0xFB)
+		|| (ModelHas (m_Model, MODEL_SCORPION) && (port & 0xFF) == 0xDD)))
 	{
 		m_Audio.AdvanceTo (m_nTstates);
 		m_Audio.SetCovox (value);
@@ -1762,6 +1775,20 @@ void CSpectrum::RunFrame (void)
 
 uint8_t CSpectrum::breakpoint (uint16_t address, uint8_t opcode)
 {
+	// Scorpion, botón MAGIC (como ZEsarUX): queda pendiente hasta que se lee
+	// una instrucción de la RAM (de 0x4000 en adelante, o la RAM 0 en 0000);
+	// entonces pone el monitor (bit 1 del 1FFD, sin la RAM 0), quita TR-DOS
+	// y lanza la NMI, que entra en el 0x0066 del monitor
+	if (m_bMagicPending && (address >= 0x4000 || (!m_Beta.IsPaged () && (m_Mem.GetPort1FFD () & 0x01))))
+	{
+		m_bMagicPending = FALSE;
+		m_Mem.SetPort1FFD ((m_Mem.GetPort1FFD () & ~0x01) | 0x02);
+		m_Beta.Unpage ();
+		UpdatePaging ();
+		m_CPU.triggerNMI ();
+		return address >= 0x4000 ? opcode : m_Mem.Read (address);
+	}
+
 	if (m_LEC.IsPaged ())
 	{
 		return opcode;		// con la LEC paginada no hay ROM: ningún trap
@@ -1781,7 +1808,9 @@ uint8_t CSpectrum::breakpoint (uint16_t address, uint8_t opcode)
 			m_Beta.Unpage ();
 			UpdatePaging ();
 		}
-		else if ((address & 0xFF00) == 0x3D00 && Is48BASIC () && !m_MF.IsPaged ())
+		// (con la divMMC paginada, en 0x3D00-0x3DFF gana ella, como en
+		// ZEsarUX: el 48 BASIC del Scorpion llama a 0x3DFD y esxDOS lo atiende)
+		else if ((address & 0xFF00) == 0x3D00 && Is48BASIC () && !m_MF.IsPaged () && !m_Div.IsPaged ())
 		{
 			m_Beta.Page ();
 			UpdatePaging ();
