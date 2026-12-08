@@ -244,7 +244,7 @@ static const struct { const char *pKey; const char *pDescription; } ShortHelp[] 
 
 // ROMs de los modelos: salen del registro (machine.h, GetModelROMInfo). Las
 // del 48K y el 128K, si no están en roms/, van en el kernel.
-static_assert (ModelROMCount + 6 == ROM_LISTS, "listas de ROMs: las de los modelos y IF1, TR-DOS, esxDOS, Spectranet, Gluk y ProfROM");
+static_assert (ModelROMCount + 7 == ROM_LISTS, "listas de ROMs: las de los modelos y IF1, TR-DOS, esxDOS, Spectranet, Gluk, ProfROM y General Sound");
 
 CKernel *CKernel::s_pThis = 0;
 
@@ -872,6 +872,7 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetAYInterface (m_Options.GetAppOptionDecimal ("ay48", 0) != 0);
 	m_pSpectrum->SetPentagonPortFF (m_Options.GetAppOptionDecimal ("pentff", 0) != 0);
 	m_pSpectrum->SetCovox (m_Options.GetAppOptionDecimal ("covox", 0) != 0);
+	m_pSpectrum->SetGeneralSound (m_Options.GetAppOptionDecimal ("gs", 0));
 	m_pSpectrum->SetPentagonTurbo (m_Options.GetAppOptionDecimal ("pentturbo", 0) != 0);
 	m_pSpectrum->SetScorpionTurbo (m_Options.GetAppOptionDecimal ("scorpturbo", 0) != 0);
 	m_pSpectrum->SetScorpionProfROM (m_Options.GetAppOptionDecimal ("scorpprof", 0) != 0);
@@ -3005,6 +3006,11 @@ void CKernel::SyncSetting (const char *pKey)
 	else if (strcmp (pKey, "scorpturbo") == 0)	pValue = m_pSpectrum->GetScorpionTurbo () ? "1" : "0";
 	else if (strcmp (pKey, "scorpprof") == 0)	pValue = m_pSpectrum->GetScorpionProfROM () ? "1" : "0";
 	else if (strcmp (pKey, "smuc") == 0)		pValue = m_pSpectrum->GetSMUC () ? "1" : "0";
+	else if (strcmp (pKey, "gs") == 0)
+	{
+		Value.Format ("%u", m_pSpectrum->GetGeneralSound ());
+		pValue = Value;
+	}
 	else if (strcmp (pKey, "gluk") == 0)		pValue = m_pSpectrum->GetGluk () ? "1" : "0";
 	else if (strcmp (pKey, "turbosound") == 0)
 	{
@@ -3156,6 +3162,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "scorpturbo") == 0)	m_pSpectrum->SetScorpionTurbo (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "scorpprof") == 0)	m_pSpectrum->SetScorpionProfROM (strcmp (pValue, "1") == 0);	// (reset)
 	else if (strcmp (pKey, "smuc") == 0)		m_pSpectrum->SetSMUC (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "gs") == 0)		m_pSpectrum->SetGeneralSound (atoi (pValue));
 	else if (strcmp (pKey, "gluk") == 0)		m_pSpectrum->SetGluk (strcmp (pValue, "1") == 0);	// (al hacer reset)
 	else if (strcmp (pKey, "turbosound") == 0)	m_pSpectrum->SetTurboSoundModels (ModelMaskFromList (pValue));
 	else if (strcmp (pKey, "tsfm") == 0)		m_pSpectrum->SetTSFMModels (ModelMaskFromList (pValue));
@@ -3225,7 +3232,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 		// ROMs: se cargan ya; la del modelo en uso reinicia el Spectrum
 		if (   strcmp (pKey, "romif1") == 0 || strcmp (pKey, "romesx") == 0
 		    || strcmp (pKey, "romtrdos") == 0 || strcmp (pKey, "romgluk") == 0
-		    || strcmp (pKey, "romprof") == 0)
+		    || strcmp (pKey, "romprof") == 0 || strcmp (pKey, "romgs") == 0)
 		{
 			ReloadPeripheralROM (pKey);
 		}
@@ -3783,7 +3790,7 @@ void CKernel::SetupROMLists (void)
 	// las de los modelos (del registro: la incluida, según el idioma o su
 	// fichero) y las de los periféricos
 	struct TROMList { const char *pKey; unsigned nSize; const char *pDefaultName; };
-	static TROMList ROMs[ModelROMCount + 6];
+	static TROMList ROMs[ModelROMCount + 7];
 	for (unsigned i = 0; i < ModelROMCount; i++)
 	{
 		const TModelInfo &Info = GetModelROMInfo (i);
@@ -3798,6 +3805,7 @@ void CKernel::SetupROMLists (void)
 	ROMs[ModelROMCount + 3] = {"romtrdos", 0x4000, "trdos.rom"};
 	ROMs[ModelROMCount + 4] = {"romgluk", 0x4000, "gluk.rom"};
 	ROMs[ModelROMCount + 5] = {"romprof", 0x40000, "profrom.rom"};
+	ROMs[ModelROMCount + 6] = {"romgs", 0x8000, "gs.rom"};
 	for (unsigned i = 0; i < sizeof ROMs / sizeof ROMs[0] && i < ROM_LISTS; i++)
 	{
 		m_ROMValues[i] = "default";
@@ -4644,6 +4652,18 @@ void CKernel::LoadROMs (void)
 		m_MissingROMs.Append (m_MissingROMs.GetLength () > 0 ? " Gluk" : "Gluk");
 	}
 
+	// la del General Sound (32 KB; sin ella, gs= no hace nada)
+	const u8 *pGS = LoadROMFile (ROMOption ("romgs", "gs.rom"), 0x8000);
+	if (pGS != 0)
+	{
+		m_pSpectrum->SetGeneralSoundROM (pGS);	// (la copia)
+		delete [] pGS;
+	}
+	else
+	{
+		m_MissingROMs.Append (m_MissingROMs.GetLength () > 0 ? " GS" : "GS");
+	}
+
 	// la ProfROM del Scorpion (256 KB; sin ella, scorpprof= no hace nada)
 	const u8 *pProf = LoadROMFile (ROMOption ("romprof", "profrom.rom"), 0x40000);
 	if (pProf != 0)
@@ -4709,6 +4729,19 @@ void CKernel::ReloadModelROM (unsigned nROM)
 // conectarlo.
 void CKernel::ReloadPeripheralROM (const char *pKey)
 {
+	if (strcmp (pKey, "romgs") == 0)
+	{
+		const u8 *pGS = LoadROMFile (ROMOption ("romgs", "gs.rom"), 0x8000);
+		if (pGS == 0)
+		{
+			ShowMessage (T ("Falta esa ROM en roms/ (o no tiene 32 KB)"));
+			return;
+		}
+		m_pSpectrum->SetGeneralSoundROM (pGS);	// (la copia; reinicia la tarjeta)
+		delete [] pGS;
+		ShowROMChanged (pKey, FALSE);
+		return;
+	}
 	if (strcmp (pKey, "romprof") == 0)
 	{
 		const u8 *pProf = LoadROMFile (ROMOption ("romprof", "profrom.rom"), 0x40000);

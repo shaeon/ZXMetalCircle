@@ -195,6 +195,10 @@ only work if the ROM has the standard routines in place.
              CRC32: 0c6c1ef6. Its copyright is unclear; the other emulators
              include it. The Scorpion uses its own TR-DOS, not trdos.rom.
              ZEsarUX's 2.3j also works (romscorpion=).
+ gs.rom        General Sound ROM 1.05a (Stinger, 1997; fixes by psb and
+             Evgeny Muchkin, 2007), ZEsarUX's gs105a.rom, 32 KB.
+             CRC32: 1cd490c6. Its copyright is unclear; the other emulators
+             include it. Only with gs= (64-bit version).
  profrom.rom   Scorpion ProfROM 4.01 (MOA, 1997), the first 256 KB of
              Unreal Speccy's scorp_prof401.rom: four sets of the Scorpion's
              four ROMs. CRC32: 520f4c15. Its copyright is unclear; the other

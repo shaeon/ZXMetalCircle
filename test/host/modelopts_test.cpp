@@ -113,6 +113,10 @@ int main (void)
 	     bCovox && bCovoxZS && !Shows ("covox") && strcmp (S.GetValue (S.Find ("covox")), "0") == 0);
 	chk ("el «Puerto FF» del Pentagon, no en el Scorpion (el suyo da siempre el atributo)", !bFFZS);
 	chk ("el Scorpion, con TurboSound y divMMC", bTSZS);
+	chk ("«General Sound» en «Periféricos», en el PC (versión de 64 bits) sí: no|128 KB|512 KB|1 MB|2 MB, por defecto no",
+	     S.Find ("gs") >= 0 && S.GetDef ((unsigned) S.Find ("gs")).nPage == 5 && Shows ("gs")
+	     && strcmp (S.GetDef ((unsigned) S.Find ("gs")).pValues, "0|128|512|1024|2048") == 0
+	     && strcmp (S.GetValue (S.Find ("gs")), "0") == 0);
 
 	Model ("pentagon1024");
 	bool bTurbo = Shows ("pentturbo");
@@ -285,8 +289,8 @@ int main (void)
 	{
 		nPage8 += S.GetDef (i).nPage == 7;
 	}
-	chk ("«ROMs de periféricos»: 7 opciones (con las de TR-DOS, la Gluk y la ProfROM)",
-	     nPage8 == 7 && S.Find ("romprof") >= 0 && S.GetDef ((unsigned) S.Find ("romprof")).nPage == 7 && strcmp (CSettings::GetPageTitle (7), "ROMs de periféricos") == 0
+	chk ("«ROMs de periféricos»: 8 opciones (con las de TR-DOS, la Gluk, la ProfROM y el General Sound)",
+	     nPage8 == 8 && S.Find ("romgs") >= 0 && S.GetDef ((unsigned) S.Find ("romgs")).nPage == 7 && S.Find ("romprof") >= 0 && S.GetDef ((unsigned) S.Find ("romprof")).nPage == 7 && strcmp (CSettings::GetPageTitle (7), "ROMs de periféricos") == 0
 	     && S.Find ("romtrdos") >= 0 && S.GetDef ((unsigned) S.Find ("romtrdos")).nPage == 7);
 
 	// kbdfire= (la opción de antes) se quita al guardar: ya está en tabkey=,

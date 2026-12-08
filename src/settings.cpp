@@ -9,6 +9,7 @@
 #include "settings.h"
 #include "i18n.h"
 #include "machine.h"
+#include "gsavail.h"
 #include <circle/util.h>
 #include <stdio.h>
 
@@ -141,6 +142,7 @@ static TSettingDef Settings[] =
 	// 4 Periféricos (y el casete real)
 	{"spectranet",	N_("Spectranet"),	5, "0|1", N_("no|sí"),					"0",	TRUE},
 	{"divmmc",	N_("Interfaz esxDOS"), 5, "0|esxdos|divide", N_("no|divMMC|divIDE"),		"0",	TRUE},
+	{"gs",		N_("General Sound"),	5, "0|128|512|1024|2048", N_("no|128 KB|512 KB|1 MB|2 MB"),	"0",	TRUE},
 	{"esxdir",	N_("Importar a esxDOS"), 5, "esxdos_i|0", N_("esxdos_i|no"),		"esxdos_i", FALSE},
 	{"lec",		N_("Memoria LEC"),	5, "0|1", N_("no|sí"),					"0",	TRUE},
 	{"if1",		N_("Interface 1"),	5, "auto|0|1", N_("al usarlo|nunca|siempre"),		"auto",	TRUE},
@@ -175,6 +177,7 @@ static TSettingDef Settings[] =
 	{"romtrdos",	N_("ROM TR-DOS (Pentagon)"), 7, "default", "trdos.rom",				"default", TRUE},
 	{"romgluk",	N_("ROM Gluk (Pentagon 512/1024)"), 7, "default", "gluk.rom",			"default", TRUE},
 	{"romprof",	N_("ProfROM (Scorpion)"), 7, "default", "profrom.rom",			"default", TRUE},
+	{"romgs",	N_("ROM General Sound"), 7, "default", "gs.rom",			"default", TRUE},
 	{"romesx",	N_("ROM de esxDOS"),	7, "default", "esxmmc.bin",				"default", TRUE},
 	{"romsnet",	N_("Flash Spectranet"),	7, "default", "spectranet.rom",				"default", FALSE},
 	{"filechanges",	N_("Cambios desde la Pi"), 7, "1|0", N_("sí (F2)|no"),		"1",	TRUE},
@@ -456,7 +459,7 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			{
 				{"rom48es", "48es.rom"}, {"rom128es", "128es.rom"}, {"rominves", "inves.rom"}, {"romtc2048", "tc2048.rom"}, {"romts2068", "ts2068.rom"}, {"romuk2086", "uk2086.rom"}, {"rompentagon", "pentagon.rom"}, {"romscorpion", "scorpion.rom"},
 				{"romplus2", "plus2.rom"}, {"romplus2a", "plus2a.rom"}, {"romplus3", "plus3.rom"},
-				{"romif1", "if1.rom"}, {"romtrdos", "trdos.rom"}, {"romgluk", "gluk.rom"}, {"romprof", "profrom.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
+				{"romif1", "if1.rom"}, {"romtrdos", "trdos.rom"}, {"romgluk", "gluk.rom"}, {"romprof", "profrom.rom"}, {"romgs", "gs.rom"}, {"romesx", "esxmmc.bin"}, {"romsnet", "spectranet.rom"},
 			};
 			for (unsigned i = 0; i < sizeof Defaults / sizeof Defaults[0]; i++)
 			{
@@ -905,6 +908,12 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		int n = Find (pOther);
 		return n >= 0 && strcmp (GetValue (n), pValue) == 0;
 	};
+
+	// el General Sound, de momento solo en la versión de 64 bits
+	if (strcmp (pKey, "gs") == 0 || strcmp (pKey, "romgs") == 0)
+	{
+		return GS_AVAILABLE;
+	}
 	// lo que tiene el modelo elegido (MODEL_*; nada con los ZX80/ZX81)
 	auto ModelIs = [this] (unsigned nFlag) -> boolean
 	{

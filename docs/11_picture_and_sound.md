@@ -89,6 +89,8 @@ On the 16K, 48K, 128K and grey +2, if a program leaves the I register pointing a
 - **Loading sound**: as on the real Spectrum, the tape signal reaches the speaker and the pilot tone and the data can be heard. It is only heard when loading at real speed: in fast mode the emulator runs flat out and goes silent, and in instant mode there is no signal. Turned off with `tapesound=0`.
 - **Beeper**: see "Beeper sound" (speaker model and 1-bit whine filter).
 
+- **General Sound** ("General Sound" in "Peripherals", or `gs=` with the memory: `128`, `512`, `1024` or `2048`; off by default): X-Trade's card (1997), with its own **12 MHz Z80**, its ROM (`roms/gs.rom`, ZEsarUX's 1.05a; another one with `romgs=`) and four 8-bit channels with volume; it plays MOD modules and effects sent by the program (many Russian games and demos). It works on **any model**, like a bus card: ports 0xBB (commands and status) and 0xB3 (data), and 0x33 with bit 7 resets it. Memory: 128 KB as shipped, 512 KB with X-Trade's module (the most common) and 1 or 2 MB like the ZX Multisound; its firmware counts it at start-up, and with 2 MB it takes about 8 seconds to be ready. Channels 1 and 2 go left and 3 and 4 right. It uses CPU (its Z80 does about three and a half times the Spectrum's work; on the PC a frame takes a little over twice as long), so **for now it is only in the 64-bit version** (Pi 3, 4 and 5); in the others the option does not show. It is not saved in snapshots.
+
 ## Issue 2/3 and speed
 
 - **Issue 2/3**:

@@ -24,6 +24,7 @@
 #include "tsfm.h"
 #include "cmos.h"
 #include "smuc.h"
+#include "gsound.h"
 #include "audiomixer.h"
 #include "tape.h"
 #include "tapedeck.h"
@@ -133,6 +134,12 @@ public:
 	boolean GetSMUC (void) const		{ return m_bSMUCWanted; }
 	boolean IsSMUCActive (void) const	{ return m_bSMUCWanted && ModelHas (m_Model, MODEL_SCORPION); }
 	CSMUC *GetSMUCDevice (void)		{ return &m_SMUC; }
+	// General Sound (gs=): la RAM en KB (0, 128, 512, 1024 o 2048) y su ROM
+	void SetGeneralSound (unsigned nRAMKB)	{ m_GS.Configure (GS_AVAILABLE ? nRAMKB : 0); }
+	unsigned GetGeneralSound (void) const	{ return m_GS.GetRAMKB (); }
+	void SetGeneralSoundROM (const u8 *pROM) { m_GS.SetROM (pROM); }
+	boolean IsGeneralSoundActive (void) const { return m_GS.IsEnabled () && m_bPeripherals; }
+	CGeneralSound *GetGeneralSound (void)	{ return &m_GS; }
 
 	// Casete (tapedeck.h)
 	void SetTapeMode (TTapeMode Mode)	{ m_Deck.SetMode (Mode); }
@@ -547,6 +554,7 @@ private:
 	CDivMMC m_Div;
 	CZXMMC m_ZXMMC;
 	CSMUC m_SMUC;			// Scorpion: SMUC (smuc=), con el disco de la tarjeta
+	CGeneralSound m_GS;		// General Sound (gs=), en cualquier modelo
 	boolean m_bSMUCWanted;
 
 	// casete (después de m_CPU, m_Mem y m_Div)

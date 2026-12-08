@@ -52,7 +52,7 @@ La licencia y los créditos también se ven en el propio emulador: F1 y luego **
 - **ymfm** (https://github.com/aaronsgiles/ymfm): la parte FM del YM2203 para el TurboSound FM (BSD-3-Clause, Aaron Giles), en `third_party/ymfm` con el texto de su licencia.
 - **CPU Z80**: [z80cpp](https://github.com/jsanchezv/z80cpp) de José Luis Sánchez (GPL 3), en `third_party/z80cpp`, con un arreglo de su autor (el registro Q tras los prefijos DD y FD).
 - **ULA, contención, bus flotante, paginación y AY-3-8912**: portados a C++ desde [JSpeccy](https://github.com/jsanchezv/JSpeccy), de José Luis Sánchez.
-- **ROMs**: las de JSpeccy (Spectrum e Interface 1); las del Spectrum+ español, el 128K español, el +2A/+3 español, el Inves Spectrum+ y el Pentagon 128 y el TR-DOS 5.04T, las de ZEsarUX (César Hernández; la del Pentagon, también en MAME y ESPectrum, y la de TR-DOS tienen un copyright poco claro); la ROM de servicio Gluk 6.61 de los Pentagon 512 y 1024 (Mr Gluk), la de Unreal Speccy Portable y MiSTer (en la misma situación); la 2.95 del Scorpion ZS-256, la de ZEsarUX, y la ProfROM 4.01 del Scorpion (MOA), la de Unreal Speccy (en la misma situación). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
+- **ROMs**: las de JSpeccy (Spectrum e Interface 1); las del Spectrum+ español, el 128K español, el +2A/+3 español, el Inves Spectrum+ y el Pentagon 128 y el TR-DOS 5.04T, las de ZEsarUX (César Hernández; la del Pentagon, también en MAME y ESPectrum, y la de TR-DOS tienen un copyright poco claro); la ROM de servicio Gluk 6.61 de los Pentagon 512 y 1024 (Mr Gluk), la de Unreal Speccy Portable y MiSTer (en la misma situación); la 2.95 del Scorpion ZS-256, la de ZEsarUX, y la ProfROM 4.01 del Scorpion (MOA), la de Unreal Speccy (en la misma situación); la ROM 1.05a del General Sound (Stinger, 1997, con los arreglos de 2007), la de ZEsarUX (en la misma situación). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
 - **Circle**: Rene Stange (GPL 3). El arreglo de Circle para el DHCP con un checksum UDP mal puesto viene de **MetalNext**, de David Crespo (GPL 3).
 
 ## Asistencia de IA y recursos
@@ -89,7 +89,7 @@ Hecho:
 - ULAplus: modo de 64 colores, incluidos los cambios de paleta en mitad del cuadro.
 - **Efecto nieve** en el 16K, 48K, 128K (inglés y español) y +2 gris, como en la máquina real (tabla de fases de Weiv): con el registro I en memoria lenta, el refresco del Z80 estorba la lectura de la pantalla de la ULA. `snow=0` lo quita.
 - Tamaño de borde seleccionable (sin borde, estándar, completo, enorme) y scanlines.
-- Beeper y AY-3-8912 a 48 kHz, por HDMI o por el jack de 3,5 mm (PWM). El AY tiene reparto estéreo seleccionable (ABC, ACB, BAC o mono), y el TurboSound (dos AY, seis canales) y el TurboSound FM (dos YM2203, doce canales) son opcionales. El beeper pasa por un modelo del altavoz tomado de Fuse.
+- Beeper y AY-3-8912 a 48 kHz, por HDMI o por el jack de 3,5 mm (PWM). El AY tiene reparto estéreo seleccionable (ABC, ACB, BAC o mono), y el TurboSound (dos AY, seis canales), el TurboSound FM (dos YM2203, doce canales) y, en la versión de 64 bits, el General Sound (su propio Z80 a 12 MHz, módulos MOD, hasta 2 MB) son opcionales. El beeper pasa por un modelo del altavoz tomado de Fuse.
 - Sonido de la carga: la señal de la cinta se oye por el altavoz, como en el Spectrum real.
 - Teclado Issue 2 o Issue 3 y velocidad de emulación x1, x2, x4 o x10.
 - Cintas TAP, TZX, PZX y CSW con tres modos de carga:

@@ -70,6 +70,7 @@ All the options go on a single line:
 | `divmmc=` | `0`, `esxdos` (divMMC), `divide` (divIDE: the same disk over IDE, ROM `roms/esxide.bin`) | `0` |
 | `esxdir=` | folder imported into the esxDOS card, `0` for none | `esxdos_i` |
 | `spectranet=` | `1`, `0` | `0` |
+| `gs=` | `0`, `128`, `512`, `1024`, `2048`: the General Sound with that much memory in KB, on any model (64-bit version only). Its ROM, `roms/gs.rom`; another one with `romgs=`. In the settings, «General Sound» in «Peripherals» | `0` |
 | `savefmt=` | `tap`, `tzx` (format of SAVE recordings) | `tap` |
 | `snapformat=` | `z80`, `sna`, `szx` (F8 format) | `z80` |
 | `savetrap=` | `1` (SAVE writes to `saves/` on the SD card), `0` (disabled) | `1` |

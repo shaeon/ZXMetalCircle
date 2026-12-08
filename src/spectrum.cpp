@@ -362,6 +362,7 @@ void CSpectrum::Reset (void)
 	m_SDCard.Select (FALSE);
 	m_Div.Reset ();			// CONMEM y MAPRAM se borran con el reset
 	m_SMUC.Reset ();
+	m_GS.Reset ();
 	m_Snet.MachineReset ();
 	UpdateDivActive ();
 	UpdatePaging ();
@@ -1241,6 +1242,12 @@ uint8_t CSpectrum::inPort (uint16_t port)
 		return m_SMUC.In (port);
 	}
 
+	// General Sound: 0xBB (estado) y 0xB3 (su salida)
+	if (CGeneralSound::IsPort (port) && IsGeneralSoundActive ())
+	{
+		return m_GS.In (port, GetAbsoluteTstates ());
+	}
+
 	// Beta 128: con TR-DOS paginado, 0x1F, 0x3F, 0x5F, 0x7F (WD1793) y 0xFF
 	if (m_Beta.IsPort (port))
 	{
@@ -1565,6 +1572,14 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 		return;
 	}
 
+	// General Sound: 0xBB (órdenes), 0xB3 (datos) y 0x33 (reinicio)
+	if ((CGeneralSound::IsPort (port) || (port & 0xFF) == 0x33) && IsGeneralSoundActive ())
+	{
+		m_GS.Out (port, value, GetAbsoluteTstates ());
+		PostIO (port);
+		return;
+	}
+
 	if (m_Beta.IsPort (port))
 	{
 		m_Beta.Out (port, value, GetAbsoluteTstates ());
@@ -1877,6 +1892,11 @@ void CSpectrum::RunFrame (void)
 
 	m_ULA.StartFrame ();
 	m_Audio.SetFrameStart (m_nFrameStart);
+	if (IsGeneralSoundActive ())
+	{
+		m_GS.SetHostClock (m_pTiming->nClockFreq);
+		m_GS.StartFrame (m_nFrameStart, nTstatesFrame);
+	}
 
 	while (m_nTstates < nTstatesFrame)
 	{
@@ -1899,6 +1919,11 @@ void CSpectrum::RunFrame (void)
 	m_Deck.RecordEarInput (m_nFrameStart);
 
 	m_Audio.EndFrame (nTstatesFrame);
+	if (IsGeneralSoundActive ())
+	{
+		m_GS.EndFrame ();		// (su Z80, hasta el final del cuadro)
+		m_Audio.AddFrame (m_GS.GetSlotsLeft (), m_GS.GetSlotsRight (), GS_SLOTS);
+	}
 	if (HasDiskDrive ())
 	{
 		m_pDisk->Sync (m_nFrameStart + nTstatesFrame, m_pTiming->nClockFreq);

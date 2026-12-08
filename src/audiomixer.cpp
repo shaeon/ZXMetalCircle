@@ -39,6 +39,7 @@ void CAudioMixer::Configure (unsigned nClockFreq, CAY8912 *pAY, CAY8912 *pAY2)
 void CAudioMixer::Reset (void)
 {
 	m_nLastTstate = 0;
+	m_nFrameFirst = 0;
 	m_nPhase = 0;
 	m_nBeeper = 0;
 	m_nCovox = 0;
@@ -228,4 +229,24 @@ void CAudioMixer::EndFrame (int nTstatesFrame)
 {
 	AdvanceTo (nTstatesFrame);
 	m_nLastTstate -= nTstatesFrame;
+}
+
+void CAudioMixer::AddFrame (const int *pLeft, const int *pRight, unsigned nSlots)
+{
+	if (m_nFrameFirst >= m_nFrames)
+	{
+		return;
+	}
+	unsigned nCount = m_nFrames - m_nFrameFirst;
+	for (unsigned i = 0; i < nCount; i++)
+	{
+		unsigned nSlot = i * nSlots / nCount;
+		s16 *p = &m_Buffer[(m_nFrameFirst + i) * 2];
+		int nL = p[0] + pLeft[nSlot];
+		int nR = p[1] + pRight[nSlot];
+		if (nL > 32767) nL = 32767; else if (nL < -32768) nL = -32768;
+		if (nR > 32767) nR = 32767; else if (nR < -32768) nR = -32768;
+		p[0] = (s16) nL;
+		p[1] = (s16) nR;
+	}
 }

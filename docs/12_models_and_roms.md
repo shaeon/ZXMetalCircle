@@ -200,6 +200,7 @@ Only the **16K/48K and 128K** ROMs are built into the kernel, so the emulator al
 | `pentagon.rom` | 32 KB | Pentagon 128 |
 | `scorpion.rom` | 64 KB | Scorpion ZS-256 (with its TR-DOS) |
 | `profrom.rom` | 256 KB | Scorpion ProfROM 4.01 (`scorpprof=1`) |
+| `gs.rom` | 32 KB | General Sound 1.05a (`gs=`) |
 | `trdos.rom` | 16 KB | Beta 128 TR-DOS 5.04T (Pentagon: .TRD and .SCL disks) |
 | `gluk.rom` | 16 KB | Gluk 6.61, the service ROM of the Pentagon 512 and 1024 |
 | `plus2.rom` | 32 KB | Grey +2 |

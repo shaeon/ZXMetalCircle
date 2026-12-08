@@ -74,7 +74,11 @@ public:
 	TSpeaker GetSpeaker (void) const	{ return m_Speaker; }
 	boolean GetTapeSound (void) const	{ return m_bTapeSound; }
 	boolean IsTapeSoundModel (void) const	{ return m_bTapeSoundModel; }
-	void SetFrameStart (u64 nFrameStart)	{ m_nFrameStart = nFrameStart; }
+	void SetFrameStart (u64 nFrameStart)	{ m_nFrameStart = nFrameStart; m_nFrameFirst = m_nFrames; }
+
+	// Suma a las muestras del cuadro (después de EndFrame) un sonido hecho
+	// aparte en nSlots tramos iguales del cuadro (el General Sound)
+	void AddFrame (const int *pLeft, const int *pRight, unsigned nSlots);
 
 	// Cierra el cuadro: genera hasta nTstatesFrame y reajusta el contador
 	void EndFrame (int nTstatesFrame);
@@ -82,7 +86,7 @@ public:
 	// Muestras estéreo s16 intercaladas (L,R) generadas en el último cuadro
 	const s16 *GetBuffer (void) const	{ return m_Buffer; }
 	unsigned GetFrameCount (void) const	{ return m_nFrames; }	// pares L/R
-	void ClearBuffer (void)			{ m_nFrames = 0; }
+	void ClearBuffer (void)			{ m_nFrames = 0; m_nFrameFirst = 0; }
 
 private:
 	void Emit (void);
@@ -99,6 +103,7 @@ private:
 	u64 m_nFrameStart;
 
 	int m_nLastTstate;
+	unsigned m_nFrameFirst;		// la primera muestra del cuadro
 	unsigned m_nPhase;
 	int m_nBeeper;
 	int m_nCovox;

@@ -70,6 +70,7 @@ Todas las opciones van en una sola línea:
 | `divmmc=` | `0`, `esxdos` (divMMC), `divide` (divIDE: el mismo disco por IDE, ROM `roms/esxide.bin`) | `0` |
 | `esxdir=` | carpeta desde la que se importa a la tarjeta de esxDOS, `0` para ninguna | `esxdos_i` |
 | `spectranet=` | `1`, `0` | `0` |
+| `gs=` | `0`, `128`, `512`, `1024`, `2048`: el General Sound con esa memoria en KB, en cualquier modelo (solo en la versión de 64 bits). Su ROM, `roms/gs.rom`; otra con `romgs=`. En la configuración, «General Sound» en «Periféricos» | `0` |
 | `savefmt=` | `tap`, `tzx` (formato de las grabaciones con SAVE) | `tap` |
 | `snapformat=` | `z80`, `sna`, `szx` (formato de F8) | `z80` |
 | `savetrap=` | `1` (SAVE graba en `saves/` de la SD), `0` (desactivado) | `1` |
