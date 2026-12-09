@@ -82,6 +82,30 @@ struct TUpdateBootResult
 unsigned GetCPUMHz (void);
 unsigned GetCelsius (void);
 
+// El disco USB que hace de SD: (ver MountUSBAsSD en kernel.cpp)
+class CUSBDiskAdapter : public CDevice
+{
+public:
+	CUSBDiskAdapter (CDevice *pDisk);
+
+	int Read (void *pBuffer, size_t nCount) override;
+	int Write (const void *pBuffer, size_t nCount) override;
+	u64 Seek (u64 ullOffset) override;
+	u64 GetSize (void) const override;
+	int IOCtl (unsigned long ulCmd, void *pData) override;
+
+	static void SetTrace (boolean bOn)	{ s_bTrace = bOn; }
+
+private:
+	u8 *GetBuffer (const void *pBuffer, size_t nCount);	// 0: vale el de FatFs
+
+	CDevice *m_pDisk;
+	u8 *m_pBuffer;
+	size_t m_nBufferSize;
+	u64 m_ullOffset;
+	static boolean s_bTrace;
+};
+
 class CKernel : public CTapeSaveHandler
 {
 public:

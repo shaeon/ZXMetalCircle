@@ -25,6 +25,7 @@ extern "C" const u8 rom_48[];		// roms.S (su letra, para el aviso del USB)
 #include <circle/string.h>
 #include <circle/gpiopin.h>
 #include <circle/synchronize.h>
+#include <circle/memorymap.h>
 #include <circle/util.h>
 
 #include "version.h"
@@ -602,11 +603,14 @@ boolean CKernel::Initialize (void)
 			m_bSDMounted = MountUSBAsSD ();
 			m_bSDOnUSB = m_bSDMounted;
 			USBSearchLogHandler ();		// los últimos mensajes
-			m_Logger.RegisterEventNotificationHandler (0);
 			if (!m_bSDMounted)
 			{
+				m_Logger.RegisterEventNotificationHandler (0);
 				m_Timer.MsDelay (5000);	// para poder leer qué ha pasado
 			}
+			// con el disco USB, el registro sigue en la pantalla hasta
+			// la primera imagen (Run), con cada lectura del disco
+			// (CUSBDiskAdapter), por si el arranque se para después
 		}
 	}
 
@@ -649,6 +653,87 @@ boolean CKernel::HasGPIO26Pins (void)
 	}
 }
 
+// Entre FatFs y el disco USB que hace de SD: las lecturas y escrituras van
+// por un búfer propio (del heap, alineado a 64) cuando el de FatFs no
+// está alineado a la línea de caché o está en la zona del kernel (los
+// estáticos): el xHCI de Circle (Pi 4 y 5) hace la DMA directamente en el
+// búfer que recibe y espera que esté encima de MEM_KERNEL_END (un assert en
+// xhciendpoint.cpp), y con un búfer estático la Pi 5 se quedaba colgada al
+// arrancar desde un lector USB. Con SetTrace, cada lectura va al registro
+// (LogDebug), para ver en la pantalla del arranque dónde se para
+boolean CUSBDiskAdapter::s_bTrace = TRUE;
+
+CUSBDiskAdapter::CUSBDiskAdapter (CDevice *pDisk)
+:	m_pDisk (pDisk),
+	m_pBuffer (0),
+	m_nBufferSize (0),
+	m_ullOffset (0)
+{
+}
+
+u8 *CUSBDiskAdapter::GetBuffer (const void *pBuffer, size_t nCount)
+{
+	if (   ((uintptr) pBuffer & (DATA_CACHE_LINE_LENGTH_MAX - 1)) == 0
+	    && (nCount & (DATA_CACHE_LINE_LENGTH_MAX - 1)) == 0
+	    && (uintptr) pBuffer > MEM_KERNEL_END)
+	{
+		return 0;			// ese mismo vale
+	}
+	if (m_nBufferSize < nCount)
+	{
+		delete [] m_pBuffer;
+		m_nBufferSize = (nCount + 4095) & ~4095;
+		m_pBuffer = new u8[m_nBufferSize];	// (los bloques del heap van alineados a 64)
+	}
+	return m_pBuffer;
+}
+
+int CUSBDiskAdapter::Read (void *pBuffer, size_t nCount)
+{
+	u8 *pOwn = GetBuffer (pBuffer, nCount);
+	if (s_bTrace)
+	{
+		CLogger::Get ()->Write ("usbsd", LogDebug, "lee %u+%u en %p%s",
+					(unsigned) (m_ullOffset / 512), (unsigned) (nCount / 512),
+					pBuffer, pOwn != 0 ? " (copia)" : "");
+	}
+	int nResult = m_pDisk->Read (pOwn != 0 ? pOwn : pBuffer, nCount);
+	if (nResult > 0 && pOwn != 0)
+	{
+		memcpy (pBuffer, pOwn, nResult);
+	}
+	m_ullOffset += nCount;
+	return nResult;
+}
+
+int CUSBDiskAdapter::Write (const void *pBuffer, size_t nCount)
+{
+	u8 *pOwn = GetBuffer (pBuffer, nCount);
+	if (pOwn != 0)
+	{
+		memcpy (pOwn, pBuffer, nCount);
+	}
+	int nResult = m_pDisk->Write (pOwn != 0 ? pOwn : pBuffer, nCount);
+	m_ullOffset += nCount;
+	return nResult;
+}
+
+u64 CUSBDiskAdapter::Seek (u64 ullOffset)
+{
+	m_ullOffset = ullOffset;
+	return m_pDisk->Seek (ullOffset);
+}
+
+u64 CUSBDiskAdapter::GetSize (void) const
+{
+	return m_pDisk->GetSize ();
+}
+
+int CUSBDiskAdapter::IOCtl (unsigned long ulCmd, void *pData)
+{
+	return m_pDisk->IOCtl (ulCmd, pData);
+}
+
 // Sin microSD (arranque desde un pincho USB): el primer disco USB hace de
 // SD:. FatFs busca la unidad SD: con el nombre "emmc1", así que el pincho se
 // apunta también con ese nombre, y todo lo que usa SD:/... (ajustes, ROMs,
@@ -672,6 +757,7 @@ static char s_USBLog[USB_LOG_LINES][USB_LOG_COLS + 1];
 static unsigned s_nUSBLogLines = 0;
 static unsigned s_nUSBSeconds = 0;
 static boolean s_bUSBLogBusy = FALSE;
+static boolean s_bUSBFound = FALSE;		// ya montada: «arrancando...»
 
 void CKernel::ShowUSBSearch (unsigned nSeconds)
 {
@@ -689,13 +775,16 @@ void CKernel::DrawUSBSearch (void)
 
 	static TPixel Screen[SCREEN_WIDTH * SCREEN_HEIGHT];
 	boolean bSpanish = strcmp (m_Options.GetAppOptionString ("lang", "es"), "es") == 0;
-	CString Text (bSpanish ? "Buscando la tarjeta en el USB..." : "Looking for the card on USB...");
+	CString Text (  s_bUSBFound
+		      ? (bSpanish ? "Tarjeta en el USB: arrancando..." : "Card on USB: starting...")
+		      : (bSpanish ? "Buscando la tarjeta en el USB..." : "Looking for the card on USB..."));
 	if (s_nUSBSeconds != 0)
 	{
 		CString Seconds;
 		Seconds.Format (" %u", s_nUSBSeconds);
 		Text.Append (Seconds);
 	}
+	const u8 *pOldFont = m_Video.GetFont ();	// (la de la máquina, si ya la hay)
 	m_Video.SetFont (rom_48 + 0x3D00);
 	m_Video.FillRect (Screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0);
 	int x = (SCREEN_WIDTH - 8 * (int) Text.GetLength ()) / 2;
@@ -711,6 +800,10 @@ void CKernel::DrawUSBSearch (void)
 	}
 
 	ShowFrameNow (Screen);
+	if (pOldFont != 0)
+	{
+		m_Video.SetFont (pOldFont);
+	}
 	s_bUSBLogBusy = FALSE;
 }
 
@@ -785,8 +878,10 @@ boolean CKernel::MountUSBAsSD (void)
 		return FALSE;
 	}
 
-	pNames->AddDevice ("emmc1", pDisk, TRUE);
+	CDevice *pAdapter = new CUSBDiskAdapter (pDisk);
+	pNames->AddDevice ("emmc1", pAdapter, TRUE);
 	pDisk->RegisterRemovedHandler (USBDiskRemoved, 0);
+	s_bUSBFound = TRUE;
 	FRESULT Result = f_mount (&m_FileSystem, "SD:", 1);
 	if (Result != FR_OK)
 	{
@@ -8107,6 +8202,12 @@ TShutdownMode CKernel::Run (void)
 	m_TNFS.SetBusyHandler (BusyHandler, this);
 	m_Network.SetBusyHandler (NetBusyHandler, this);
 	m_Menu.SetRemoteSource (&m_TNFS);
+
+	if (m_bSDOnUSB)
+	{
+		m_Logger.RegisterEventNotificationHandler (0);	// (ver Initialize)
+		CUSBDiskAdapter::SetTrace (FALSE);
+	}
 
 	while (TRUE)
 	{
