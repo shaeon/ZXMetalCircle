@@ -48,6 +48,9 @@ static const char FromKernel[] = "zxcircle";
 
 #define RECREATED_VID	0x0F39		// Recreated ZX Spectrum por cable USB (TG3 Electronics)
 #define RECREATED_PID	0x0404
+#define LOGITECH_VID		0x046D		// receptor Unifying de Logitech (K400 Plus)
+#define LOGITECH_UNIFYING_PID	0xC52B
+#define LOGITECH_IDLE_US	3000000		// sin teclas: puede haberse dormido
 
 #define SOUND_CHUNK_SIZE	(384 * 4)	// múltiplo de 384 (requisito HDMI), ~16 ms
 #define SOUND_QUEUE_MS		120
@@ -448,6 +451,14 @@ CKernel::CKernel (void)
 	}
 	m_BorderSize = BorderFull;
 	m_RecreatedMode = RecreatedOff;
+	m_bLogitechFn = FALSE;
+	m_bLogitechRestore = FALSE;
+	for (unsigned i = 0; i < MAX_KEYBOARDS; i++)
+	{
+		m_bLogitech[i] = FALSE;
+		m_bLogitechResend[i] = FALSE;
+		m_nLogitechLastReport[i] = 0;
+	}
 	m_bScanlines = FALSE;
 	m_RecreatedMode = RecreatedOff;
 	m_bGPIOKeyboard = FALSE;
@@ -1059,6 +1070,9 @@ void CKernel::ParseOptions (void)
 		m_Recreated[i].Reset (m_RecreatedMode);
 	}
 
+	// Logitech K400 Plus: teclas F1-F12 sin Fn (ver SendLogitechFn)
+	m_bLogitechFn = m_Options.GetAppOptionDecimal ("logifn", 0) != 0;
+
 	// Interface 1: if1=auto (se conecta al insertar un cartucho), 1 (siempre), 0 (nunca)
 	const char *pIF1 = m_Options.GetAppOptionString ("if1", "auto");
 	m_nIF1Mode = strcmp (pIF1, "0") == 0 ? 0 : (strcmp (pIF1, "1") == 0 ? 1 : 2);
@@ -1257,6 +1271,16 @@ void CKernel::KeyStatusHandlerRaw (unsigned char ucModifiers, const unsigned cha
 		return;
 	}
 
+	// Logitech: la primera tecla tras un rato sin ninguna puede ser la del
+	// despertar del teclado, que olvida el ajuste de las teclas F
+	unsigned nNow = CTimer::GetClockTicks ();
+	if (   s_pThis->m_bLogitech[nIndex]
+	    && nNow - s_pThis->m_nLogitechLastReport[nIndex] > LOGITECH_IDLE_US)
+	{
+		s_pThis->m_bLogitechResend[nIndex] = TRUE;
+	}
+	s_pThis->m_nLogitechLastReport[nIndex] = nNow;
+
 	// El detector del Recreated ZX decide qué informes llegan como teclado
 	// normal; con varios teclados, las teclas de cada uno se juntan
 	CRecreatedKeyboard::TOutput Out;
@@ -1278,14 +1302,78 @@ void CKernel::KeyboardRemovedHandler (CDevice *pDevice, void *pContext)
 	if (nIndex < MAX_KEYBOARDS)
 	{
 		s_pThis->m_pKeyboards[nIndex] = 0;
+		s_pThis->m_bLogitech[nIndex] = FALSE;
+		s_pThis->m_bLogitechResend[nIndex] = FALSE;
 		s_pThis->m_Recreated[nIndex].Reset (s_pThis->m_RecreatedMode);
 	}
 
 	s_pThis->m_Input.ForgetKeyboard (nIndex);	// sus teclas se sueltan; las de los demás, no
 }
 
+// Logitech K400 Plus: de fábrica, la fila de arriba manda las funciones de
+// navegación y multimedia, y F1-F12 van con Fn. En el PC lo cambia el programa
+// de Logitech (Options; en Linux, Solaar: «fn-swap»), con una orden HID++ al
+// teclado por su receptor Unifying, y el teclado la olvida al apagarse o
+// dormirse. Con logifn=1 se manda aquí: al conectarlo y con la primera tecla
+// tras LOGITECH_IDLE_US sin ninguna (al despertar); al cambiar la opción, en
+// los dos sentidos.
+//
+// La orden: informe HID++ corto (0x10) para el aparato 1 del receptor, a la
+// función FN_INVERSION (0x40A0) del K400 Plus, que es la 9 de su lista,
+// función 1 (setFnInversion), y el valor: 10 01 09 19 00 = F1-F12 sin Fn;
+// 10 01 09 18 01 = como viene (el último nibble del cuarto byte es solo el
+// identificador del programa). Son los bytes de tres programas que lo hacen
+// en el PC: k400_plus_conf (github.com/lenisko/k400_plus, Linux),
+// fn_key_k400_for_logitech (github.com/sginne, Linux, de donde salen) y
+// k400p-fn-lock-win (github.com/h8man, Windows, con hidapi: escribe en la
+// colección 0xFF00/1 del receptor 046D:C52B). La interfaz HID++ del receptor
+// (la 2) no tiene punto de salida: se manda con SET_REPORT (informe de salida
+// 0x10), que es lo que hacen hidapi y hidraw al escribir en ella.
+// No se lee la respuesta: Circle no tiene controlador para esa interfaz.
+void CKernel::SendLogitechFn (unsigned nIndex)
+{
+	CUSBKeyboardDevice *pKeyboard = m_pKeyboards[nIndex];
+	if (pKeyboard == 0 || !m_bLogitech[nIndex])
+	{
+		return;
+	}
+
+	DMA_BUFFER (u8, Report, 7);
+	Report[0] = 0x10;			// HID++ corto
+	Report[1] = 0x01;			// aparato 1 del receptor
+	Report[2] = 0x09;			// FN_INVERSION en el K400 Plus
+	Report[3] = m_bLogitechFn ? 0x19 : 0x18;	// función 1 (y el programa)
+	Report[4] = m_bLogitechFn ? 0x00 : 0x01;
+	Report[5] = 0x00;
+	Report[6] = 0x00;
+
+	int nResult = pKeyboard->GetHost ()->ControlMessage (pKeyboard->GetEndpoint0 (),
+				REQUEST_OUT | REQUEST_CLASS | REQUEST_TO_INTERFACE,
+				0x09,		// SET_REPORT
+				0x0210,		// informe de salida 0x10
+				2,		// interfaz HID++ del receptor
+				Report, 7);
+	m_Logger.Write (FromKernel, LogNotice, "Logitech ukbd%u: F1-F12 %s (%d)",
+			nIndex + 1, m_bLogitechFn ? "sin Fn" : "con Fn", nResult);
+}
+
 void CKernel::UpdateUSB (void)
 {
+	for (unsigned i = 0; i < MAX_KEYBOARDS; i++)
+	{
+		if (m_bLogitechResend[i])
+		{
+			m_bLogitechResend[i] = FALSE;
+			// Sin la opción solo se manda al cambiarla (para volver a
+			// como viene); al conectarlo o al despertar, nada
+			if (m_bLogitechFn || m_bLogitechRestore)
+			{
+				SendLogitechFn (i);
+			}
+		}
+	}
+	m_bLogitechRestore = FALSE;
+
 	if (m_bPadsChanged)
 	{
 		m_bPadsChanged = FALSE;
@@ -1322,6 +1410,10 @@ void CKernel::UpdateUSB (void)
 			{
 				m_Recreated[i].ActivateByID ();
 			}
+			m_bLogitech[i] =    pDesc != 0 && pDesc->idVendor == LOGITECH_VID
+					 && pDesc->idProduct == LOGITECH_UNIFYING_PID;
+			m_bLogitechResend[i] = m_bLogitech[i];
+			m_nLogitechLastReport[i] = CTimer::GetClockTicks ();
 			pKeyboard->RegisterKeyStatusHandlerRaw (KeyStatusHandlerRaw, FALSE, (void *) (uintptr) i);
 			m_pKeyboards[i] = pKeyboard;
 
@@ -3666,6 +3758,15 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (FindKeyRoleOption (pKey) >= 0)		// tabkey=, winkeys=...
 	{
 		m_Keyboard.SetKeyRole ((TRoleKey) FindKeyRoleOption (pKey), ParseKeyRole (pValue));
+	}
+	else if (strcmp (pKey, "logifn") == 0)
+	{
+		m_bLogitechFn = strcmp (pValue, "1") == 0;
+		m_bLogitechRestore = TRUE;		// también para volver a «con Fn»
+		for (unsigned i = 0; i < MAX_KEYBOARDS; i++)
+		{
+			m_bLogitechResend[i] = TRUE;
+		}
 	}
 	else if (strcmp (pKey, "recreated") == 0)
 	{

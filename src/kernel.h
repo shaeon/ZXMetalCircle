@@ -469,6 +469,14 @@ private:
 	CRecreatedKeyboard	m_Recreated[MAX_KEYBOARDS];	// Recreated ZX (uno por teclado USB)
 	TRecreatedMode		m_RecreatedMode;
 
+	// Logitech K400 Plus: F1-F12 sin Fn (logifn=, ver SendLogitechFn)
+	void SendLogitechFn (unsigned nIndex);
+	boolean			m_bLogitechFn;
+	volatile boolean	m_bLogitechRestore;
+	boolean			m_bLogitech[MAX_KEYBOARDS];	// en un receptor Unifying
+	volatile boolean	m_bLogitechResend[MAX_KEYBOARDS];
+	volatile unsigned	m_nLogitechLastReport[MAX_KEYBOARDS];
+
 	// Mandos USB
 	CUSBGamePadDevice * volatile m_pGamePads[MAX_GAMEPADS];
 	unsigned		m_GamePadProps[MAX_GAMEPADS];
