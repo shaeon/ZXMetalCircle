@@ -576,6 +576,7 @@ boolean CKernel::Initialize (void)
 		if (!bSDCard)
 		{
 			m_Logger.Write (FromKernel, LogWarning, "Cannot mount SD card");
+			m_Logger.RegisterEventNotificationHandler (USBSearchLogHandler);
 			ShowUSBSearch (0);
 		}
 	}
@@ -600,6 +601,12 @@ boolean CKernel::Initialize (void)
 		{
 			m_bSDMounted = MountUSBAsSD ();
 			m_bSDOnUSB = m_bSDMounted;
+			USBSearchLogHandler ();		// los últimos mensajes
+			m_Logger.RegisterEventNotificationHandler (0);
+			if (!m_bSDMounted)
+			{
+				m_Timer.MsDelay (5000);	// para poder leer qué ha pasado
+			}
 		}
 	}
 
@@ -651,26 +658,105 @@ static void USBDiskRemoved (CDevice *pDevice, void *pContext)
 	CDeviceNameService::Get ()->RemoveDevice ("emmc1", TRUE);	// no dejarlo apuntando a nada
 }
 
-// Sin microSD, mientras se busca el disco USB que hace de SD: un aviso en el
-// centro de la pantalla en vez de dejarla en negro (aún no hay máquina ni
-// traducciones: el texto en castellano o, con otro lang=, en inglés, y la
-// letra de la ROM del 48K). nSeconds: los que quedan (0: no se dice)
+// Sin microSD, mientras se busca el disco USB que hace de SD: un aviso arriba
+// en vez de dejar la pantalla en negro y, debajo, los últimos mensajes del
+// registro (los del USB: qué aparatos ve, si la tarjeta responde...), que se
+// van poniendo según llegan, para ver dónde se para sin un cable serie. Aún
+// no hay máquina ni traducciones: el texto en castellano o, con otro lang=,
+// en inglés, y la letra de la ROM del 48K. nSeconds: los que quedan (0: no
+// se dice)
+#define USB_LOG_LINES	30
+#define USB_LOG_COLS	((SCREEN_WIDTH - 32) / 8)	// (con 16 píxeles a cada lado: el borde se recorta)
+
+static char s_USBLog[USB_LOG_LINES][USB_LOG_COLS + 1];
+static unsigned s_nUSBLogLines = 0;
+static unsigned s_nUSBSeconds = 0;
+static boolean s_bUSBLogBusy = FALSE;
+
 void CKernel::ShowUSBSearch (unsigned nSeconds)
 {
+	s_nUSBSeconds = nSeconds;
+	DrawUSBSearch ();
+}
+
+void CKernel::DrawUSBSearch (void)
+{
+	if (s_bUSBLogBusy)
+	{
+		return;				// (un mensaje del propio dibujo)
+	}
+	s_bUSBLogBusy = TRUE;
+
 	static TPixel Screen[SCREEN_WIDTH * SCREEN_HEIGHT];
 	boolean bSpanish = strcmp (m_Options.GetAppOptionString ("lang", "es"), "es") == 0;
 	CString Text (bSpanish ? "Buscando la tarjeta en el USB..." : "Looking for the card on USB...");
-	if (nSeconds != 0)
+	if (s_nUSBSeconds != 0)
 	{
 		CString Seconds;
-		Seconds.Format (" %u", nSeconds);
+		Seconds.Format (" %u", s_nUSBSeconds);
 		Text.Append (Seconds);
 	}
 	m_Video.SetFont (rom_48 + 0x3D00);
 	m_Video.FillRect (Screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0);
 	int x = (SCREEN_WIDTH - 8 * (int) Text.GetLength ()) / 2;
-	m_Video.DrawText (Screen, x > 0 ? x : 0, SCREEN_HEIGHT / 2 - 4, Text, 15, 0);
+	m_Video.DrawText (Screen, x > 0 ? x : 0, 8, Text, 15, 0);
+
+	// el registro, de 8 en 8 líneas desde la 24 (los más nuevos abajo)
+	unsigned nRows = (SCREEN_HEIGHT - 24) / 8;
+	unsigned nFirst = s_nUSBLogLines > nRows ? s_nUSBLogLines - nRows : 0;
+	for (unsigned i = nFirst; i < s_nUSBLogLines; i++)
+	{
+		m_Video.DrawText (Screen, 16, 24 + (i - nFirst) * 8,
+				  s_USBLog[i % USB_LOG_LINES], 5, 0, USB_LOG_COLS);
+	}
+
 	ShowFrameNow (Screen);
+	s_bUSBLogBusy = FALSE;
+}
+
+// Cada mensaje nuevo del registro mientras se busca el disco USB. Solo se
+// dibuja desde el nivel normal (no desde una interrupción): los que lleguen
+// en una se leen con el siguiente
+void CKernel::USBSearchLogHandler (void)
+{
+	CKernel *pThis = s_pThis;
+	if (pThis == 0 || CurrentExecutionLevel () != TASK_LEVEL || s_bUSBLogBusy)
+	{
+		return;
+	}
+
+	TLogSeverity Severity;
+	char Source[LOG_MAX_SOURCE];
+	char Message[LOG_MAX_MESSAGE];
+	time_t Time;
+	unsigned nHundredth;
+	int nTimeZone;
+	boolean bNew = FALSE;
+	while (pThis->m_Logger.ReadEvent (&Severity, Source, Message, &Time, &nHundredth, &nTimeZone))
+	{
+		char *pLine = s_USBLog[s_nUSBLogLines % USB_LOG_LINES];
+		unsigned n = 0;
+		for (const char *p = Source; *p != '\0' && n < USB_LOG_COLS; p++)
+		{
+			pLine[n++] = *p;
+		}
+		for (const char *p = ": "; *p != '\0' && n < USB_LOG_COLS; p++)
+		{
+			pLine[n++] = *p;
+		}
+		for (const char *p = Message; *p != '\0' && n < USB_LOG_COLS; p++)
+		{
+			pLine[n++] = (*p >= ' ' && *p < 127) ? *p : '?';
+		}
+		pLine[n] = '\0';
+		s_nUSBLogLines++;
+		bNew = TRUE;
+	}
+
+	if (bNew)
+	{
+		pThis->DrawUSBSearch ();
+	}
 }
 
 boolean CKernel::MountUSBAsSD (void)
