@@ -41,6 +41,7 @@ const char *CSnapshot::Load (CSpectrum *pSpectrum, const u8 *pData, unsigned nSi
 
 void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 {
+	const TModel RequestedModel = Model;	// el del snapshot
 	// un snapshot de +3 cargado en el +3e se queda en el +3e (mismo hardware)
 	if (Model == ModelPlus3 && pSpectrum->m_Model == ModelPlus3E)
 	{
@@ -52,8 +53,10 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	{
 		Model = Model128KEs;
 	}
-	// y uno de 48K en el Inves o el TC2048, en él (es lo que se quiere probar)
-	if (Model == Model48K && (pSpectrum->m_Model == ModelInves || pSpectrum->m_Model == ModelTC2048))
+	// y uno de 48K en el Spectrum+ español, el Inves o el TC2048, en él (es lo
+	// que se quiere probar; el español se graba como 48K)
+	if (   Model == Model48K
+	    && (pSpectrum->m_Model == Model48KEs || pSpectrum->m_Model == ModelInves || pSpectrum->m_Model == ModelTC2048))
 	{
 		Model = pSpectrum->m_Model;
 	}
@@ -62,6 +65,23 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	if (Model == ModelTC2068 && pSpectrum->m_Model == ModelUK2086)
 	{
 		Model = ModelUK2086;
+	}
+	// y uno de 128K en el Pentagon o el Scorpion, en él (es lo que se quiere
+	// probar: la mayoría de los .SNA de 128K rusos son de Pentagon)
+	if (Model == Model128K && ModelHas (pSpectrum->m_Model, MODEL_PENTAGON | MODEL_SCORPION))
+	{
+		Model = pSpectrum->m_Model;
+	}
+	// y uno del Pentagon 128 en el 512 o el 1024, en él (le caben; el 1024, en
+	// su modo 128K, abajo)
+	if (Model == ModelPentagon && ModelHas (pSpectrum->m_Model, MODEL_P512))
+	{
+		Model = pSpectrum->m_Model;
+	}
+	// uno del Pentagon o el Scorpion sin su ROM, en el 128K
+	if (ModelHas (Model, MODEL_PENTAGON | MODEL_SCORPION) && !pSpectrum->IsModelAvailable (Model))
+	{
+		Model = Model128K;	// (el del 512 pierde lo de encima de los 128 KB)
 	}
 	// uno del TC2048 sin su ROM, en el 48K (sus modos de vídeo se pierden)
 	if (Model == ModelTC2048 && !pSpectrum->IsModelAvailable (ModelTC2048))
@@ -74,6 +94,14 @@ void CSnapshot::SetModel (CSpectrum *pSpectrum, TModel Model)
 	pSpectrum->m_bBuiltInDock = FALSE;
 	pSpectrum->SetModel (Model);		// incluye reset (y pone el «Cartucho Spectrum», si está elegido)
 	pSpectrum->UnpageMultiface ();
+	pSpectrum->m_Beta.Unpage ();		// (el reset con la Gluk la deja puesta; el snapshot dice)
+
+	// un snapshot de 128K o del Pentagon 128 en el 1024: en el modo 128K del
+	// EFF7 (el bit 5 del 7FFD bloquea, como en el que lo grabó)
+	if (Model == ModelPentagon1024 && RequestedModel != ModelPentagon1024)
+	{
+		pSpectrum->m_Mem.SetPortEFF7 (0x04);
+	}
 
 	// El reset deja paginada la Spectranet para que arranque su firmware; el
 	// snapshot sigue donde estaba, con la ROM del Spectrum (si no, sus llamadas
@@ -98,6 +126,12 @@ void CSnapshot::Finish (CSpectrum *pSpectrum)
 	pSpectrum->DockChanged ();		// (el cartucho del .SZX)
 	pSpectrum->UpdatePaging ();
 	pSpectrum->m_Audio.Reset ();
+	pSpectrum->m_Audio.SetCovox (pSpectrum->m_nCovoxValue);		// (los DAC siguen como estaban)
+	for (unsigned i = 0; i < 4; i++)
+	{
+		pSpectrum->m_Audio.SetSoundrive (i, pSpectrum->m_SoundriveValue[i]);
+	}
+	pSpectrum->m_Audio.SetSpecDrum (pSpectrum->m_nSpecDrumValue);
 	pSpectrum->m_CPU.setHalted (false);
 	pSpectrum->m_CPU.setPendingEI (false);
 	pSpectrum->m_CPU.setNMI (false);
@@ -287,7 +321,11 @@ const char *CSnapshot::LoadSNA (CSpectrum *p, const u8 *pData, unsigned nSize)
 		const u8 *pExtra = pData + 27 + 0xC000;
 		CPU.setRegPC (Word (pExtra));
 		p->m_Mem.m_nPort7FFD = pExtra[2];
-		// pExtra[3]: TR-DOS (se ignora)
+		// pExtra[3]: TR-DOS paginado (con el Beta 128 del Pentagon)
+		if (pExtra[3] != 0 && p->m_Beta.IsConnected ())
+		{
+			p->m_Beta.Page ();	// (Finish recalcula las páginas)
+		}
 
 		unsigned nPaged = p->m_Mem.m_nPort7FFD & 0x07;
 		memcpy (p->m_Mem.m_RAM[5], pRAM, 0x4000);
@@ -406,6 +444,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 	unsigned nTstates = 0;
 	boolean bHasTstates = FALSE;
 	boolean bAY = FALSE;
+	boolean bAY48 = FALSE;
 
 	if (!bV1)
 	{
@@ -437,7 +476,8 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 			{
 			case 0: case 1: case 3:		Model = Model48K;	break;
 			case 4: case 5: case 6:		Model = Model128K;	break;
-			case 9:				Model = Model128K;	break;	// Pentagon: lo más parecido
+			case 9:				Model = ModelPentagon;	break;
+			case 10:			Model = ModelScorpion;	break;
 			case 12:			Model = ModelPlus2;	break;
 			case 7: case 8:			Model = ModelPlus3;	break;
 			case 13:			Model = ModelPlus2A;	break;
@@ -457,6 +497,9 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 		n7FFD = pData[35];
 		bAY = !Is48 (Model);
+		// bit 2 del byte 37: AY en un 48K (una interfaz con los puertos del
+		// 128K, como el Melodik)
+		bAY48 = Is48 (Model) && (pData[37] & 0x04) != 0;
 		if (!bV2 && (nHardware == 14 || nHardware == 15 || nHardware == 128))
 		{
 			nSCLD = pData[36];	// Timex: el último OUT al puerto FF (en
@@ -488,6 +531,11 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 	}
 
 	SetModel (p, Model);
+	if (bAY48 && CSpectrum::AYInterfaceFits (p->m_Model))
+	{
+		p->SetAYInterface (TRUE);	// el kernel lo ve (SyncSetting)
+		bAY = TRUE;
+	}
 
 	Z80 &CPU = p->m_CPU;
 	CPU.setRegA (pData[0]);
@@ -568,7 +616,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 				else if (nPage == 5)	nBank = 0;
 				else if (nPage == 8)	nBank = 5;
 			}
-			else if (nPage >= 3 && nPage <= 10)
+			else if (nPage >= 3 && nPage < 3 + (Model == ModelScorpion ? 16 : 8))
 			{
 				nBank = nPage - 3;
 			}
@@ -594,7 +642,10 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 		if (!Is48 (Model))
 		{
 			p->m_Mem.m_nPort7FFD = n7FFD;
-			p->m_Mem.m_nPort1FFD = MachineTiming[Model].CodeModel == CodeModelPlus3 ? n1FFD : 0;
+			if (MachineTiming[Model].CodeModel == CodeModelPlus3 || Model == ModelScorpion)
+			{
+				p->m_Mem.m_nPort1FFD = n1FFD;	// (en el Pentagon 1024 se queda el EFF7 de SetModel)
+			}
 		}
 
 		if (bAY && nHeaderLen >= 55)
@@ -617,7 +668,12 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 {
-	const unsigned nExtra = MachineTiming[p->m_Model].CodeModel == CodeModelPlus3 ? 55 : 54;
+	if (ModelHas (p->m_Model, MODEL_P512) || p->m_Mem.IsTKMEM ())
+	{
+		return 0;		// el .z80 no tiene sitio para los 512 KB ni 1 MB (va en .SZX)
+	}
+	const unsigned nExtra =    MachineTiming[p->m_Model].CodeModel == CodeModelPlus3
+				|| p->m_Model == ModelScorpion ? 55 : 54;	// (con el 1FFD, como Fuse)
 	const unsigned nHeaderLen = 32 + nExtra;
 	if (nBufferSize < nHeaderLen)
 	{
@@ -654,12 +710,15 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	switch (p->m_Model)
 	{
 	case Model48K:
+	case Model48KEs:
 	case ModelInves:
 	case ModelTK90X:
 	case ModelTK95:
 	case Model16K:		pBuffer[34] = 0;	break;
 	case Model128K:
 	case Model128KEs:	pBuffer[34] = 4;	break;
+	case ModelPentagon:	pBuffer[34] = 9;	break;
+	case ModelScorpion:	pBuffer[34] = 10;	break;
 	case ModelPlus2:	pBuffer[34] = 12;	break;
 	case ModelPlus2A:	pBuffer[34] = 13;	break;
 	case ModelPlus3:
@@ -672,7 +731,7 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	}
 	pBuffer[35] = Is48 (p->m_Model) ? (p->m_bTimexDock ? p->m_nHSR : 0) : p->m_Mem.m_nPort7FFD;
 	pBuffer[36] = p->m_bTimex ? p->m_nSCLD : 0;	// Timex: el último OUT al puerto FF
-	pBuffer[37] = 0x03 | (p->m_pTiming->bHasAY ? 0x04 : 0)
+	pBuffer[37] = 0x03 | (p->m_bAY ? 0x04 : 0)
 		      | (p->m_Model == Model16K ? 0x80 : 0);	// 16K: 48K con hardware modificado
 	pBuffer[38] = p->m_AY.GetAddressLatch ();
 	for (unsigned nReg = 0; nReg < 16; nReg++)
@@ -699,7 +758,7 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	unsigned nPos = nHeaderLen;
 
 	static const u8 Pages48K[3][2] = {{4, 2}, {5, 0}, {8, 5}};	// página .Z80, banco
-	unsigned nPages = p->m_Model == Model16K ? 1 : (Is48 (p->m_Model) ? 3 : 8);
+	unsigned nPages = p->m_Model == Model16K ? 1 : (Is48 (p->m_Model) ? 3 : p->m_Mem.GetRAMBanks ());
 
 	for (unsigned i = 0; i < nPages; i++)
 	{
@@ -764,7 +823,10 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 	case 3:			Model = ModelPlus2;	break;
 	case 4:			Model = ModelPlus2A;	break;
 	case 5:			Model = ModelPlus3;	break;
-	case 7:			Model = Model128K;	break;	// Pentagon: lo más parecido
+	case 7:			Model = ModelPentagon;	break;
+	case 10:		Model = ModelScorpion;	break;
+	case 13:		Model = ModelPentagon512; break;
+	case 14:		Model = ModelPentagon1024; break;
 	case 8:			Model = ModelTC2048;	break;
 	case 9:			Model = ModelTC2068;	break;
 	case 12:		Model = ModelTS2068;	break;
@@ -789,7 +851,15 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			return N_("Fichero .SZX truncado");
 		}
 
-		if (memcmp (pID, "Z80R", 4) == 0 && nLen >= 37)
+		if (memcmp (pID, "TKMM", 4) == 0 && nLen >= 2)
+		{
+			// TKMEM-128 (ver SaveSZX): el TK con ella (el kernel lo ve,
+			// SyncSetting), antes de los registros y las páginas
+			p->m_bTKMEMWanted = TRUE;
+			SetModel (p, pBlock[1] == 1 ? ModelTK95 : ModelTK90X);
+			p->m_Mem.m_nPort7FFD = pBlock[0];
+		}
+		else if (memcmp (pID, "Z80R", 4) == 0 && nLen >= 37)
 		{
 			CPU.setRegAF (Word (pBlock + 0));
 			CPU.setRegBC (Word (pBlock + 2));
@@ -828,9 +898,9 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			{
 				p->m_Mem.m_nPort7FFD = pBlock[1];
 			}
-			if (MachineTiming[Model].CodeModel == CodeModelPlus3)
+			if (MachineTiming[Model].CodeModel == CodeModelPlus3 || Model == ModelPentagon1024 || Model == ModelScorpion)
 			{
-				p->m_Mem.m_nPort1FFD = pBlock[2];
+				p->m_Mem.m_nPort1FFD = pBlock[2];	// (en el 1024, el EFF7, como Fuse)
 			}
 		}
 		else if (memcmp (pID, "RAMP", 4) == 0 && nLen >= 3)
@@ -840,7 +910,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			const u8 *pPageData = pBlock + 3;
 			unsigned nDataLen = nLen - 3;
 
-			if (nPage < 8)
+			if (nPage < p->m_Mem.GetRAMBanks ())
 			{
 				if (nFlags & 0x01)
 				{
@@ -856,14 +926,70 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 				}
 			}
 		}
-		else if (memcmp (pID, "AY\0\0", 4) == 0 && nLen >= 18 && p->m_pTiming->bHasAY)
+		else if (   memcmp (pID, "AY\0\0", 4) == 0 && nLen >= 18
+			 && (p->m_bAY || ((pBlock[0] & 0x02) && CSpectrum::AYInterfaceFits (p->m_Model))))
 		{
+			// en un 48K, el bit 1 (ZXSTAYF_128AY): la interfaz con los puertos
+			// del 128K
+			p->SetAYInterface (p->m_bAYInterface || !p->m_bAY);
 			for (unsigned nReg = 0; nReg < 16; nReg++)
 			{
 				p->m_AY.SetAddressLatch (nReg);
 				p->m_AY.WriteRegister (pBlock[2 + nReg]);
 			}
 			p->m_AY.SetAddressLatch (pBlock[1]);
+		}
+		else if (   memcmp (pID, "AY2\0", 4) == 0 && nLen >= 18
+			 && p->m_bAY && !p->m_bTimexDock)
+		{
+			// el segundo AY del TurboSound (bloque nuestro; los demás
+			// emuladores no lo tienen y se lo saltan): el bit 0, el chip
+			// elegido es este
+			p->SetTurboSound (TRUE);	// el kernel lo ve (SyncSetting)
+			for (unsigned nReg = 0; nReg < 16; nReg++)
+			{
+				p->m_AY2.SetAddressLatch (nReg);
+				p->m_AY2.WriteRegister (pBlock[2 + nReg]);
+			}
+			p->m_AY2.SetAddressLatch (pBlock[1]);
+			p->m_nAYChip = pBlock[0] & 0x01;
+		}
+		else if (   memcmp (pID, "TSFM", 4) == 0 && nLen >= 1 + 2 * 256
+			 && p->m_pAY2 != 0)
+		{
+			// TurboSound FM (bloque nuestro, después del «AY2»): bit 0, 0xFFFD
+			// da el estado; bit 1, el FM parado; y los registros del FM de
+			// los dos chips (las notas empiezan sin sonar)
+			p->SetTSFM (TRUE);		// el kernel lo ve (SyncSetting)
+			p->m_FM.SetRegisters (pBlock + 1, pBlock + 1 + 256);
+			p->m_bFMStatus = (pBlock[0] & 0x01) != 0;
+			p->m_FM.SetBlocked ((pBlock[0] & 0x02) != 0);
+		}
+		else if (memcmp (pID, "COVX", 4) == 0 && nLen >= 1 && ModelHas (p->m_Model, MODEL_PENTAGON | MODEL_SCORPION))
+		{
+			// Covox (Fuse): el valor del DAC; el Pentagon que lo trae lo lleva
+			p->SetCovox (TRUE);		// el kernel lo ve (SyncSetting)
+			p->m_nCovoxValue = pBlock[0];
+			p->m_Audio.SetCovox (pBlock[0]);
+		}
+		else if (memcmp (pID, "DRUM", 4) == 0 && nLen >= 1 && ModelCanSpecDrum (p->m_Model))
+		{
+			// SpecDrum (Fuse): el valor del DAC (el kernel lo ve, SyncSetting)
+			p->SetSpecDrumModels (p->m_nSpecDrumModels | 1U << p->m_Model);
+			p->m_nSpecDrumValue = pBlock[0];
+		}
+		else if (   memcmp (pID, "SDRV", 4) == 0 && nLen >= 5 && pBlock[0] >= 1 && pBlock[0] <= 2
+			 && ModelCanSoundrive (p->m_Model))
+		{
+			// Soundrive (bloque nuestro): el modo y los cuatro DAC (el
+			// kernel ve el modo, SyncSetting)
+			p->SetSoundriveModels (p->m_nSoundriveModels | 1U << p->m_Model);
+			p->SetSoundriveMode (pBlock[0]);
+			for (unsigned i = 0; i < 4; i++)
+			{
+				p->m_SoundriveValue[i] = pBlock[1 + i];
+				p->m_Audio.SetSoundrive (i, pBlock[1 + i]);
+			}
 		}
 		else if (memcmp (pID, "PLTT", 4) == 0 && nLen >= 66 && p->m_ULA.m_bULAplusEnabled)
 		{
@@ -878,6 +1004,22 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 			if (p->m_ULA.m_nULAplusRegister > 0x40)
 			{
 				p->m_ULA.m_nULAplusRegister = 0x40;
+			}
+		}
+		else if (   memcmp (pID, "B128", 4) == 0 && nLen >= 10
+			 && (p->m_Beta.IsConnected () || (ModelCanBeta (p->m_Model) && p->HasBeta128ROM ())))
+		{
+			// Beta 128 (como Fuse): flags (bit 2 = TR-DOS paginado), unidades,
+			// sistema (0xFF), pista, sector, datos y estado del WD1793. Un
+			// 48K o 128K que lo lleva se lo pone a su modelo (beta128=)
+			if (!p->m_Beta.IsConnected ())
+			{
+				p->SetBeta128 (TRUE);		// el kernel lo ve (SyncSetting)
+			}
+			p->m_Beta.SetRegisters (pBlock[5], pBlock[6], pBlock[7], pBlock[8]);
+			if (DWord (pBlock) & 0x04)
+			{
+				p->m_Beta.Page ();	// (Finish recalcula las páginas)
 			}
 		}
 		else if (memcmp (pID, "IF2R", 4) == 0 && nLen >= 4)
@@ -970,6 +1112,10 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 
 unsigned CSnapshot::SaveSNA (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 {
+	if (ModelHas (p->m_Model, MODEL_P512 | MODEL_SCORPION) || p->m_Mem.IsTKMEM ())
+	{
+		return 0;		// ni el .SNA (los Pentagon 512 y 1024 y el Scorpion van en .SZX)
+	}
 	Z80 &CPU = p->m_CPU;
 	boolean b48 = Is48 (p->m_Model);
 	unsigned nPaged = p->m_Mem.m_nPort7FFD & 0x07;
@@ -1036,7 +1182,7 @@ unsigned CSnapshot::SaveSNA (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 		u8 *pExtra = pBuffer + 27 + 0xC000;
 		PutWord (pExtra, CPU.getRegPC ());
 		pExtra[2] = p->m_Mem.m_nPort7FFD;
-		pExtra[3] = 0;			// TR-DOS no paginada
+		pExtra[3] = p->m_Beta.IsPaged () ? 1 : 0;	// TR-DOS paginado
 
 		u8 *pBank = pExtra + 4;
 		for (unsigned nBank = 0; nBank < 8; nBank++)
@@ -1069,9 +1215,14 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	switch (p->m_Model)
 	{
 	case Model16K:		pBuffer[6] = 0;	break;
-	case Model48K:		pBuffer[6] = 1;	break;
+	case Model48K:
+	case Model48KEs:	pBuffer[6] = 1;	break;
 	case Model128K:
 	case Model128KEs:	pBuffer[6] = 2;	break;
+	case ModelPentagon:	pBuffer[6] = 7;	break;
+	case ModelScorpion:	pBuffer[6] = 10; break;
+	case ModelPentagon512:	pBuffer[6] = 13; break;
+	case ModelPentagon1024:	pBuffer[6] = 14; break;
 	case ModelPlus2:	pBuffer[6] = 3;	break;
 	case ModelPlus2A:	pBuffer[6] = 4;	break;
 	case ModelPlus3:
@@ -1092,6 +1243,20 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	memset (pBuffer + nPos + 8, 0, 36);
 	strcpy ((char *) pBuffer + nPos + 8, "ZXCircle");
 	nPos += 8 + 36;
+
+	// TK90X/TK95 con la TKMEM-128 (bloque nuestro, antes de los registros: el
+	// .SZX no tiene TK; la máquina va como 48K): el 7FFD y el modelo (0 el
+	// TK90X, 1 el TK95). Las páginas van todas, la 8 es la RAM interna
+	if (p->m_Mem.IsTKMEM ())
+	{
+		NEED (8 + 4);
+		memcpy (pBuffer + nPos, "TKMM", 4);
+		PutDWord (pBuffer + nPos + 4, 4);
+		pBuffer[nPos + 8] = p->m_Mem.m_nPort7FFD;
+		pBuffer[nPos + 9] = p->m_Model == ModelTK95 ? 1 : 0;
+		pBuffer[nPos + 10] = pBuffer[nPos + 11] = 0;
+		nPos += 8 + 4;
+	}
 
 	// Registros del Z80
 	NEED (8 + 37);
@@ -1129,7 +1294,8 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	memset (q, 0, 8);
 	q[0] = p->m_nPortFE & 0x07;
 	q[1] = Is48 (p->m_Model) ? 0 : p->m_Mem.m_nPort7FFD;
-	q[2] = MachineTiming[p->m_Model].CodeModel == CodeModelPlus3 ? p->m_Mem.m_nPort1FFD : 0;
+	q[2] =    MachineTiming[p->m_Model].CodeModel == CodeModelPlus3 || p->m_Model == ModelPentagon1024
+	       || p->m_Model == ModelScorpion ? p->m_Mem.m_nPort1FFD : 0;		// (en el 1024, el EFF7, como Fuse)
 	q[3] = p->m_nPortFE;
 	nPos += 8 + 8;
 
@@ -1142,6 +1308,23 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 		pBuffer[nPos + 8] = p->m_nHSR;
 		pBuffer[nPos + 9] = p->m_nSCLD;
 		nPos += 8 + 2;
+	}
+
+	// Beta 128 del Pentagon (como Fuse, sin la ROM: la de siempre)
+	if (p->m_Beta.IsConnected ())
+	{
+		NEED (8 + 10);
+		memcpy (pBuffer + nPos, "B128", 4);
+		PutDWord (pBuffer + nPos + 4, 10);
+		q = pBuffer + nPos + 8;
+		PutDWord (q, 0x01 | (p->m_Beta.IsPaged () ? 0x04 : 0));	// conectado (y paginado)
+		q[4] = BETA_DRIVES;
+		q[5] = p->m_Beta.GetSystemRegister ();
+		q[6] = p->m_Beta.GetTrackRegister ();
+		q[7] = p->m_Beta.GetSectorRegister ();
+		q[8] = p->m_Beta.GetDataRegister ();
+		q[9] = p->m_Beta.GetStatusRegister ();
+		nPos += 8 + 10;
 	}
 
 	// TC2068: el cartucho. DOCK y EXROM, trozo a trozo (bloques DOCK, como
@@ -1189,20 +1372,83 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 		}
 	}
 
-	// AY
-	if (p->m_pTiming->bHasAY)
+	// AY (en un 48K, el bit 1: la interfaz con los puertos del 128K)
+	if (p->m_bAY)
 	{
 		NEED (8 + 18);
 		memcpy (pBuffer + nPos, "AY\0\0", 4);
 		PutDWord (pBuffer + nPos + 4, 18);
 		q = pBuffer + nPos + 8;
-		q[0] = 0;
+		q[0] = p->m_pTiming->bHasAY ? 0 : 0x02;
 		q[1] = p->m_AY.GetAddressLatch ();
 		for (unsigned nReg = 0; nReg < 16; nReg++)
 		{
 			q[2 + nReg] = p->m_AY.GetRegister (nReg);
 		}
 		nPos += 8 + 18;
+	}
+
+	// TurboSound: el segundo AY, en un bloque nuestro (ver LoadSZX)
+	if (p->m_pAY2 != 0)
+	{
+		NEED (8 + 18);
+		memcpy (pBuffer + nPos, "AY2\0", 4);
+		PutDWord (pBuffer + nPos + 4, 18);
+		q = pBuffer + nPos + 8;
+		q[0] = p->m_nAYChip != 0 ? 0x01 : 0;
+		q[1] = p->m_AY2.GetAddressLatch ();
+		for (unsigned nReg = 0; nReg < 16; nReg++)
+		{
+			q[2 + nReg] = p->m_AY2.GetRegister (nReg);
+		}
+		nPos += 8 + 18;
+	}
+
+	// TurboSound FM: los registros del FM, en otro bloque nuestro
+	if (p->m_bTSFM)
+	{
+		NEED (8 + 1 + 2 * 256);
+		memcpy (pBuffer + nPos, "TSFM", 4);
+		PutDWord (pBuffer + nPos + 4, 1 + 2 * 256);
+		q = pBuffer + nPos + 8;
+		q[0] = (p->m_bFMStatus ? 0x01 : 0) | (p->m_FM.IsBlocked () ? 0x02 : 0);
+		memcpy (q + 1, p->m_FM.GetRegisters (0), 256);
+		memcpy (q + 1 + 256, p->m_FM.GetRegisters (1), 256);
+		nPos += 8 + 1 + 2 * 256;
+	}
+
+	// Covox (como Fuse: el valor del DAC y tres bytes reservados)
+	if (p->m_bCovox && ModelHas (p->m_Model, MODEL_PENTAGON | MODEL_SCORPION))
+	{
+		NEED (8 + 4);
+		memcpy (pBuffer + nPos, "COVX", 4);
+		PutDWord (pBuffer + nPos + 4, 4);
+		q = pBuffer + nPos + 8;
+		q[0] = p->m_nCovoxValue;
+		q[1] = q[2] = q[3] = 0;
+		nPos += 8 + 4;
+	}
+
+	// SpecDrum (como Fuse: el valor del DAC)
+	if (p->IsSpecDrumOn ())
+	{
+		NEED (8 + 1);
+		memcpy (pBuffer + nPos, "DRUM", 4);
+		PutDWord (pBuffer + nPos + 4, 1);
+		pBuffer[nPos + 8] = p->m_nSpecDrumValue;
+		nPos += 8 + 1;
+	}
+
+	// Soundrive (bloque nuestro): el modo y los cuatro DAC
+	if (p->IsSoundriveOn ())
+	{
+		NEED (8 + 5);
+		memcpy (pBuffer + nPos, "SDRV", 4);
+		PutDWord (pBuffer + nPos + 4, 5);
+		q = pBuffer + nPos + 8;
+		q[0] = p->m_nSoundriveMode;
+		memcpy (q + 1, p->m_SoundriveValue, 4);
+		nPos += 8 + 5;
 	}
 
 	// ULAplus
@@ -1221,12 +1467,16 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	// Páginas de RAM, sin comprimir
 	static const u8 Pages48K[] = {5, 2, 0};
 	static const u8 Pages16K[] = {5};
-	static const u8 Pages128K[] = {0, 1, 2, 3, 4, 5, 6, 7};
+	u8 PagesAll[RAM_BANKS];		// los 128K: 8; el Pentagon 512: 32; el 1024: 64
+	for (unsigned i = 0; i < RAM_BANKS; i++)
+	{
+		PagesAll[i] = i;
+	}
 	const u8 *pPages;
 	unsigned nPages;
 	if (p->m_Model == Model16K)	{ pPages = Pages16K;  nPages = 1; }
-	else if (Is48 (p->m_Model))	{ pPages = Pages48K;  nPages = 3; }
-	else				{ pPages = Pages128K; nPages = 8; }
+	else if (Is48 (p->m_Model) && !p->m_Mem.IsTKMEM ())	{ pPages = Pages48K;  nPages = 3; }
+	else				{ pPages = PagesAll;  nPages = p->m_Mem.GetRAMBanks (); }
 
 	for (unsigned i = 0; i < nPages; i++)
 	{

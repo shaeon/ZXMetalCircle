@@ -17,7 +17,19 @@
 #include <string.h>
 #include <stdint.h>
 
-#define EXPECTED	0x15466ffa02b84323ULL		// huella con el teclado de antes de la fase 3d
+// Huella con el teclado de antes de la fase 3d (0x15466ffa02b84323), y desde
+// que los cursores en «teclas y joystick» con un joystick que se lee como
+// teclas (Sinclair 1 y 2, Cursor, QAOP) son solo joystick: comparado paso a
+// paso con el de antes, solo cambian los pasos con esos joysticks y
+// cursors=both (272 de 20000) (0x3e6a7b34bcd85f96). Y desde que, como en
+// ESPectrum, «both» es solo joystick también con Kempston y Fuller (en el
+// Spectrum), Mayúsculas + cursor da el cursor del Spectrum, el teclado
+// numérico es el joystick y AltGr dispara: quitando cada cambio con un
+// #define, sin los cuatro sale la huella de antes, y cada uno cambia solo
+// pasos con su joystick y su modo (d: 110, Kempston y Fuller con «both»;
+// AltGr: 766; teclado numérico: 510; Mayúsculas: 69; algunos, en el paso
+// siguiente a cambiar de modo, por las teclas que se quedan en la cola)
+#define EXPECTED	0xd2c54409846bf0cfULL
 
 static int fails = 0;
 static void chk (const char *n, bool ok) { printf ("%s %s\n", ok ? "ok   " : "FALLO", n); if (!ok) fails++; }

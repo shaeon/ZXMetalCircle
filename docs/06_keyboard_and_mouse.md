@@ -15,10 +15,11 @@ The keys are in a single table (`KeyBindings` in `src/kernel.cpp`), with the gro
 | F2 | Tape: play / stop |
 | F3 | Tape: block browser (list of what is on the tape; ENTER leaves it at the chosen block, Home = rewind; F2 copies, moves, deletes or renames blocks, see below) |
 | F4 | Change joystick |
-| F5 | NMI: Multiface, esxDOS browser or Spectranet menu |
+| Alt+F4 | Cursor keys: joystick or keys (also Shift+F4) |
+| F5 | NMI: Multiface, esxDOS browser or Spectranet menu. With none of them, the file browser (an NMI on its own would reset the 48K); the same with the GPIO keyboard's NMI button |
 | Alt+F5 | File browser (like F1 and ENTER). With `f5=files` they swap: F5 opens the files and Alt+F5 does the NMI. Inside, F2 copies, moves, renames, deletes or creates folders (see below). At the top, to the right of the folder, the date and time; at the bottom, the size and date of the selected file |
 | F6 | Loading speed: instant / fast / real |
-| F7 | Choose the model: first the brand (Sinclair, Amstrad, Microdigital, Investrónica, Timex, ZX80/ZX81), with its models next to it, then the model (the current one highlighted; those without a ROM say so in red). The ZX81 and Paul Farrow's ZX81+ are in ZX80/ZX81 (F7, 6). With numbers it takes two presses: F7, 1, 2 is the 48K. In the models, 0 or ESC go back to the brands. ENTER on **Brand** in the settings opens the same, and on **Model**, straight to the models of its brand (0: the brands; ESC: back to the settings) |
+| F7 | Choose the model: first the brand (Sinclair, Amstrad, Microdigital, Investrónica, Timex, Pentagon, ZX80/ZX81), with its models next to it, then the model (the current one highlighted; those without a ROM say so in red). The ZX81 and Paul Farrow's ZX81+ are in ZX80/ZX81 (F7, 7). With numbers it takes two presses: F7, 1, 2 is the 48K. In the models, 0 or ESC go back to the brands, with the bar on the one you were in, and **SPACE chooses the model and opens its options** in the settings (x128 style; ESC goes back to "Machine"). ENTER on **Brand** in the settings opens the same, and on **Model**, straight to the models of its brand (0: the brands; ESC: back to the settings) |
 | Alt+F7 | Switch to the next model (16K, 48K, 128K, +2, +2A, +3, +3e) |
 | F8 | Save a snapshot to `snaps/` (.Z80, .SNA or .SZX according to `snapformat=`) |
 | F9 | AY stereo: ABC → ACB → BAC → mono |
@@ -32,7 +33,7 @@ The keys are in a single table (`KeyBindings` in `src/kernel.cpp`), with the gro
 | Alt+N | Microdrive: insert a new cartridge (unformatted) |
 | Alt+M | Microdrives: save the changes and remove all cartridges |
 | Alt+L / Alt+T / Alt+X | LEC memory / Spectranet / divMMC on/off (with reset) |
-| Alt+F / Alt+E | +3 floppy: new / eject |
+| Alt+F / Alt+E | New floppy (+3, or TR-DOS with the Pentagon) / eject the floppies |
 | Alt+D | Keyboard diagnostics: what arrives over USB, the keys the Spectrum sees, frames per second and frame times |
 | Alt+V | Press keys simultaneously (cheats like VICTOR in Profanation) |
 | Alt+C | Pokes and cheats for the loaded game (see below) |
@@ -45,7 +46,8 @@ PC keyboard to Spectrum keyboard mapping:
 - Shift = CAPS SHIFT and Ctrl = SYMBOL SHIFT.
 - Tab = EXTENDED MODE, Esc = BREAK, Backspace = DELETE and Caps Lock = CAPS LOCK.
 - The punctuation of the Spanish keyboard (`, . - + ' < >` and their shifted variants) is translated to its SYMBOL SHIFT combination.
-- **Cursor keys**: they are always the Spectrum's cursor keys (CAPS SHIFT + 5/6/7/8). With a joystick selected, they also move the joystick, and **the Windows keys** (or keypad 0) are fire; **both Ctrl keys are SYMBOL SHIFT**. This can be changed with `cursors=` and, the fire key, with `kbdfire=` or on page 5 of the settings: Windows keys, right Ctrl (as before 1.08) or none. With no joystick, or with `cursors=keys`, the fire key does not fire.
+- **Cursor keys**: with no joystick, they are the Spectrum's cursor keys (CAPS SHIFT + 5/6/7/8). **With a joystick, by default (`cursors=both`, "automatic") they are joystick only**, as in ESPectrum and like a real one, which presses no keys; before 1.14, with Kempston, Fuller and Timex they did both at once, and each direction also pressed CAPS SHIFT and a digit that a game reading the keyboard sees too. **Shift + cursor key** then gives the Spectrum's cursor key, without the joystick, to edit in BASIC without switching modes. On the ZX81 and ZX80, "automatic" with Kempston, Fuller or Timex is still both. **Alt+F4** (or Shift+F4; on the GPIO keyboard, extended mode + SYMBOL SHIFT + 4) switches the cursor keys between joystick and keys. By default **the Windows keys and AltGr fire** (AltGr is then not Alt for the shortcuts), **Tab is EXTENDED MODE** and **both Ctrl keys are SYMBOL SHIFT**. Each of those keys can be changed on page 5 of the settings: **Tab** (`tabkey=`: EXTENDED MODE, default, or fire), **the Windows keys** (`winkeys=`: fire, default, EXTENDED MODE or nothing), **the right Ctrl** (`rctrlkey=`: SYMBOL SHIFT, default, fire or EXTENDED MODE) and **AltGr** (`altgrkey=`: fire, default, or Alt for the shortcuts). With no joystick, or with `cursors=keys`, neither the cursor keys nor those keys fire: each does its own thing.
+- **Numeric keypad**: with a joystick, it is the joystick, as in ESPectrum and whatever the cursor key mode: 8 up, 2 and 5 down, 4 left, 6 right, 7, 9, 1 and 3 the diagonals and 0 fire. With no joystick, they are digits.
 
 To load a tape: press F1 and then ENTER, choose the `.TAP`, `.TZX`, `.PZX` or `.CSW` and type `LOAD ""` (on the 128K/+2A, choose "Tape Loader" or "Loader" in the menu). The tape starts by itself when the ROM or a custom loader starts reading it, and stops by itself when the program stops reading it like a loader for 2 seconds. What counts is reading like a loader (the same IN over and over, with a counter that advances, as Fuse does), not reading a lot: menus that poll the keyboard non-stop neither start the tape nor keep it running, so multiloads find the next block where they left it. In fast mode, the emulator runs at full speed while loading.
 

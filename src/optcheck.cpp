@@ -31,10 +31,15 @@ static const TOptionDef Options[] =
 	{"pad2",	0},
 	{"padextra",	"menu|p1|p2"},
 	{"cursors",	"both|keys|joystick"},
-	{"kbdfire",	"win|rctrl|none"},
+	{"kbdfire",	"win|rctrl|none|tab"},	// (la de antes)
+	{"tabkey",	"ext|fire"},
+	{"winkeys",	"fire|ext|none"},
+	{"rctrlkey",	"ss|fire|ext"},
+	{"altgrkey",	"fire|alt"},
 	{"indicators",	"0|1"},
 	{"f5",		"nmi|files"},
 	{"recreated",	"0|1|auto"},
+	{"logifn",	"0|1"},
 	{"multiface",	"0|1"},
 	{"gpiokbd",	"0|off|1|48|128|plus3|plus2a|+3|+2a"},
 	{"zx81kbd",	"zx81|128"},
@@ -56,6 +61,23 @@ static const TOptionDef Options[] =
 	{"beeperfilter", "0|1"},
 	{"speaker",	"auto|beeper|tv|off"},
 	{"issue",	"2|3"},
+	{"ay48",	"0|1"},
+	{"pentff",	"0|1"},
+	{"covox",	"0|1"},
+	{"pentturbo",	"0|1"},
+	{"tkmem",	"0|1"},
+	{"scorpturbo",	"0|1"},
+	{"scorpprof",	"0|1"},
+	{"smuc",	"0|1"},
+	{"gs",		"0|128|512|1024|2048"},
+	{"sdmode",	"1|2"},
+	{"midi",	"0|usb|gpio14|gpio8"},
+	{"gluk",	"0|1"},
+	{"turbosound",	0},		// 0, 1 o una lista de modelos (ver ModelMaskFromList)
+	{"beta128",	0},
+	{"specdrum",	0},
+	{"soundrive",	0},
+	{"tsfm",	0},		// (igual)
 	{"speed",	"1|2|4|10"},
 	{"border",	"none|standard|full|huge"},
 	{"scanlines",	"0|1"},
@@ -85,7 +107,7 @@ static const TOptionDef Options[] =
 	{"updboot",	"0|1"},
 	{"updkeep",	"2|all"},
 	{"updconfig",	"keep|new"},
-	{"divmmc",	"0|esxdos"},
+	{"divmmc",	"0|esxdos|divide"},
 	{"spectranet",	"0|1"},
 	{"lang",	0},
 	{"multicore",	"0|1"},
@@ -109,6 +131,10 @@ static const TOptionDef Options[] =
 	{"romts2068",	0},
 	{"romuk2086",	0},
 	{"romif1",	0},
+	{"romtrdos",	0},
+	{"romgluk",	0},
+	{"romprof",	0},
+	{"romgs",	0},
 	{"romesx",	0},
 	{"sounddev",	"sndhdmi|sndpwm|sndusb|none"},
 	// de Circle
@@ -143,6 +169,38 @@ static boolean ModelAllowed (const char *pValue, unsigned nLen)
 	Name[nLen] = '\0';
 
 	return FindModel (Name) != 0 || FindOtherModel (Name) < OtherModelCount;
+}
+
+// turbosound=: 0, 1 o modelos del registro separados por comas
+static boolean ModelListAllowed (const char *pValue, unsigned nLen)
+{
+	if (nLen == 1 && (*pValue == '0' || *pValue == '1'))
+	{
+		return TRUE;
+	}
+	const char *pEnd = pValue + nLen;
+	while (pValue < pEnd)
+	{
+		const char *p = pValue;
+		while (p < pEnd && *p != ',')
+		{
+			p++;
+		}
+		char Name[16];
+		unsigned nName = p - pValue;
+		if (nName >= sizeof Name)
+		{
+			return FALSE;
+		}
+		memcpy (Name, pValue, nName);
+		Name[nName] = '\0';
+		if (FindModel (Name) == 0)
+		{
+			return FALSE;
+		}
+		pValue = p < pEnd ? p + 1 : p;
+	}
+	return TRUE;
 }
 
 static boolean ValueAllowed (const char *pValues, const char *pValue, unsigned nLen)
@@ -242,7 +300,10 @@ unsigned CheckOptions (const char *pCmdLine, char *pMessage, unsigned nSize, TOp
 			strncat (Problem, Token, sizeof Problem - strlen (Problem) - 1);
 		}
 		else if (   (pDef->pValues != 0 && !ValueAllowed (pDef->pValues, pValue, nValue))
-			 || (strcmp (pDef->pName, "model") == 0 && !ModelAllowed (pValue, nValue)))
+			 || (strcmp (pDef->pName, "model") == 0 && !ModelAllowed (pValue, nValue))
+			 || (   (   strcmp (pDef->pName, "turbosound") == 0 || strcmp (pDef->pName, "tsfm") == 0
+				 || strcmp (pDef->pName, "beta128") == 0)
+			     && !ModelListAllowed (pValue, nValue)))
 		{
 			strcpy (Problem, Token);
 			strncat (Problem, T (" no válido"), sizeof Problem - strlen (Problem) - 1);

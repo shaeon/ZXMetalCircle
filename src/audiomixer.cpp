@@ -7,6 +7,7 @@
 // (at your option) any later version.
 //
 #include "audiomixer.h"
+#include "tsfm.h"
 
 #define AY_STEP_TSTATES	16
 #define TAPE_LEVEL	2500	// la cinta suena más baja que el beeper
@@ -14,6 +15,8 @@
 CAudioMixer::CAudioMixer (void)
 :	m_nClockFreq (3500000),
 	m_pAY (0),
+	m_pAY2 (0),
+	m_pFM (0),
 	m_pTape (0),
 	m_pEarInput (0),
 	m_bTapeSound (TRUE),
@@ -25,18 +28,23 @@ CAudioMixer::CAudioMixer (void)
 	Reset ();
 }
 
-void CAudioMixer::Configure (unsigned nClockFreq, CAY8912 *pAY)
+void CAudioMixer::Configure (unsigned nClockFreq, CAY8912 *pAY, CAY8912 *pAY2)
 {
 	m_nClockFreq = nClockFreq;
 	m_pAY = pAY;
+	m_pAY2 = pAY != 0 ? pAY2 : 0;
 	Reset ();
 }
 
 void CAudioMixer::Reset (void)
 {
 	m_nLastTstate = 0;
+	m_nFrameFirst = 0;
 	m_nPhase = 0;
 	m_nBeeper = 0;
+	m_nCovox = 0;
+	m_nSoundrive[0] = m_nSoundrive[1] = m_nSoundrive[2] = m_nSoundrive[3] = 0;
+	m_nSpecDrum = 0;
 	m_nAccLeft = m_nAccRight = m_nAccCount = 0;
 	m_nAccBeeper = 0;
 	m_nDCInL = m_nDCOutL = m_nDCInR = m_nDCOutR = 0;
@@ -73,6 +81,11 @@ void CAudioMixer::SetSpeaker (TSpeaker Speaker)
 
 void CAudioMixer::AdvanceTo (int nTstates)
 {
+	if (m_pAY2 != 0)
+	{
+		m_pAY2->SetStereoMode (m_pAY->GetStereoMode ());	// (F9 cambia el del primero)
+	}
+
 	while (m_nLastTstate + AY_STEP_TSTATES <= nTstates)
 	{
 		m_nLastTstate += AY_STEP_TSTATES;
@@ -95,11 +108,19 @@ void CAudioMixer::AdvanceTo (int nTstates)
 		if (m_pAY != 0)
 		{
 			m_pAY->Tick (&nLeft, &nRight);
+			if (m_pAY2 != 0)	// TurboSound: las dos salidas, sumadas
+			{
+				int nLeft2, nRight2;
+				m_pAY2->Tick (&nLeft2, &nRight2);
+				nLeft += nLeft2;
+				nRight += nRight2;
+			}
 		}
 
 		m_nAccBeeper += nBeeper;
-		m_nAccLeft += nLeft;
-		m_nAccRight += nRight;
+		m_nAccLeft += nLeft + m_nCovox + m_nSpecDrum	// (Covox y SpecDrum, a los dos lados)
+			      + m_nSoundrive[0] + m_nSoundrive[1];
+		m_nAccRight += nRight + m_nCovox + m_nSpecDrum + m_nSoundrive[2] + m_nSoundrive[3];
 		m_nAccCount++;
 
 		m_nPhase += AY_STEP_TSTATES * AUDIO_SAMPLE_RATE;
@@ -181,6 +202,12 @@ void CAudioMixer::Emit (void)
 
 	int nL = m_nAccLeft / m_nAccCount + nBeeper;
 	int nR = m_nAccRight / m_nAccCount + nBeeper;
+	if (m_pFM != 0)
+	{
+		int nFM = m_pFM->Sample ();	// TurboSound FM (mono)
+		nL += nFM;
+		nR += nFM;
+	}
 	m_nAccLeft = m_nAccRight = m_nAccCount = 0;
 	m_nAccBeeper = 0;
 
@@ -205,4 +232,24 @@ void CAudioMixer::EndFrame (int nTstatesFrame)
 {
 	AdvanceTo (nTstatesFrame);
 	m_nLastTstate -= nTstatesFrame;
+}
+
+void CAudioMixer::AddFrame (const int *pLeft, const int *pRight, unsigned nSlots)
+{
+	if (m_nFrameFirst >= m_nFrames)
+	{
+		return;
+	}
+	unsigned nCount = m_nFrames - m_nFrameFirst;
+	for (unsigned i = 0; i < nCount; i++)
+	{
+		unsigned nSlot = i * nSlots / nCount;
+		s16 *p = &m_Buffer[(m_nFrameFirst + i) * 2];
+		int nL = p[0] + pLeft[nSlot];
+		int nR = p[1] + pRight[nSlot];
+		if (nL > 32767) nL = 32767; else if (nL < -32768) nL = -32768;
+		if (nR > 32767) nR = 32767; else if (nR < -32768) nR = -32768;
+		p[0] = (s16) nL;
+		p[1] = (s16) nR;
+	}
 }

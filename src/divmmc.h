@@ -10,6 +10,12 @@
 //    (0x0000, 0x0008, 0x0038, 0x0066, 0x04C6, 0x0562; 0x3D00-0x3DFF al
 //    instante) y se retiran al ejecutar 0x1FF8-0x1FFF. Y el reloj para
 //    esxDOS (RTC.SYS de ZXMetalCircle) en 0x7C3B.
+//  - divIDE (divmmc=divide): la misma paginación con 32 KB de RAM (4
+//    bancos) y, en lugar de la tarjeta por SPI, un disco IDE (CATADevice,
+//    solo el maestro) con el mismo disco, en los puertos con
+//    (puerto & 0xE3) == 0xA3: 0xA3 datos, 0xA7 error, 0xAB sectores, 0xAF
+//    sector, 0xB3/0xB7 cilindro, 0xBB cabeza y unidad, 0xBF estado/orden
+//    (como Fuse y ZEsarUX). Su ROM es la esxDOS para divIDE (esxide.bin).
 //  - ZXMMC (+3e): 0x1F (selección) y 0x3F (datos SPI).
 //
 // En el +3e la divMMC solo pone sus puertos (sin ROM ni paginación), como
@@ -26,6 +32,7 @@
 
 #include "zxmemory.h"
 #include "sdcard.h"
+#include "ata.h"
 #include <circle/types.h>
 
 class CDivMMC
@@ -36,8 +43,21 @@ public:
 
 	void SetROM (const u8 *pROM);		// 8 KB (0 = sin divMMC completa)
 	boolean HasROM (void) const		{ return m_bROM; }
-	void SetEnabled (boolean bOn);		// divmmc=esxdos
+	// esxDOS 0.9.0 para el Timex TC2068 (Hugo Pinto): otra ROM de 8 KB, que
+	// se usa con la ROM del 2068 (UseTimexROM); el resto de la divMMC es igual
+	void SetTimexROM (const u8 *pROM);
+	boolean HasTimexROM (void) const	{ return m_bTimexROM; }
+	void UseTimexROM (boolean bOn)		{ m_pROM = bOn ? m_TimexROM : m_ROM; }
+	boolean IsTimexROM (void) const		{ return m_pROM == m_TimexROM; }
+	void SetEnabled (boolean bOn);		// divmmc=esxdos o divide
 	boolean IsEnabled (void) const		{ return m_bEnabled; }
+	// divIDE (divmmc=divide): 4 bancos de RAM y el disco por IDE
+	// (cambiar de interfaz es cambiar de aparato: su RAM empieza a 0, o
+	// esxDOS se creería ya arrancado con el controlador de la otra)
+	void SetIDE (boolean bIDE);
+	boolean IsIDE (void) const		{ return m_bIDE; }
+	static boolean IsIDEPort (u8 nPort)	{ return (nPort & 0xE3) == 0xA3; }
+	u8 ReadIDE (u8 nPort)			{ return m_ATA.Read (nPort >> 2); }
 	// Conectada, con ROM y en un modelo sin ZXMMC (lo decide CSpectrum; se
 	// guarda porque se mira en cada acceso)
 	void SetActive (boolean bActive)	{ m_bActive = bActive; }
@@ -49,6 +69,7 @@ public:
 		m_bAutomap = FALSE;
 		m_bAutomapLoad = FALSE;
 		m_nControl = 0;
+		m_ATA.Reset ();
 	}
 
 	// Su memoria en 0x0000-0x3FFF
@@ -66,9 +87,9 @@ public:
 			{
 				return m_pRAM[3 * 0x2000 + nAddress];
 			}
-			return m_ROM[nAddress];
+			return m_pROM[nAddress];
 		}
-		return m_pRAM[(m_nControl & 0x0F) * 0x2000 + (nAddress - 0x2000)];
+		return m_pRAM[(m_nControl & m_nBankMask) * 0x2000 + (nAddress - 0x2000)];
 	}
 
 	void Write (u16 nAddress, u8 nValue)
@@ -78,7 +99,7 @@ public:
 			return;		// ROM protegida (el puente de escritura de la EEPROM, cerrado)
 		}
 
-		unsigned nBank = m_nControl & 0x0F;
+		unsigned nBank = m_nControl & m_nBankMask;
 		if (!(m_nControl & 0x80) && (m_nControl & 0x40) && nBank == 3)
 		{
 			return;		// con MAPRAM, el banco 3 es de solo lectura
@@ -138,7 +159,7 @@ public:
 		m_nData = m_pCard->Exchange (0xFF);
 		return nValue;
 	}
-	void WritePort (u8 nPort, u8 nValue);	// 0xE3, 0xE7, 0xEB
+	void WritePort (u8 nPort, u8 nValue);	// 0xE3, 0xE7, 0xEB (divIDE: 0xE3 y los del IDE)
 
 	// Reloj para esxDOS: fecha y hora en formato MS-DOS (0 = sin hora). Un
 	// OUT a 0x7C3B la fija y cuatro IN la leen (fecha byte bajo, alto, hora
@@ -149,8 +170,11 @@ public:
 
 private:
 	CSDCard *m_pCard;
+	CATADevice m_ATA;		// divIDE
+	boolean m_bIDE;
+	u8 m_nBankMask;			// 0x0F (16 bancos) o 0x03 (divIDE)
 
-	boolean m_bEnabled;		// divmmc=esxdos
+	boolean m_bEnabled;		// divmmc=esxdos o divide
 	boolean m_bROM;
 	boolean m_bActive;
 	boolean m_bAutomap;		// paginada por un punto de entrada
@@ -158,6 +182,9 @@ private:
 	u8 m_nControl;			// puerto 0xE3: CONMEM, MAPRAM, banco
 	u8 m_nData;			// byte recibido en la transferencia anterior
 	u8 m_ROM[0x2000];
+	u8 m_TimexROM[0x2000];
+	boolean m_bTimexROM;
+	const u8 *m_pROM;		// la que se ve: m_ROM o m_TimexROM
 	u8 *m_pRAM;			// 128 KB: 16 bancos de 8 KB
 
 	u16 m_nRTCDate, m_nRTCTime;

@@ -41,11 +41,13 @@ The licence and the credits can also be seen in the emulator itself: F1 and then
 - **+3e ROMs** by Garry Lancaster (https://worldofspectrum.org/zxplus3e/), version 1.43 for the ZXMMC; free distribution with Amstrad's permission.
 - **zxp3** by Kyp (https://github.com/Kyp069/zxp3) and **MiST** (`sd_card.v`): reference for the ZXMMC and the SD card.
 - **MAME** (https://github.com/mamedev/mame): uPD765 controller and floppy PLL (BSD-3-Clause, Olivier Galibert); the .DSK reading and the MFM track generation follow its code. Licence text in `third_party/mame/LICENSE`.
+- **WD1793** (the Pentagon's Beta 128 controller, `src/wd1793.cpp`): ESPectrum's, © 2017 Juan Carlos González Amestoy, adapted to ESPectrum by Víctor Iborra (MIT); here with the disks in memory. The TR-DOS paging follows Fuse.
 - **ZX81 and ZX80**: the ULA (the picture made by the CPU, the NMI and its wait states, and the TV that looks for the syncs) is picozx81's (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 or later), which comes from sz81/z81 (Russell Marks and others) and EightyOne (Michael D. Wynne and others); ported to z80cpp. The ZX81 ROMs (1st, 2nd and 3rd edition) and the ZX80 one (© Sinclair Research, written by Nine Tiles) are included as in those emulators.
+- **ymfm** (https://github.com/aaronsgiles/ymfm): the FM part of the YM2203 for TurboSound FM (BSD-3-Clause, Aaron Giles), in `third_party/ymfm` with its licence text.
 - **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, with a fix by its author (the Q register after the DD and FD prefixes).
 - **ULA, contention, floating bus, paging and AY-3-8912**: ported to C++ from José Luis Sánchez's [JSpeccy](https://github.com/jsanchezv/JSpeccy).
-- **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish 128K, Spanish +2A/+3 and Inves Spectrum+ ones, ZEsarUX's (César Hernández). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
-- **Circle**: Rene Stange (GPL 3).
+- **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish Spectrum+, Spanish 128K, Spanish +2A/+3, Inves Spectrum+ and Pentagon 128 ones and TR-DOS 5.04T, ZEsarUX's (César Hernández; the Pentagon's, also in MAME and ESPectrum, and TR-DOS have an unclear copyright); the Gluk 6.61 service ROM of the Pentagon 512 and 1024 (Mr Gluk), the one in Unreal Speccy Portable and MiSTer (same situation); ZEsarUX's Scorpion ZS-256 2.95 ROM and the Scorpion ProfROM 4.01 (MOA), the one in Unreal Speccy (same situation); the General Sound 1.05a ROM (Stinger, 1997, with the 2007 fixes), the one in ZEsarUX (same situation). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
+- **Circle**: Rene Stange (GPL 3). The Circle fix for DHCP with a wrong UDP checksum comes from **MetalNext**, by David Crespo (GPL 3).
 
 ## AI assistance and resources
 
@@ -57,7 +59,7 @@ Copyright (C) 2026 Shaeon (Carlos Palmero).
 
 This program is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License** as published by the Free Software Foundation, either **version 3** of the License, or (at your option) any later version. See [LICENSE](LICENSE).
 
-Version 3 is required because the Circle library and z80cpp are licensed under the GPL v3. Third-party code keeps its own copyright notices and licenses, all compatible with the GPL v3: Fuse (GPL v2 or later), SpectRusty (LGPL v3 or later), MAME uPD765 and floppy PLL (BSD-3-Clause), Mbed TLS (Apache-2.0), jsmn (MIT), Spectranet firmware (MIT).
+Version 3 is required because the Circle library and z80cpp are licensed under the GPL v3. Third-party code keeps its own copyright notices and licenses, all compatible with the GPL v3: Fuse (GPL v2 or later), SpectRusty (LGPL v3 or later), MAME uPD765 and floppy PLL (BSD-3-Clause), ymfm (BSD-3-Clause), Mbed TLS (Apache-2.0), jsmn (MIT), Spectranet firmware (MIT).
 
 The ROMs and system files distributed with the emulator are not covered by the GPL and belong to their respective owners: the Sinclair and Amstrad ROMs are distributed with Amstrad's permission for use in emulators; the +3e ROMs with Garry Lancaster's permission; Paul Farrow's ZX81 emulator with his permission, as long as the emulator is not sold; esxDOS (Papaya Dezign) for non-commercial use; the LEC CP/M by Jiří Lamač, free for non-profit use with credit. The Raspberry Pi firmware and the WiFi firmware are downloaded by `build.sh` and keep their own licences (`LICENCE.broadcom` and the files in `firmware/`).
 
@@ -67,19 +69,24 @@ This project is provided **"as is", without warranty of any kind**, express or i
 
 ZX Spectrum and Sinclair are trademarks of their respective owners; Raspberry Pi is a trademark of Raspberry Pi Ltd. This project is not affiliated with or endorsed by them.
 
-## Status (version 1.13)
+## Status (version 1.14)
 
 Done:
 
-- 16K, 48K, 128K, Spanish 128K, +2 (grey), +2A, +3 and +3e models, with JSpeccy's timings.
+- 16K, 48K, Spanish Spectrum+, 128K, Spanish 128K, +2 (grey), +2A, +3 and +3e models, with JSpeccy's timings.
 - Investrónica's Inves Spectrum+: no contention, its own frame timings (imd.guru's logic analyser measurements), RAM under the ROM, the OUT to port 254 ANDed with memory and the other quirks of its TAHC10 chip (see guide 12).
 - Timex TC2048, TC2068, Timex Sinclair 2068 and Unipolbrit Komputer 2086: the SCLD's video modes (second screen, 8×1 colour and 512-pixel high resolution), the AY and Timex joysticks of the 2068, .DCK cartridges (DOCK, EXROM and HOME), snapshots with their video mode, silent loading as on the real machines and the 2068's own keyboard (see guide 12).
+- Pentagon 128, 512 and 1024, the most widespread Russian clone: its timings (71680 T, 48.83 frames a second), no contention, port FF stock or with the "port #FF" mod, 512 KB on the 512 and 1 MB with port EFF7, 16 colours, the CMOS clock and the 7 MHz turbo on the 1024, Covox, its ROM with the Pentagon menu and its **Beta 128 with TR-DOS** (also on the 48K and 128K, as in ESPectrum): .TRD and .SCL disks that boot when opened and saving to the disk (see guide 12).
+- Scorpion ZS-256, the other big Russian clone (in F7, with the Pentagons under "Russian"): 256 KB with port 1FFD, its 64 KB ROM with the service monitor and its built-in Beta 128 with its own TR-DOS, the MAGIC button (F5) with the service monitor, Covox on DD, no contention; optionally the Turbo+ (7 MHz), ProfROM 4.01 and the SMUC hard disk interface.
+- Microdigital TK90X and TK95, the Brazilian 48K clones, with Rodolfo Guerra's v3 ROMs in 17 languages; optionally the TKMEM-128 memory expansion (8 banks of 16 KB through port 7FFD, without the 128 ROM) and an AY interface on the 128K ports (also on the 16K, 48K and Spanish Spectrum+), so 48K games with 128K music play it (see guide 12).
 - Memory and I/O contention, floating bus and 0x7FFD reads on the 128K (English and Spanish).
 - Full border and screen redrawn according to the t-state, so multicolour and border effects work.
 - ULAplus: 64-colour mode, including palette changes in mid-frame.
 - **Snow effect** on the 16K, 48K, 128K (English and Spanish) and grey +2, as on the real machine (Weiv's phase table): with the I register in slow memory, the Z80's refresh disturbs the ULA's screen fetch. `snow=0` turns it off.
 - Selectable border size (none, standard, full, huge) and scanlines.
-- Beeper and AY-3-8912 at 48 kHz, through HDMI or the 3.5 mm jack (PWM). The AY has selectable stereo (ABC, ACB, BAC or mono). The beeper goes through a speaker model taken from Fuse.
+- Beeper and AY-3-8912 at 48 kHz, through HDMI or the 3.5 mm jack (PWM). The AY has selectable stereo (ABC, ACB, BAC or mono), and TurboSound (two AYs, six channels), TurboSound FM (two YM2203, twelve channels) and, in the 64-bit version, the General Sound (its own 12 MHz Z80, MOD modules, up to 2 MB) are optional. The beeper goes through a speaker model taken from Fuse.
+- Digital sound cards, each one on the models that had it: Covox (Pentagon and Scorpion), Soundrive 1.05 (four 8-bit DACs in stereo, Pentagon and Scorpion) and Cheetah's SpecDrum (Sinclair models and TC2048).
+- MIDI Out of the 128K, Spanish 128K, +2, +2A, +3 and +3e (`PLAY "Y..."` and the programs that use it), to a USB MIDI device or to the serial port on the GPIO at 31250 baud (see guides 03 and 11).
 - Loading sound: the tape signal is heard through the speaker, as on the real Spectrum.
 - Issue 2 or Issue 3 keyboard and emulation speed x1, x2, x4 or x10.
 - TAP, TZX, PZX and CSW tapes with three loading modes:
@@ -121,28 +128,31 @@ Done:
 - Recording of the tape signal (MIC output) with Alt+W, for programs with their own saving routines.
 - Spectrum +3 with disk drive: .DSK disks (standard and extended, with protections: weak sectors, Speedlock, long tracks, CRC errors) and 720K disks (the drive becomes a 3.5" one by itself), with MAME's uPD765 controller.
 - Spectrum +3e (Garry Lancaster's ROMs) with a hard disk on a ZXMMC card: .VHD, .IMG, .RAW and .HDF images.
-- divMMC with esxDOS 0.9.0: its card is an image (`hdd/esxdos.img`) and whatever is left in the `esxdos_i` folder is copied into it; divMMC ports on the +3e.
+- divMMC with esxDOS 0.9.0: its card is an image (`hdd/esxdos.img`) and whatever is left in the `esxdos_i` folder is copied into it; divMMC ports on the +3e; on the TC2068 with its ROM, esxDOS's TC2068 version. Or a divIDE (`divmmc=divide`) with the same disk as IDE master.
 - Spectranet network card, with the official firmware.
-- Your own ROMs for any machine (`roms` folder of the SD card).
+- Your own ROMs for any machine (`roms` folder of the SD card). OpenSE BASIC 3.2.1, a free ROM, is included as an alternative ROM for the 16K and 48K.
 - Network over WiFi or cable: web server to manage the SD card from a browser (it can be turned off, made read-only or protected with a password), time by NTP, and search and download of programs from ZXDB over HTTPS, from the web page or from the emulator's own file browser (F3).
 - Settings screens in the emulator (F1, C), with saving to `cmdline.txt` and Pi restart. F7 chooses the model by brand (Sinclair, Amstrad, Investrónica, Timex, Microdigital...), and each model has its own options (its ROM, among them).
 - WiFi network chosen from the Pi itself (settings, page 7), with a list of the nearby networks by signal strength and the connection step on screen.
 - System screen (F1, S): Pi model and RAM, CPU and temperature (with undervoltage and throttling warnings), screen, sound, version and SD card. The time now shows the seconds everywhere.
 - Menus and web page in Spanish and English (more languages can be added without recompiling).
 - On the 4-core Pis, the image scaling runs on core 1.
+- The GPU's scaling filter can be chosen in the settings: sharp, smooth or very smooth (`scaling_kernel` in `config.txt`).
 - SD card file browser with folders and jump by letter; when reopened, the cursor stays on the last file chosen. With F2: rename, delete, create folders, copy and move (with a progress bar), protected like the web page (`filechanges=0` turns it off).
 - **Pokes and cheats**: Alt+C lists the game's pokes from a .POK file (in `pokes/`, or downloaded from ZXDB when there is network), and Alt+O enters a POKE by hand.
-- **Booting from a USB stick without a microSD card**: the first USB disk becomes `SD:`.
-- Hot-plug USB keyboard.
+- **Booting from a USB stick without a microSD card**: the first USB disk becomes `SD:`. A card reader also works with the card in any slot (the first one with a card is used), and while it is being searched for the screen says so.
+- Hot-plug USB keyboard. On the Logitech K400 Plus, F1-F12 can work without the Fn key (settings, page 4).
 - Tape input from a real cassette player, through a GPIO (with a comparator) or a USB sound card (Pi 4/400), with recording to .TZX (Alt+G).
 - Real Spectrum keyboard and two Atari joysticks through GPIO, with pastbytes' wiring for ZXBaremulator: 48K, Spectrum+, 128 and grey +2 keyboards (8 × 5) or the +2A/+2B/+3 one (13 × 11), chosen with `gpiokbd=` (see below).
 - Kempston, Fuller, Sinclair 1/2, Cursor/AGF/Protek and QAOPSpaceM joysticks, used with USB gamepads or the keyboard's cursor keys. Kempston is decoded by A5 only, like the original interface, so it also works with games that do not read port 0x1F (Las Tres Luces de Glaurung, Silent Shadow).
 - Hot-plug USB gamepads (up to 4):
   - with a known mapping: PS3, PS4 DualShock, Xbox 360, Xbox One, Switch Pro and 8BitDo;
-  - generic HID gamepads, including Mayflash adapters in DirectInput mode.
+  - generic HID gamepads, including Mayflash adapters in DirectInput mode;
+  - "Test gamepads" screen (settings, page 5), to see each button as the Spectrum gets it.
 - Kempston mouse (with wheel, like the Kempston Mouse Turbo) using a USB mouse.
 - Recreated ZX Spectrum USB keyboard in the game layer (Layer A): through a cable it is recognised when connected (VID:PID), otherwise by automatic detection.
 - Multiface One (48K), Multiface 128 (128K) and Multiface 3 (+2A). Triggered with F5 or with the GPIO NMI button.
+- **Note**: F5 does the NMI, which the Multiface, the divMMC (the esxDOS browser) or the Spectranet answer. If none is connected (for instance, with the Multiface turned off), F5 opens the emulator's file browser: on the real machine an NMI nobody answers resets the 48K (its ROM jumps to 0) and does nothing on the 128K. Up to 1.13 it was sent anyway and the 48K reset.
 - Options in `cmdline.txt`.
 
 **RS232** (`FORMAT "t";9600`, `OPEN #4;"t"`, `PRINT #4`, `INPUT #4`, and `OPEN #3;"t"` so that `LPRINT` and `LLIST` go through it):
@@ -205,11 +215,11 @@ Everything about how to use the emulator is in the [`docs`](docs/README.md) fold
 | 05 | [Settings](docs/05_settings.md) | `cmdline.txt` options, the settings (Alt+F1), languages, `excluir.txt` |
 | 06 | [Keyboard and mouse](docs/06_keyboard_and_mouse.md) | keys, simultaneous keys, diagnostics, Recreated ZX, Kempston mouse |
 | 07 | [Files and tapes](docs/07_files_and_tapes.md) | drives, ZIP files, snapshots, Interface 2 cartridges |
-| 08 | [Disks](docs/08_disks.md) | +3 and .DSK disks, +3e and hard disk, divMMC with esxDOS |
+| 08 | [Disks](docs/08_disks.md) | +3 and .DSK disks, +3e and hard disk, divMMC and divIDE with esxDOS |
 | 09 | [Peripherals](docs/09_peripherals.md) | Spectranet, Interface 1 and Microdrives, LEC and CP/M, Multiface, ULAplus |
 | 10 | [Network](docs/10_network.md) | WiFi, web server and time, searching and downloading programs, TNFS |
 | 11 | [Picture and sound](docs/11_picture_and_sound.md) | border and scanlines, sound, Issue 2/3 and speed, several cores |
-| 12 | [Models and ROMs](docs/12_models_and_roms.md) | Spanish 128K, Inves, Timex, TK90X and TK95, ZX81 and ZX80, the ROMs |
+| 12 | [Models and ROMs](docs/12_models_and_roms.md) | Spanish Spectrum+ and 128K, Inves, Timex, TK90X and TK95, Pentagon, Scorpion, ZX81 and ZX80, the ROMs |
 | 13 | [Updating the emulator](docs/13_updating.md) | updating from GitHub (page 10 of the settings) |
 
 ## Structure
@@ -245,6 +255,7 @@ src/tnfsbrowser.*  TNFS servers in the file browser (Circle UDP)
 src/download/      HTTPS client, ZXDB search, ZIP; circleglue.* joins Mbed TLS with Circle
 third_party/mbedtls/ Mbed TLS 3.6 (zxmc_config.h: reduced configuration)
 third_party/mame/  MAME's uPD765 and PLL, compatibility layer, .DSK images
+third_party/ymfm/  ymfm (YM2203 FM, TurboSound FM)
 src/zxkeyboard.*   USB keyboard -> Spectrum matrix and joysticks
 src/recreated.*    Recreated ZX Spectrum keyboard (game layer, by VID:PID or detection)
 src/gpiokeyboard.* real keyboard and joysticks through GPIO

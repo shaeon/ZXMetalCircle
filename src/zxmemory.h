@@ -39,6 +39,9 @@
 #include "machine.h"
 #include <circle/types.h>
 
+#define RAM_BANKS		64	// bancos de 16 KB: los del Pentagon 1024 (512: 32; el resto, 8)
+#define TKMEM_LOW_BANK		8	// la RAM interna del TK con la TKMEM-128
+
 class CMemory
 {
 	friend class CSnapshot;		// los bancos y los puertos en los snapshots
@@ -79,6 +82,12 @@ public:
 	void Write (u16 nAddress, u8 nValue)	{ m_pWriteChunk[nAddress >> 13][nAddress & 0x1FFF] = nValue; }
 	boolean IsContendedAddr (u16 nAddress) const	{ return m_bContendedChunk[nAddress >> 13]; }
 	boolean IsContendedPort (u16 nPort) const	{ return m_bContendedIOChunk[nPort >> 13]; }
+	// Se lee de la RAM de la máquina (no de una ROM ni de un periférico)
+	boolean IsRAMAddr (u16 nAddress) const
+	{
+		const u8 *p = m_pReadChunk[nAddress >> 13];
+		return p >= m_RAM[0] && p < m_RAM[RAM_BANKS];
+	}
 
 	// La página de 16 KB de cada cuarto (para comparar con la pantalla, la
 	// ROM de LD-BYTES...; los accesos van por Read y Write)
@@ -117,15 +126,63 @@ public:
 
 	// Puertos de paginación (después de cambiarlos, UpdatePaging)
 	u8 GetPort7FFD (void) const			{ return m_nPort7FFD; }
+	// El banco de C000 en los 128K: 0-7, o 0-31 en el Pentagon 512 (los bits 6
+	// y 7 del 7FFD son los bits 3 y 4 del banco, como en Fuse), o 0-63 en el
+	// 1024 (y el bit 5, el bit 5 del banco, salvo en el modo 128K del EFF7),
+	// o 0-15 en el Scorpion (el bit 4 del 1FFD suma 8)
+	unsigned GetPagedBank (void) const
+	{
+		return   (m_nPort7FFD & 7)
+		       | (ModelHas (m_Model, MODEL_P512) ? (m_nPort7FFD & 0xC0) >> 3 : 0)
+		       | (Is1024Mode () ? m_nPort7FFD & 0x20 : 0)
+		       | (ModelHas (m_Model, MODEL_SCORPION) ? (m_nPort1FFD & 0x10) >> 1 : 0);
+	}
+	// Bancos de RAM del modelo
+	unsigned GetRAMBanks (void) const
+	{
+		return   ModelHas (m_Model, MODEL_P1024) ? 64 : ModelHas (m_Model, MODEL_P512) ? 32
+		       : ModelHas (m_Model, MODEL_SCORPION) ? 16 : m_bTKMEM ? TKMEM_LOW_BANK + 1 : 8;
+	}
+	// TK90X/TK95 con la TKMEM-128 (de TK Fan, Flávio Matsumoto y Eduardo
+	// Luccas, sobre la de Velesoft): 8 bancos de 16 KB fuera, por el 7FFD.
+	// 4000-7FFF es la RAM interna del TK (TKMEM_LOW_BANK, la de la pantalla);
+	// 8000-BFFF, el banco 2; C000-FFFF, el que digan los bits 0-2 (y el bit 5
+	// bloquea). Lo escrito en 4000-7FFF va también al banco 5 (lo hace
+	// CSpectrum); lo escrito en el banco 5 en C000, no a la interna.
+	// Después, UpdatePaging
+	void SetTKMEM (boolean bOn)			{ m_bTKMEM = bOn; }
+	boolean IsTKMEM (void) const			{ return m_bTKMEM; }
+	// Pentagon 1024: el puerto EFF7 (se guarda en el sitio del 1FFD, como
+	// en el .SZX de Fuse): bit 0, 16 colores; bit 2, modo 128K (el bit 5 del
+	// 7FFD bloquea, como siempre); bit 3, la RAM 0 en lugar de la ROM
+	u8 GetPortEFF7 (void) const			{ return ModelHas (m_Model, MODEL_P1024) ? m_nPort1FFD : 0; }
+	void SetPortEFF7 (u8 nValue)			{ m_nPort1FFD = nValue; }
+	boolean Is1024Mode (void) const
+		{ return ModelHas (m_Model, MODEL_P1024) && !(m_nPort1FFD & 0x04); }
 	void SetPort7FFD (u8 nValue)			{ m_nPort7FFD = nValue; }
+	// (y el 1FFD del Scorpion: bit 0, la RAM 0 en 0000; bit 1, la ROM del
+	// monitor; bit 4, los bancos 8-15; el bloqueo del 7FFD no lo bloquea)
 	u8 GetPort1FFD (void) const			{ return m_nPort1FFD; }
 	void SetPort1FFD (u8 nValue)			{ m_nPort1FFD = nValue; }
-	boolean IsPagingLocked (void) const		{ return (m_nPort7FFD & 0x20) != 0; }
+	// (el Pentagon 1024 no se bloquea en el modo de 1 MB: el bit 5 es del banco)
+	boolean IsPagingLocked (void) const		{ return (m_nPort7FFD & 0x20) != 0 && !Is1024Mode (); }
 	// +2A/+3 en los modos "todo RAM" (0x1FFD bit 0)
 	boolean IsSpecialPaging (void) const
 		{ return m_pTiming->CodeModel == CodeModelPlus3 && (m_nPort1FFD & 0x01); }
 	TModel GetModel (void) const			{ return m_Model; }
 	TCodeModel GetCodeModel (void) const		{ return m_pTiming->CodeModel; }
+
+	// Scorpion: sus cuatro ROMs de 16 KB (las de su ROM o un juego de la
+	// ProfROM); después, UpdatePaging
+	void SetScorpionROM (const u8 *pROM)
+	{
+		for (unsigned i = 0; i < 4; i++)
+		{
+			m_ROM[i] = pROM + i * 0x4000;
+		}
+		m_pBasicROM = m_ROM[1];
+		m_pTapeROM = m_pBasicROM;
+	}
 
 	// La ROM que se ve abajo (0-1 en el 128K, 0-3 en el +2A/+3; 0 en el 48K)
 	unsigned GetROMNumber (void) const;
@@ -147,7 +204,8 @@ private:
 	TModel m_Model;
 	const TMachineTiming *m_pTiming;
 
-	u8 m_RAM[8][0x4000];
+	boolean m_bTKMEM;
+	u8 m_RAM[RAM_BANKS][0x4000];	// 8 en los 128K; 32 en el Pentagon 512; 64 en el 1024
 	u8 m_ROMSink[0x4000];		// destino de las escrituras en ROM
 	u8 m_NoRAM[0x4000];		// memoria inexistente (16K): se lee 0xFF
 	const u8 *m_ROM[4];
@@ -166,7 +224,7 @@ private:
 	const u8 *m_pScreenPage;
 
 	u8 m_nPort7FFD;
-	u8 m_nPort1FFD;
+	u8 m_nPort1FFD;			// (y el EFF7 del Pentagon 1024)
 	u8 m_nHSR;			// TC2068/TS2068
 	boolean m_bEXROM;
 	const CTimexDock *m_pDock;	// el cartucho (0 en los demás)

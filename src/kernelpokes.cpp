@@ -212,7 +212,9 @@ boolean CKernel::PokeGameStillThere (void)
 
 	case PokeGameDisk:
 		return    strcmp (m_DSKPath[0], m_PokeGamePath) == 0
-		       || strcmp (m_DSKPath[1], m_PokeGamePath) == 0;
+		       || strcmp (m_DSKPath[1], m_PokeGamePath) == 0
+		       || strcmp (m_TRDPath[0], m_PokeGamePath) == 0
+		       || strcmp (m_TRDPath[1], m_PokeGamePath) == 0;
 
 	case PokeGameCartridge:
 		return m_pSpectrum->IsCartridgeInserted ();

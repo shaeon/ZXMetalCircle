@@ -44,6 +44,10 @@ public:
 	void Select (boolean bSelected);	// línea CS (activa en bajo en la interfaz)
 	u8 Exchange (u8 nOut);			// un byte por SPI en cada sentido
 
+	// El disco de la tarjeta, para la divIDE (CATADevice), que lo usa por IDE
+	CBlockDevice *GetDevice (void) const	{ return m_pDevice; }
+	void NoteActivity (void)		{ m_bActivity = TRUE; }
+
 	boolean IsActive (void)			// actividad reciente (para el indicador)
 	{
 		boolean b = m_bActivity;

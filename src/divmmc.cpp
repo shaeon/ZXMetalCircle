@@ -11,6 +11,9 @@
 
 CDivMMC::CDivMMC (CSDCard *pCard)
 :	m_pCard (pCard),
+	m_ATA (pCard),
+	m_bIDE (FALSE),
+	m_nBankMask (0x0F),
 	m_bEnabled (FALSE),
 	m_bROM (FALSE),
 	m_bActive (FALSE),
@@ -23,6 +26,9 @@ CDivMMC::CDivMMC (CSDCard *pCard)
 	m_nRTCIndex (4)
 {
 	memset (m_ROM, 0, sizeof m_ROM);
+	memset (m_TimexROM, 0, sizeof m_TimexROM);
+	m_bTimexROM = FALSE;
+	m_pROM = m_ROM;
 	m_pRAM = new u8[128 * 1024];
 	memset (m_pRAM, 0, 128 * 1024);
 	memset (m_RTCLatch, 0, sizeof m_RTCLatch);
@@ -42,6 +48,26 @@ void CDivMMC::SetROM (const u8 *pROM)
 	}
 }
 
+void CDivMMC::SetTimexROM (const u8 *pROM)
+{
+	m_bTimexROM = pROM != 0;
+	if (pROM != 0)
+	{
+		memcpy (m_TimexROM, pROM, sizeof m_TimexROM);
+	}
+}
+
+void CDivMMC::SetIDE (boolean bIDE)
+{
+	if (bIDE != m_bIDE)
+	{
+		memset (m_pRAM, 0, 128 * 1024);
+	}
+	m_bIDE = bIDE;
+	m_nBankMask = bIDE ? 0x03 : 0x0F;
+	Reset ();
+}
+
 void CDivMMC::SetEnabled (boolean bOn)
 {
 	m_bEnabled = bOn;
@@ -53,6 +79,22 @@ void CDivMMC::SetEnabled (boolean bOn)
 // datos SPI
 void CDivMMC::WritePort (u8 nPort, u8 nValue)
 {
+	if (m_bIDE)
+	{
+		if (nPort == 0xE3)
+		{
+			if (m_bActive)
+			{
+				m_nControl = nValue | (m_nControl & 0x40);
+			}
+		}
+		else if (IsIDEPort (nPort))
+		{
+			m_ATA.Write (nPort >> 2, nValue);
+		}
+		return;
+	}
+
 	switch (nPort)
 	{
 	case 0xE3:

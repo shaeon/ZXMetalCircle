@@ -160,6 +160,14 @@ void CHostInput::UpdateFromReport (u8 nModifiers, const u8 RawKeys[6])
 		}
 	}
 
+	// Los Alt de los atajos del emulador: los dos, salvo que AltGr sea el
+	// disparo del joystick (entonces, con él, las teclas van a la máquina)
+	u8 nAltMods = HID_MOD_LALT | HID_MOD_RALT;
+	if (m_pMachine != 0 && !m_bCaptured && m_pMachine->IsRAltFire ())
+	{
+		nAltMods = HID_MOD_LALT;
+	}
+
 	// Eventos para el emulador: teclas recién pulsadas
 	for (unsigned i = 0; i < 6; i++)
 	{
@@ -183,9 +191,10 @@ void CHostInput::UpdateFromReport (u8 nModifiers, const u8 RawKeys[6])
 		    && (   m_bCaptured
 			|| (nKey >= HID_KEY_F1 && nKey <= HID_KEY_F12)
 			|| nKey == HID_KEY_PAUSE
-			|| (nModifiers & (HID_MOD_LALT | HID_MOD_RALT))))
+			|| (nModifiers & nAltMods)))
 		{
-			PushEvent (nKey, nModifiers);
+			// (AltGr, si es el disparo, no cuenta como Alt del atajo)
+			PushEvent (nKey, nModifiers & (nAltMods | ~(HID_MOD_LALT | HID_MOD_RALT)));
 		}
 	}
 	memcpy (m_PrevKeys, RawKeys, 6);
@@ -202,7 +211,7 @@ void CHostInput::UpdateFromReport (u8 nModifiers, const u8 RawKeys[6])
 	}
 
 	// Con Alt pulsado las teclas son atajos del emulador: no llegan a la máquina
-	if (nModifiers & (HID_MOD_LALT | HID_MOD_RALT))
+	if (nModifiers & nAltMods)
 	{
 		m_pMachine->ReleasePCKeys ();
 		return;

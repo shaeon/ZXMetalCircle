@@ -16,13 +16,20 @@
 
 #define AUDIO_SAMPLE_RATE	48000
 #define AUDIO_MAX_FRAME_SAMPLES	1024	// 48000/50 = 960 + margen
+#define COVOX_SCALE		28	// 256 pasos: de pico a pico, más o menos un canal del AY
+
+class CTurboSoundFM;
 
 class CAudioMixer
 {
 public:
 	CAudioMixer (void);
 
-	void Configure (unsigned nClockFreq, CAY8912 *pAY);	// pAY == 0 -> sin AY
+	// pAY == 0 -> sin AY; pAY2: el segundo del TurboSound (suenan sumados,
+	// con el modo estéreo del primero)
+	void Configure (unsigned nClockFreq, CAY8912 *pAY, CAY8912 *pAY2 = 0);
+	// TurboSound FM: su FM se suma al AY (0 = no)
+	void SetFM (CTurboSoundFM *pFM)		{ m_pFM = pFM; }
 	void Reset (void);
 
 	// Avanza la generación de audio hasta el t-state indicado del cuadro actual
@@ -30,6 +37,18 @@ public:
 
 	// Cambia el nivel del beeper; llamar antes a AdvanceTo()
 	void SetBeeper (int nLevel)	{ m_nBeeper = nLevel; }
+
+	// Covox (Pentagon, puerto FB): el valor del DAC de 8 bits; llamar antes
+	// a AdvanceTo()
+	void SetCovox (u8 nValue)	{ m_nCovox = ((int) nValue - 128) * COVOX_SCALE; }
+	// SpecDrum: su DAC de 8 bits (a los dos lados); llamar antes a AdvanceTo()
+	void SetSpecDrum (u8 nValue)	{ m_nSpecDrum = ((int) nValue - 128) * COVOX_SCALE; }
+	// Soundrive: sus cuatro DAC de 8 bits (0 y 1 a la izquierda, 2 y 3 a la
+	// derecha), cada uno como el Covox; llamar antes a AdvanceTo()
+	void SetSoundrive (unsigned nDAC, u8 nValue)
+	{
+		m_nSoundrive[nDAC & 3] = ((int) nValue - 128) * COVOX_SCALE;
+	}
 
 	// Sonido de la carga: la señal de la cinta (entrada EAR) también llega al
 	// altavoz, como en el Spectrum real. nFrameStart = t-states absolutos del
@@ -63,7 +82,11 @@ public:
 	TSpeaker GetSpeaker (void) const	{ return m_Speaker; }
 	boolean GetTapeSound (void) const	{ return m_bTapeSound; }
 	boolean IsTapeSoundModel (void) const	{ return m_bTapeSoundModel; }
-	void SetFrameStart (u64 nFrameStart)	{ m_nFrameStart = nFrameStart; }
+	void SetFrameStart (u64 nFrameStart)	{ m_nFrameStart = nFrameStart; m_nFrameFirst = m_nFrames; }
+
+	// Suma a las muestras del cuadro (después de EndFrame) un sonido hecho
+	// aparte en nSlots tramos iguales del cuadro (el General Sound)
+	void AddFrame (const int *pLeft, const int *pRight, unsigned nSlots);
 
 	// Cierra el cuadro: genera hasta nTstatesFrame y reajusta el contador
 	void EndFrame (int nTstatesFrame);
@@ -71,7 +94,7 @@ public:
 	// Muestras estéreo s16 intercaladas (L,R) generadas en el último cuadro
 	const s16 *GetBuffer (void) const	{ return m_Buffer; }
 	unsigned GetFrameCount (void) const	{ return m_nFrames; }	// pares L/R
-	void ClearBuffer (void)			{ m_nFrames = 0; }
+	void ClearBuffer (void)			{ m_nFrames = 0; m_nFrameFirst = 0; }
 
 private:
 	void Emit (void);
@@ -79,6 +102,8 @@ private:
 private:
 	unsigned m_nClockFreq;
 	CAY8912 *m_pAY;
+	CAY8912 *m_pAY2;
+	CTurboSoundFM *m_pFM;
 	CTape *m_pTape;
 	CEarInput *m_pEarInput;
 	boolean m_bTapeSound;
@@ -86,8 +111,12 @@ private:
 	u64 m_nFrameStart;
 
 	int m_nLastTstate;
+	unsigned m_nFrameFirst;		// la primera muestra del cuadro
 	unsigned m_nPhase;
 	int m_nBeeper;
+	int m_nCovox;
+	int m_nSoundrive[4];
+	int m_nSpecDrum;
 
 	int m_nAccLeft, m_nAccRight, m_nAccCount;
 	int m_nAccBeeper;

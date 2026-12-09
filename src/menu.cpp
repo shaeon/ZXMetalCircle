@@ -39,6 +39,8 @@ static char ToLower (char ch)
 
 CMenu::CMenu (CVideo *pVideo)
 :	m_pVideo (pVideo),
+	m_pCustomDraw (0),
+	m_pCustomParam (0),
 	m_Mode (ModeClosed),
 	m_bKeyHelpZX81 (FALSE),
 	m_bKeyHelp2068 (FALSE),
@@ -71,6 +73,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_bModelChoice = FALSE;
 	m_nModelFamily = -1;
 	m_bModelDirect = FALSE;
+	m_bModelEdit = FALSE;
 	m_nModelCurrent = 0;
 	m_nModelSetting = -1;
 	m_nModelAvailable = ~0U;
@@ -93,6 +96,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_BrowserClip[0] = '\0';
 	m_nProgressDone = m_nProgressTotal = 0;
 	m_bUnitsFromShortcut = FALSE;
+	m_bFourDrives = FALSE;
 	m_bSettingsFromShortcut = FALSE;
 	m_nAboutTop = 0;
 	m_nKeyListPages = 0;
@@ -369,6 +373,21 @@ static void FormatTapeBlock (const CTape *pTape, unsigned nBlock, CString *pLine
 	pLine->Format ("%3u %s", nBlock + 1, (const char *) Text);
 }
 
+unsigned CMenu::UnitOrder (unsigned *pOrder) const
+{
+	unsigned n = 0;
+	for (unsigned i = 0; i < UNIT_DISK_C; i++)
+	{
+		pOrder[n++] = i;
+		if (i == UNIT_DISK_B && m_bFourDrives)
+		{
+			pOrder[n++] = UNIT_DISK_C;
+			pOrder[n++] = UNIT_DISK_D;
+		}
+	}
+	return n;
+}
+
 void CMenu::OpenUnits (void)
 {
 	m_nUnitTarget = -1;
@@ -451,9 +470,13 @@ static const char *ModelName (unsigned nRow)
 				 : T (OtherModelList[nRow - ModelCount].pName);
 }
 
-// Las familias, con sus modelos en verde
-void CMenu::ModelFamilies (void)
+// Las familias, con sus modelos en verde; la barra, en nSelect (la marca de
+// la que se vuelve con ESC o con 0) o, si es -1, en la del modelo puesto.
+// Antes, al volver de una marca con ESC, la barra saltaba a la del modelo
+// puesto (lo vio Rodolfo Guerra)
+void CMenu::ModelFamilies (int nSelect)
 {
+	m_bModelEdit = FALSE;
 	m_nModelFamily = -1;
 	OpenChoice (m_ModelTitle);
 	SetChoiceMarked ();
@@ -495,8 +518,8 @@ void CMenu::ModelFamilies (void)
 
 		// el nombre a 13 caracteres, no bytes («Investrónica» lleva una ó de
 		// dos; el Format de Circle no tiene %*s)
-		CString Item (ModelFamilyName[f]);
-		for (unsigned n = UTF8Length (ModelFamilyName[f]); n < 13; n++)
+		CString Item (T (ModelFamilyName[f]));
+		for (unsigned n = UTF8Length (T (ModelFamilyName[f])); n < 13; n++)
 		{
 			Item.Append (" ");
 		}
@@ -511,8 +534,10 @@ void CMenu::ModelFamilies (void)
 		}
 		Item.Append (Models);
 		m_ModelRow[nItem] = f;
-		if (   (m_nModelCurrent < ModelCount && ModelList[m_nModelCurrent].Family == (TModelFamily) f)
-		    || (m_nModelCurrent >= ModelCount && f == ModelFamilyZX8x))
+		if (  nSelect >= 0
+		    ? f == (unsigned) nSelect
+		    :    (m_nModelCurrent < ModelCount && ModelList[m_nModelCurrent].Family == (TModelFamily) f)
+		      || (m_nModelCurrent >= ModelCount && f == ModelFamilyZX8x))
 		{
 			SetChoiceItem (nItem, Item);
 			SetChoiceSelected (nItem);
@@ -530,7 +555,7 @@ void CMenu::ModelFamily (unsigned nFamily)
 {
 	m_nModelFamily = (int) nFamily;
 	CString Title;
-	Title.Format ("%s > %s", m_ModelTitle, ModelFamilyName[nFamily]);
+	Title.Format ("%s > %s", m_ModelTitle, T (ModelFamilyName[nFamily]));
 	OpenChoice (Title);
 	SetChoiceMarked ();
 
@@ -711,6 +736,17 @@ static void Copy (char *pDest, const char *pSrc, unsigned nSize)
 	pDest[nSize - 1] = '\0';
 }
 
+void CMenu::OpenCustom (const char *pTitle, const char *pFooter, TMenuCustomDraw *pDraw, void *pParam)
+{
+	strncpy (m_CustomTitle, pTitle, sizeof m_CustomTitle - 1);
+	m_CustomTitle[sizeof m_CustomTitle - 1] = '\0';
+	strncpy (m_CustomFooter, pFooter, sizeof m_CustomFooter - 1);
+	m_CustomFooter[sizeof m_CustomFooter - 1] = '\0';
+	m_pCustomDraw = pDraw;
+	m_pCustomParam = pParam;
+	m_Mode = ModeCustom;
+}
+
 void CMenu::OpenList (const char *pTitle, const char *pHelp1, const char *pHelp2)
 {
 	Copy (m_ListTitle, pTitle, sizeof m_ListTitle);
@@ -806,6 +842,32 @@ void CMenu::OpenSettings (void)
 	{
 		m_Mode = ModeSettings;
 		FixSettingsRow ();
+	}
+}
+
+// ESPACIO en F7, con el modelo ya puesto: la configuración, en las opciones
+// del modelo (como ENTER en «Opciones del modelo»); ESC vuelve a «Máquina»,
+// en esa fila
+void CMenu::OpenModelOptions (void)
+{
+	OpenSettings ();
+	if (m_pSettings == 0)
+	{
+		return;
+	}
+	m_nSettingsPage = 0;
+	unsigned Index[SETTINGS_MAX];
+	unsigned nRows = SettingsOnPage (Index, SETTINGS_MAX);
+	for (unsigned i = 0; i < nRows; i++)
+	{
+		if (strcmp (m_pSettings->GetDef (Index[i]).pKey, "_modelopts") == 0)
+		{
+			m_nModelOptionsRow = i;
+			m_nSettingsPage = SETTINGS_MODEL_PAGE;
+			m_nSettingsRow = 0;
+			FixSettingsRow ();
+			return;
+		}
 	}
 }
 
@@ -1066,13 +1128,20 @@ boolean CMenu::IsRemote (void) const
 }
 
 // Extensiones de cada unidad (pantalla de unidades)
-static boolean IsUnitName (int nUnit, const char *pName)
+boolean CMenu::IsUnitFile (int nUnit, const char *pName)
 {
 	TFileKind Kind =   nUnit == UNIT_TAPE ? FileTape
-			 : (nUnit == UNIT_DISK_A || nUnit == UNIT_DISK_B) ? FileDisk
+			 : IS_UNIT_DISK (nUnit) ? FileDisk
 			 : nUnit == UNIT_HARDDISK ? FileHardDisk
 			 : nUnit == UNIT_CARTRIDGE ? FileCartridge : FileMicrodrive;
 	return GetFileKind (pName) == Kind;
+}
+
+// En el selector de una unidad: los suyos y los ZIP (dentro se eligen los de
+// la unidad)
+static boolean IsUnitName (int nUnit, const char *pName)
+{
+	return CMenu::IsUnitFile (nUnit, pName) || GetFileKind (pName) == FileZip;
 }
 
 void CMenu::OnEntry (const char *pName, boolean bDir)
@@ -1546,13 +1615,25 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 
 	if (m_Mode == ModeUnits)
 	{
-		if (nKey == HID_KEY_UP && m_nUnitSelected > 0)
+		unsigned Order[UNIT_COUNT];
+		unsigned nUnits = UnitOrder (Order);
+		unsigned nPos = 0;
+		while (nPos + 1 < nUnits && Order[nPos] != m_nUnitSelected)
 		{
-			m_nUnitSelected--;
+			nPos++;
 		}
-		else if (nKey == HID_KEY_DOWN && m_nUnitSelected + 1 < UNIT_COUNT)
+		if (Order[nPos] != m_nUnitSelected)
 		{
-			m_nUnitSelected++;
+			m_nUnitSelected = UNIT_TAPE;		// (C: o D: ya no están)
+			nPos = 0;
+		}
+		if (nKey == HID_KEY_UP && nPos > 0)
+		{
+			m_nUnitSelected = Order[nPos - 1];
+		}
+		else if (nKey == HID_KEY_DOWN && nPos + 1 < nUnits)
+		{
+			m_nUnitSelected = Order[nPos + 1];
 		}
 		else if (nKey == HID_KEY_ENTER || nKey == 0x58 || nKey == HID_KEY_RIGHT)
 		{
@@ -1630,6 +1711,20 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		else if (m_nTapeSelected >= m_nTapeTop + TAPE_LIST_LINES)
 		{
 			m_nTapeTop = m_nTapeSelected - TAPE_LIST_LINES + 1;
+		}
+		return Result;
+	}
+
+	if (m_Mode == ModeCustom)
+	{
+		if (nKey == HID_KEY_ESC || nKey == HID_KEY_BACKSPACE || nKey == HID_KEY_ENTER || nKey == 0x58)
+		{
+			Result = MenuResultCustomClose;
+		}
+		else if (nKey == HID_KEY_F1)
+		{
+			m_Mode = ModeClosed;
+			Result = MenuResultClose;
 		}
 		return Result;
 	}
@@ -1865,8 +1960,16 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		else if (m_bModelChoice && m_nModelFamily >= 0 && nKey == 0x27)
 		{
 			m_bModelDirect = FALSE;			// 0 en los modelos: las marcas
-			ModelFamilies ();
+			ModelFamilies (m_nModelFamily);
 			return MenuResultNone;
+		}
+		else if (m_bModelChoice && m_nModelSetting < 0 && nKey == 0x2C && m_nChoices > 0)
+		{
+			// ESPACIO en F7: elegir el modelo y abrir sus opciones (al estilo
+			// del x128; lo propuso Rodolfo Guerra)
+			m_bModelEdit = TRUE;
+			m_Mode = ModeClosed;
+			Result = MenuResultChoice;
 		}
 		else if (   ((nKey >= 0x1E && nKey <= 0x27) || (nKey >= 0x04 && nKey <= 0x1D))
 			 && m_nChoices <= MENU_CHOICE_KEYS && (rEvent.nModifiers & (HID_MOD_LALT | HID_MOD_RALT)) == 0
@@ -1900,7 +2003,7 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 					{
 						return ModelChosen (-1);	// abierto aquí: ESC sale
 					}
-					ModelFamilies ();		// ESC: a las familias
+					ModelFamilies (m_nModelFamily);	// ESC: a las familias, en esta
 					return MenuResultNone;
 				}
 				return ModelChosen ((int) m_ModelRow[m_nChoiceSelected]);
@@ -1916,6 +2019,7 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			{
 				return ModelChosen ((int) Rows[0]);	// un solo modelo: ya está
 			}
+			m_bModelEdit = FALSE;			// ESPACIO en una marca: se entra
 			ModelFamily (nFamily);
 			return MenuResultNone;
 		}
@@ -2500,10 +2604,21 @@ void CMenu::Draw (TPixel *pScreen)
 		static const char *Labels[UNIT_MICRODRIVE] =
 			{N_("Cinta"), N_("Disquete A:"), N_("Disquete B:"), N_("Disco duro"), N_("Cartucho IF2")};
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), T ("Unidades"), COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
-		for (unsigned i = 0; i < UNIT_COUNT; i++)
+		unsigned Order[UNIT_COUNT];
+		unsigned nUnits = UnitOrder (Order);
+		if (m_nUnitSelected >= UNIT_DISK_C && !m_bFourDrives)
 		{
+			m_nUnitSelected = UNIT_TAPE;
+		}
+		for (unsigned nPos = 0; nPos < nUnits; nPos++)
+		{
+			unsigned i = Order[nPos];
 			CString Label;
-			if (i < UNIT_MICRODRIVE)
+			if (i == UNIT_DISK_C || i == UNIT_DISK_D)
+			{
+				Label = i == UNIT_DISK_C ? T ("Disquete C:") : T ("Disquete D:");
+			}
+			else if (i < UNIT_MICRODRIVE)
 			{
 				Label = T (Labels[i]);
 			}
@@ -2533,7 +2648,7 @@ void CMenu::Draw (TPixel *pScreen)
 
 			CString Line (Label);
 
-			unsigned nRow = 3 + i + (i >= UNIT_MICRODRIVE ? 1 : 0);
+			unsigned nRow = 3 + nPos + (i >= UNIT_MICRODRIVE && i < UNIT_DISK_C ? 1 : 0);
 			boolean bSel = i == m_nUnitSelected;
 			if (bSel)
 			{
@@ -2626,6 +2741,18 @@ void CMenu::Draw (TPixel *pScreen)
 					    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		}
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2), T ("ENTER poner aquí  Inicio/Fin  ESC volver"),
+				    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+		return;
+	}
+
+	if (m_Mode == ModeCustom)
+	{
+		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), m_CustomTitle, COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+		if (m_pCustomDraw != 0)
+		{
+			(*m_pCustomDraw) (pScreen, tx, ROW_Y (3), TEXT_COLS, PANEL_ROWS - 6, m_pCustomParam);
+		}
+		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2), m_CustomFooter,
 				    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		return;
 	}
@@ -2887,7 +3014,9 @@ void CMenu::Draw (TPixel *pScreen)
 		if (!m_bChoiceInfo)
 		{
 			m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2),
-					      m_bModelChoice && m_nModelFamily >= 0 ? T ("1-9: elegir  0: otra marca  ESC: volver")
+					      m_bModelChoice && m_nModelFamily >= 0 && m_nModelSetting < 0
+					    ? T ("1-9 elegir  ESPACIO opciones  0 marcas")
+					    : m_bModelChoice && m_nModelFamily >= 0 ? T ("1-9: elegir  0: otra marca  ESC: volver")
 					    : m_nChoices > MENU_CHOICE_KEYS ? T ("ENTER: elegir  RePág/AvPág  ESC: seguir")
 					    : m_nChoices > ChoiceRows () ? T ("0-9 A-Z ENTER  RePág/AvPág  ESC: seguir")
 					    : m_nChoices > 10 ? T ("ENTER, 0-9, A-Z: elegir   ESC: seguir")
@@ -3213,7 +3342,9 @@ void CMenu::Draw (TPixel *pScreen)
 			 N_("Elige una imagen de disco duro"), N_("Elige un cartucho del IF2"),
 			 N_("Elige un cartucho de microdrive")};
 		unsigned n = m_nUnitTarget < UNIT_MICRODRIVE ? m_nUnitTarget : UNIT_MICRODRIVE;
-		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), T (Titles[n]), COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+		const char *pTitle =   m_nUnitTarget == UNIT_DISK_C ? T ("Elige un disquete para C:")
+				     : m_nUnitTarget == UNIT_DISK_D ? T ("Elige un disquete para D:") : T (Titles[n]);
+		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), pTitle, COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 	}
 	else
 	{

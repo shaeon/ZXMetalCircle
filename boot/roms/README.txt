@@ -24,6 +24,9 @@ emulators.
 
  File            Size         What it is for       If it is missing...
  --------------  -----------  -------------------  ---------------------------
+ 48es.rom        16384 bytes  Spanish ZX          F7: "(ROM missing)".
+                              Spectrum+            model=48kes: the 48K.
+
  128es.rom       32768 bytes  Spanish ZX          F7: "(ROM missing)".
                               Spectrum 128K        model=128kes: the 48K.
                                                    Snapshots: on the 128K.
@@ -72,6 +75,15 @@ emulators.
 
  uk2086.rom      24576 bytes  Unipolbrit           F7: "(ROM missing)".
                               Komputer 2086        model=uk2086: the 48K.
+
+ pentagon.rom    32768 bytes  Pentagon 128         F7: "(ROM missing)".
+                                                   model=pentagon: the 48K.
+
+ scorpion.rom    65536 bytes  Scorpion ZS-256      F7: "(ROM missing)".
+                                                   model=scorpion: the 48K.
+
+ trdos.rom       16384 bytes  Beta 128 TR-DOS      The Pentagon has no disk
+                              5.04T (Pentagon)     (no .TRD or .SCL).
 
  if1.rom          8192 bytes  Interface 1 (v2)     No Interface 1: no
                                                    microdrives (.mdr .mdv,
@@ -148,6 +160,8 @@ only work if the ROM has the standard routines in place.
  plus3-es.rom  Spanish +2A/+3 ROM from ZEsarUX (p2as.rom). CRC32: 0ade13f8.
              The 4.0 and 4.1 ones are the same as ZEsarUX's p2a40.rom and
              p2a41.rom (CRC32: 96e3c17a and be0d9ec4).
+ 48es.rom    Spanish ZX Spectrum+ ROM (Investronica, 1985) from ZEsarUX
+             (48es.rom). CRC32: f051746e.
  128es.rom   Spanish 128K ROMs 0 and 1 (V:2) from ZEsarUX (128s.rom), by
              Cesar Hernandez. CRC32: 453d86b2 (ROM 0), 6010e796 (ROM 1).
  inves.rom   Inves Spectrum+ ROM from ZEsarUX (inves.rom). CRC32: 8ff7a4d1.
@@ -166,3 +180,33 @@ only work if the ROM has the standard routines in place.
              EXROM, CRC32 ae16233a) one after the other. CRC32: 74cc2d78.
              The HOME alone (16 KB) also works: the EXROM is taken from
              ts2068.rom.
+ pentagon.rom  Pentagon 128 ROM, the one in MAME, ZEsarUX (pentagon.rom) and
+             ESPectrum: 128p-0.rom (128 BASIC with the Pentagon menu and the
+             TR-DOS entry, CRC32 124ad9e0) and 128p-1.rom (48 BASIC, CRC32
+             b96a36be) one after the other. CRC32: aa1ce4bd. Its copyright
+             is unclear; the other emulators include it.
+ trdos.rom   TR-DOS 5.04T (Technology Research, 1986, for the Beta 128), the
+             one in ZEsarUX (gb_rom_4_trdos_504t). CRC32: e212d1e0. Like the
+             Pentagon's, its copyright is unclear; the other emulators
+             include it. Any other 16 KB one works (romtrdos=).
+ scorpion.rom  Scorpion ZS-256 ROM 2.95, the one in ZEsarUX
+             (scorpion_2.95.rom): 128 BASIC, 48 BASIC, the service monitor
+             and the Scorpion's TR-DOS, 16 KB each, one after the other.
+             CRC32: 0c6c1ef6. Its copyright is unclear; the other emulators
+             include it. The Scorpion uses its own TR-DOS, not trdos.rom.
+             ZEsarUX's 2.3j also works (romscorpion=).
+ gs.rom        General Sound ROM 1.05a (Stinger, 1997; fixes by psb and
+             Evgeny Muchkin, 2007), ZEsarUX's gs105a.rom, 32 KB.
+             CRC32: 1cd490c6. Its copyright is unclear; the other emulators
+             include it. Only with gs= (64-bit version).
+ opense.rom    OpenSE BASIC 3.2.1 (Andrew Owen, Source Solutions, 2011-2020;
+             now maintained by Chris Smith), a free ROM for the 16K and 48K
+             (GPL-2 or later; the source code is at
+             https://zxdesign.itch.io/opense and in Debian's opense-basic
+             package, where this one comes from). CRC32: ecae4c34. Chosen in
+             "ROM" of the 48K options (rom48=opense.rom). Commands are typed
+             letter by letter. The tape traps work.
+ profrom.rom   Scorpion ProfROM 4.01 (MOA, 1997), the first 256 KB of
+             Unreal Speccy's scorp_prof401.rom: four sets of the Scorpion's
+             four ROMs. CRC32: 520f4c15. Its copyright is unclear; the other
+             emulators include it. Only with scorpprof=1.

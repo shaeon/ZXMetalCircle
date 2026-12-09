@@ -8,7 +8,8 @@ Los `.zip` se cargan directamente desde el selector (F1) o la web, sin descompri
 
 - **Si el ZIP tiene un solo fichero que se pueda cargar**, se carga al elegir el ZIP. Si tiene varios (por ejemplo, las dos caras de un juego), sale una lista para elegir; los demás ficheros (textos, instrucciones) no aparecen.
 - **Cintas, snapshots y cartuchos** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.z80`, `.sna`, `.szx`, `.sp`, `.rom`, `.dck`, `.scr`) se cargan al vuelo, desde memoria, sin escribir nada en la tarjeta.
-- **Discos y cartuchos de Microdrive** (`.dsk`, `.mdr`, `.mdv`), que el programa puede escribir, se sacan a la carpeta `tmp` de la tarjeta (se crea si no existe) y se cargan desde ahí, así que lo que se grabe queda en ese fichero. Si ya está en `tmp`, se pregunta si usar el que hay (con sus cambios) o sobrescribirlo con el del ZIP.
+- **Discos, cartuchos de Microdrive y discos duros** (`.dsk`, `.trd`, `.scl`, `.mdr`, `.mdv`, `.hdf`…; los discos duros, de hasta 64 MB descomprimidos), que el programa puede escribir, se sacan a la carpeta `tmp` de la tarjeta (se crea si no existe) y se cargan desde ahí, así que lo que se grabe queda en ese fichero. Si ya está en `tmp`, se pregunta si usar el que hay (con sus cambios) o sobrescribirlo con el del ZIP.
+- **También desde la pantalla de unidades (Alt+U)**: el selector de cada unidad muestra también los ZIP, y al elegir uno salen solo los de dentro que son de esa unidad (los discos para A:, las cintas para la cinta…); el elegido entra en esa unidad sin reset, como un fichero suelto, y se vuelve a la pantalla de unidades. Si solo hay uno, entra directamente.
 - Se admiten los ZIP normales (sin comprimir o con deflate, que son casi todos), de hasta 32 MB y 512 ficheros. No los cifrados.
 - Si hay muchos ficheros para elegir, la lista se desplaza: cursores, RePág/AvPág, Inicio y Fin; arriba a la derecha se ve en cuál estás («23/100»).
 
@@ -16,7 +17,7 @@ Los `.zip` se cargan directamente desde el selector (F1) o la web, sin descompri
 
 Una pantalla con lo que hay metido en cada unidad: **cinta**, **disco A:** y **disco B:** del +3, **disco duro** (+3e o divMMC), **cartucho del Interface 2** y **microdrives 1 a 8**.
 
-- **ENTER** abre el selector solo con los ficheros de esa unidad (cintas, `.dsk`, imágenes de disco duro, `.rom`, `.mdr`/`.mdv`) y lo que eliges va a esa unidad. Así se puede meter un disco en la unidad **B:** o un cartucho en un microdrive concreto. Al elegir, se vuelve a la pantalla de unidades; ESC en el selector también vuelve.
+- **ENTER** abre el selector solo con los ficheros de esa unidad (cintas, `.dsk` o, con el Beta 128 (el Pentagon, o un 48K/128K con `beta128=`), `.trd`/`.scl`, imágenes de disco duro, `.rom`, `.mdr`/`.mdv`) y lo que eliges va a esa unidad. Así se puede meter un disco en la unidad **B:** o un cartucho en un microdrive concreto. Al elegir, se vuelve a la pantalla de unidades; ESC en el selector también vuelve.
 - **SUPR** (o Retroceso) vacía la unidad, grabando antes lo pendiente (discos, cartuchos, lo que haya escrito esxDOS).
 - Lo que se monta aquí vale **solo para esta sesión**. El disco duro con el que arranca la Pi se elige en la configuración ("Disco duro al inicio", en las opciones del +3e: página 1, «Opciones del modelo»), con las imágenes de la carpeta `hdd` (las que no tienen espacios en el nombre: `cmdline.txt` separa las opciones con espacios).
 
@@ -56,5 +57,5 @@ Un snapshot es una "foto" del Spectrum entero: registros del Z80, memoria, pagin
   Tanto .Z80 como .SZX guardan la posición exacta dentro del cuadro.
 
   .Z80 y .SNA no tienen sitio para la paleta ULAplus: si el programa la usa (desde el último reset) y el formato es .Z80 o .SNA, F8 pregunta **Grabar en SZX (con la paleta)** (elegido al entrar), **Grabar en Z80/SNA igualmente** o **No grabar**.
-- Los snapshots de Pentagon 128 se cargan como 128K, lo más parecido que hay.
+- Los snapshots de Pentagon 128 se cargan en el Pentagon (y uno de 128K cargado con el Pentagon puesto se queda en él). Si TR-DOS está puesto, el .SNA y el .SZX lo guardan; el .Z80 no puede.
 - No se guarda el estado del Multiface ni de la cinta. Graba el snapshot con el Multiface cerrado.

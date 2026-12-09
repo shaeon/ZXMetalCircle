@@ -28,7 +28,7 @@ struct TSettingDef
 	boolean bLive;			// se aplica al momento (si no, al reiniciar)
 };
 
-#define SETTINGS_MAX		112
+#define SETTINGS_MAX		140
 // Página de las opciones propias del modelo elegido (Issue, nieve, ULA y ROM
 // del TK...): no es una página más (RePág/AvPág no llegan), se abre con ENTER
 // en «Opciones del modelo» de la página 1 y solo enseña las de ese modelo
@@ -73,9 +73,16 @@ public:
 	// se ejecutan con ENTER y nunca se escriben en cmdline.txt. Lo que se ve
 	// a la derecha lo pone el kernel con SetActionText.
 	static boolean IsAction (unsigned nIndex);
+	// Opciones que van en config.txt (las lee el firmware al arrancar), no
+	// en cmdline.txt: scaling_kernel=. Las lee y las escribe el kernel
+	static boolean IsConfigTxt (unsigned nIndex);
 	// Filas de mando (pValues = "*pad"): "auto" o el id (vid:pid) de un mando;
 	// las flechas pasan por los conectados, que pone el kernel con SetPads
 	static boolean IsPad (unsigned nIndex);
+	// Filas de cada modelo (pValues = "*models", turbosound=): no o sí para
+	// el modelo elegido; el valor es la lista de los que la tienen
+	// (ModelMaskFromList)
+	static boolean IsPerModel (unsigned nIndex);
 
 	// Lista de valores de una opción (ENTER en las filas de muchos valores):
 	// cuántos hay, el nombre en pantalla de cada uno, si se puede elegir
@@ -96,6 +103,7 @@ public:
 	boolean IsDirty (void) const			{ return m_bDirty; }
 	void SetMousePresent (boolean bPresent)		{ m_bMousePresent = bPresent; }	// para IsApplicable
 	void SetWiFiPresent (boolean bPresent)		{ m_bWiFiPresent = bPresent; }	// ídem
+	void SetGPIO26Pins (boolean b26)		{ m_bGPIO26Pins = b26; }	// ídem
 	void ClearDirty (void)				{ m_bDirty = FALSE; }
 
 	// Línea nueva de cmdline.txt a partir de la que hay (pOld): cambia o
@@ -108,8 +116,12 @@ private:
 	unsigned m_nPads;
 	boolean m_bMousePresent;
 	boolean m_bWiFiPresent;
+	boolean m_bGPIO26Pins;		// Pi 1 A/B: sin teclado por GPIO
 	char m_Value[SETTINGS_MAX][SETTING_VALUE_LEN];
 	boolean m_bDirty;
+
+	unsigned ModelBit (void) const;
+	void SetPerModel (unsigned nIndex, boolean bOn);
 };
 
 #endif

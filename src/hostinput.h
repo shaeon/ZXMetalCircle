@@ -71,6 +71,9 @@ public:
 	virtual void SetCaptured (boolean bCaptured) = 0;
 	// Se suelta todo (al capturar, y cuando lo pide el kernel)
 	virtual void ReleaseAll (void) = 0;
+	// AltGr (Alt derecho) es el disparo del joystick: entonces no es el Alt de
+	// los atajos del emulador (las teclas siguen llegando a la máquina)
+	virtual boolean IsRAltFire (void) const	{ return FALSE; }
 };
 
 class CHostInput

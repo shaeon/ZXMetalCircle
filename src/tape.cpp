@@ -686,6 +686,60 @@ static void DescribeStandard (const u8 *pBlock, unsigned nLength, CTape::TBlockI
 	pInfo->nLength = nLength >= 2 ? nLength - 2 : 0;	// sin flag ni paridad
 }
 
+// Si la cinta lleva datos que la ROM no puede leer, para un cargador propio:
+// bloques de datos que la carga instantánea no acepta (GetStandardBlock: los
+// turbo con los tiempos de la ROM sí valen) y, en TZX, tonos, pulsos sueltos,
+// grabación directa, CSW y bloques generalizados. En PZX los PULS son el tono
+// guía de cualquier bloque, y lo que cuenta es su DATA.
+boolean CTape::HasCustomBlocks (void)
+{
+	unsigned nSaved = m_nBlock;
+	boolean bCustom = FALSE;
+
+	for (unsigned i = 0; i < m_nBlocks && !bCustom; i++)
+	{
+		TBlockInfo Info;
+		if (!GetBlockInfo (i, &Info))
+		{
+			continue;
+		}
+		switch (Info.Kind)
+		{
+		case BlockProgram:
+		case BlockNumArray:
+		case BlockCharArray:
+		case BlockBytes:
+		case BlockData:
+		case BlockTurbo:
+		case BlockPureData:
+			{
+				m_nBlock = i;
+				unsigned nLength;
+				bCustom =    GetStandardBlock (&nLength) == 0
+					  || m_nBlock != i;
+			}
+			break;
+
+		case BlockPulses:
+			bCustom = !m_bPZX;
+			break;
+
+		case BlockTone:
+		case BlockDirect:
+		case BlockCSW:
+		case BlockGDB:
+			bCustom = TRUE;
+			break;
+
+		default:
+			break;
+		}
+	}
+
+	m_nBlock = nSaved;
+	return bCustom;
+}
+
 boolean CTape::GetBlockInfo (unsigned nBlock, TBlockInfo *pInfo) const
 {
 	if (nBlock >= m_nBlocks)

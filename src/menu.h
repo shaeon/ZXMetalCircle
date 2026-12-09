@@ -34,7 +34,11 @@
 #define UNIT_HARDDISK		3
 #define UNIT_CARTRIDGE		4
 #define UNIT_MICRODRIVE		5	// 5-12: microdrives 1-8
-#define UNIT_COUNT		13
+#define UNIT_DISK_C		13	// C: y D: del Beta 128 (solo con el Pentagon;
+#define UNIT_DISK_D		14	// en pantalla, detrás de B:)
+#define UNIT_COUNT		15
+#define IS_UNIT_DISK(n)		((n) == UNIT_DISK_A || (n) == UNIT_DISK_B || (n) == UNIT_DISK_C || (n) == UNIT_DISK_D)
+#define UNIT_DISK_INDEX(n)	((n) <= UNIT_DISK_B ? (n) - UNIT_DISK_A : (n) - UNIT_DISK_C + 2)
 
 enum TMenuResult
 {
@@ -62,8 +66,13 @@ enum TMenuResult
 	MenuResultFileOptions,		// F2 en el navegador: renombrar, borrar... (GetBrowserSelection)
 	MenuResultOpenSystem,		// S en la ayuda: la pantalla Sistema ya está abierta (el kernel
 					// rellena sus líneas con SetSystemLine)
-	MenuResultProgressCancel	// ESC en la barra de progreso (OpenProgress)
+	MenuResultProgressCancel,	// ESC en la barra de progreso (OpenProgress)
+	MenuResultCustomClose		// ESC en una pantalla que pinta el kernel (OpenCustom)
 };
+
+// Lo de dentro de una pantalla que pinta el kernel (OpenCustom): desde (x, y),
+// nCols columnas y nRows filas de texto
+typedef void TMenuCustomDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
 
 class CMenu : public CTNFSListener
 {
@@ -94,6 +103,10 @@ public:
 	void OpenKeyHelp (boolean bZX81 = FALSE, boolean b2068 = FALSE, boolean bRealZX81 = FALSE);
 	void SetSettings (CSettings *pSettings)	{ m_pSettings = pSettings; }
 	void OpenSettings (void);		// configuración (C desde la ayuda)
+	// La configuración en las opciones del modelo puesto (ESPACIO en F7)
+	void OpenModelOptions (void);
+	// ESPACIO en F7: elegir el modelo y abrir sus opciones (se lee una vez)
+	boolean TakeModelEdit (void)		{ boolean b = m_bModelEdit; m_bModelEdit = FALSE; return b; }
 	unsigned GetChangedSetting (void) const	{ return m_nChangedSetting; }
 
 	// Pantalla de unidades (U desde la ayuda, Alt+U): cinta, discos A: y B:,
@@ -115,6 +128,7 @@ public:
 	void SetUnitLine (unsigned nUnit, const char *pName);
 	unsigned GetSelectedUnit (void) const	{ return m_nUnitSelected; }
 	int TakeUnitTarget (void)		{ int n = m_nUnitTarget; m_nUnitTarget = -1; return n; }
+	static boolean IsUnitFile (int nUnit, const char *pName);	// de los de esa unidad
 
 	// Lista para elegir una opción (por ejemplo, el bloque 0x28 de una cinta)
 	void OpenChoice (const char *pTitle);
@@ -177,6 +191,12 @@ public:
 	void SetListSelected (unsigned nRow);
 	u8 GetListKey (void) const			{ return m_nListKey; }
 	boolean IsListOpen (void) const			{ return m_Mode == ModeList; }
+
+	// Pantalla que pinta el kernel en cada cuadro (como «Probar mandos»): el
+	// menú pone el marco, el título y la línea de abajo. ESC, ENTER o el
+	// retroceso dan MenuResultCustomClose; F1 cierra el menú
+	void OpenCustom (const char *pTitle, const char *pFooter, TMenuCustomDraw *pDraw, void *pParam);
+	boolean IsCustomOpen (void) const		{ return m_Mode == ModeCustom; }
 	void Close (void)		{ m_Mode = ModeClosed; }
 	boolean IsOpen (void) const	{ return m_Mode != ModeClosed; }
 
@@ -205,6 +225,9 @@ public:
 
 	// Líneas de la ayuda general (teclas de función), generadas por el kernel
 	void SetHelpLine (unsigned nLine, const char *pText);
+	// La ayuda ofrece el reset a TR-DOS (R): con el Pentagon y su Beta 128
+	// Unidades C: y D: en la pantalla de unidades (Beta 128 del Pentagon)
+	void SetFourDrives (boolean bOn)	{ m_bFourDrives = bOn; }
 
 	// Lista de todas las teclas (T en la ayuda), por páginas, generada por el
 	// kernel: AddKeyListLine (0, título) es el título de un grupo y ("", "")
@@ -229,7 +252,11 @@ private:
 
 	enum TMode { ModeClosed, ModeBrowser, ModeHelp, ModeKeyHelp, ModeSettings, ModeChoice, ModeUnits,
 		     ModeAbout, ModeTape, ModeInput, ModeList, ModeKeyList, ModeProgress,
-		     ModeSystem };
+		     ModeSystem, ModeCustom };
+	char m_CustomTitle[64];
+	char m_CustomFooter[64];
+	TMenuCustomDraw *m_pCustomDraw;
+	void *m_pCustomParam;
 	unsigned SettingsOnPage (unsigned *pIndex, unsigned nMax) const;
 	void FixSettingsRow (void);
 	TMode m_Mode;
@@ -262,13 +289,14 @@ private:
 	boolean m_bSettingChoice;
 
 	// el selector de modelo (OpenModelChoice)
-	void ModelFamilies (void);
+	void ModelFamilies (int nSelect = -1);	// nSelect: la marca con la barra (-1: la del modelo)
 	void ModelFamily (unsigned nFamily);
 	unsigned ModelFamilyRows (unsigned nFamily, unsigned *pRows);
 	TMenuResult ModelChosen (int nRow);
 	boolean m_bModelChoice;
 	int m_nModelFamily;			// -1: las familias
 	boolean m_bModelDirect;			// abierto en los modelos de una marca: ESC sale
+	boolean m_bModelEdit;			// ESPACIO: elegir y editar (TakeModelEdit)
 	unsigned m_nModelCurrent;
 	int m_nModelSetting;			// -1: F7
 	u32 m_nModelAvailable;
@@ -315,6 +343,9 @@ private:
 	u8 m_nListKey;
 	char m_InputTitle[48];
 	boolean m_bUnitsFromShortcut;	// unidades abiertas con Alt+U
+	boolean m_bFourDrives;		// C: y D: en la pantalla de unidades
+	// Las unidades en el orden de la pantalla (C: y D: tras B:, si están)
+	unsigned UnitOrder (unsigned *pOrder) const;
 	boolean m_bSettingsFromShortcut;	// configuración abierta con Alt+F1
 	char m_InputHelp[2][48];
 	char m_InputFooter[48];

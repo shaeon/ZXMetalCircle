@@ -8,7 +8,8 @@
 
 - **If the ZIP holds a single loadable file**, it loads when you choose the ZIP. If it holds several (for example, both sides of a game), a list lets you choose; other files (texts, instructions) are not shown.
 - **Tapes, snapshots and cartridges** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.z80`, `.sna`, `.szx`, `.sp`, `.rom`, `.dck`, `.scr`) load on the fly, from memory, without writing anything to the card.
-- **Disks and Microdrive cartridges** (`.dsk`, `.mdr`, `.mdv`), which the program may write to, are extracted to the `tmp` folder on the card (created if missing) and loaded from there, so whatever is saved stays in that file. If it is already in `tmp`, you are asked whether to use the existing one (with its changes) or overwrite it with the one in the ZIP.
+- **Disks, Microdrive cartridges and hard disks** (`.dsk`, `.trd`, `.scl`, `.mdr`, `.mdv`, `.hdf`…; hard disks up to 64 MB unzipped), which the program may write to, are extracted to the `tmp` folder on the card (created if missing) and loaded from there, so whatever is saved stays in that file. If it is already in `tmp`, you are asked whether to use the existing one (with its changes) or overwrite it with the one in the ZIP.
+- **From the units screen (Alt+U)** too: each drive's file browser also shows the ZIP files, and choosing one lists only what is inside for that drive (the disks for A:, the tapes for the tape…); the chosen file goes into that drive with no reset, as with a loose file, and you are back on the units screen. If there is only one, it goes in straight away.
 - Normal ZIP files are supported (stored or deflate, which is almost all of them), up to 32 MB and 512 files. Not encrypted ones.
 - With many files to choose from, the list scrolls: cursor keys, PgUp/PgDn, Home and End; the top right shows where you are ("23/100").
 
@@ -16,7 +17,7 @@
 
 A screen with what is inserted in each drive: **tape**, the +3 **disk A:** and **disk B:**, **hard disk** (+3e or divMMC), **Interface 2 cartridge** and **microdrives 1 to 8**.
 
-- **ENTER** opens the file browser with only the files for that drive (tapes, `.dsk`, hard disk images, `.rom`, `.mdr`/`.mdv`), and what you choose goes into that drive. So a disk can be inserted into drive **B:** or a cartridge into a given microdrive. After choosing, you go back to the drives screen; ESC in the browser also goes back.
+- **ENTER** opens the file browser with only the files for that drive (tapes, `.dsk` or, with the Beta 128 (Pentagon, or a 48K/128K with `beta128=`), `.trd`/`.scl`, hard disk images, `.rom`, `.mdr`/`.mdv`), and what you choose goes into that drive. So a disk can be inserted into drive **B:** or a cartridge into a given microdrive. After choosing, you go back to the drives screen; ESC in the browser also goes back.
 - **DEL** (or Backspace) empties the drive, saving whatever is pending first (disks, cartridges, what esxDOS wrote).
 - What is mounted here is **for this session only**. The hard disk the Pi boots with is chosen in the settings ("Boot hard disk", in the +3e options: page 1, "Model options"), from the images in the `hdd` folder (those without spaces in their name: `cmdline.txt` separates options with spaces).
 
@@ -56,5 +57,5 @@ A snapshot is a "photo" of the whole Spectrum: Z80 registers, memory, paging, bo
   Both .Z80 and .SZX store the exact position within the frame.
 
   .Z80 and .SNA have no room for the ULAplus palette: if the program uses it (since the last reset) and the format is .Z80 or .SNA, F8 asks **Save as SZX (with the palette)** (selected on entry), **Save as Z80/SNA anyway** or **Don't save**.
-- Pentagon 128 snapshots load as a 128K, the closest there is.
+- Pentagon 128 snapshots load on the Pentagon (and a 128K one loaded with the Pentagon selected stays on it). If TR-DOS is paged in, .SNA and .SZX keep it; .Z80 cannot.
 - The state of the Multiface and the tape is not saved. Save the snapshot with the Multiface closed.

@@ -32,6 +32,7 @@ CULA::CULA (void)
 	m_bULAplusUsed (FALSE),
 	m_nULAplusRegister (0),
 	m_nTimexMode (0),
+	m_p16Page (0),
 	m_bWideUsed (FALSE)
 {
 	UpdatePalette ();
@@ -151,8 +152,28 @@ void CULA::MarkWide (unsigned nLine, unsigned nCol)
 	}
 }
 
+void CULA::DrawPentagon16Cell (unsigned nAddr)
+{
+	const u8 Data[4] = {m_p16Page[nAddr], m_pScreenPage[nAddr],
+			    m_p16Page[nAddr + ALTDFILE], m_pScreenPage[nAddr + ALTDFILE]};
+	m_nLastByte = Data[1];
+	TPixel *pPixel = &m_Screen[m_BufAddr[nAddr]];
+	for (unsigned i = 0; i < 4; i++)
+	{
+		u8 n = Data[i];
+		*pPixel++ = m_StdColor[(n & 0x07) | ((n & 0x40) >> 3)];
+		*pPixel++ = m_StdColor[((n >> 3) & 0x07) | ((n & 0x80) >> 4)];
+	}
+}
+
 void CULA::DrawTimexCell (unsigned nAddr)
 {
+	if (m_p16Page != 0)
+	{
+		DrawPentagon16Cell (nAddr);
+		return;
+	}
+
 	const u8 *pPage = m_pScreenPage;
 	unsigned nAttrAddr = m_Scr2Attr[nAddr];
 	unsigned nLine = ((nAddr & 0x1800) >> 5) | ((nAddr & 0xE0) >> 2) | ((nAddr >> 8) & 0x07);
@@ -252,6 +273,28 @@ void CULA::ULAplusWrite (u16 nPort, u8 nValue, int nTstates, unsigned nBorder)
 ////////////////////////////////////////////////////////////////////////////////
 // Bus flotante
 
+// El registro de atributos de la modificación «puerto #FF» del Pentagon:
+// guarda el atributo de la celda que se pinta (4 T cada una), con los mismos
+// tiempos que el bus flotante; en el borde, FF
+u8 CULA::AttributePort (int nTstates) const
+{
+	const TMachineTiming *T = m_pTiming;
+
+	if (nTstates < T->nFirstScrByte || nTstates > T->nLastScrUpdate + 3)
+	{
+		return 0xFF;
+	}
+
+	int nCol = ((nTstates - T->nPaperCol) % T->nTstatesLine) - T->nOutOffset;
+	int nRow = (nTstates - T->nPaperCol) / T->nTstatesLine - T->nUpBorderWidth;
+	if (nCol < 0 || nCol > 127 || nRow < 0 || nRow > 191)
+	{
+		return 0xFF;
+	}
+
+	return m_pScreenPage[m_Scr2Attr[m_ScrAddr[nRow] + nCol / 4]];
+}
+
 u8 CULA::FloatingBus (int nTstates) const
 {
 	const TMachineTiming *T = m_pTiming;
@@ -328,7 +371,7 @@ int CULA::TstatesToBorderPix (int nTstates)
 
 	// Primera línea visible y primera columna del borde izquierdo
 	int nFirstRow, nLeftStart;
-	if (T->CodeModel == CodeModel48K)
+	if (T->CodeModel == CodeModel48K || T->bGenericULA)	// (y el Pentagon)
 	{
 		nFirstRow = T->nUpBorderWidth;			// 64 (38 en el TK a 60 Hz)
 		nLeftStart = (T->nTstatesLine - 24) + (24 - BORDER_LEFT / 2);	// 200 en el 48K
@@ -388,7 +431,7 @@ void CULA::BuildTables (void)
 
 	// Momentos en que la ULA lee cada byte de la pantalla
 	int nStart, nEnd, nOffset;
-	switch (T->CodeModel)
+	switch (T->bGenericULA ? CodeModel48K : T->CodeModel)	// (el Pentagon, como el 48K)
 	{
 	case CodeModel48K:
 	default:
@@ -431,7 +474,7 @@ void CULA::BuildTables (void)
 		m_nFirstBorderUpdate = 0;
 		m_nLastBorderUpdate = T->nTstatesFrame;
 	}
-	else if (T->CodeModel == CodeModel48K)
+	else if (T->CodeModel == CodeModel48K || T->bGenericULA)	// (y el Pentagon)
 	{
 		m_nFirstBorderUpdate = (T->nUpBorderWidth - BORDER_TOP) * T->nTstatesLine - BORDER_LEFT / 2 + T->nPaperCol;
 		m_nLastBorderUpdate = (T->nUpBorderWidth + 191 + BORDER_BOTTOM) * T->nTstatesLine + 128 + BORDER_RIGHT
@@ -460,7 +503,8 @@ void CULA::BuildTables (void)
 		m_States2Border[i] = ULA_NO_PIXEL;
 	}
 
-	for (int t = m_nFirstBorderUpdate; t < m_nLastBorderUpdate; t += 4)
+	int nStep = T->nBorderStep > 0 ? T->nBorderStep : 4;
+	for (int t = m_nFirstBorderUpdate; t < m_nLastBorderUpdate; t += nStep)
 	{
 		int nPix = TstatesToBorderPix (t);
 		if (   nPix == ULA_NO_PIXEL && T->nTopBorderEnd > 0
@@ -473,12 +517,14 @@ void CULA::BuildTables (void)
 		}
 		// los 8 píxeles, dentro de la imagen: con el papel desplazado (los
 		// Timex) el último paso de la última línea se salía por el final
-		if (nPix != ULA_NO_PIXEL && nPix > SCREEN_WIDTH * SCREEN_HEIGHT - 8)
+		if (nPix != ULA_NO_PIXEL && nPix > SCREEN_WIDTH * SCREEN_HEIGHT - 2 * nStep)
 		{
-			nPix = SCREEN_WIDTH * SCREEN_HEIGHT - 8;
+			nPix = SCREEN_WIDTH * SCREEN_HEIGHT - 2 * nStep;
 		}
-		m_States2Border[t] = m_States2Border[t + 1] =
-		m_States2Border[t + 2] = m_States2Border[t + 3] = nPix;
+		for (int i = 0; i < nStep; i++)
+		{
+			m_States2Border[t + i] = nPix;
+		}
 	}
 
 	// Con menos líneas de borde arriba de las que tiene la imagen y el papel
@@ -613,13 +659,18 @@ void CULA::UpdateBorder (int nTstates, unsigned nBorder)
 
 	TPixel nColor = BorderColor (nBorder);
 
+	// de 4 en 4 t-states (8 píxeles) o, en el Pentagon, de 1 en 1 (2)
+	int nStep = m_pTiming->nBorderStep > 0 ? m_pTiming->nBorderStep : 4;
 	nTstates += m_pTiming->nOutBorderOffset;
-	nTstates &= ~3;
+	if (nStep == 4)
+	{
+		nTstates &= ~3;
+	}
 
 	while (m_nLastChgBorder < nTstates && m_nLastChgBorder < m_nLastBorderUpdate)
 	{
 		int nPix = m_States2Border[m_nLastChgBorder];
-		m_nLastChgBorder += 4;
+		m_nLastChgBorder += nStep;
 
 		if (nPix == ULA_NO_PIXEL)
 		{
@@ -627,7 +678,7 @@ void CULA::UpdateBorder (int nTstates, unsigned nBorder)
 		}
 
 		TPixel *pPixel = &m_Screen[nPix];
-		for (unsigned i = 0; i < 8; i++)
+		for (int i = 0; i < 2 * nStep; i++)
 		{
 			pPixel[i] = nColor;
 		}
@@ -662,7 +713,9 @@ void CULA::EndFrame (unsigned nBorder)
 				}
 			}
 		}
-		for (int i = nTop * SCREEN_WIDTH; i < m_nTopGapEnd; i++)
+		// (con nTop negativo, el Pentagon: más líneas arriba de las que se ven
+		// y menos abajo, no hay hueco arriba)
+		for (int i = (nTop > 0 ? nTop : 0) * SCREEN_WIDTH; i < m_nTopGapEnd; i++)
 		{
 			m_Screen[i] = nColor;
 		}

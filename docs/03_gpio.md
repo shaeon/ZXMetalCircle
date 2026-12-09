@@ -4,6 +4,8 @@ Which pins of the Raspberry Pi's 40-pin header the emulator uses, what for, and 
 
 Numbers are always **GPIO (BCM)**; in brackets, the **physical pin** on the header. Every pin the emulator reads is an input with an internal resistor to 3.3 V (pull-up): **never connect 5 V to them**.
 
+**Pi 1 Model A and Model B (26-pin header)**: the GPIO keyboard cannot be wired, because its columns (GPIO 5, 6, 13, 19 and 26) do not reach that header, and some of their GPIOs are used on the board itself (16 is the ACT LED and, on the Model B, 6 resets the USB and network chip: touching it can leave the Pi without a USB keyboard). On those boards the emulator starts without a GPIO keyboard (`gpiokbd=0`), "GPIO keyboard" is greyed out and the GPIO tape input defaults to GPIO15 (pin 10). If `cmdline.txt` says otherwise, it is respected.
+
 ## What uses the GPIO
 
 | Function | Option in `cmdline.txt` | In the settings (Alt+F1) |
@@ -17,6 +19,7 @@ Numbers are always **GPIO (BCM)**; in brackets, the **physical pin** on the head
 | PWM sound on the Pi 5 (it has no jack) | `sounddev=sndpwm` | "Sound output" = jack (PWM) |
 | Input from a real cassette player (with a comparator, e.g. LM393) | `ear=gpio earpin=...` | 6 Peripherals: "Real cassette" = GPIO, "Cassette GPIO" |
 | Logging through the serial port | `logdev=ttyS1` | — |
+| 128K MIDI out through the serial port, on GPIO14 (all) or GPIO8 (Pi 4 and 5) | `midi=gpio14` or `midi=gpio8` | 6 Peripherals: "MIDI out" |
 
 The keyboard wiring is pastbytes' design for ZXBaremulator (https://pastbytes.com/zxb/), with a diode on each row (cathode towards the Raspberry Pi). The +2A/+3 one follows spark2k06's zxunops2 project.
 
@@ -32,13 +35,13 @@ The keyboard wiring is pastbytes' design for ZXBaremulator (https://pastbytes.co
 | 5 | 29 | column D4 | column D4 | | | |
 | 6 | 31 | column D3 | column D3 | | | |
 | 7 | 26 | | row R12 | | | |
-| 8 | 24 | | column C5 | | | |
-| 9 | 21 | | column C6 | | | |
+| 8 | 24 | | column C5 | | | MIDI out (`midi=gpio8`, Pi 4 and 5) |
+| 9 | 21 | | column C6 | | | (that serial port's RX, with `midi=gpio8`) |
 | 10 | 19 | | column C7 | | | |
 | 11 | 23 | | column C8 | | | |
 | 12 | 32 | | row R11 | copy of the PWM (Pi 1-3, `gpioaudio=1`); PWM on the Pi 5 | | |
 | 13 | 33 | column D2 | column D2 | PWM on the Pi 5 | | |
-| 14 | 8 | | | | | serial port TX (`logdev=ttyS1`) |
+| 14 | 8 | | | | | serial port TX (`logdev=ttyS1`) or MIDI out (`midi=gpio14`) |
 | 15 | 10 | | | | **default with the +3 keyboard** | serial port RX (not used for logging) |
 | 16 | 36 | NMI button | row R10 | | | |
 | 17 | 11 | row A14 | row A14 | | | |
@@ -74,6 +77,9 @@ Free pins depending on the keyboard:
 | `gpioaudio=1` | The sound becomes mono | GPIO12 is a single channel of PWM0 (the left one on some models and the right one on others) |
 | `ear=gpio earpin=N` with a pin in use | The cassette is not enabled and the warning "earpin=N: ese GPIO ya se usa" ("that GPIO is already in use") appears | The pin belongs to the keyboard, to GPIO12 with sound, or is 0, 1 or 14 |
 | `ear=gpio` and `ear=usb` | Only one at a time | It is the same option |
+| `midi=gpio14` | No logging through the serial port | GPIO14 is the serial port's TX, and at 31250 baud it is the MIDI output |
+| `midi=gpio8` with `gpiokbd=plus3`, or on a Pi 1, 2, 3 or Zero | No MIDI output, and a warning appears | GPIO8 is column C5 of the +3; only the Pi 4 and 5 have that serial port |
+| `midi=gpio8` and `ear=gpio earpin=8` or `9` | The cassette is not enabled | They are that serial port's TX and RX |
 
 ## In the settings (Alt+F1)
 

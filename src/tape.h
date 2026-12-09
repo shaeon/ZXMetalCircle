@@ -66,6 +66,7 @@ public:
 		char Text[48];		// nombre de la cabecera, texto, grupo, título...
 	};
 	boolean GetBlockInfo (unsigned nBlock, TBlockInfo *pInfo) const;
+	boolean HasCustomBlocks (void);		// datos que la ROM no lee: un cargador propio
 	void SeekBlock (unsigned nBlock);	// para la cinta al principio de ese bloque
 
 	// Edición de bloques (F2 en el navegador): borrar, copiar, mover y

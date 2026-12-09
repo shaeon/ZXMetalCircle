@@ -29,6 +29,7 @@ CMemory::CMemory (void)
 	m_bEXROM (FALSE),
 	m_pDock (0)
 {
+	m_bTKMEM = FALSE;
 	memset (m_RAM, 0, sizeof m_RAM);
 	memset (m_ROMSink, 0, sizeof m_ROMSink);
 	memset (m_NoRAM, 0xFF, sizeof m_NoRAM);
@@ -69,6 +70,14 @@ void CMemory::SetModel (TModel Model, const TMachineTiming *pTiming, const u8 *p
 		{
 			m_ROM[0] = m_ROM[2] = rom_128_0;
 			m_ROM[1] = m_ROM[3] = rom_128_1;
+		}
+		else if (ModelHas (Model, MODEL_SCORPION))
+		{
+			// Scorpion: BASIC 128, BASIC 48, el monitor y TR-DOS
+			for (unsigned i = 0; i < 4; i++)
+			{
+				m_ROM[i] = pROM + i * 0x4000;
+			}
 		}
 		else
 		{
@@ -119,6 +128,10 @@ unsigned CMemory::GetROMNumber (void) const
 	switch (m_pTiming->CodeModel)
 	{
 	case CodeModel128K:
+		if (ModelHas (m_Model, MODEL_SCORPION) && (m_nPort1FFD & 0x02))
+		{
+			return 2;		// el monitor del Scorpion
+		}
 		return (m_nPort7FFD >> 4) & 1;
 
 	case CodeModelPlus3:
@@ -143,13 +156,24 @@ void CMemory::UpdatePaging (void)
 			m_pReadPage[2] = m_pReadPage[3] = m_NoRAM;	// las escrituras se pierden
 		}
 		m_pScreenPage = m_RAM[5];
+		if (m_bTKMEM)
+		{
+			// TKMEM-128: la RAM interna abajo (y la pantalla, siempre: el
+			// bit 3 no hace nada) y el banco del 7FFD arriba
+			m_pReadPage[1] = m_pScreenPage = m_RAM[TKMEM_LOW_BANK];
+			m_pReadPage[3] = m_RAM[m_nPort7FFD & 7];
+		}
 		break;
 
 	case CodeModel128K:
-		m_pReadPage[0] = m_ROM[GetROMNumber ()];
+		// Pentagon 1024: con el bit 3 del EFF7, la RAM 0 en lugar de la ROM;
+		// Scorpion: con el bit 0 del 1FFD
+		m_pReadPage[0] =    (GetPortEFF7 () & 0x08)
+				 || (ModelHas (m_Model, MODEL_SCORPION) && (m_nPort1FFD & 0x01))
+				  ? m_RAM[0] : m_ROM[GetROMNumber ()];
 		m_pReadPage[1] = m_RAM[5];
 		m_pReadPage[2] = m_RAM[2];
-		m_pReadPage[3] = m_RAM[m_nPort7FFD & 7];
+		m_pReadPage[3] = m_RAM[GetPagedBank ()];
 		m_pScreenPage = m_RAM[(m_nPort7FFD & 0x08) ? 7 : 5];
 		break;
 
@@ -183,7 +207,7 @@ void CMemory::UpdatePaging (void)
 		const u8 *pPage = m_pReadPage[nSlot];
 
 		int nBank = -1;
-		for (unsigned i = 0; i < 8; i++)
+		for (unsigned i = 0; i < RAM_BANKS; i++)
 		{
 			if (pPage == m_RAM[i])
 			{

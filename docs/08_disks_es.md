@@ -87,6 +87,16 @@ La **divMMC** es la interfaz de tarjeta SD más usada hoy en el Spectrum, y **es
 
 Al conectar una se desconectan las demás.
 
+### divIDE
+
+La **divIDE** es la interfaz de la que salió la divMMC: la misma paginación (puerto 0xE3, ROM de 8 KB y entrada automática en los mismos sitios), pero con **32 KB de RAM** y un **disco IDE** (disco duro o CompactFlash) en lugar de la tarjeta SD. esxDOS 0.9.0 trae su versión para ella, que va en la SD como `roms/esxide.bin` (y `roms/esxide2068.bin` para el TC2068).
+
+- **Activarla**: `divmmc=divide` en `cmdline.txt`, o «Interfaz esxDOS: divIDE» en la configuración (F1, C, página 6). Alt+X conecta y desconecta la que esté elegida. Solo puede estar una de las dos.
+- **El disco** es el mismo que el de la divMMC: `hdd/esxdos.img`, con la carpeta `esxdos_i`, o la imagen que se monte (`.img`, `.vhd`, `.hdf` de una CompactFlash…). Va como **disco maestro**; el esclavo no está.
+- Se emula como Fuse y ZEsarUX: los registros IDE en los puertos 0xA3-0xBF (`(puerto & 0xE3) == 0xA3`), el de datos de 16 bits leído byte a byte, direcciones LBA y CHS, y las órdenes de leer y escribir sectores, IDENTIFY e INITIALIZE DEVICE PARAMETERS.
+- Al cambiar de una interfaz a otra, su RAM empieza a cero, como al cambiar de aparato.
+- Otros sistemas de la divIDE (FATware, MDOS3, ResiDOS…) no vienen; si tienes uno, su ROM de 8 KB se puede poner como `roms/esxide.bin`.
+
 **En el +3e**: la divMMC no se activa (las ROMs del +3e usan la ZXMMC), pero sus **puertos de la tarjeta (0xE7 y 0xEB)** están siempre presentes y dan acceso a la misma imagen, como en el ZX-Uno. Así, los programas que hablan directamente con la tarjeta (por ejemplo, el CP/M 3.0 del Workbench del ZX-Uno) pueden encontrarla.
 
 **Cómo se emula**:

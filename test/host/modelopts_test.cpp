@@ -7,6 +7,7 @@
 //
 //   g++ -O2 -std=c++17 -I. -I$S -o modelopts_test modelopts_test.cpp $S/settings.cpp t_stub.cpp
 #include "settings.h"
+#include <initializer_list>
 #include <stdio.h>
 #include <string.h>
 
@@ -27,8 +28,8 @@ static const char *Brand (void)		{ return S.GetValueName (S.Find ("_marca")); }
 int main (void)
 {
 	// En las opciones del modelo
-	const char *ModelKeys[] = {"rom48", "rom128", "rom128es", "romplus2", "romplus2a", "romplus3",
-				   "romplus3e", "rominves", "plus2aver", "plus3ver", "diskaccel"};
+	const char *ModelKeys[] = {"rom48", "rom48es", "rom128", "rom128es", "romplus2", "romplus2a", "romplus3",
+				   "romplus3e", "rominves", "rompentagon", "plus2aver", "plus3ver", "diskaccel"};
 	bool bPage = true;
 	for (const char *pKey : ModelKeys)
 	{
@@ -40,6 +41,8 @@ int main (void)
 	chk ("48K: su ROM, y no las de los demás", Shows ("rom48") && !Shows ("rom128") && !Shows ("romplus3"));
 	Model ("16k");
 	chk ("16K: la ROM del 48K", Shows ("rom48"));
+	Model ("48kes");
+	chk ("Spectrum+ español: su ROM, y no la del 48K", Shows ("rom48es") && !Shows ("rom48") && !Shows ("rom128es"));
 	Model ("plus2a");
 	chk ("+2A: su ROM y su versión, sin «Acelerar disquetes»",
 	     Shows ("romplus2a") && Shows ("plus2aver") && !Shows ("plus3ver") && !Shows ("diskaccel"));
@@ -53,8 +56,139 @@ int main (void)
 	     Shows ("romplus3e") && Shows ("p3elang") && Shows ("hdd") && Shows ("diskaccel") && !Shows ("plus3ver"));
 	Model ("inves");
 	chk ("Inves: su ROM y el error de brillo", Shows ("rominves") && Shows ("invesbright"));
+	chk ("Inves: sin interfaz AY", !Shows ("ay48"));
+	Model ("pentagon");
+	chk ("Pentagon: «Acelerar disquetes» (el Beta 128), sin interfaz AY (lo lleva)", Shows ("diskaccel") && !Shows ("ay48"));
+	Model ("pentagon512");
+	chk ("Pentagon 512: la ROM del 128 (rompentagon), «Acelerar disquetes», sin interfaz AY",
+	     Shows ("rompentagon") && Shows ("diskaccel") && !Shows ("ay48"));
+	chk ("«Puerto FF» en el 512; por defecto, FF (de fábrica)",
+	     Shows ("pentff") && strcmp (S.GetValue (S.Find ("pentff")), "0") == 0);
+	Model ("tc2068");
+	chk ("TC2068 con su ROM: la divMMC sí (esxDOS del TC2068); la Spectranet, el IF1, el Multiface y la LEC, no",
+	     Shows ("divmmc") && !Shows ("spectranet") && !Shows ("if1") && !Shows ("multiface") && !Shows ("lec"));
+	Model ("pentagon1024");
+	chk ("Pentagon 1024: la ROM del 128, puerto FF y «Acelerar disquetes»",
+	     Shows ("rompentagon") && Shows ("pentff") && Shows ("diskaccel") && !Shows ("ay48"));
+	bool bGluk = Shows ("gluk");
+	Model ("pentagon512");
+	bGluk = bGluk && Shows ("gluk");
+	Model ("pentagon");
+	chk ("«Arranque» (la Gluk) en el 512 y el 1024, no en el 128; por defecto, la Gluk",
+	     bGluk && !Shows ("gluk") && strcmp (S.GetValue (S.Find ("gluk")), "1") == 0
+	     && S.Find ("romgluk") >= 0 && S.GetDef ((unsigned) S.Find ("romgluk")).nPage == 7);
+	// Beta 128 (beta128=, de cada modelo): los 48K y 128K, como ESPectrum
+	bool bBeta = true;
+	for (const char *pModel : {"16k", "48k", "48kes", "tk90x", "tk95", "128k", "128kes", "plus2"})
+	{
+		Model (pModel);
+		bBeta = bBeta && Shows ("beta128");
+	}
+	for (const char *pModel : {"plus2a", "plus3", "plus3e", "pentagon", "tc2048", "tc2068", "inves", "zx81"})
+	{
+		Model (pModel);
+		bBeta = bBeta && !Shows ("beta128");
+	}
+	chk ("«Beta 128 (TR-DOS)» en los 48K y 128K; no en el +2A/+3/+3e, el Pentagon, los Timex, el Inves ni el ZX81", bBeta);
+	Model ("48k");
+	bool bAccelOff = !Shows ("diskaccel");
+	S.ChooseValue ((unsigned) S.Find ("beta128"), 1);
+	chk ("beta128: el 48K lo pone (48k) y sale «Acelerar disquetes»",
+	     bAccelOff && strcmp (S.GetValue (S.Find ("beta128")), "48k") == 0 && Shows ("diskaccel"));
+	Model ("128k");
+	chk ("el 128K, aún no", S.GetValueItem ((unsigned) S.Find ("beta128")) == 0 && !Shows ("diskaccel"));
+	S.ChooseValue ((unsigned) S.Find ("beta128"), 0);
+	S.SetValue ("model", "48k");
+	S.ChooseValue ((unsigned) S.Find ("beta128"), 0);
+	chk ("y quitado, 0", strcmp (S.GetValue (S.Find ("beta128")), "0") == 0);
 
-	const char *All[] = {"16k", "48k", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048", "tc2068", "ts2068", "uk2086"};
+	Model ("pentagon512");
+	bool bCovox = Shows ("covox");
+	Model ("scorpion");
+	bool bCovoxZS = Shows ("covox");
+	bool bFFZS = Shows ("pentff");
+	bool bTSZS = Shows ("turbosound") && Shows ("divmmc");
+	Model ("128k");
+	chk ("«Covox» en los Pentagon y el Scorpion, no en el 128K; por defecto, no",
+	     bCovox && bCovoxZS && !Shows ("covox") && strcmp (S.GetValue (S.Find ("covox")), "0") == 0);
+	chk ("el «Puerto FF» del Pentagon, no en el Scorpion (el suyo da siempre el atributo)", !bFFZS);
+	chk ("el Scorpion, con TurboSound y divMMC", bTSZS);
+	chk ("«General Sound» en «Periféricos», en el PC (versión de 64 bits) sí: no|128 KB|512 KB|1 MB|2 MB, por defecto no",
+	     S.Find ("gs") >= 0 && S.GetDef ((unsigned) S.Find ("gs")).nPage == 5 && Shows ("gs")
+	     && strcmp (S.GetDef ((unsigned) S.Find ("gs")).pValues, "0|128|512|1024|2048") == 0
+	     && strcmp (S.GetValue (S.Find ("gs")), "0") == 0);
+
+	Model ("pentagon1024");
+	bool bTurbo = Shows ("pentturbo");
+	Model ("pentagon512");
+	chk ("«Turbo 7 MHz» solo en el 1024; por defecto, no",
+	     bTurbo && !Shows ("pentturbo") && strcmp (S.GetValue (S.Find ("pentturbo")), "0") == 0);
+	Model ("pentagon");
+	bool bFF = Shows ("pentff");
+	Model ("128k");
+	chk ("«Puerto FF» en el Pentagon 128, no en el 128K", bFF && !Shows ("pentff"));
+	bool bAY = true;
+	for (const char *pModel : {"16k", "48k", "48kes", "tk90x", "tk95"})
+	{
+		Model (pModel);
+		bAY = bAY && Shows ("ay48");
+	}
+	for (const char *pModel : {"128k", "plus2", "plus3", "tc2048", "tc2068"})
+	{
+		Model (pModel);
+		bAY = bAY && !Shows ("ay48");
+	}
+	chk ("interfaz AY: en 16K, 48K, 48ES, TK90X y TK95 (no en los que ya lo llevan ni en los Timex)", bAY);
+	chk ("interfaz AY: por defecto, no", strcmp (S.GetValue (S.Find ("ay48")), "0") == 0);
+
+	// TurboSound: con el AY en los puertos del 128K
+	bool bTS = true;
+	for (const char *pModel : {"128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "pentagon", "pentagon512", "pentagon1024"})
+	{
+		Model (pModel);
+		bTS = bTS && Shows ("turbosound");
+	}
+	for (const char *pModel : {"48k", "tk90x", "inves", "tc2048", "tc2068", "zx81"})
+	{
+		Model (pModel);
+		bTS = bTS && !Shows ("turbosound");
+	}
+	Model ("48k");
+	S.SetValue ("ay48", "1");
+	bTS = bTS && Shows ("turbosound");
+	S.SetValue ("ay48", "0");
+	chk ("TurboSound: en los modelos con AY en los puertos del 128K y los 48K con la interfaz AY", bTS);
+	chk ("TurboSound: por defecto, no", strcmp (S.GetValue (S.Find ("turbosound")), "0") == 0);
+
+	// y cada modelo el suyo: la lista de los que lo tienen
+	int nTS = S.Find ("turbosound");
+	Model ("pentagon");
+	S.Step (nTS, 1);
+	bool bPent = strcmp (S.GetValue (nTS), "pentagon") == 0 && S.GetValueItem (nTS) == 1;
+	Model ("128k");
+	bool b128 = S.GetValueItem (nTS) == 0;
+	S.ChooseValue (nTS, 1);
+	bool bBoth = strcmp (S.GetValue (nTS), "128k,pentagon") == 0;
+	Model ("pentagon");
+	S.Step (nTS, -1);
+	chk ("TurboSound: de cada modelo (pentagon; el 128K no; 128k,pentagon; quitado del Pentagon, 128k)",
+	     bPent && b128 && bBoth && strcmp (S.GetValue (nTS), "128k") == 0 && S.GetValueItem (nTS) == 0);
+	// TurboSound FM: solo con la TurboSound puesta en ese modelo
+	Model ("pentagon");
+	S.SetValue ("turbosound", "128k");
+	bool bNoFM = !Shows ("tsfm");
+	S.SetValue ("turbosound", "pentagon");
+	int nFM = S.Find ("tsfm");
+	S.ChooseValue (nFM, 1);
+	chk ("TurboSound FM: con la TurboSound del modelo; de cada modelo (tsfm=pentagon)",
+	     bNoFM && Shows ("tsfm") && strcmp (S.GetValue (nFM), "pentagon") == 0);
+	S.SetValue ("tsfm", "0");
+	S.SetValue ("turbosound", "1");
+	Model ("plus3");
+	chk ("TurboSound: 1 = todos; el nombre, sí", S.GetValueItem (nTS) == 1 && strcmp (S.GetValueName (nTS), "sí") == 0);
+	S.SetValue ("turbosound", "0");
+
+	const char *All[] = {"16k", "48k", "48kes", "128k", "128kes", "plus2", "plus2a", "plus3", "plus3e", "tk90x", "tk95", "inves", "tc2048", "tc2068", "ts2068", "uk2086", "pentagon"};
 	bool bAll = true;
 	for (const char *pKey : All)
 	{
@@ -92,17 +226,28 @@ int main (void)
 	S.Step (S.Find ("_marca"), -1);
 	chk ("Marca <- desde Sinclair: ZX80/ZX81, con su primer modelo (ZX80)", ModelIs ("zx80"));
 	S.Step (S.Find ("_marca"), -1);
-	chk ("Marca <- desde ZX80/ZX81: Timex, con su primer modelo (TC2048)", ModelIs ("tc2048"));
+	chk ("Marca <- desde ZX80/ZX81: Pentagon (el Pentagon 128)", ModelIs ("pentagon"));
+	S.Step (S.Find ("_marca"), -1);
+	chk ("Marca <- desde Pentagon: Timex, con su primer modelo (TC2048)", ModelIs ("tc2048"));
 	S.Step (S.Find ("_marca"), -1);
 	chk ("Marca <- desde Timex: Investrónica (Inves)", ModelIs ("inves"));
 	Model ("uk2086");
 	S.Step (S.Find ("_marca"), 1);
-	chk ("Marca -> desde Timex: ZX80/ZX81 (el ZX80)", ModelIs ("zx80"));
+	chk ("Marca -> desde Timex: Pentagon", ModelIs ("pentagon"));
+	S.Step (S.Find ("_marca"), 1);
+	chk ("Marca -> desde Pentagon: ZX80/ZX81 (el ZX80)", ModelIs ("zx80"));
 	S.Step (S.Find ("_marca"), 1);
 	chk ("Marca -> desde ZX80/ZX81: Sinclair (el 16K)", ModelIs ("16k"));
+	Model ("pentagon");
+	chk ("Pentagon: su ROM en sus opciones", Shows ("rompentagon") && !Shows ("rom128"));
 
 	// Modelo, dentro de su marca
 	int nModel = S.Find ("model");
+	Model ("48k");
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el 48K: el Spectrum+ español", ModelIs ("48kes"));
+	S.Step (nModel, 1);
+	chk ("Modelo -> desde el Spectrum+ español: el 128K", ModelIs ("128k"));
 	Model ("128kes");
 	S.Step (nModel, 1);
 	chk ("Modelo -> desde el 128K ES: el 16K (la vuelta, en Sinclair)", ModelIs ("16k"));
@@ -144,7 +289,24 @@ int main (void)
 	{
 		nPage8 += S.GetDef (i).nPage == 7;
 	}
-	chk ("«ROMs de periféricos»: 4 opciones", nPage8 == 4 && strcmp (CSettings::GetPageTitle (7), "ROMs de periféricos") == 0);
+	chk ("«ROMs de periféricos»: 8 opciones (con las de TR-DOS, la Gluk, la ProfROM y el General Sound)",
+	     nPage8 == 8 && S.Find ("romgs") >= 0 && S.GetDef ((unsigned) S.Find ("romgs")).nPage == 7 && S.Find ("romprof") >= 0 && S.GetDef ((unsigned) S.Find ("romprof")).nPage == 7 && strcmp (CSettings::GetPageTitle (7), "ROMs de periféricos") == 0
+	     && S.Find ("romtrdos") >= 0 && S.GetDef ((unsigned) S.Find ("romtrdos")).nPage == 7);
+
+	// kbdfire= (la opción de antes) se quita al guardar: ya está en tabkey=,
+	// winkeys=... (que se escriben si no son las de por defecto)
+	{
+		S.SetValue ("rctrlkey", "fire");
+		S.SetValue ("winkeys", "none");
+		char Out[512];
+		S.Merge ("tape=fast kbdfire=rctrl logdev=ttyS1\n", Out, sizeof Out);
+		chk ("guardar: sin kbdfire=", strstr (Out, "kbdfire") == 0);
+		chk ("guardar: con rctrlkey=fire y winkeys=none",
+		     strstr (Out, "rctrlkey=fire") != 0 && strstr (Out, "winkeys=none") != 0);
+		chk ("guardar: tabkey= y altgrkey= por defecto, no se escriben",
+		     strstr (Out, "tabkey") == 0 && strstr (Out, "altgrkey") == 0);
+		chk ("guardar: lo que no es de la tabla, igual", strstr (Out, "logdev=ttyS1") != 0);
+	}
 
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails != 0;

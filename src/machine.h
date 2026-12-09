@@ -44,6 +44,12 @@ enum TModel
 	ModelTC2068,		// Timex Computer 2068 (Portugal, 1985): SCLD, ROM de 24K, DOCK/EXROM
 	ModelTS2068,		// Timex Sinclair 2068 (EE. UU., 1983): el TC2068 a 60 Hz
 	ModelUK2086,		// Unipolbrit Komputer 2086 (Polonia, 1986): el TC2068 con su ROM
+	Model48KEs,		// ZX Spectrum+ español (Investrónica, 1985): el 48K con la ROM en castellano
+	ModelPentagon,		// Pentagon 128 (URSS, 1991): el clon ruso más extendido (guia-pentagon.md)
+	ModelPentagon512,	// Pentagon 512: el 128 con 512 KB (bits 6 y 7 del 7FFD)
+	ModelPentagon1024,	// Pentagon 1024SL v2.2: 1 MB (bit 5 del 7FFD) y el puerto EFF7
+	ModelScorpion,		// Scorpion ZS-256 (Leningrado, 1991): 256 KB, el puerto 1FFD,
+				// ROM de 64 KB con el monitor y TR-DOS, sin contención
 	ModelCount
 };
 
@@ -61,17 +67,19 @@ enum TTKULA
 // en MachineTiming) en vez de en cada sitio que repasa los modelos.
 enum TModelFamily
 {
-	ModelFamilySinclair,		// 16K, 48K, 128K, 128K español
+	ModelFamilySinclair,		// 16K, 48K, 48K+ español, 128K, 128K español
 	ModelFamilyAmstrad,		// +2, +2A, +3 (y el +3e, que usa su hardware)
 	ModelFamilyMicrodigital,	// TK90X, TK95
 	ModelFamilyInvestronica,	// Inves Spectrum+
 	ModelFamilyTimex,		// TC2048, TC2068, TS2068
+	ModelFamilyPentagon,		// «Rusos»: los Pentagon 128, 512 y 1024 y el Scorpion ZS-256
 	ModelFamilyZX8x,		// ZX81 y la ZX81+ (no están en ModelList: ver OtherModelList)
 	ModelFamilyCount
 };
 
-// Nombre de cada familia en F7 (nombres propios: no se traducen)
-static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica", "Timex", "ZX80/ZX81"};
+// Nombre de cada familia en F7 (nombres propios: no se traducen, salvo
+// «Rusos», que se pasa por T () al enseñarlo; ver ModelFamilyLabel)
+static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica", "Timex", N_("Rusos"), "ZX80/ZX81"};
 
 #define MODEL_DISK	(1 << 0)	// disquetera del +3
 #define MODEL_ZXMMC	(1 << 1)	// ZXMMC (+3e): su disco duro, sin la DivMMC
@@ -86,6 +94,17 @@ static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "A
 					// de 8 KB con el puerto F4 y el bit 7 del FF (DOCK/EXROM)
 #define MODEL_ONEJOY	(1 << 8)	// UK2086: un solo puerto de joystick Timex (en el sitio
 					// del otro lleva el de impresora)
+#define MODEL_PENTAGON	(1 << 9)	// Pentagon: bus flotante solo en el puerto FF; Beta 128;
+					// sin contención ni nieve (en sus tiempos)
+#define MODEL_P512	(1 << 10)	// Pentagon 512: 32 bancos de RAM, los bits 6 y 7 del 7FFD
+					// eligen los de encima de los 128 KB (como Fuse)
+#define MODEL_P1024	(1 << 11)	// Pentagon 1024SL v2.2 (también MODEL_P512): 64 bancos,
+					// el bit 5 del 7FFD es el bit 5 del banco y el puerto EFF7
+					// (modo 128K, RAM en 0000 y 16 colores), como Fuse
+#define MODEL_SCORPION	(1 << 12)	// Scorpion ZS-256: 16 bancos, el puerto 1FFD (bit 0 la RAM 0
+					// en 0000, bit 1 la ROM del monitor, bit 4 los bancos 8-15),
+					// ROM de 64 KB con su TR-DOS (el Beta 128 lo lleva dentro),
+					// sin contención, bus flotante solo en el puerto FF
 
 // «Versión de la ROM» del +2A y el +3 (plus2aver=, plus3ver=): 41 (4.1 inglés),
 // 40 (4.0 inglés) o es (española), de roms/plus3-41.rom, plus3-40.rom o
@@ -128,9 +147,15 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	 0,           0,            0,       0},
 	{Model48K,    "48k",    0,     ModelFamilySinclair,     MODEL_48K | MODEL_SNOW, "48K",
 	 "rom48",     "48.rom",     0x4000,  0},
+	// el Spectrum+ que Investrónica vendía en España en 1985: el de Sinclair
+	// (placa Issue 6A) con teclado español y la ROM de 48K traducida (la del
+	// 48 BASIC del 128K español, ya corregida, y la del Inves con el © de
+	// Sinclair)
+	{Model48KEs,  "48kes",  "48es", ModelFamilySinclair,    MODEL_48K | MODEL_SNOW, "48ES",
+	 "rom48es",   "48es.rom",   0x4000,  "48K+ ES"},
 	{Model128K,   "128k",   0,     ModelFamilySinclair,     MODEL_SNOW, "128K",
 	 "rom128",    "128.rom",    0x8000,  0},
-	{Model128KEs, "128kes", "128es", ModelFamilySinclair,   MODEL_SNOW, "128K ES",
+	{Model128KEs, "128kes", "128es", ModelFamilySinclair,   MODEL_SNOW, "128ES",
 	 "rom128es",  "128es.rom",  0x8000,  "128K ES"},
 	{ModelPlus2,  "plus2",  "+2",  ModelFamilyAmstrad,      MODEL_SNOW, "+2",
 	 "romplus2",  "plus2.rom",  0x8000,  "+2"},
@@ -156,7 +181,23 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	// su ROM: la de MAME (uk2086_h.rom, 16 KB de HOME) con la EXROM del
 	// TS2068 detrás; también vale solo con los 16 KB
 	{ModelUK2086, "uk2086", 0,     ModelFamilyTimex, MODEL_TIMEX | MODEL_DOCK | MODEL_ONEJOY, "UK2086",
-	 "romuk2086", "uk2086.rom", 0x6000,  "UK2086"}
+	 "romuk2086", "uk2086.rom", 0x6000,  "UK2086"},
+	// el Pentagon 128 (1991), el clon ruso más extendido: un 128K sin
+	// contención, con sus tiempos (71680 T por cuadro) y su ROM, la de MAME,
+	// ZEsarUX y ESPectrum (128p-0 con el menú y TR-DOS, 128p-1)
+	{ModelPentagon, "pentagon", "pentagon128", ModelFamilyPentagon, MODEL_PENTAGON, "P128",
+	 "rompentagon", "pentagon.rom", 0x8000, "Pentagon"},
+	// el Pentagon 512: el mismo con 512 KB de RAM (la ROM, la del 128, como
+	// el 16K con la del 48K)
+	{ModelPentagon512, "pentagon512", "p512", ModelFamilyPentagon, MODEL_PENTAGON | MODEL_P512, "P512",
+	 0,           0,            0,       0},
+	// el Pentagon 1024SL v2.2: 1 MB, con la misma ROM
+	{ModelPentagon1024, "pentagon1024", "p1024", ModelFamilyPentagon, MODEL_PENTAGON | MODEL_P512 | MODEL_P1024, "P1024",
+	 0,           0,            0,       0},
+	// el Scorpion ZS-256 (1991): su ROM 2.95 de 64 KB (BASIC 128, BASIC 48,
+	// el monitor y TR-DOS), la de ZEsarUX
+	{ModelScorpion, "scorpion", "zs256", ModelFamilyPentagon, MODEL_SCORPION, "ZS256",
+	 "romscorpion", "scorpion.rom", 0x10000, "Scorpion"}
 };
 
 // Fila de ModelList de cada TModel (el valor de TModel no es el orden de F7),
@@ -164,20 +205,25 @@ static constexpr TModelInfo ModelList[ModelCount] =
 static constexpr unsigned char ModelRow[ModelCount] =
 {
 	1,	// Model48K
-	2,	// Model128K
-	5,	// ModelPlus2A
+	3,	// Model128K
+	6,	// ModelPlus2A
 	0,	// Model16K
-	4,	// ModelPlus2
-	6,	// ModelPlus3
-	7,	// ModelPlus3E
-	8,	// ModelTK90X
-	9,	// ModelTK95
-	3,	// Model128KEs
-	10,	// ModelInves
-	11,	// ModelTC2048
-	12,	// ModelTC2068
-	13,	// ModelTS2068
-	14	// ModelUK2086
+	5,	// ModelPlus2
+	7,	// ModelPlus3
+	8,	// ModelPlus3E
+	9,	// ModelTK90X
+	10,	// ModelTK95
+	4,	// Model128KEs
+	11,	// ModelInves
+	12,	// ModelTC2048
+	13,	// ModelTC2068
+	14,	// ModelTS2068
+	15,	// ModelUK2086
+	2,	// Model48KEs
+	16,	// ModelPentagon
+	17,	// ModelPentagon512
+	18,	// ModelPentagon1024
+	19	// ModelScorpion
 };
 
 static constexpr bool ModelRowsMatch (unsigned i = 0)
@@ -189,6 +235,14 @@ static_assert (ModelRowsMatch (), "ModelRow no lleva a la fila de cada modelo");
 static inline const TModelInfo &GetModelInfo (TModel Model)
 {
 	return ModelList[ModelRow[Model]];
+}
+
+// El modelo cuya ROM usa (los que no tienen una propia: el 16K la del 48K, el
+// TS2068 la del TC2068 y los Pentagon 512 y 1024 la del 128)
+static constexpr TModel ModelROMOwner (TModel Model)
+{
+	return   Model == Model16K ? Model48K : Model == ModelTS2068 ? ModelTC2068
+	       : Model == ModelPentagon512 || Model == ModelPentagon1024 ? ModelPentagon : Model;
 }
 
 // Los modelos con ROM propia en SD:/roms, en el orden de F7 (de ahí salen la
@@ -230,6 +284,140 @@ static inline const TModelInfo *FindModel (const char *pName)
 		}
 	}
 	return 0;
+}
+
+// Opciones que cada modelo tiene puestas o no (turbosound=): la lista de los
+// modelos que la tienen, separados por comas ("pentagon,128k"); "0" ninguno
+// y "1" todos los que pueden llevarla. Como máscara, el bit de cada TModel.
+// El TurboSound va con el AY en los puertos del 128K: no en los Timex (el
+// del 2068 va en F5 y F6) ni el Inves (sin interfaz AY)
+static inline bool ModelCanTurboSound (TModel Model)
+{
+	return !ModelHas (Model, MODEL_TIMEX | MODEL_INVES);
+}
+
+// El Beta 128 (beta128=), como ESPectrum: en los 16K, 48K, 48ES, TK, 128K,
+// 128K español y +2, con TR-DOS cuando el BASIC de 48K está puesto. No en el
+// +2A/+3/+3e (ESPectrum tampoco: otra paginación), los Timex (su puerto FF),
+// el Inves ni el Pentagon (lo lleva siempre)
+static inline bool ModelCanBeta (TModel Model)
+{
+	switch (Model)
+	{
+	case Model16K: case Model48K: case Model48KEs: case ModelTK90X: case ModelTK95:
+	case Model128K: case Model128KEs: case ModelPlus2:
+		return true;
+	default:
+		return false;
+	}
+}
+
+// Las tarjetas de sonido de 8 bits, en los modelos para los que se hicieron
+// (si hace falta, se añaden más): el SpecDrum de Cheetah, en los de Sinclair
+// y el TC2048 (como Fuse); el Soundrive, en los rusos
+static inline bool ModelCanSpecDrum (TModel Model)
+{
+	return GetModelInfo (Model).Family == ModelFamilySinclair || Model == ModelTC2048;
+}
+static inline bool ModelCanSoundrive (TModel Model)
+{
+	return ModelHas (Model, MODEL_PENTAGON | MODEL_SCORPION);
+}
+
+// MIDI Out (midiout.h): los que tienen el conector RS232/MIDI, con el bit 2
+// del puerto A del AY: el 128K, el 128K español, el +2, el +2A, el +3 y el +3e
+static inline bool ModelCanMIDI (TModel Model)
+{
+	switch (Model)
+	{
+	case Model128K: case Model128KEs: case ModelPlus2:
+	case ModelPlus2A: case ModelPlus3: case ModelPlus3E:
+		return true;
+	default:
+		return false;
+	}
+}
+
+typedef bool TModelCan (TModel Model);
+
+static inline unsigned ModelMaskFromList (const char *pList, TModelCan *pCan = ModelCanTurboSound)
+{
+	if (strcmp (pList, "1") == 0)
+	{
+		unsigned nMask = 0;
+		for (unsigned i = 0; i < ModelCount; i++)
+		{
+			nMask |= pCan (ModelList[i].Model) ? 1U << ModelList[i].Model : 0;
+		}
+		return nMask;
+	}
+	unsigned nMask = 0;
+	while (*pList != '\0')
+	{
+		char Name[16];
+		unsigned n = 0;
+		while (*pList != '\0' && *pList != ',')
+		{
+			if (n < sizeof Name - 1)
+			{
+				Name[n++] = *pList;
+			}
+			pList++;
+		}
+		Name[n] = '\0';
+		if (*pList == ',')
+		{
+			pList++;
+		}
+		const TModelInfo *pInfo = FindModel (Name);
+		if (pInfo != 0)
+		{
+			nMask |= 1U << pInfo->Model;
+		}
+	}
+	return nMask;
+}
+
+// (la de arriba al revés; "1" si están todos, "0" si ninguno). Cada modelo,
+// con el más corto de sus dos nombres (p512, zs256; no +2a), para que la lista quepa
+// en la opción (SETTING_VALUE_LEN)
+static inline void ModelListFromMask (unsigned nMask, char *pOut, unsigned nSize, TModelCan *pCan = ModelCanTurboSound)
+{
+	nMask &= ModelMaskFromList ("1", pCan);
+	if (nMask == ModelMaskFromList ("1", pCan))
+	{
+		strcpy (pOut, "1");
+		return;
+	}
+	pOut[0] = '\0';
+	unsigned n = 0;
+	for (unsigned i = 0; i < ModelCount; i++)
+	{
+		if (nMask & (1U << ModelList[i].Model))
+		{
+			const char *pName = ModelList[i].pKey;
+			if (   ModelList[i].pAlias != 0 && ModelList[i].pAlias[0] != '+'
+			    && strlen (ModelList[i].pAlias) < strlen (pName))
+			{
+				pName = ModelList[i].pAlias;
+			}
+			unsigned nLen = strlen (pName);
+			if (n + nLen + 2 > nSize)
+			{
+				break;
+			}
+			if (n > 0)
+			{
+				pOut[n++] = ',';
+			}
+			strcpy (pOut + n, pName);
+			n += nLen;
+		}
+	}
+	if (n == 0)
+	{
+		strcpy (pOut, "0");
+	}
 }
 
 // Los modelos que no son un Spectrum (fases Z1 y Z2, ver guia-zx81.md): la
@@ -296,6 +484,10 @@ struct TMachineTiming
 	int nTopBorderEnd;	// líneas de borde de arriba que van al final del cuadro,
 				// antes de la INT (0 si no; 59 en el Inves, cuya INT
 				// llega 212 T antes del papel)
+	bool bGenericULA;	// la imagen con los tiempos de esta tabla, como en el
+				// 48K, aunque la memoria sea la del 128K (el Pentagon)
+	int nBorderStep;	// t-states de cada cambio del borde (0 = 4, 8 píxeles,
+				// la ULA de Sinclair; 1 en el Pentagon: 2 píxeles)
 };
 
 static const TMachineTiming MachineTiming[ModelCount] =
@@ -357,8 +549,43 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	 9169, 9169 + 191 * 224 + 126, 3, 0, 32, true, -15},
 	// Unipolbrit Komputer 2086: PAL a 3,5 MHz, como el TC2068
 	{"Unipolbrit Komputer 2086", "UK2086", CodeModel48K, 3500000, 69888, 224, 64, 312,
-	 14321, 57246 - 15, 3, 0, 32, true, -15}
+	 14321, 57246 - 15, 3, 0, 32, true, -15},
+	// ZX Spectrum+ español: el Spectrum+ de Sinclair, con los tiempos del 48K
+	{"ZX Spectrum+ español", "48K+ ES", CodeModel48K, 3500000, 69888, 224, 64, 312,
+	 14336, 57246, 3, 0, 32, false},
+	// Pentagon 128: 3,5 MHz (14 MHz / 4), 224 T por línea y 320 líneas:
+	// 71680 T por cuadro, 48,83 cuadros por segundo (20480 us, como
+	// ESPectrum; Fuse lo pone a 3,584 MHz para que salga a 50). La INT, de
+	// 36 T, al principio del borrado vertical: 16 líneas de borrado y 64 de
+	// borde antes del papel (80); el papel, 3648 T después que en el 48K
+	// (ESPectrum, calibrado con demos: 17983 frente a 14335; Fuse dice 17988).
+	// Las líneas empiezan 64 T antes del papel (nPaperCol). Sin contención.
+	// El borde cambia en cualquier t-state (2 píxeles; sin el latch de 8
+	// píxeles de la ULA de Sinclair), como en ESPectrum: un OUT al FE con el
+	// t-state t (después del primer ciclo de E/S) pinta el color nuevo desde
+	// el t + 1, y el borde está 3 T por detrás del papel (su píxel 0, en la
+	// columna 67 de la línea; ESPectrum, y Fuse da 17988 para el primer
+	// píxel): desfase del borde -2 con el papel en la columna 64.
+	{"Pentagon 128", "Pentagon", CodeModel128K, 3500000, 71680, 224, 80, 320,
+	 17984, 17984 + 191 * 224 + 126, 3, -2, 36, true, 64, true, 0, true, 1},
+	// Pentagon 512: los mismos tiempos
+	{"Pentagon 512", "Pentagon 512", CodeModel128K, 3500000, 71680, 224, 80, 320,
+	 17984, 17984 + 191 * 224 + 126, 3, -2, 36, true, 64, true, 0, true, 1},
+	// Pentagon 1024: los mismos tiempos
+	{"Pentagon 1024", "Pentagon 1024", CodeModel128K, 3500000, 71680, 224, 80, 320,
+	 17984, 17984 + 191 * 224 + 126, 3, -2, 36, true, 64, true, 0, true, 1},
+	// Scorpion ZS-256: como ZEsarUX (y Xpeccy), los tiempos del 48K (224 T
+	// por línea, 312 líneas, el papel en la línea 64) sin contención, con
+	// INT de 36 T; la imagen, como la del 48K
+	{"Scorpion ZS-256", "Scorpion", CodeModel128K, 3500000, 69888, 224, 64, 312,
+	 14336, 57246, 3, 0, 36, true, 0, true, 0, true}
 };
+
+// El 48K de Sinclair, inglés o español (no el 16K): la LEC, el altavoz...
+static inline bool IsSinclair48K (TModel Model)
+{
+	return Model == Model48K || Model == Model48KEs;
+}
 // TK90X y TK95 con la ULA de Microdigital (la que hicieron clonando la de
 // Ferranti; funciona a 50 y a 60 Hz). Tiempos de ESPectrum: 228 T-states por
 // línea, el papel empieza 96 T-states después del principio de la línea y el

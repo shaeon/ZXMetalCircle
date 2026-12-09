@@ -2,7 +2,7 @@
 
 *Guía de ZXMetalCircle. Índice de guías: [docs](README.md). Qué es el emulador: [README](../README_es.md).*
 
-Cómo se juega con mandos USB y con el teclado: los dos jugadores, qué mando es de cada uno y qué hace cada botón. Todo está en la **página 5 de la configuración, «Joysticks y mandos»** (Alt+F1 y AvPág).
+Cómo se juega con mandos USB y con el teclado: los dos jugadores, qué mando es de cada uno y qué hace cada botón. Todo está en la **página 5 de la configuración, «Joysticks y mandos»** (Alt+F1 y AvPág), y **«Probar mandos»**, en su última fila, enseña qué hace cada mando.
 
 ## Qué mandos reconoce
 
@@ -46,7 +46,7 @@ El Spectrum solo puede leer dos joysticks a la vez si no se pisan, así que **no
 ## El teclado
 
 - **Los cursores** son del jugador 1 (`cursors=`: teclas, joystick o los dos).
-- **El disparo con el teclado** (`kbdfire=`): **las dos teclas Windows** (por defecto), el Ctrl derecho o ninguna. Con las teclas Windows, **los dos Ctrl son SYMBOL SHIFT**. El 0 del teclado numérico es siempre disparo.
+- **Las teclas de disparo y de modo extendido**, cada una con su opción en la página 5 de la configuración: **TAB** (`tabkey=`: modo extendido, por defecto, o disparo), **las teclas Windows** (`winkeys=`: disparo, por defecto, modo extendido o nada), **el Ctrl derecho** (`rctrlkey=`: SYMBOL SHIFT, por defecto, disparo o modo extendido) y **AltGr** (`altgrkey=`: disparo, por defecto, o el Alt de los atajos). Una tecla en «disparo» solo dispara cuando el teclado maneja un joystick (hay uno y los cursores no están en «teclas»); si no, hace lo suyo: TAB el modo extendido, el Ctrl derecho SYMBOL SHIFT, AltGr el Alt y las teclas Windows nada. El Ctrl izquierdo es siempre SYMBOL SHIFT. Con un joystick, el teclado numérico es el joystick (8 4 6 2, el 5 abajo, las diagonales) y su 0 dispara. **Alt+F4** cambia los cursores entre joystick y teclas, y **Mayúsculas + cursor** da la tecla de cursor del Spectrum. (Hasta la 1.14 era una sola opción, `kbdfire=`: se sigue leyendo y al guardar pasa a las nuevas.)
 
 ## Qué hace cada botón: los perfiles
 
@@ -66,6 +66,7 @@ El Spectrum solo puede leer dos joysticks a la vez si no se pisan, así que **no
 
 En los mandos genéricos los botones solo tienen número, y no se ve cuál es cuál. Para saberlo:
 
+- **«Probar mandos»** (abajo), con todos los botones a la vista.
 - **Alt+D** (el diagnóstico) muestra una línea por mando: su código, a qué jugador va (`J1`, `J2` o `menú`), **los botones que se están pulsando**, con el mismo nombre o número que en los perfiles, y hacia dónde va el stick. Por ejemplo: `1 045E:028E J1: LB A stick ↑<`.
 - **En la pantalla «Botones del mando»**, al pulsar un botón se marca su fila, y abajo sale **«Has pulsado: Botón 5»**.
 
@@ -73,7 +74,7 @@ En los mandos genéricos los botones solo tienen número, y no se ve cuál es cu
 
 ### La pantalla «Botones del mando»
 
-Se abre con **ENTER en la última fila de la página 5**. Si hay varios mandos conectados, primero pregunta cuál. Edita el perfil del tipo de joystick del jugador de ese mando.
+Se abre con **ENTER en la fila «Botones del mando» de la página 5** (la penúltima). Si hay varios mandos conectados, primero pregunta cuál. Edita el perfil del tipo de joystick del jugador de ese mando.
 
 - **La primera fila es el perfil**: «por defecto» o uno con nombre. Con ← → se pasa por los guardados. **N** crea uno nuevo (copiando el que se ve), **R** le cambia el nombre y **SUPR** lo borra. **A** pone el alias del mando.
 - **Las demás, un botón cada una.** Al pulsar un botón del mando, se marca su fila y abajo sale cuál es («Has pulsado: Botón 5»). Mientras la pantalla está abierta, los botones de ese mando no hacen nada más.
@@ -84,6 +85,18 @@ Se abre con **ENTER en la última fila de la página 5**. Si hay varios mandos c
 - **ESC** sale. Si hay cambios sin guardar, pregunta.
 
 Las teclas del Spectrum se mantienen pulsadas mientras se pulsa el botón; las del emulador se envían una vez al pulsarlo. El stick (y el «hat» de los mandos genéricos) siempre mueve el joystick.
+
+### Probar los mandos
+
+**ENTER en la última fila de la página 5, «Probar mandos»**, abre una pantalla con seis líneas por cada mando USB conectado (también los que se conectan con ella abierta):
+
+- **Su nombre** (el alias o «Mando N (VVVV:PPPP)») y, debajo, si es **genérico**, **de qué jugador es** y **con qué joystick** (o «solo menús»).
+- **Una cruz con las direcciones y los dos disparos**, que se iluminan como le llegan al joystick: el stick, la cruceta (o el «hat» de los genéricos) y los botones, ya pasados por el perfil del mando. Si un botón no ilumina el disparo, es que su perfil le da otra cosa.
+- **Sus botones**, que se iluminan al pulsarlos, con el mismo nombre o número que en los perfiles: en los conocidos, A, B, X, Y, LB, RB, LT, RT, Select, Start, L3, R3 y Guía (y Plus, Minus o Touchpad, si se pulsan); en los genéricos, del 1 al 12 (y los de más, al pulsarlos).
+
+Abajo, **lo que recibe el Spectrum de cada jugador**: el valor del puerto con un Kempston (`puerto 1F = 18` es arriba y disparo), un Fuller (`puerto 7F`) o el Timex (registro 14 del AY), o las teclas con Sinclair, Cursor o QAOP (`teclas 9 0`). Es lo que leería un juego, así que si algo falla, una foto de esta pantalla dice dónde: en el mando (no se ilumina el botón), en el perfil (el botón se ilumina, pero no la cruz) o en el joystick elegido.
+
+Mientras está abierta, **los botones de los mandos solo se ven**: ni juegan ni mueven el menú. Se sale con **ESC** (teclado USB o el de GPIO) o, solo con el mando, **manteniendo pulsado un botón 3 segundos**.
 
 ### Los ficheros de los perfiles
 
@@ -134,3 +147,10 @@ Start = configuracion
 | `pc <K>` | una tecla del emulador: F1-F12, Enter, Esc, Tab, Retroceso, Espacio, Pausa, RePag, AvPag, Inicio, Fin, Supr, los cursores, letras y números; con `Alt+`, `Ctrl+` o `Shift+` delante |
 
 También valen en inglés (`fire`, `fire 2`, `key`, `up`…). Si un perfil tiene líneas que no se entienden, se aplican las demás y se avisa: «Perfil con errores».
+
+## Si un mando no va bien
+
+- **Primero, «Probar mandos»** (arriba): dice si llegan los botones, cómo los pasa el perfil y qué ve el Spectrum. Una foto de esa pantalla es lo más útil para preguntar.
+- **Si no sale en la lista**, no lo ha visto el USB: prueba otro puerto o cable, y sin hub. Un mando que Circle no conoce sale como genérico y se usa igual (con un perfil para ponerle los botones a gusto).
+- **La alimentación**: varios mandos juntos piden bastante al conectarlos; con una fuente floja la Pi se reinicia o el USB se cae. Usa una fuente buena (2,5 A en la Pi 3, la oficial en la 4 y la 5).
+- **Problema conocido en la Pi 1, Zero, 2 y 3**: el USB de estas placas puede perder datos cuando la CPU va muy cargada, y en una Pi 3 con hub, teclado y ratón el USB dejaba de responder a las pocas horas hasta desenchufar ([#756 de Circle](https://github.com/rsta2/circle/issues/756)). Desde la versión 1.14 el emulador lleva el USB por FIQ (`USE_USB_FIQ`), que lo evita: en la prueba aguantó 24 horas seguidas sin un error. Si aun así se queda sin responder, desenchufar y volver a enchufar el mando lo recupera; si te pasa, cuéntalo con la placa, el mando y cuánto llevaba encendida. En la Pi 4, la 400, la 5 y la 500 el USB es otro y no tiene este problema.

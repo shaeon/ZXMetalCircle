@@ -7,6 +7,15 @@ Los números son siempre **GPIO (BCM)**; entre paréntesis, el **pin físico**
 del conector. Todos los pines que lee el emulador son entradas con resistencia
 interna a 3,3 V (pull-up): **nunca les metas 5 V**.
 
+**Pi 1 Model A y Model B (conector de 26 pines)**: el teclado por GPIO no se
+puede montar, porque sus columnas (GPIO 5, 6, 13, 19 y 26) no llegan a ese
+conector, y algunos de sus GPIO se usan dentro de la placa (el 16 es el LED
+ACT y, en el Model B, el 6 reinicia el chip del USB y la red: si se toca, la
+Pi se puede quedar sin teclado USB). En esas placas el emulador arranca sin
+teclado por GPIO (`gpiokbd=0`), «Teclado por GPIO» sale en gris y la entrada
+de cinta por GPIO va por defecto en el GPIO15 (pin 10). Si `cmdline.txt` dice
+otra cosa, se respeta.
+
 ## Qué usa los GPIO
 
 | Función | Opción en `cmdline.txt` | En la configuración (F1, C) |
@@ -20,6 +29,7 @@ interna a 3,3 V (pull-up): **nunca les metas 5 V**.
 | Sonido PWM en la Pi 5 (no tiene jack) | `sounddev=sndpwm` | "Salida de sonido" = jack (PWM) |
 | Entrada de un casete real (con un comparador, p. ej. LM393) | `ear=gpio earpin=...` | 6 Periféricos: "Casete real" = GPIO, "GPIO del casete" |
 | Registro por el puerto serie | `logdev=ttyS1` | — |
+| Salida MIDI del 128K por el puerto serie, en el GPIO14 (todas) o el GPIO8 (Pi 4 y 5) | `midi=gpio14` o `midi=gpio8` | 6 Periféricos: "Salida MIDI" |
 
 El montaje del teclado es el de pastbytes para ZXBaremulator
 (https://pastbytes.com/zxb/), con un diodo en cada fila (cátodo hacia la Raspberry).
@@ -38,13 +48,13 @@ que esa opción no usa el pin.
 | 5 | 29 | columna D4 | columna D4 | | | |
 | 6 | 31 | columna D3 | columna D3 | | | |
 | 7 | 26 | | fila R12 | | | |
-| 8 | 24 | | columna C5 | | | |
-| 9 | 21 | | columna C6 | | | |
+| 8 | 24 | | columna C5 | | | salida MIDI (`midi=gpio8`, Pi 4 y 5) |
+| 9 | 21 | | columna C6 | | | (RX de ese puerto serie, con `midi=gpio8`) |
 | 10 | 19 | | columna C7 | | | |
 | 11 | 23 | | columna C8 | | | |
 | 12 | 32 | | fila R11 | copia del PWM (Pi 1-3, `gpioaudio=1`); PWM en la Pi 5 | | |
 | 13 | 33 | columna D2 | columna D2 | PWM en la Pi 5 | | |
-| 14 | 8 | | | | | TX del puerto serie (`logdev=ttyS1`) |
+| 14 | 8 | | | | | TX del puerto serie (`logdev=ttyS1`) o salida MIDI (`midi=gpio14`) |
 | 15 | 10 | | | | **por defecto con el teclado +3** | RX del puerto serie (el registro no lo usa) |
 | 16 | 36 | pulsador de NMI | fila R10 | | | |
 | 17 | 11 | fila A14 | fila A14 | | | |
@@ -81,6 +91,9 @@ Pines libres según el teclado:
 | `gpioaudio=1` | El sonido pasa a ser mono | El GPIO12 es un solo canal del PWM0 (en unos modelos el izquierdo y en otros el derecho) |
 | `ear=gpio earpin=N` con un pin ocupado | No se activa el casete y sale el aviso "earpin=N: ese GPIO ya se usa" | El pin es del teclado, del GPIO12 con sonido, o es el 0, 1 o 14 |
 | `ear=gpio` y `ear=usb` | Solo uno a la vez | Es la misma opción |
+| `midi=gpio14` | No hay registro por el puerto serie | El GPIO14 es el TX del puerto serie, y a 31250 baudios es la salida MIDI |
+| `midi=gpio8` con `gpiokbd=plus3`, o en una Pi 1, 2, 3 o Zero | No hay salida MIDI y sale un aviso | El GPIO8 es la columna C5 del +3; ese puerto serie solo lo tienen la Pi 4 y la 5 |
+| `midi=gpio8` y `ear=gpio earpin=8` o `9` | No se activa el casete | Son el TX y el RX de ese puerto serie |
 
 ## En la configuración (F1, C)
 

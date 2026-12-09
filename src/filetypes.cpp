@@ -57,8 +57,7 @@ boolean IsZipLoadable (const char *pName, boolean *pWritable)
 	TFileKind Kind = GetFileKind (pName);
 	if (pWritable != 0)
 	{
-		*pWritable = Kind == FileDisk || Kind == FileMicrodrive;
+		*pWritable = Kind == FileDisk || Kind == FileMicrodrive || Kind == FileHardDisk;
 	}
-	return    Kind != FileUnknown && Kind != FileHardDisk
-	       && Kind != FileZip && Kind != FilePokes;
+	return Kind != FileUnknown && Kind != FileZip && Kind != FilePokes;
 }

@@ -54,8 +54,8 @@ TFileKind GetFileKind (const char *pName);
 
 boolean IsBrowserFile (const char *pName);	// navegador: cualquiera que se cargue
 boolean IsWebLoadable (const char *pName);	// web: todo menos los pokes
-// Dentro de un ZIP. *pWritable: el programa puede escribirlo (disquetes y
-// cartuchos de Microdrive: se sacan a SD:/tmp)
+// Dentro de un ZIP. *pWritable: el programa puede escribirlo (disquetes,
+// cartuchos de Microdrive y discos duros: se sacan a SD:/tmp)
 boolean IsZipLoadable (const char *pName, boolean *pWritable = 0);
 
 #endif

@@ -15,10 +15,11 @@ Las teclas están en una sola tabla (`KeyBindings` en `src/kernel.cpp`), con el 
 | F2 | Cinta: reproducir / parar |
 | F3 | Cinta: navegador de bloques (lista de lo que hay en la cinta; ENTER la deja en el bloque elegido, Inicio = rebobinar; F2 copia, mueve, borra o renombra bloques, ver abajo) |
 | F4 | Cambiar joystick |
-| F5 | NMI: Multiface, navegador de esxDOS o menú de la Spectranet |
+| Alt+F4 | Cursores: joystick o teclas (también Mayúsculas+F4) |
+| F5 | NMI: Multiface, navegador de esxDOS o menú de la Spectranet. Sin ninguno de ellos, el navegador de ficheros (una NMI sola resetearía el 48K); lo mismo con el pulsador de NMI del teclado GPIO |
 | Alt+F5 | Navegador de ficheros (como F1 y ENTER). Con `f5=files` se intercambian: F5 abre los ficheros y Alt+F5 hace la NMI. Dentro, F2 copia, mueve, renombra, borra o crea carpetas (ver abajo). Arriba, a la derecha de la carpeta, la fecha y la hora; abajo, el tamaño y la fecha del fichero elegido |
 | F6 | Velocidad de carga: instantánea / rápida / real |
-| F7 | Elegir el modelo: primero la marca (Sinclair, Amstrad, Microdigital, Investrónica, Timex, ZX80/ZX81), con sus modelos al lado, y luego el modelo (el actual, marcado; los que no tienen ROM lo indican en rojo). El ZX81 y la ZX81+ de Paul Farrow van en ZX80/ZX81 (F7, 6). Con números van dos pulsaciones: F7, 1, 2 es el 48K. En los modelos, 0 o ESC vuelven a las marcas. ENTER en **Marca** de la configuración abre lo mismo, y en **Modelo**, directamente los modelos de su marca (0: las marcas; ESC: vuelve a la configuración) |
+| F7 | Elegir el modelo: primero la marca (Sinclair, Amstrad, Microdigital, Investrónica, Timex, Pentagon, ZX80/ZX81), con sus modelos al lado, y luego el modelo (el actual, marcado; los que no tienen ROM lo indican en rojo). El ZX81 y la ZX81+ de Paul Farrow van en ZX80/ZX81 (F7, 7). Con números van dos pulsaciones: F7, 1, 2 es el 48K. En los modelos, 0 o ESC vuelven a las marcas, con la barra en la que estabas, y **ESPACIO elige el modelo y abre sus opciones** en la configuración (al estilo del x128; ESC vuelve a «Máquina»). ENTER en **Marca** de la configuración abre lo mismo, y en **Modelo**, directamente los modelos de su marca (0: las marcas; ESC: vuelve a la configuración) |
 | Alt+F7 | Pasar al siguiente modelo (16K, 48K, 128K, +2, +2A, +3, +3e) |
 | F8 | Grabar snapshot en `snaps/` (.Z80, .SNA o .SZX según `snapformat=`) |
 | F9 | Reparto estéreo del AY: ABC → ACB → BAC → mono |
@@ -32,7 +33,7 @@ Las teclas están en una sola tabla (`KeyBindings` en `src/kernel.cpp`), con el 
 | Alt+N | Microdrive: insertar un cartucho nuevo (sin formatear) |
 | Alt+M | Microdrives: grabar los cambios y sacar todos los cartuchos |
 | Alt+L / Alt+T / Alt+X | Memoria LEC / Spectranet / divMMC sí/no (con reset) |
-| Alt+F / Alt+E | Disquete +3: nuevo / expulsar |
+| Alt+F / Alt+E | Disquete nuevo (del +3, o de TR-DOS con el Pentagon) / expulsar los disquetes |
 | Alt+D | Diagnóstico del teclado: lo que llega por USB, las teclas que ve el Spectrum, los cuadros por segundo y el tiempo de cada cuadro |
 | Alt+V | Pulsar teclas simultáneas (trucos como VICTOR en Profanation) |
 | Alt+C | Pokes y trucos del juego cargado (ver abajo) |
@@ -45,7 +46,8 @@ Correspondencia del teclado del PC con el del Spectrum:
 - Mayúsculas = CAPS SHIFT y Ctrl = SYMBOL SHIFT.
 - Tab = EXTENDED MODE, Esc = BREAK, Retroceso = DELETE y Bloq Mayús = CAPS LOCK.
 - La puntuación del teclado español (`, . - + ' < >` y sus variantes con mayúsculas) se traduce a su combinación con SYMBOL SHIFT.
-- **Cursores**: siempre son las teclas de cursor del Spectrum (CAPS SHIFT + 5/6/7/8). Con un joystick elegido, además mueven el joystick, y **las teclas Windows** (o el 0 del teclado numérico) son el disparo; **los dos Ctrl son SYMBOL SHIFT**. Se puede cambiar con `cursors=` y, la tecla de disparo, con `kbdfire=` o en la página 5 de la configuración: teclas Windows, Ctrl derecho (como antes de la 1.08) o ninguna. Sin joystick, o con `cursors=keys`, la tecla de disparo no dispara.
+- **Cursores**: sin joystick, son las teclas de cursor del Spectrum (CAPS SHIFT + 5/6/7/8). **Con un joystick, por defecto (`cursors=both`, «automático») son solo joystick**, como en ESPectrum y como uno de verdad, que no pulsa teclas; antes de la 1.14, con Kempston, Fuller y Timex hacían las dos cosas a la vez, y cada dirección pulsaba además CAPS SHIFT y un número que también lee un juego que mire el teclado. **Mayúsculas + cursor** da entonces la tecla de cursor del Spectrum, sin el joystick, para editar en BASIC sin cambiar de modo. En el ZX81 y el ZX80, «automático» con Kempston, Fuller o Timex sigue siendo las dos cosas. **Alt+F4** (o Mayúsculas+F4; en el teclado GPIO, modo extendido + SYMBOL SHIFT + 4) cambia los cursores entre joystick y teclas. Por defecto **disparan las teclas Windows y AltGr** (entonces AltGr no hace de Alt en los atajos), **TAB es el modo extendido** y **los dos Ctrl son SYMBOL SHIFT**. Cada una de esas teclas se puede cambiar en la página 5 de la configuración: **TAB** (`tabkey=`: modo extendido, por defecto, o disparo), **las teclas Windows** (`winkeys=`: disparo, por defecto, modo extendido o nada), **el Ctrl derecho** (`rctrlkey=`: SYMBOL SHIFT, por defecto, disparo o modo extendido) y **AltGr** (`altgrkey=`: disparo, por defecto, o el Alt de los atajos). Sin joystick, o con `cursors=keys`, ni los cursores ni esas teclas disparan: cada una hace lo suyo.
+- **Teclado numérico**: con un joystick, es el joystick, como en ESPectrum y sea cual sea el modo de los cursores: 8 arriba, 2 y 5 abajo, 4 izquierda, 6 derecha, 7, 9, 1 y 3 las diagonales y 0 el disparo. Sin joystick, son los números.
 
 Para cargar una cinta: pulsa F1 y luego ENTER, elige el `.TAP`, `.TZX`, `.PZX` o `.CSW` y escribe `LOAD ""` (en el 128K/+2A, elige "Tape Loader" o "Loader" en el menú). La cinta arranca sola cuando la ROM o un cargador propio empiezan a leerla, y se para sola cuando el programa deja de leerla como un cargador durante 2 segundos. Lo que cuenta es leer como un cargador (el mismo IN una y otra vez, con un contador que avanza, como hace Fuse), no leer mucho: los menús que miran el teclado sin parar no arrancan la cinta ni la mantienen en marcha, y así las multicargas encuentran el siguiente bloque donde lo dejaron. En el modo rápido, el emulador va a toda velocidad mientras dura la carga.
 

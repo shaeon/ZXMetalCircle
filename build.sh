@@ -132,10 +132,23 @@ for T in $TARGETS; do
 	S="$WORK/${SDIR[$T]}"
 	C="$S/libs/circle"
 	if [ "${BITS[$T]}" = 64 ]; then NL=aarch64-none-circle; else NL=arm-none-circle; fi
+	# USB por FIQ en las Pi 1, Zero, 2 y 3 (las del controlador DWHCI; en la
+	# 4 y la 5 no influye): con la IRQ, las interrupciones del USB (8000 por
+	# segundo) se pueden retrasar y perder microtramas, y en la Pi 3 un
+	# teclado con hub y ratón dejaba de responder a las pocas horas (#756 de
+	# Circle). Con USE_USB_FIQ aguantó 24 h sin un error. Rene Stange lo está
+	# mirando: cuando lo deje en una versión publicada de Circle, se quita de
+	# aquí. (El FIQ no se puede usar para otra cosa: el emulador no lo usa.)
+	USBFIQ=0
+	if [ "$R" -le 3 ]; then
+		USBFIQ=1
+	fi
 	# Se rehace todo si faltan las bibliotecas o si se compilaron con otro
-	# tamaño de kernel (una compilación incremental de antes de cambiarlo)
+	# tamaño de kernel o con o sin el USB por FIQ (una compilación
+	# incremental de antes de cambiarlo)
 	if [ ! -f "$C/lib/libcircle.a" ] || [ ! -f "$S/install/$NL/lib/libc.a" ] \
-	   || ! grep -q "KERNEL_MAX_SIZE=$KERNEL_MAX_HEX\b" "$C/Config.mk"; then
+	   || ! grep -q "KERNEL_MAX_SIZE=$KERNEL_MAX_HEX\b" "$C/Config.mk" \
+	   || [ "$(grep -c -- "-DUSE_USB_FIQ" "$C/Config.mk")" != "$USBFIQ" ]; then
 		rm -rf "$S"
 		cp -a "$SRC" "$S"
 		# Pi 2, 3 y 4: soporte multinúcleo de Circle (la imagen se amplía en
@@ -144,6 +157,9 @@ for T in $TARGETS; do
 		OPT=""
 		if [ "$R" -ge 2 ] && [ "$R" -le 4 ]; then
 			OPT="-o ARM_ALLOW_MULTI_CORE"
+		fi
+		if [ "$USBFIQ" = 1 ]; then
+			OPT="$OPT -o USE_USB_FIQ"
 		fi
 		( cd "$S" && ./configure -r "$R" -p "$P" --kernel-max-size "$KERNEL_MB" $OPT \
 				> "$S/configure.log" 2>&1 ) \
@@ -196,9 +212,10 @@ for T in $TARGETS; do
 	# un búfer que el emulador pasa a SD:/wifi-diag.txt (tools/circle/wpa_zxmc_debug.c,
 	# al final de wpa_debug_circle.c; y una llamada en p9util.cpp y otra en
 	# ether4330.c). Si wpa_debug_circle.c tiene el de una versión anterior (sin
-	# zxmc_wlan_event), se quita antes de poner el nuevo.
+	# zxmc_escan_count, que cuenta las redes de cada búsqueda), se quita antes
+	# de poner el nuevo.
 	WDBG="$C/addon/wlan/hostap/src/utils/wpa_debug_circle.c"
-	if ! grep -q "zxmc_wlan_event" "$WDBG"; then
+	if ! grep -q "zxmc_escan_count" "$WDBG"; then
 		if grep -q "zxmc_wpa_vprintf (level, fmt, ap);" "$WDBG"; then
 			N=$(grep -n "ZXMetalCircle: lo añade build.sh" "$WDBG" | head -1 | cut -d: -f1)
 			head -n $((N - 3)) "$WDBG" > "$WDBG.tmp" && mv "$WDBG.tmp" "$WDBG"
@@ -226,6 +243,74 @@ for T in $TARGETS; do
 		&& [ "$(grep -c "zxmc_wlan_event(evstring(event)" "$WETH")" = 1 ] \
 			|| { echo "No se pudo añadir el registro de la WiFi al controlador del chip"; exit 1; }
 		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
+	fi
+
+	# Órdenes al chip de la WiFi con tiempo máximo: wlcmd (ether4330.c) esperaba
+	# la respuesta del chip sin límite, y si se perdía, la tarea que la pidió se
+	# quedaba colgada para siempre (wpa_supplicant al poner las claves tras el
+	# mensaje 3: «conectando...» hasta reiniciar). Ahora, a los 5 s, error
+	# («wlcmd timeout»), que wpa_supplicant ve como un fallo normal y reintenta.
+	# Antes de cada orden se tira la respuesta de una anterior que llegara tarde.
+	if ! grep -q "zxmc_wlcmd_timeout" "$WETH"; then
+		sed -i 's/^\tput2(q->id, ++ctl->reqid);$/\tif(ctl->rsp != nil){ freeb(ctl->rsp); ctl->rsp = nil; }\t\/* zxmc_wlcmd_timeout *\/\n&/' "$WETH"
+		sed -i 's/^\tsleep(&ctl->cmdr, cmddone, ctl);$/\ttsleep(\&ctl->cmdr, cmddone, ctl, 5000);\n\tif(ctl->rsp == nil){\n\t\tprint("ether4330: cmd %d: el chip no responde\\n", op);\n\t\terror("wlcmd timeout");\n\t}/' "$WETH"
+		[ "$(grep -c "zxmc_wlcmd_timeout" "$WETH")" = 1 ] \
+		&& [ "$(grep -c "tsleep(&ctl->cmdr, cmddone, ctl, 5000);" "$WETH")" = 1 ] \
+			|| { echo "No se pudo poner el tiempo máximo a las órdenes de la WiFi (ether4330.c)"; exit 1; }
+		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
+	fi
+
+	# Asociarse a la red («join», ether4330.c) también con tiempo máximo: wljoin
+	# esperaba sin límite el evento del chip que dice cómo ha ido (E_SET_SSID),
+	# y si no llegaba, wpa_supplicant se quedaba en «conectando a ...» para
+	# siempre. A los 15 s, error (wpa_supplicant: «Association request to the
+	# driver failed», y lo vuelve a intentar). Antes de cada «join» se olvida un
+	# evento que llegara tarde del anterior (o de un cambio de punto de acceso).
+	if ! grep -q "zxmc_join_timeout" "$WETH"; then
+		sed -i 's/^\twlsetvar(ctl, "join", params, chan? sizeof params : sizeof params - 4);$/\tctl->joinstatus = 0;\t\/* zxmc_join_timeout *\/\n&/' "$WETH"
+		sed -i 's/^\tsleep(&ctl->joinr, joindone, ctl);$/\ttsleep(\&ctl->joinr, joindone, ctl, 15000);\n\tif(ctl->joinstatus == 0)\n\t\tprint("ether4330: join: el chip no responde\\n");/' "$WETH"
+		[ "$(grep -c "zxmc_join_timeout" "$WETH")" = 1 ] \
+		&& [ "$(grep -c "tsleep(&ctl->joinr, joindone, ctl, 15000);" "$WETH")" = 1 ] \
+			|| { echo "No se pudo poner el tiempo máximo al join de la WiFi (ether4330.c)"; exit 1; }
+		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
+	fi
+
+	# DHCP con un checksum UDP mal puesto: hay routers que mandan la oferta de
+	# DHCP con un checksum UDP fijo y erróneo; Circle la tiraba y la Pi se
+	# quedaba sin IP («conectando» para siempre). En el puerto del cliente de
+	# DHCP (68) se acepta: DHCP ya comprueba lo suyo (el número de la petición
+	# y la MAC), y la red ya comprueba la trama (CRC de Ethernet, FCS de la
+	# WiFi). Del parche 0002 de MetalNext (David Crespo, GPLv3); se quita
+	# cuando esté en Circle.
+	UDPC="$C/lib/net/udpconnection.cpp"
+	if ! grep -q "zxmc_dhcp_checksum" "$UDPC"; then
+		sed -i 's/^\tif (pHeader->nChecksum != UDP_CHECKSUM_NONE)$/\tif (   pHeader->nChecksum != UDP_CHECKSUM_NONE\t\/\/ zxmc_dhcp_checksum\n\t    \&\& m_nOwnPort != 68)/' "$UDPC"
+		[ "$(grep -c "zxmc_dhcp_checksum" "$UDPC")" = 1 ] \
+		&& [ "$(grep -c "m_nOwnPort != 68)" "$UDPC")" = 1 ] \
+			|| { echo "No se pudo aceptar el checksum de DHCP (udpconnection.cpp)"; exit 1; }
+		make -C "$C/lib/net" -j"$JOBS" > /dev/null
+	fi
+
+	# Lectores de tarjetas con varias ranuras: cada ranura es una unidad lógica
+	# (LUN) y Circle solo usaba la 0, así que si la tarjeta estaba en otra no
+	# la veía (el firmware de la Pi 5 sí: arrancaba desde ella, pero el
+	# emulador se quedaba sin SD). Ahora se usa la primera con tarjeta
+	# (tools/circle/usbmass_zxmc_lun.inc). Con una sola LUN (pinchos, lectores
+	# de una ranura) no cambia nada ni tarda más: solo una pregunta al aparato.
+	UMSD="$C/lib/usb/usbmassdevice.cpp"
+	UMSDH="$C/include/circle/usb/usbmassdevice.h"
+	if ! grep -q "zxmc_multi_lun" "$UMSD"; then
+		sed -i 's/^\tunsigned m_nDeviceNumber;$/&\n\tunsigned m_nLUN;\t\/\/ zxmc_multi_lun/' "$UMSDH"
+		sed -i 's/^\tpCBW->bCBWLUN\t\t     = CBWLUN;$/\tpCBW->bCBWLUN\t\t     = m_nLUN;/' "$UMSD"
+		sed -i "/^\tTSCSIInquiry SCSIInquiry;\$/{
+r $ROOT/tools/circle/usbmass_zxmc_lun.inc
+}" "$UMSD"
+		[ "$(grep -c "zxmc_multi_lun" "$UMSDH")" = 1 ] \
+		&& [ "$(grep -c "= m_nLUN;" "$UMSD")" = 1 ] \
+		&& [ "$(grep -c "zxmc_multi_lun" "$UMSD")" = 1 ] \
+			|| { echo "No se pudieron poner las LUN de los lectores de tarjetas (usbmassdevice.cpp)"; exit 1; }
+		rm -f "$C/lib/usb/usbmassdevice.o" "$C/lib/usb/usbdevicefactory.o"	# (la clase ha crecido)
+		make -C "$C/lib/usb" -j"$JOBS" > /dev/null
 	fi
 
 	# Carpeta de trabajo de cada objetivo (la de QEMU, aparte: compila con otra
@@ -376,10 +461,18 @@ rm -f "$ROOT/sdcard/roms/plus2a.rom" "$ROOT/sdcard/roms/plus3.rom"	# (los nombre
 cat "$ROOT/roms/plus3e-es-"[0-3].rom > "$ROOT/sdcard/roms/plus3e-es.rom"
 cat "$ROOT/roms/plus3e-en-"[0-3].rom > "$ROOT/sdcard/roms/plus3e-en.rom"
 cp "$ROOT/roms/if1-2.rom" "$ROOT/sdcard/roms/if1.rom"
+cp "$ROOT/roms/opense.rom" "$ROOT/sdcard/roms/opense.rom"	# OpenSE BASIC 3.2.1 (GPL-2+), la del paquete opense-basic de Debian (CRC32 ecae4c34): ROM libre para el 48K
+cp "$ROOT/roms/48es.rom" "$ROOT/sdcard/roms/48es.rom"	# Spectrum+ español (= 48es.rom de ZEsarUX, CRC32 f051746e)
 cp "$ROOT/roms/inves.rom" "$ROOT/sdcard/roms/inves.rom"
 cp "$ROOT/roms/tc2048.rom" "$ROOT/sdcard/roms/tc2048.rom"	# de Fuse (CRC32 f1b5fa67)
 cp "$ROOT/roms/ts2068.rom" "$ROOT/sdcard/roms/ts2068.rom"	# de Fuse: tc2068-0.rom + tc2068-1.rom
 cp "$ROOT/roms/uk2086.rom" "$ROOT/sdcard/roms/uk2086.rom"	# de MAME: uk2086_h.rom + ts2068_x.rom
+cp "$ROOT/roms/pentagon.rom" "$ROOT/sdcard/roms/pentagon.rom"	# de MAME/ZEsarUX/ESPectrum: 128p-0 (124ad9e0) + 128p-1 (b96a36be)
+cp "$ROOT/roms/scorpion.rom" "$ROOT/sdcard/roms/scorpion.rom"	# Scorpion ZS-256 2.95 de ZEsarUX (CRC32 0c6c1ef6): BASIC 128, BASIC 48, monitor y TR-DOS
+cp "$ROOT/roms/profrom.rom" "$ROOT/sdcard/roms/profrom.rom"	# ProfROM 4.01 del Scorpion (MOA, 1997), los primeros 256 KB de scorp_prof401.rom de Unreal Speccy (CRC32 520f4c15)
+cp "$ROOT/roms/gs.rom" "$ROOT/sdcard/roms/gs.rom"	# General Sound 1.05a (Stinger, 1997; arreglos de 2007), la gs105a.rom de ZEsarUX (CRC32 1cd490c6)
+cp "$ROOT/roms/trdos.rom" "$ROOT/sdcard/roms/trdos.rom"	# TR-DOS 5.04T (e212d1e0), la del Beta 128 del Pentagon, como ZEsarUX
+cp "$ROOT/roms/gluk.rom" "$ROOT/sdcard/roms/gluk.rom"	# Gluk 6.61 (la de MiSTer y Unreal Speccy Portable), servicio del Pentagon 512 y 1024
 # TK90X y TK95 (Microdigital): las originales y las v3 de Rodolfo Guerra
 cp "$ROOT/roms/"tk*.rom "$ROOT/sdcard/roms/"
 # ROMs del Multiface (© Romantic Robot)
@@ -387,6 +480,9 @@ for MF in mf1.rom mf128.rom mfplus3.rom; do
 	[ -f "$ROOT/roms/$MF" ] && cp "$ROOT/roms/$MF" "$ROOT/sdcard/roms/"
 done
 cp "$ROOT/third_party/esxdos/ESXMMC.BIN" "$ROOT/sdcard/roms/esxmmc.bin"
+cp "$ROOT/third_party/esxdos/ROMS/esxdos-0.9.0-tc2068-divmmc.bin" "$ROOT/sdcard/roms/esxmmc2068.bin"	# la del TC2068 (Hugo Pinto), con la ROM del 2068
+cp "$ROOT/third_party/esxdos/ROMS/esxdos-0.9.0-divide.bin" "$ROOT/sdcard/roms/esxide.bin"	# la de la divIDE (divmmc=divide)
+cp "$ROOT/third_party/esxdos/ROMS/esxdos-0.9.0-tc2068-divide.bin" "$ROOT/sdcard/roms/esxide2068.bin"
 cp "$ROOT/roms/spectranet.rom" "$ROOT/sdcard/roms/spectranet.rom"
 # Emulador del ZX81 de Paul Farrow (ZX81+ v3.13), con su permiso
 cp "$ROOT/roms/zx81.rom" "$ROOT/sdcard/roms/zx81.rom"

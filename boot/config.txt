@@ -50,6 +50,7 @@ boot_delay=0
 #  6 sinc Hamming 3pi (el de la GPU si no se pone nada)
 #  7 sinc Hamming 2,5pi
 #  8 vecino más próximo
+# (se cambia en la configuración, página 2: «Escalado de la GPU», 8, 6 o 3)
 scaling_kernel=8
 
 enable_uart=1

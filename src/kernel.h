@@ -13,6 +13,8 @@
 #include <circle/koptions.h>
 #include <circle/devicenameservice.h>
 #include <circle/serial.h>
+#include <circle/nulldevice.h>
+#include "midiout.h"
 #include <circle/exceptionhandler.h>
 #include <circle/interrupt.h>
 #include <circle/timer.h>
@@ -80,6 +82,28 @@ struct TUpdateBootResult
 unsigned GetCPUMHz (void);
 unsigned GetCelsius (void);
 
+// El disco USB que hace de SD: (ver MountUSBAsSD en kernel.cpp)
+class CUSBDiskAdapter : public CDevice
+{
+public:
+	CUSBDiskAdapter (CDevice *pDisk);
+
+	int Read (void *pBuffer, size_t nCount) override;
+	int Write (const void *pBuffer, size_t nCount) override;
+	u64 Seek (u64 ullOffset) override;
+	u64 GetSize (void) const override;
+	int IOCtl (unsigned long ulCmd, void *pData) override;
+
+
+private:
+	u8 *GetBuffer (const void *pBuffer, size_t nCount);	// 0: vale el de FatFs
+
+	CDevice *m_pDisk;
+	u8 *m_pBuffer;
+	size_t m_nBufferSize;
+	u64 m_ullOffset;
+};
+
 class CKernel : public CTapeSaveHandler
 {
 public:
@@ -98,13 +122,16 @@ private:
 	boolean InitSound (const char *pDevice);
 	void UpdateUSB (void);
 	boolean MountUSBAsSD (void);		// sin microSD: un pincho USB como SD:
+	void ShowUSBSearch (unsigned nSeconds);	// su aviso mientras lo busca
+	static boolean HasGPIO26Pins (void);	// Pi 1 A/B: conector de 26 pines
 	void HandleKeyEvent (const TKeyEvent &rEvent);
 	void UpdateKeyRepeat (void);		// repetición de los cursores en los menús
 	boolean LoadTape (const char *pPath);
 	boolean LoadSnapshot (const char *pPath);
 	// ZIP: cintas y snapshots al vuelo, discos y Microdrive a SD:/tmp
 	void LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *pMenu, boolean bReset);
-	void OpenZip (const char *pPath, const char *pEntry = 0);	// pEntry: cargar ese, sin preguntar
+	void OpenZip (const char *pPath, const char *pEntry = 0, int nUnit = -1);	// pEntry: cargar ese, sin preguntar
+	void ZipLoaded (const char *pPath);	// cargarlo, o montarlo en la unidad de Alt+U
 	void LoadZipEntry (unsigned nEntry);
 	void ExtractZipToTmp (unsigned nEntry, boolean bOverwrite);
 	int SourceSize (const char *pPath);		// SD o "ZIP:nombre"
@@ -136,6 +163,7 @@ private:
 	// Lo propio de la máquina en el bucle principal (kernelspectrum.cpp)
 	void MachineFrame (void);			// tras emular cada cuadro
 	void MachineHousekeeping (void);		// una vez por vuelta del bucle
+	void NetworkHousekeeping (void);		// la red: también con un menú abierto o en pausa
 	boolean MachineAskStateFormat (unsigned nFormat);	// F8: TRUE si pregunta antes
 	unsigned MachineStateFormat (unsigned nFormat);		// F8: el que se usa con el elegido
 	boolean MachineStateLoaded (CString *pMessage);	// TRUE si da otro mensaje
@@ -147,6 +175,13 @@ private:
 	boolean IsZX81ROMPresent (void);
 	void ToggleRecording (boolean bEarInput = FALSE);
 	void StartEarInput (void);
+	// MIDI Out del 128K (midi=): usb, gpio14 o gpio8 (Pi 4 y 5); ver
+	// midiout.h. StartMIDI, al arrancar (los del puerto serie no cambian
+	// sin reiniciar); SendMIDI, en cada cuadro
+	enum TMIDIOut { MIDIOutNone, MIDIOutUSB, MIDIOutGPIO14, MIDIOutGPIO8 };
+	static TMIDIOut GetMIDIOutOption (const char *pValue);
+	void StartMIDI (void);
+	void SendMIDI (void);
 	void LoadAnyFile (const char *pPath);
 	// Búsqueda en ZXDB desde el navegador (la línea de la raíz o F3)
 	void ZXDBAsk (void);				// pide el título
@@ -155,6 +190,13 @@ private:
 	void ZXDBChoose (unsigned nResult);		// descarga y carga
 	void InsertDisk (const char *pPath, int nForceUnit = -1);	// 0: disco nuevo en la primera unidad libre
 	void EjectDisks (void);
+	// F5 y el pulsador de NMI: la NMI, o el navegador si nadie la atiende
+	void SendNMI (void);
+	// Beta 128 del Pentagon (.TRD y .SCL): desde el navegador, reset a TR-DOS
+	// que arranca el «boot» del disco, como Fuse; sin ruta, disco nuevo
+	void InsertBetaDisk (const char *pPath, int nForceUnit = -1);
+	boolean IsBetaDiskPath (const char *pPath) const;
+	boolean UseBetaDisks (void) const;	// las unidades A:/B: son las del Beta 128
 	void MountHardDisk (const char *pPath);
 	bool IsPathInUse (const char *pPath);		// la web: ¿se usa esta ruta o algo dentro?
 	static bool WebInUse (const char *pPath, void *pParam);
@@ -167,6 +209,8 @@ private:
 	void InitSpectranet (void);
 	boolean LoadSpectranetFlash (void);
 	void ToggleSpectranet (void);
+	const u8 *LoadDivMMCROM (void);
+	void LoadDivMMCTimexROM (void);
 	void ToggleDivMMC (void);
 	void ToggleLEC (void);
 	void LoadSettings (void);
@@ -178,6 +222,7 @@ private:
 	char			m_Speaker[8];		// speaker=: auto, beeper, tv u off
 	void ApplySetting (unsigned nIndex);
 	void SaveSettings (void);
+	boolean WriteConfigTxt (const char *pKey, const char *pValue);
 	void SetupEsxFolder (void);
 	void SetupLanguages (void);
 	void OpenUnitsScreen (void);
@@ -193,7 +238,7 @@ private:
 	boolean IsSettingsModel (TModel Model);
 	void ReloadPeripheralROM (const char *pKey);
 	void ShowROMChanged (const char *pKey, boolean bReset);
-#define ROM_LISTS 14
+#define ROM_LISTS 21
 	CString			m_ROMValues[ROM_LISTS];	// ROMs de SD:/roms para la configuración
 	CString			m_ROMNames[ROM_LISTS];
 	CString			m_EsxDirValues;		// carpetas para esxdir=
@@ -213,6 +258,9 @@ private:
 	void CheckTapeModel (void);
 	void OpenTapeSelect (void);
 	void UpdateRTC (void);
+	void LoadCMOS (void);
+	void UpdateCMOS (void);
+	void SaveCMOS (void);
 	void UpdateSystemLines (boolean bOpening);	// pantalla Sistema (kernelsystem.cpp)
 	void CheckPowerWarning (void);			// bajo voltaje: aviso la primera vez
 	void RebootPi (boolean bSaveSettings);
@@ -285,9 +333,15 @@ private:
 	void PokeAskSearch (void);
 	void PokeShowResults (unsigned nSelected);
 	void PadEditPoll (void);
+	// «Probar mandos» (página 5; kernelpadtest.cpp)
+	boolean PadTestMenuResult (TMenuResult Result);
+	void PadTestPoll (void);
+	static void PadTestDrawHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
+	void PadTestDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
 	void UpdatePadPlayers (void);
 	void LoadPadProfile (unsigned nPad, TJoystickMode Mode);	// joysticks/VVVV-PPPP/<tipo>.txt		// a qué jugador va cada mando (pad1, pad2, padextra)
 	void NextJoystick (unsigned nPlayer);
+	void NextCursorMode (void);			// Alt+F4: qué hacen los cursores
 	void CheckJoystickPair (void);		// los dos jugadores, nunca el mismo joystick	// F4 / Select: el siguiente joystick de ese jugador
 	void FlushToSD (void);			// lo pendiente (discos, Microdrives...) a la SD
 
@@ -355,8 +409,10 @@ private:
 	void HandleGPIOKeyboard (void);
 	void LoadMultifaceROMs (void);
 	boolean LoadFile (const char *pPath, u8 *pBuffer, unsigned nSize);
+	boolean ReadTextFile (const char *pPath, char *pBuffer, unsigned nSize);
 	void DrawIndicators (TPixel *pScreen);
 	void OpenMenu (void);		// prepara la pantalla para un menú
+	void OpenModelOptionsScreen (void);	// ESPACIO en F7: elegir el modelo y sus opciones
 	void DrawKeyDebug (TPixel *pScreen);	// Alt+D: estado del teclado
 	void MenuClosed (void);
 
@@ -374,6 +430,7 @@ private:
 	CKernelOptions		m_Options;
 	CDeviceNameService	m_DeviceNameService;
 	CSerialDevice		m_Serial;
+	CNullDevice		m_NullLog;	// el registro, con el MIDI por el GPIO14
 	CExceptionHandler	m_ExceptionHandler;
 	CInterruptSystem	m_Interrupt;
 	CTimer			m_Timer;
@@ -385,6 +442,8 @@ private:
 	FATFS			m_FileSystem;
 	boolean			m_bSDMounted;
 	boolean			m_bSDOnUSB;		// SD: es un pincho USB (sin microSD)
+	int			m_nUSBSDResult;		// sin microSD, el disco USB: 0 bien o sin probar,
+							// -1 no apareció, otro: error de FatFs al montarlo
 	unsigned		m_nSystemLast;		// pantalla Sistema: segundo de la última vez
 	CString			m_SystemSD;		// su línea de la tarjeta (al abrirla)
 	unsigned		m_nDisplayHz;		// frecuencia de la pantalla (0 = no se sabe)
@@ -410,6 +469,14 @@ private:
 	CRecreatedKeyboard	m_Recreated[MAX_KEYBOARDS];	// Recreated ZX (uno por teclado USB)
 	TRecreatedMode		m_RecreatedMode;
 
+	// Logitech K400 Plus: F1-F12 sin Fn (logifn=, ver SendLogitechFn)
+	void SendLogitechFn (unsigned nIndex);
+	boolean			m_bLogitechFn;
+	volatile boolean	m_bLogitechRestore;
+	boolean			m_bLogitech[MAX_KEYBOARDS];	// en un receptor Unifying
+	volatile boolean	m_bLogitechResend[MAX_KEYBOARDS];
+	volatile unsigned	m_nLogitechLastReport[MAX_KEYBOARDS];
+
 	// Mandos USB
 	CUSBGamePadDevice * volatile m_pGamePads[MAX_GAMEPADS];
 	unsigned		m_GamePadProps[MAX_GAMEPADS];
@@ -420,6 +487,11 @@ private:
 	unsigned		m_PadButtonCount[MAX_GAMEPADS];	// botones de cada mando (genéricos)
 	char			m_PadAlias[MAX_GAMEPADS][24];	// el alias de su modelo ("" = ninguno)
 	volatile u8		m_PadStickJoy[MAX_GAMEPADS];	// direcciones del stick (para Alt+D)
+	volatile boolean	m_bPadTest;			// «Probar mandos» abierta
+	volatile u8		m_PadTestJoy[MAX_GAMEPADS];	// lo que da cada mando (JOY_*)
+	unsigned		m_PadTestHoldButtons[MAX_GAMEPADS];
+	unsigned		m_PadTestHoldStart[MAX_GAMEPADS];
+	volatile boolean	m_bPadTestQuit;			// un botón 3 s: salir
 
 	// Pantalla "Botones del mando" (kernelpad.cpp)
 	#define PAD_EDIT_PROFILES	16
@@ -480,6 +552,7 @@ private:
 	unsigned		m_nIF1Mode;		// 0 = nunca, 1 = siempre, 2 = al insertar un cartucho
 	char			m_MDRPath[MICRODRIVES][MENU_PATH_LEN];
 	char			m_DSKPath[2][MENU_PATH_LEN];	// discos del +3 (A: y B:)
+	char			m_TRDPath[BETA_DRIVES][MENU_PATH_LEN];	// discos del Beta 128 (A: a D:)
 	CHardDiskImage		m_HardDisk;			// tarjeta de la ZXMMC (+3e)
 	char			m_HDDPath[MENU_PATH_LEN];
 	u64			m_nHDActivity;
@@ -502,11 +575,19 @@ private:
 	CString			m_LangNames;
 	unsigned		m_nSnetSaveFrames;	// cuadros para guardar la flash (0 = nada)
 	unsigned		m_nRTCLast;		// segundo de la última hora dada a esxDOS
+	s64			m_nCMOSBase[CMOS_CHIPS];	// los relojes sin hora de internet
+	u64			m_nLastCMOSSave;
 	boolean			m_bModelChoice;		// pregunta: la cinta no va en este modelo
 	boolean			m_bDiskChoice;		// pregunta: formato del disco nuevo
 	boolean			m_bNewDisk720;		// el disco nuevo es de 720K
 	TModel			m_SuggestedModel;
 	boolean			m_bRebootChoice;	// la lista abierta es la del reinicio
+	TMIDIOut		m_MIDIOut;
+	CSerialDevice		*m_pMIDISerial;
+	CMIDIMessages		m_MIDIMessages;	// para el USB
+	boolean			m_bConfigRebootChoice;	// ... o la de reiniciar por config.txt
+	boolean			m_bConfigTxtSaved;	// el último guardado cambió config.txt
+	CString			m_ConfigScaling;	// scaling_kernel= de config.txt (8, 6 o 3)
 	char			m_OptionWarning[44];	// aviso de cmdline.txt al arrancar
 	unsigned		m_nWarningFrames;	// cuadros que le quedan al aviso
 	CEarSource		*m_pEarSource;
@@ -650,6 +731,7 @@ private:
 	char			m_ZXDBQuery[32];
 	boolean			m_bZipOverwriteChoice;	// pregunta: usar el de tmp o sobrescribir
 	unsigned		m_nZipPending;
+	int			m_nZipUnit;		// ZIP abierto desde Alt+U: su unidad (o -1)
 	boolean			m_bIndicators;		// indicators=1: D, H, M1-M8 y grabación
 	boolean			m_bF5Files;		// f5=files: F5 abre los ficheros y Alt+F5 hace la NMI
 	volatile u8		m_LastReport[8];	// último informe USB (modificadores + 6 teclas)

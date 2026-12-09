@@ -49,6 +49,17 @@ int main (void)
 	chk ("sin la opción: la ROM del 2068, sin periféricos ni cartucho",
 	     !S->HasDockContents () && S->peek8 (0x0000) == ROM[0] && !S->ArePeripheralsAllowed () && !S->HasDivMMCPorts ());
 
+	// esxDOS 0.9.0 para el TC2068 (roms/esxmmc2068.bin): con la ROM del 2068,
+	// la divMMC va con ella; con el cartucho Spectrum, con la normal
+	static u8 TimexDivROM[0x2000];
+	TimexDivROM[0] = 0xA5;
+	S->SetDivMMCTimexROM (TimexDivROM);
+	S->outPort (0x00E3, 0x80);			// CONMEM: se ve su ROM
+	chk ("con la esxDOS del TC2068: la divMMC con su ROM (los demás periféricos, no)",
+	     S->HasDivMMCPorts () && S->IsDivMMCTimex () && !S->ArePeripheralsAllowed () && S->peek8 (0x0000) == 0xA5);
+	S->outPort (0x00E3, 0x00);
+	chk ("y sin CONMEM, la del 2068", S->peek8 (0x0000) == ROM[0]);
+
 	// la opción
 	S->SetSpectrumCartridge (TRUE);
 	chk ("con la opción: puesto, reset y la ROM del TC2048",
@@ -56,7 +67,8 @@ int main (void)
 	     && S->peek8 (0x386E) == TC[0x386E] && S->peek8 (0x1539) == TC[0x1539]);
 	chk ("no cuenta como cartucho (F11), pero sí para F8 (SZX)",
 	     !S->IsCartridgeInserted () && !S->IsDockInserted () && S->HasDockContents ());
-	chk ("vuelven los periféricos (divMMC)", S->ArePeripheralsAllowed () && S->HasDivMMCPorts ());
+	chk ("vuelven los periféricos (divMMC, con la esxDOS normal)", S->ArePeripheralsAllowed () && S->HasDivMMCPorts ()
+	     && !S->IsDivMMCTimex ());
 	chk ("trampas de cinta de la ROM del 48K, en el cartucho", Traps48 (S));
 	S->poke8 (0x1000, 0x00);
 	chk ("su ROM no se escribe", S->peek8 (0x1000) == TC[0x1000]);

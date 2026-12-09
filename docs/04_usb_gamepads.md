@@ -2,7 +2,7 @@
 
 *ZXMetalCircle guide. Index of guides: [docs](README.md). What the emulator is: [README](../README.md).*
 
-How to play with USB gamepads and with the keyboard: the two players, which gamepad belongs to whom, and what each button does. Everything is on **page 5 of the settings, "Joysticks and pads"** (Alt+F1 and PgDn).
+How to play with USB gamepads and with the keyboard: the two players, which gamepad belongs to whom, and what each button does. Everything is on **page 5 of the settings, "Joysticks and pads"** (Alt+F1 and PgDn), and **"Test gamepads"**, on its last row, shows what each gamepad does.
 
 ## Supported gamepads
 
@@ -46,7 +46,7 @@ The Spectrum can only read two joysticks at once if they do not overlap, so **th
 ## The keyboard
 
 - **The cursor keys** belong to player 1 (`cursors=`: keys, joystick or both).
-- **The keyboard fire key** (`kbdfire=`): **both Windows keys** (default), the right Ctrl or none. With the Windows keys, **both Ctrl keys are SYMBOL SHIFT**. The numeric keypad 0 is always fire.
+- **The fire and EXTENDED MODE keys**, each with its own option on page 5 of the settings: **Tab** (`tabkey=`: EXTENDED MODE, default, or fire), **the Windows keys** (`winkeys=`: fire, default, EXTENDED MODE or nothing), **the right Ctrl** (`rctrlkey=`: SYMBOL SHIFT, default, fire or EXTENDED MODE) and **AltGr** (`altgrkey=`: fire, default, or Alt for the shortcuts). A key set to "fire" only fires when the keyboard drives a joystick (there is one and the cursor keys are not "keys"); otherwise it does its own thing: Tab EXTENDED MODE, the right Ctrl SYMBOL SHIFT, AltGr Alt and the Windows keys nothing. The left Ctrl is always SYMBOL SHIFT. With a joystick, the numeric keypad is the joystick (8 4 6 2, 5 down, the diagonals) and its 0 fires. **Alt+F4** switches the cursor keys between joystick and keys, and **Shift + cursor key** gives the Spectrum's cursor key. (Up to 1.14 it was a single option, `kbdfire=`: it is still read and, on saving, becomes the new ones.)
 
 ## What each button does: the profiles
 
@@ -66,6 +66,7 @@ The Spectrum can only read two joysticks at once if they do not overlap, so **th
 
 On generic gamepads the buttons only have numbers, and you cannot tell which is which. To find out:
 
+- **"Test gamepads"** (below), with all the buttons in view.
 - **Alt+D** (diagnostics) shows one line per gamepad: its code, which player it belongs to (`J1`, `J2` or `menu`), **the buttons being pressed**, with the same name or number as in the profiles, and where the stick points. For example: `1 045E:028E J1: LB A stick ↑<`.
 - **On the "Gamepad buttons" screen**, pressing a button highlights its row, and the bottom line says **"You pressed: Button 5"**.
 
@@ -73,7 +74,7 @@ On generic gamepads the buttons only have numbers, and you cannot tell which is 
 
 ### The "Gamepad buttons" screen
 
-It opens with **ENTER on the last row of page 5**. If several gamepads are connected, it first asks which one. It edits the profile for the joystick type of that gamepad's player.
+It opens with **ENTER on the "Gamepad buttons" row of page 5** (the last but one). If several gamepads are connected, it first asks which one. It edits the profile for the joystick type of that gamepad's player.
 
 - **The first row is the profile**: "default" or a named one. ← → go through the saved ones. **N** creates a new one (copying the one shown), **R** renames it and **DEL** deletes it. **A** sets the gamepad's alias.
 - **The other rows, one button each.** Pressing a button on the gamepad highlights its row and the bottom line says which one it is ("You pressed: Button 5"). While the screen is open, that gamepad's buttons do nothing else.
@@ -84,6 +85,18 @@ It opens with **ENTER on the last row of page 5**. If several gamepads are conne
 - **ESC** exits. If there are unsaved changes, it asks.
 
 Spectrum keys stay pressed while the button is held; emulator keys are sent once when it is pressed. The stick (and the "hat" of generic gamepads) always moves the joystick.
+
+### Testing the gamepads
+
+**ENTER on the last row of page 5, "Test gamepads"**, opens a screen with six lines for each USB gamepad connected (also the ones plugged in while it is open):
+
+- **Its name** (the alias or "Gamepad N (VVVV:PPPP)") and, below, whether it is **generic**, **which player it belongs to** and **with which joystick** (or "menus only").
+- **A cross with the directions and both fire buttons**, lit as they reach the joystick: the stick, the d-pad (or the "hat" of generic ones) and the buttons, already through the gamepad's profile. If a button does not light the fire, its profile gives it something else.
+- **Its buttons**, lit while pressed, with the same name or number as in the profiles: on known gamepads A, B, X, Y, LB, RB, LT, RT, Select, Start, L3, R3 and Guide (and Plus, Minus or Touchpad, when pressed); on generic ones 1 to 12 (and the rest, when pressed).
+
+At the bottom, **what the Spectrum gets from each player**: the port value with a Kempston (`port 1F = 18` is up and fire), a Fuller (`port 7F`) or the Timex (AY register 14), or the keys with Sinclair, Cursor or QAOP (`keys 9 0`). That is what a game would read, so if something goes wrong, a photo of this screen tells where: in the gamepad (the button does not light), in the profile (the button lights but the cross does not) or in the chosen joystick.
+
+While it is open, **the gamepads' buttons are only shown**: they neither play nor move the menu. You leave with **ESC** (USB or GPIO keyboard) or, with the gamepad alone, **holding any button for 3 seconds**.
 
 ### The profile files
 
@@ -134,3 +147,10 @@ Start = settings
 | `pc <K>` | an emulator key: F1-F12, Enter, Esc, Tab, Backspace, Space, Pause, PgUp, PgDn, Home, End, Delete, the cursor keys, letters and digits; with `Alt+`, `Ctrl+` or `Shift+` in front |
 
 When the emulator saves a profile, it writes it in Spanish (`disparo`, `tecla`...). If a profile has lines that cannot be understood, the rest are applied and a warning appears: "Profile with errors".
+
+## If a gamepad misbehaves
+
+- **First, "Test gamepads"** (above): it shows whether the buttons arrive, what the profile makes of them and what the Spectrum sees. A photo of that screen is the most useful thing when asking for help.
+- **If it is not on the list**, USB has not seen it: try another port or cable, and no hub. A gamepad that Circle does not know shows up as generic and works anyway (with a profile to set its buttons as you like).
+- **Power**: several gamepads together draw a lot when plugged in; with a weak power supply the Pi reboots or USB drops out. Use a good one (2.5 A on the Pi 3, the official one on the 4 and 5).
+- **Known problem on the Pi 1, Zero, 2 and 3**: the USB of these boards can lose data when the CPU is very busy, and on a Pi 3 with a hub, keyboard and mouse USB stopped responding after a few hours until unplugged ([Circle #756](https://github.com/rsta2/circle/issues/756)). Since version 1.14 the emulator runs USB on the FIQ (`USE_USB_FIQ`), which avoids it: in the test it ran for 24 hours in a row without a single error. If it still stops responding, unplugging the gamepad and plugging it back in brings it back; if it happens to you, tell us the board, the gamepad and how long it had been on. The Pi 4, 400, 5 and 500 have a different USB and do not have this problem.

@@ -35,10 +35,21 @@ void CKernel::MachineFrame (void)
 
 	ZX81Frame ();				// la carga de un .P, si hay una en marcha
 
+	if (m_MIDIOut != MIDIOutNone)
+	{
+		SendMIDI ();			// MIDI Out del 128K
+	}
+
 	// Reloj para esxDOS (RTC.SYS): la hora de la Pi, si ya la tiene (NTP)
 	if (m_pSpectrum->IsDivMMCActive ())
 	{
 		UpdateRTC ();
+	}
+
+	// Pentagon 1024 y SMUC del Scorpion: sus relojes CMOS
+	if (m_pSpectrum->HasCMOS ())
+	{
+		UpdateCMOS ();
 	}
 
 	// Interface 1: RS232 y red ZX Net hacia la red de la Pi
@@ -103,7 +114,15 @@ unsigned CKernel::MachineStateFormat (unsigned nFormat)
 	{
 		return 0;
 	}
-	return m_pSpectrum->HasDockContents () ? 2 : nFormat;
+	// el cartucho del Timex, la RAM de los Pentagon 512 y 1024 y la de la
+	// TKMEM-128 solo caben en el .SZX; la del Scorpion, en el .Z80 o el .SZX
+	// (no en el .SNA)
+	if (   m_pSpectrum->HasDockContents () || ModelHas (m_pSpectrum->GetModel (), MODEL_P512)
+	    || m_pSpectrum->IsTKMEMActive ())
+	{
+		return 2;
+	}
+	return nFormat == 1 && ModelHas (m_pSpectrum->GetModel (), MODEL_SCORPION) ? 2 : nFormat;
 }
 
 // F8 con el formato de snapformat: Z80 y SNA no guardan la paleta de la
@@ -208,7 +227,8 @@ void CKernel::MachineStatusLines (void)
 		     (   m_pSpectrum->IsIssue2 () && m_pSpectrum->GetTiming ()->CodeModel == CodeModel48K
 		      && !ModelHas (m_pSpectrum->GetModel (), MODEL_INVES | MODEL_TIMEX))
 		     ? (m_pSpectrum->IsLECConnected () ? " +LEC" : " (Issue 2)")
-		     : (m_pSpectrum->IsLECConnected () && m_pSpectrum->GetModel () == Model48K ? " +LEC" : ""));
+		     : m_pSpectrum->IsCPUTurbo () ? T (", turbo 7 MHz")
+		     : (m_pSpectrum->IsLECConnected () && IsSinclair48K (m_pSpectrum->GetModel ()) ? " +LEC" : ""));
 	m_Menu.SetStatusLine (0, Line);
 
 	// con dos joysticks, si no caben (40 letras), los nombres cortos
@@ -248,6 +268,14 @@ void CKernel::MachineStatusLines (void)
 			     pDisk->HasDisk (0) ? T ("sí") : "-", pDisk->HasDisk (1) ? T ("sí") : "-",
 			     m_pSpectrum->HasZXMMC () && m_HardDisk.IsOpen () ? T ("  Disco duro: |sí|") : "");
 	}
+	else if (m_pSpectrum->HasBeta128 ())
+	{
+		CBeta128 *pBeta = m_pSpectrum->GetBeta128 ();
+		Line.Format (T ("TR-DOS: A:|%s| B:|%s| C:|%s| D:|%s|%s"),
+			     pBeta->HasDisk (0) ? T ("sí") : "-", pBeta->HasDisk (1) ? T ("sí") : "-",
+			     pBeta->HasDisk (2) ? T ("sí") : "-", pBeta->HasDisk (3) ? T ("sí") : "-",
+			     m_pSpectrum->IsTRDOSPaged () ? T ("  (en TR-DOS)") : "");
+	}
 	else if (m_pEarSource != 0)
 	{
 		Line.Format (T ("Casete: |%s|"), m_pSpectrum->IsEarInputActive () ? T ("con señal") : T ("sin señal"));
@@ -283,13 +311,19 @@ void CKernel::MachineStatusLines (void)
 	{
 		Volume.Format ("%u%%", m_nVolume);
 	}
-	Line.Format (T ("Sonido: |%s|, AY |%s|, vol. |%s|"), T (m_pSoundName),
+	Line.Format (  m_pSpectrum->HasTSFM () ? T ("Sonido: |%s|, TS FM |%s|, vol. |%s|")
+		     : m_pSpectrum->HasTurboSound () ? T ("Sonido: |%s|, AY ×2 |%s|, vol. |%s|")
+						     : T ("Sonido: |%s|, AY |%s|, vol. |%s|"), T (m_pSoundName),
 		     AYStereoNames[m_pSpectrum->GetAY ()->GetStereoMode ()], (const char *) Volume);
 	m_Menu.SetStatusLine (6, Line);
 
 	if (m_pSpectrum->IsCartridgeInserted ())
 	{
 		Line.Format (T ("Cartucho: |%s|"), m_CartridgeName[0] != '\0' ? m_CartridgeName : T ("(snapshot)"));
+	}
+	else if (m_pSpectrum->IsDivMMCTimex ())
+	{
+		Line = m_pSpectrum->IsDivIDE () ? T ("divIDE: |esxDOS del TC2068|") : T ("divMMC: |esxDOS del TC2068|");
 	}
 	else if (!m_pSpectrum->ArePeripheralsAllowed ())
 	{
@@ -303,7 +337,12 @@ void CKernel::MachineStatusLines (void)
 		}
 		else if (m_pSpectrum->IsDivMMCActive ())
 		{
-			Line.Format (T ("divMMC: |esxDOS|  ULAplus: |%s|"), m_pSpectrum->IsULAplusActive () ? T ("activo") : T ("no"));
+			Line.Format (m_pSpectrum->IsDivIDE () ? T ("divIDE: |esxDOS|  ULAplus: |%s|") : T ("divMMC: |esxDOS|  ULAplus: |%s|"),
+				     m_pSpectrum->IsULAplusActive () ? T ("activo") : T ("no"));
+		}
+		else if (m_pSpectrum->IsMagic ())
+		{
+			Line.Format (T ("NMI: |MAGIC (F5)|  ULAplus: |%s|"), m_pSpectrum->IsULAplusActive () ? T ("activo") : T ("no"));
 		}
 		else
 		{

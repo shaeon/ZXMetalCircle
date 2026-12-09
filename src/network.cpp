@@ -216,10 +216,8 @@ void CNetworkManager::Start (TNetMode Mode, const char *pHostname, int nTimeZone
 	if (m_nWiFiLog > 0)
 	{
 		zxmc_wpa_log_on = 1;
-		if (m_nWiFiLog >= 2)
-		{
-			wpa_debug_level = 2;		// MSG_DEBUG: los detalles, solo al fichero
-		}
+		// (con wifilog=2, MSG_DEBUG lo pone Process: wpa_supplicant, al
+		// arrancar, vuelve a poner su nivel, MSG_INFO)
 		WiFiLog ("=== ZXMetalCircle %s, %s, %u bits, wifilog=%u, red=%s ===", ZXCIRCLE_VERSION,
 			 CMachineInfo::Get ()->GetMachineName (),
 #if AARCH == 64
@@ -332,6 +330,13 @@ boolean CNetworkManager::Process (void)
 {
 	if (m_nWiFiLog > 0 && m_bWiFi)
 	{
+		// wifilog=2: los detalles de wpa_supplicant (MSG_DEBUG), solo al
+		// fichero. Aquí y no al arrancarlo: wpa_supplicant_init pone el nivel
+		// de main_circle.cpp (MSG_INFO) y lo de antes no valía
+		if (m_nWiFiLog >= 2 && zxmc_wpa_log_on && wpa_debug_level != 2)
+		{
+			wpa_debug_level = 2;
+		}
 		FlushWiFiLog ();
 	}
 
@@ -483,7 +488,7 @@ void CNetworkManager::CheckWiFiProgress (void)
 	    && CTimer::Get ()->GetUptime () - m_nConnectStart >= WIFI_SLOW_SECONDS)
 	{
 		m_bSlowWarned = TRUE;
-		m_Warning = T ("WiFi sin conectar: mira F1 o reinicia");
+		m_Warning = T ("Sin WiFi aún: sigue probando o reinicia");
 		m_bWarningPending = TRUE;
 		CLogger::Get ()->Write (FromNet, LogWarning, "Sin conexion WiFi tras %u s: %s",
 					WIFI_SLOW_SECONDS, GetStateText ());
@@ -568,7 +573,9 @@ void CNetworkManager::FlushWiFiLog (void)
 	}
 
 	const char *pState = GetStateText ();
-	if (m_WiFiLogState.Compare (pState) != 0)
+	// (con strcmp: CString::Compare de Circle da «iguales» si el CString
+	// está vacío y el otro no, y nunca se apuntaba el primer estado)
+	if (strcmp (m_WiFiLogState, pState) != 0)
 	{
 		m_WiFiLogState = pState;
 		WiFiLog ("estado: %s%s", pState,
@@ -829,11 +836,18 @@ boolean CNetworkManager::ScanWiFi (TWiFiScanEntry *pEntries, unsigned nMax, unsi
 
 	if (m_pSupplicant != 0 && m_State != NetStateError)
 	{
-		// WiFi en marcha: que busque wpa_supplicant (unos 3 s) y leer lo que ha visto
-		zxmc_wpa_scan_start ();
+		// WiFi en marcha: que busque wpa_supplicant (unos 3 s) y leer lo que ha
+		// visto. Mientras conecta, no: una búsqueda a mitad de la asociación o
+		// de la contraseña la puede cortar; entonces, lo que vio en la última
+		// suya (busca él solo hasta que encuentra la red)
+		boolean bConnecting = m_State == NetStateConnecting;
+		if (!bConnecting)
+		{
+			zxmc_wpa_scan_start ();
+		}
 		unsigned nStart = CTimer::Get ()->GetClockTicks ();
 		boolean bStarted = FALSE;
-		while (CTimer::Get ()->GetClockTicks () - nStart < 10 * CLOCKHZ)
+		while (!bConnecting && CTimer::Get ()->GetClockTicks () - nStart < 10 * CLOCKHZ)
 		{
 			pScheduler->MsSleep (100);
 			if (zxmc_wpa_scanning ())

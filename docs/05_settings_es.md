@@ -17,7 +17,7 @@ Todas las opciones van en una sola línea:
 | `updboot=` | `1`: buscar una versión nueva la primera vez que hay red. Se cambia también en la página 10 de la configuración | `0` |
 | `updkeep=` | Paquetes que se dejan en `update/`: `2` (el instalado y el anterior) o `all` | `2` |
 | `updconfig=` | Al actualizar, los ficheros de configuración: `keep` (se conservan; el nuevo queda como `.nuevo`) o `new` (se pone el nuevo; el tuyo queda como `.bak`) | `keep` |
-| `tape=` | `flash` (instantánea), `fast` (rápida), `normal` (real) | `flash` |
+| `tape=` | `flash` (instantánea), `fast` (rápida), `normal` (real). Con la instantánea, si la cinta lleva bloques de un cargador propio (turbo, tonos, pulsos...), toda la cinta se carga por pulsos, como con la rápida | `flash` |
 | `tapeaccel=` | `1` (acelerar cargadores conocidos), `0` | `1` |
 | `diskaccel=` | `1` (+3/+3e: emulación acelerada mientras se usa la disquetera; las protecciones no cambian; en el menú, «Acelerar disquetes», en las opciones del +3 y del +3e), `0` | `0` |
 | `plus2aver=`, `plus3ver=` | versión de la ROM del +2A y del +3: `41` (4.1 inglés), `40` (4.0 inglés), `es` (española); se usa `roms/plus3-41.rom`, `plus3-40.rom` o `plus3-es.rom` | `41` en el +2A, `40` en el +3 |
@@ -26,8 +26,12 @@ Todas las opciones van en una sola línea:
 | `speaker=` | `auto`, `beeper`, `tv`, `off` (modelo del altavoz del beeper) | `auto` |
 | `beeperfilter=` | `1` (quita el pitido de 1 bit), `0` | `1` |
 | `recreated=` | `0` (nunca), `auto` (por cable USB se reconoce al conectarlo; si no, detección automática), `1` (todos los teclados USB son Recreated) | `auto` |
-| `cursors=` | `both` (cursores = CAPS SHIFT+5-8 y joystick), `keys` (solo teclas), `joystick` (solo joystick) | `both` |
-| `kbdfire=` | Tecla del teclado que hace de disparo del joystick: `win` (las dos teclas Windows; los dos Ctrl son SYMBOL SHIFT), `rctrl` (el Ctrl derecho, como antes de la 1.08) o `none` | `win` |
+| `logifn=` | `1`: en el teclado Logitech K400 Plus (con su receptor Unifying), F1-F12 sin pulsar Fn (las funciones multimedia pasan a ir con Fn), como la opción de Logitech Options; el teclado lo olvida al dormirse y el emulador se lo vuelve a mandar con la primera tecla. Supone el teclado emparejado como primer aparato del receptor. En el menú, «Teclas F K400 Plus» | `0` |
+| `cursors=` | `both` («automático»: con un joystick, solo joystick, y Mayúsculas + cursor es la tecla de cursor del Spectrum; en el ZX81 y el ZX80 con Kempston, Fuller o Timex, las dos cosas), `keys` (solo teclas), `joystick` (solo joystick). Alt+F4 los cambia | `both` |
+| `tabkey=` | TAB: `ext` (modo extendido) o `fire` (disparo, con joystick en el teclado) | `ext` |
+| `winkeys=` | Teclas Windows: `fire`, `ext` o `none` (nada) | `fire` |
+| `rctrlkey=` | Ctrl derecho: `ss` (SYMBOL SHIFT), `fire` o `ext` | `ss` |
+| `altgrkey=` | AltGr: `fire` o `alt` (el Alt de los atajos) | `fire` |
 | `joystick2=` | Joystick del jugador 2: los mismos valores que `joystick=`; no puede ser el del jugador 1, ni Cursor con Sinclair 1 | `none` |
 | `pad1=` | Mando del jugador 1: `auto` (por orden de conexión) o un mando concreto (`fabricante:modelo`, por ejemplo `045e:028e`) | `auto` |
 | `pad2=` | Mando del jugador 2, igual | `auto` |
@@ -42,6 +46,18 @@ Todas las opciones van en una sola línea:
 | `indicators=` | `1` (la D, la H, M1-M8 y el punto de grabación arriba de la imagen), `0` (sin ellos; el icono del modo extendido del teclado sigue saliendo) | `1` |
 | `multicore=` | `1` (ampliación de la imagen en el núcleo 1, Pi 2/3/4), `0` | `1` |
 | `issue=` | `3` (Issue 3), `2` (Issue 2, solo afecta al 16K/48K) | `3` |
+| `covox=` | `0` o `1`: el Covox de los Pentagon y el Scorpion, un DAC de 8 bits en el puerto FB (en el Scorpion, el DD) que suena con el AY. En la configuración, «Covox» en las opciones del modelo | `0` |
+| `pentturbo=` | `0` o `1`: el interruptor del turbo de la placa del Pentagon 1024; con `1`, el bit 4 del puerto EFF7 a 0 pone la CPU a 7 MHz (el cuadro, la pantalla y el sonido siguen a 3,5 MHz). En la configuración, «Turbo 7 MHz» en las opciones del modelo | `0` |
+| `scorpturbo=` | `0` o `1`: el Turbo+ del Scorpion ZS-256: leer el puerto 7FFD pone la CPU a 7 MHz y leer el 1FFD la vuelve a 3,5 MHz. En la configuración, «Turbo+ (7 MHz)» en las opciones del modelo | `0` |
+| `scorpprof=` | `0` o `1`: el Scorpion con la ProfROM 4.01 (`roms/profrom.rom`, otra con `romprof=`). En la configuración, «ProfROM» en las opciones del modelo | `0` |
+| `smuc=` | `0` o `1`: la SMUC del Scorpion: el disco duro montado por IDE, su reloj y su EEPROM, en los puertos de TR-DOS. En la configuración, «SMUC (disco duro)» en las opciones del modelo | `0` |
+| `pentff=` | `0` (Pentagon: el puerto FF da FF, como el de fábrica), `1` (con la modificación «puerto #FF»: da el atributo que se pinta; para el Arkanoid original y otros juegos que lo leen) | `0` |
+| `gluk=` | `1` (los Pentagon 512 y 1024 arrancan con la ROM de servicio Gluk, `roms/gluk.rom`), `0` (con el menú del Pentagon). Otra ROM Gluk: `romgluk=` | `1` |
+| `ay48=` | `1` (interfaz AY en los 16K, 48K, 48ES, TK90X y TK95, en los puertos del 128K: 0xFFFD y 0xBFFD, como el Melodik; la música de 128K de los juegos de 48K que la tienen), `0` | `0` |
+| `tkmem=` | `1` (TKMEM-128 en el TK90X y el TK95: 128 KB por el puerto 7FFD, ver [12_models_and_roms_es.md](12_models_and_roms_es.md)), `0` | `0` |
+| `turbosound=` | los modelos que llevan TurboSound, separados por comas (`pentagon,128k`; los nombres de `model=`), `1` (todos los que pueden) o `0` (ninguno). TurboSound: un segundo AY en los puertos del 128K, que se elige escribiendo FE en 0xFFFD, y el primero otra vez con FF; música de seis canales. En los modelos con AY en esos puertos y en los 48K con la interfaz AY; en la configuración, «TurboSound (2 AY)» en las opciones de cada modelo | `0` |
+| `beta128=` | los modelos que llevan el **Beta 128** (TR-DOS, discos .TRD y .SCL), con los mismos nombres que `turbosound=`, `1` (todos los que pueden: 16K, 48K, 48ES, TK90X, TK95, 128K, 128ES y +2) o `0`. Como en ESPectrum; el Pentagon lo lleva siempre. En la configuración, «Beta 128 (TR-DOS)» en las opciones de cada modelo | `0` |
+| `tsfm=` | los modelos cuyo TurboSound es el **TurboSound FM** (dos YM2203: cada uno añade tres canales FM a su AY), con los mismos nombres que `turbosound=`, `1` o `0`. Solo cuenta en los modelos que llevan TurboSound; en la configuración, «TurboSound FM» en las opciones de cada modelo. Gasta CPU: en una Pi Zero o una Pi 1 puede no dar abasto | `0` |
 | `speed=` | `1`, `2`, `4`, `10` | `1` |
 | `ulaplus=` | `1` (ULAplus disponible), `0` (desactivado) | `1` |
 | `snow=` | `1` (efecto nieve del 16K, 48K, 128K y +2, como la máquina real), `0` (sin nieve) | `1` |
@@ -53,15 +69,20 @@ Todas las opciones van en una sola línea:
 | `lec=` | `1` (memoria LEC conectada; en los 128K se usa desde 48 BASIC), `0` | `0` |
 | `if1=` | `auto` (se conecta al insertar un microdrive), `1` (siempre), `0` (nunca) | `auto` |
 | `rs232=`, `zxnet=` | `1`, `0` (RS232 y ZX Net del Interface 1) | `1` |
-| `divmmc=` | `0`, `esxdos` | `0` |
+| `divmmc=` | `0`, `esxdos` (divMMC), `divide` (divIDE: el mismo disco por IDE, ROM `roms/esxide.bin`) | `0` |
 | `esxdir=` | carpeta desde la que se importa a la tarjeta de esxDOS, `0` para ninguna | `esxdos_i` |
 | `spectranet=` | `1`, `0` | `0` |
+| `gs=` | `0`, `128`, `512`, `1024`, `2048`: el General Sound con esa memoria en KB, en cualquier modelo (solo en la versión de 64 bits). Su ROM, `roms/gs.rom`; otra con `romgs=`. En la configuración, «General Sound» en «Periféricos» | `0` |
+| `midi=` | `usb`, `gpio14` o `gpio8` (Pi 4 y 5): la salida MIDI del 128K, +2, +2A, +3 y +3e (ver [11_picture_and_sound_es.md](11_picture_and_sound_es.md)); «Salida MIDI» en «Periféricos»; al reiniciar la Pi | `0` |
+| `soundrive=` | los modelos que llevan el **Soundrive 1.05**, con los mismos nombres que `turbosound=`, `1` (todos los que pueden: los Pentagon y el Scorpion) o `0`. En la configuración, «Soundrive» en las opciones de cada modelo | `0` |
+| `sdmode=` | `1` (puertos 0F, 1F, 4F y 5F) o `2` (F1, F3, F9 y FB): el interruptor del Soundrive. En las opciones del modelo, «Puertos del Soundrive» | `1` |
+| `specdrum=` | los modelos que llevan el **SpecDrum** de Cheetah (un DAC de 8 bits en el puerto DF), con los mismos nombres que `turbosound=`, `1` (todos los que pueden: los de Sinclair y el TC2048) o `0`. En la configuración, «SpecDrum» en las opciones de cada modelo | `0` |
 | `savefmt=` | `tap`, `tzx` (formato de las grabaciones con SAVE) | `tap` |
 | `snapformat=` | `z80`, `sna`, `szx` (formato de F8) | `z80` |
 | `savetrap=` | `1` (SAVE graba en `saves/` de la SD), `0` (desactivado) | `1` |
 | `multiface=` | `1` (activo si está su ROM en la SD), `0` (desactivado) | `1` |
 | `gpioaudio=` | `1` (con `sounddev=sndpwm`, el audio sale también por GPIO12, en mono), `0` | `1` |
-| `gpiokbd=` | `48`, `plus3` (tipo de teclado por GPIO), `0` (ninguno) | `48` |
+| `gpiokbd=` | `48`, `plus3` (tipo de teclado por GPIO), `0` (ninguno) | `48` (`0` en las Pi 1 A y B, de 26 pines) |
 | `zx81rom=`, `zx81ram=`, `zx81hz=`, `zx81fps=`, `zx81wrx=`, `zx81lowram=`, `zx81m1not=`, `zx81chr=`, `zx81sound=`, `zx81tv=`, `zx81printer=`, `zx81chroma=` | Opciones del ZX81 y del ZX80 (ver la guía 12): edición de la ROM (`3`, `2`, `1`), memoria (`16`, `1`, `2`, `3`, `4`, `32`, `48`), puente de 50/60 Hz (`50`, `60`), ritmo (`smooth`, `exact`), WRX (`auto`, `1`, `0`), RAM en 8K-16K (`0`, `1`), M1NOT (`0`, `1`) tarjeta de gráficos (`none`, `chr128`, `qsudg`), tarjeta de sonido (`none`, `zonx`, `qs`) sonido del televisor (`0`, `1`) impresora ZX Printer (`0`, `1`) y Chroma (`0`, `1`) | `3`, `16`, `50`, `smooth`, `auto`, `0`, `0`, `none`, `none`, `0`, `0`, `0` |
 | `zx81kbd=` | `zx81` (teclado del ZX81 original), `128` (el de la ROM de Paul Farrow, parecido al del 128) | `zx81` |
 | `mousesens=` | Sensibilidad del ratón USB (Kempston Mouse), de `10` a `200` en pasos de 10 (%): `100` es el movimiento tal cual; menos, más lento | `100` |
@@ -71,7 +92,7 @@ Si falla el dispositivo de sonido elegido, el emulador prueba automáticamente e
 
 ## Idiomas
 
-El emulador está en **español** (el idioma principal, que va dentro del programa), **inglés** y **portugués**, de Brasil y de Portugal. Se elige con `lang=en` en `cmdline.txt` o en la página 1 de la configuración (F1, C), donde el cambio se ve al momento y se guarda con G. También cambia la página web.
+El emulador está en **español** (el idioma principal, que va dentro del programa), **inglés** y **portugués**, de Brasil y de Portugal. Se elige con `lang=en` en `cmdline.txt` o en «Idioma del emulador», en la página 1 de la configuración (F1, C), donde el cambio se ve al momento y se guarda con G. Es el idioma de los menús del emulador; el de la ROM del TK90X y del TK95 va aparte, en sus opciones del modelo (`tklang=`). También cambia la página web.
 
 - Las traducciones están en la carpeta `locales/` de la SD (se ve en la web para poder bajarlas y subirlas): un fichero por idioma, `en.json`, con el texto en español como clave y su traducción como valor. Si falta una traducción (o está vacía, `""`), se ve el español.
 - `es.json` es solo de referencia: la lista completa de textos, para quien quiera traducir a otro idioma. Para añadir uno, copia `en.json` a, por ejemplo, `fr.json`, cambia `"_idioma"` por `"Français"` y traduce los valores: el emulador lo encuentra solo y aparece en la configuración.
@@ -91,24 +112,26 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 | Página | Opciones |
 | --- | --- |
 | 1 Máquina | idioma, **marca**, modelo, **opciones del modelo** (ver abajo), velocidad, ULAplus |
-| 2 Imagen y sonido | borde, scanlines, indicadores de unidad, sonido AY, volumen, altavoz, quitar pitido 1 bit, salida de sonido*, sonido por GPIO12*, imagen en el núcleo 1* |
+| 2 Imagen y sonido | borde, scanlines, escalado de la GPU* (en `config.txt`, ver [11_picture_and_sound_es.md](11_picture_and_sound_es.md)), indicadores de unidad, sonido AY, volumen, altavoz, quitar pitido 1 bit, salida de sonido*, sonido por GPIO12*, imagen en el núcleo 1* |
 | 3 Cintas y grabación | modo de carga, oír la carga, SAVE a la SD, formato de SAVE, formato de F8 |
 | 4 Teclado | F5 / Alt+F5, Recreated ZX, teclado por GPIO*, teclado del ZX81, sensibilidad del ratón (en gris si no hay ratón o el Kempston es del joystick) |
-| 5 Joysticks y mandos | joystick de los jugadores 1 y 2, mando de cada jugador, mandos de más, cursores del PC, disparo con el teclado, botones del mando (ver [04_usb_gamepads_es.md](04_usb_gamepads_es.md)) |
-| 6 Periféricos | Spectranet, divMMC con esxDOS, importar a esxDOS*, memoria LEC, Interface 1, Multiface, RS232*, ZX Net*, casete real*, invertir casete*, GPIO del casete* |
+| 5 Joysticks y mandos | joystick de los jugadores 1 y 2, mando de cada jugador, mandos de más, cursores del PC, disparo con el teclado, botones del mando, probar mandos (ver [04_usb_gamepads_es.md](04_usb_gamepads_es.md)) |
+| 6 Periféricos | Spectranet, interfaz esxDOS (divMMC o divIDE), importar a esxDOS*, memoria LEC, Interface 1, Multiface, RS232*, ZX Net*, casete real*, invertir casete*, GPIO del casete* |
 | 7 Red y hora | red*, red WiFi y país WiFi (se guardan en `wpa_supplicant.conf` y se usan al reiniciar, ver [10_network_es.md](10_network_es.md)), zona horaria*, horario de verano*, IP fija*, máscara*, puerta de enlace*, DNS*, comprobar HTTPS*, registro WiFi* |
-| 8 ROMs de periféricos | ROM del Interface 1*, de esxDOS* y flash de la Spectranet* (las de la carpeta `roms` con el tamaño correcto), cambios desde la Pi (F2 en el navegador de ficheros) |
+| 8 ROMs de periféricos | ROM del Interface 1*, de TR-DOS* (Beta 128), Gluk* (Pentagon 512 y 1024), de esxDOS* y flash de la Spectranet* (las de la carpeta `roms` con el tamaño correcto), cambios desde la Pi (F2 en el navegador de ficheros) |
 | 9 Servidor web | página web* (sí, solo lectura o no) y su contraseña* |
 | 10 Actualización | buscar e instalar, paquete guardado, buscar al arrancar, paquetes guardados, configuración al actualizar |
 
-- **Marca y modelo** (página 1): «Marca» es la del modelo elegido (Sinclair, Amstrad, Microdigital, Investrónica, Timex, ZX80/ZX81). Con izquierda y derecha, en «Marca» se pasa a la siguiente marca con su primer modelo, y en «Modelo» se pasa de un modelo a otro de la misma marca. ENTER en «Marca» abre el mismo selector que F7, con las marcas y sus modelos; ENTER en «Modelo» va directamente a los modelos de su marca, y ahí el 0 lleva a las marcas (ESC vuelve a la configuración).
+- **Marca y modelo** (página 1): «Marca» es la del modelo elegido (Sinclair, Amstrad, Microdigital, Investrónica, Timex, Pentagon, ZX80/ZX81). Con izquierda y derecha, en «Marca» se pasa a la siguiente marca con su primer modelo, y en «Modelo» se pasa de un modelo a otro de la misma marca. ENTER en «Marca» abre el mismo selector que F7, con las marcas y sus modelos; ENTER en «Modelo» va directamente a los modelos de su marca, y ahí el 0 lleva a las marcas (ESC vuelve a la configuración).
 - **Opciones del modelo** (página 1): ENTER abre una pantalla con las opciones que solo tiene el modelo elegido en «Modelo» (el título dice cuál), y ESC vuelve a la página 1. En la línea sale «ENTER: 48K», o «sin opciones» en gris en el ZX81. RePág y AvPág no llegan a esta pantalla, que no es una página más; G y R funcionan igual. La primera línea es la **ROM** del modelo (las de la carpeta `roms` con el tamaño correcto). Las opciones de `cmdline.txt` no cambian de nombre:
-  - **16K y 48K**: ROM (la misma para los dos), teclado Issue 2/3, efecto nieve y negro puro;
-  - **128K, 128K español y +2**: ROM y efecto nieve;
-  - **+2A**: ROM y versión de la ROM (4.1 inglés, 4.0 inglés o española);
-  - **+3**: ROM, versión de la ROM y acelerar disquetes;
-  - **+3e**: ROM, idioma del +3e, disco duro al inicio y acelerar disquetes;
-  - **TK90X y TK95**: ULA del TK, ROM del TK90X e idioma de su ROM;
+  - **16K y 48K**: ROM (la misma para los dos), teclado Issue 2/3, interfaz AY, TurboSound y TurboSound FM (con la interfaz AY), Beta 128, efecto nieve y negro puro;
+  - **Spectrum+ español (48ES)**: ROM, interfaz AY, TurboSound y TurboSound FM (con la interfaz AY), Beta 128 y efecto nieve;
+  - **128K, 128K español y +2**: ROM, TurboSound (y TurboSound FM), Beta 128 y efecto nieve;
+  - **+2A**: ROM, versión de la ROM (4.1 inglés, 4.0 inglés o española) y TurboSound (y TurboSound FM);
+  - **+3**: ROM, versión de la ROM, TurboSound (y TurboSound FM) y acelerar disquetes;
+  - **Pentagon 128, 512 y 1024**: ROM, TurboSound (y TurboSound FM), arranque (la Gluk; solo el 512 y el 1024), puerto FF, Covox, turbo 7 MHz (solo el 1024) y acelerar disquetes (el Beta 128);
+  - **+3e**: ROM, TurboSound (y TurboSound FM), idioma del +3e, disco duro al inicio y acelerar disquetes;
+  - **TK90X y TK95**: ULA del TK, ROM del TK90X, idioma de su ROM, interfaz AY, TurboSound y TurboSound FM (con la interfaz AY) y Beta 128;
   - **Inves**: ROM y error de brillo.
 - Si el modelo elegido no arrancó porque le faltaba la ROM, al elegirle una que sí está en sus opciones (o una versión que sí está) se pasa a él.
 - Cursores arriba y abajo para elegir; **izquierda y derecha** (o ENTER) para cambiar el valor; **RePág y AvPág** (o Tab) para cambiar de página.

@@ -21,11 +21,17 @@
 #include "divmmc.h"
 #include "palette.h"
 #include "ay8912.h"
+#include "midiout.h"
+#include "tsfm.h"
+#include "cmos.h"
+#include "smuc.h"
+#include "gsound.h"
 #include "audiomixer.h"
 #include "tape.h"
 #include "tapedeck.h"
 #include "interface1.h"
 #include "plus3disk.h"
+#include "beta128.h"
 #include "sdcard.h"
 #include "earinput.h"
 #include "spectranet.h"
@@ -71,7 +77,14 @@ public:
 	// del comienzo del cuadro: con la divMMC, una NMI que llega mientras
 	// esxDOS atiende esa interrupción se ignora (como en la máquina real si el
 	// botón se pulsa en ese instante)
-	void TriggerNMI (void)			{ m_bNMIPending = TRUE; }
+	// En el Scorpion (sin divMMC ni Spectranet) es el botón MAGIC: ver
+	// IsMagic y breakpoint
+	void TriggerNMI (void)			{ if (IsMagic ()) m_bMagicPending = TRUE; else m_bNMIPending = TRUE; }
+	// Scorpion: la NMI es su botón MAGIC (el monitor), salvo con la divMMC o
+	// la Spectranet, que la usan para lo suyo
+	boolean IsMagic (void) const
+		{ return ModelHas (m_Model, MODEL_SCORPION) && !m_Div.IsActive () && !m_Snet.IsEnabled (); }
+	boolean IsMagicPending (void) const	{ return m_bMagicPending; }
 
 	// Ejecuta un cuadro completo (50 Hz) y genera imagen y sonido
 	void RunFrame (void) override;
@@ -82,6 +95,52 @@ public:
 	TWideLines *GetWideLines (void) override	{ return m_bTimex ? m_ULA.GetWideLines () : 0; }
 	CAudioMixer *GetAudio (void) override	{ return &m_Audio; }
 	CAY8912 *GetAY (void)			{ return &m_AY; }
+	// Interfaz AY en los 16K, 48K, 48ES, TK90X y TK95 (ay48=): el AY en los
+	// puertos del 128K (0xFFFD y 0xBFFD), como el Melodik. Sin reset: el AY
+	// aparece o desaparece. HasAY: el modelo lo tiene (de serie o así).
+	void SetAYInterface (boolean bOn)	{ m_bAYInterface = bOn; UpdateAY (); }
+	boolean GetAYInterface (void) const	{ return m_bAYInterface; }
+	boolean HasAY (void) const		{ return m_bAY; }
+	// ¿Se le puede poner la interfaz AY al modelo?
+	static boolean AYInterfaceFits (TModel Model)	{ return ModelHas (Model, MODEL_48K | MODEL_TK); }
+	// TurboSound (turbosound=), la tarjeta de NedoPC: un segundo AY en los
+	// mismos puertos. Escribir FF en el 0xFFFD elige el primero y FE el
+	// segundo; los registros (0-15) van al elegido. Con cualquier AY en los
+	// puertos del 128K (no el del TC2068, que va en F5 y F6). Cada modelo lo
+	// tiene puesto o no: la máscara de ModelMaskFromList. Sin reset.
+	void SetTurboSoundModels (unsigned nMask)	{ m_nTurboSoundModels = nMask; UpdateAY (); }
+	unsigned GetTurboSoundModels (void) const	{ return m_nTurboSoundModels; }
+	void SetTurboSound (boolean bOn);		// el del modelo de ahora
+	boolean GetTurboSound (void) const	{ return (m_nTurboSoundModels >> m_Model) & 1; }
+	boolean HasTurboSound (void) const	{ return m_pAY2 != 0; }
+	CAY8912 *GetAY2 (void)			{ return &m_AY2; }
+	unsigned GetTurboSoundChip (void) const	{ return m_nAYChip; }
+	// TurboSound FM (tsfm=, de cada modelo como turbosound=): los dos AY son
+	// YM2203, con tres canales FM cada uno (CTurboSoundFM). Solo con la
+	// TurboSound puesta en ese modelo
+	void SetTSFMModels (unsigned nMask)	{ m_nTSFMModels = nMask; UpdateAY (); }
+	unsigned GetTSFMModels (void) const	{ return m_nTSFMModels; }
+	void SetTSFM (boolean bOn);		// el del modelo de ahora
+	boolean GetTSFM (void) const		{ return (m_nTSFMModels >> m_Model) & 1; }
+	boolean HasTSFM (void) const		{ return m_bTSFM; }
+	CTurboSoundFM *GetTSFMChips (void)	{ return &m_FM; }
+
+	// Pentagon 1024: el reloj CMOS (ver cmos.h)
+	// Relojes CMOS: el del Pentagon 1024 (0) y el de la SMUC del Scorpion (1)
+	boolean HasCMOS (void) const		{ return ModelHas (m_Model, MODEL_P1024) || IsSMUCActive (); }
+	CCMOS *GetCMOS (unsigned nChip = 0)	{ return nChip == 0 ? &m_CMOS : m_SMUC.GetCMOS (); }
+	// Scorpion: la SMUC (smuc=): disco duro IDE (el de la tarjeta), reloj y
+	// EEPROM, en los puertos de DOS (con TR-DOS puesto)
+	void SetSMUC (boolean bOn)		{ m_bSMUCWanted = bOn; }
+	boolean GetSMUC (void) const		{ return m_bSMUCWanted; }
+	boolean IsSMUCActive (void) const	{ return m_bSMUCWanted && ModelHas (m_Model, MODEL_SCORPION); }
+	CSMUC *GetSMUCDevice (void)		{ return &m_SMUC; }
+	// General Sound (gs=): la RAM en KB (0, 128, 512, 1024 o 2048) y su ROM
+	void SetGeneralSound (unsigned nRAMKB)	{ m_GS.Configure (GS_AVAILABLE ? nRAMKB : 0); }
+	unsigned GetGeneralSound (void) const	{ return m_GS.GetRAMKB (); }
+	void SetGeneralSoundROM (const u8 *pROM) { m_GS.SetROM (pROM); }
+	boolean IsGeneralSoundActive (void) const { return m_GS.IsEnabled () && m_bPeripherals; }
+	CGeneralSound *GetGeneralSound (void)	{ return &m_GS; }
 
 	// Casete (tapedeck.h)
 	void SetTapeMode (TTapeMode Mode)	{ m_Deck.SetMode (Mode); }
@@ -112,6 +171,11 @@ public:
 	void SetMultifaceROM (TCodeModel CodeModel, const u8 *pROM)	{ m_MF.SetROM (CodeModel, pROM); }
 	void SetMultifaceEnabled (boolean bEnabled)	{ m_MF.SetEnabled (bEnabled); }
 	boolean IsMultifaceAvailable (void) const;
+	// ¿Atiende alguien la NMI? (el Multiface, la divMMC o la Spectranet).
+	// Sin ninguno, la NMI sola resetea el 48K (la ROM salta a 0) o no hace
+	// nada (128K): F5 abre entonces el navegador.
+	boolean IsNMIAttended (void) const
+		{ return IsMultifaceAvailable () || m_Div.IsActive () || m_Snet.IsEnabled () || IsMagic (); }
 	boolean IsMultifacePaged (void) const		{ return m_MF.IsPaged (); }
 
 	// Interface 2: cartucho ROM de 16 KB que sustituye a la ROM del Spectrum
@@ -151,14 +215,104 @@ public:
 	CPlus3Disk *GetDisk (void)		{ return m_pDisk; }
 	boolean HasDiskDrive (void) const	{ return ModelHas (m_Model, MODEL_DISK); }
 
+	// Beta 128 con TR-DOS (solo en el Pentagon; ver beta128.h). Sin la ROM
+	// de TR-DOS (roms/trdos.rom) no hay Beta 128.
+	void SetBeta128ROM (const u8 *pROM)	{ m_Beta.SetROM (pROM); UpdateBeta128 (); }
+	boolean HasBeta128ROM (void) const	{ return m_Beta.HasROM (); }
+	// La ROM de servicio Gluk (roms/gluk.rom) y si los Pentagon 512 y 1024
+	// arrancan con ella (gluk=1, la opción del modelo «Arranque»)
+	void SetGlukROM (const u8 *pROM)	{ m_Beta.SetServiceROM (pROM); UpdateBeta128 (); }
+	boolean HasGlukROM (void) const		{ return m_Beta.HasServiceROM (); }
+	void SetGluk (boolean bOn)		{ m_bGluk = bOn; UpdateBeta128 (); }
+	boolean GetGluk (void) const		{ return m_bGluk; }
+	boolean IsGlukActive (void) const	{ return m_Beta.IsServiceActive (); }
+	boolean HasBeta128 (void) const		{ return m_Beta.IsConnected (); }
+	// Beta 128 en los 48K y 128K (beta128=, de cada modelo como turbosound=,
+	// con ModelCanBeta); el Pentagon lo lleva siempre
+	void SetBeta128Models (unsigned nMask)	{ m_nBetaModels = nMask; UpdateBeta128 (); }
+	unsigned GetBeta128Models (void) const	{ return m_nBetaModels; }
+	void SetBeta128 (boolean bOn);		// el del modelo de ahora
+	boolean IsTRDOSPaged (void) const	{ return m_Beta.IsPaged (); }
+	// Pentagon: la modificación «puerto #FF» (registro de atributos; pentff=).
+	// Sin ella, como el de fábrica, el puerto FF da FF.
+	void SetPentagonPortFF (boolean bOn)	{ m_bPentagonPortFF = bOn; }
+	boolean GetPentagonPortFF (void) const	{ return m_bPentagonPortFF; }
+	// Pentagon y Scorpion: el Covox (un DAC de 8 bits en el puerto FB, como
+	// en Fuse, o en el DD en el Scorpion, como ZEsarUX)
+	void SetCovox (boolean bOn)		{ m_bCovox = bOn; if (!bOn) { m_nCovoxValue = 128; m_Audio.SetCovox (128); } }
+	boolean GetCovox (void) const		{ return m_bCovox; }
+	// Soundrive 1.05 (soundrive=, opción de cada modelo: la máscara de
+	// ModelMaskFromList, de los de ModelCanSoundrive): cuatro DAC de 8 bits,
+	// A y B a la izquierda, C y D a la derecha. Modo (sdmode=) 1: puertos 0F,
+	// 1F, 4F y 5F (se miran A0 = 1, A5 = 0, A4 el canal y A6 el lado); 2: F1,
+	// F3, F9 y FB (A0 = 1, A2 = 0, A1 el canal y A3 el lado). Solo escritura
+	void SetSoundriveModels (unsigned nMask);
+	unsigned GetSoundriveModels (void) const	{ return m_nSoundriveModels; }
+	void SetSoundriveMode (unsigned nMode)		{ m_nSoundriveMode = nMode == 2 ? 2 : 1; }
+	unsigned GetSoundriveMode (void) const		{ return m_nSoundriveMode; }
+	boolean IsSoundriveOn (void) const		{ return (m_nSoundriveModels >> m_Model) & 1; }
+	// SpecDrum de Cheetah (specdrum=, opción de cada modelo, de los de
+	// ModelCanSpecDrum): un DAC de 8 bits (un ZN428) en el puerto DF (solo la
+	// parte baja, como Fuse), solo de escritura; suena a los dos lados
+	void SetSpecDrumModels (unsigned nMask);
+	unsigned GetSpecDrumModels (void) const		{ return m_nSpecDrumModels; }
+	boolean IsSpecDrumOn (void) const		{ return (m_nSpecDrumModels >> m_Model) & 1; }
+	// MIDI Out del 128K (midiout.h; en los modelos de ModelCanMIDI): con él,
+	// los cambios del bit 2 del puerto A del AY se pasan a bytes, que el
+	// kernel recoge con ReadMIDI y manda por USB o por el puerto serie
+	void SetMIDIOut (boolean bOn)		{ m_bMIDIOut = bOn; m_MIDI.Reset (); }
+	boolean GetMIDIOut (void) const		{ return m_bMIDIOut; }
+	unsigned ReadMIDI (u8 *pBuffer, unsigned nMax)	{ return m_MIDI.Read (pBuffer, nMax); }
+	// Pentagon 1024: el turbo a 7 MHz (el interruptor de la placa, pentturbo=;
+	// con él, el bit 4 del EFF7 a 0 lo pone en marcha)
+	void SetPentagonTurbo (boolean bOn)	{ m_bTurboSwitch = bOn; UpdateCPUTurbo (); }
+	boolean GetPentagonTurbo (void) const	{ return m_bTurboSwitch; }
+	boolean IsCPUTurbo (void) const		{ return m_bCPUTurbo; }
+	// Scorpion ZS-256 Turbo+ (scorpturbo=): leer el 7FFD pone 7 MHz y leer
+	// el 1FFD, 3,5 MHz; el registro 14 del AY lee la paginación
+	void SetScorpionTurbo (boolean bOn)	{ m_bScorpionTurbo = bOn; UpdateCPUTurbo (); }
+	boolean GetScorpionTurbo (void) const	{ return m_bScorpionTurbo; }
+	boolean IsScorpionTurbo (void) const	{ return m_bScorpionTurbo && ModelHas (m_Model, MODEL_SCORPION); }
+	// TK90X y TK95 con la TKMEM-128 (tkmem=; ver CMemory::SetTKMEM): el
+	// puerto 7FFD con A15 = 0, A1 = 0 y A0 = 1, solo de escritura. Con un TK
+	// puesto, cambiarla hace un reset
+	void SetTKMEM (boolean bOn);
+	boolean GetTKMEM (void) const		{ return m_bTKMEMWanted; }
+	boolean IsTKMEMActive (void) const	{ return m_Mem.IsTKMEM (); }
+	// Scorpion con la ProfROM (scorpprof=, roms/profrom.rom de 256 KB): cuatro
+	// juegos de las cuatro ROMs de 16 KB; con el monitor puesto, leer de
+	// 0x0100, 0x0104, 0x0108 o 0x010C cambia de juego (ver ProfROMSwitch)
+	void SetProfROM (const u8 *pROM);	// (la copia; 0 la quita)
+	boolean HasProfROM (void) const		{ return m_pProfROM != 0; }
+	void SetScorpionProfROM (boolean bOn);	// (con el Scorpion puesto, reset)
+	boolean GetScorpionProfROM (void) const	{ return m_bProfWanted; }
+	boolean IsProfROMActive (void) const
+		{ return m_bProfWanted && m_pProfROM != 0 && ModelHas (m_Model, MODEL_SCORPION); }
+	unsigned GetProfROMBank (void) const	{ return m_nProfBank; }
+	CBeta128 *GetBeta128 (void)		{ return &m_Beta; }
+	boolean IsBetaInUse (void) const
+		{ return m_Beta.RecentlyUsed (GetAbsoluteTstates (), m_pTiming->nClockFreq); }
+	// Reset que entra en TR-DOS (como al abrir un .TRD en Fuse): ROM del
+	// BASIC de 48K y TR-DOS paginado desde 0x0000; arranca el «boot» del disco
+	void ResetToTRDOS (void);
+
 	// divMMC con esxDOS (ver divmmc.h). La tarjeta es la misma que la de la
 	// ZXMMC. En el +3e solo se ponen los puertos (sin ROM ni paginación), como
 	// en el ZX-Uno, para los programas que hablan directamente con la tarjeta.
 	void SetDivMMCROM (const u8 *pROM)	{ m_Div.SetROM (pROM); UpdateDivActive (); }
+	// esxDOS para el TC2068 (roms/esxmmc2068.bin): con la ROM del 2068, la
+	// divMMC funciona con ella (los demás periféricos, no)
+	void SetDivMMCTimexROM (const u8 *pROM)	{ m_Div.SetTimexROM (pROM); UpdateDivActive (); }
+	boolean IsDivMMCTimex (void) const	{ return m_Div.IsActive () && m_Div.IsTimexROM (); }
 	void SetDivMMCEnabled (boolean bOn)	{ m_Div.SetEnabled (bOn); UpdateDivActive (); }
+	// divIDE (divmmc=divide) en lugar de la divMMC: la misma paginación, con
+	// 32 KB de RAM y el disco por IDE (la ROM, la esxDOS para divIDE)
+	void SetDivIDE (boolean bIDE)		{ m_Div.SetIDE (bIDE); }
+	boolean IsDivIDE (void) const		{ return m_Div.IsIDE (); }
 	boolean IsDivMMCActive (void) const	{ return m_Div.IsEnabled () && m_Div.HasROM () && !HasZXMMC (); }
 	boolean IsDivMMCEnabled (void) const	{ return m_Div.IsEnabled (); }	// (en el +3e no se usa)
-	boolean HasDivMMCPorts (void) const	{ return (IsDivMMCActive () && m_bPeripherals) || HasZXMMC (); }
+	boolean HasDivMMCPorts (void) const
+		{ return (IsDivMMCActive () && (m_bPeripherals || (m_Div.IsTimexROM () && m_Div.HasTimexROM ()))) || HasZXMMC (); }
 
 	// Reloj para esxDOS (RTC.SYS de ZXMetalCircle): ver divmmc.h
 	void SetRTC (u16 nDate, u16 nTime)	{ m_Div.SetRTC (nDate, nTime); }
@@ -298,7 +452,7 @@ private:
 		{ m_ULA.Snow (pPage, m_nTstates, m_CPU.getRegR ()); }
 	void UpdateSnow (void)
 	{
-		m_bSnow = m_bSnowEnabled && (m_Model == Model48K || m_Model == Model16K);
+		m_bSnow = m_bSnowEnabled && (IsSinclair48K (m_Model) || m_Model == Model16K);
 		m_bSnow128 = m_bSnowEnabled && (m_Model == Model128K || m_Model == ModelPlus2
 						 || m_Model == Model128KEs);
 	}
@@ -307,6 +461,26 @@ private:
 	void PostIO (uint16_t nPort);
 
 	inline void Contend (uint16_t nAddress, int nTstates);
+	// Scorpion con el Turbo+ a 7 MHz: las esperas de su lógica (SC15.1)
+	enum TScorpCycle { ScorpM1RAM, ScorpData, ScorpIO };
+	void ScorpionTurboWait (TScorpCycle Cycle);
+	boolean ScorpionPaper (unsigned nTick) const;
+	// los ciclos de la CPU: con el turbo del Pentagon 1024, a 7 MHz cada uno
+	// es medio t-state del cuadro (que sigue a 3,5 MHz)
+	inline void AddCPU (int nCycles)
+	{
+		if (m_bCPUTurbo)
+		{
+			m_nHalfT += nCycles;
+			m_nTstates += m_nHalfT >> 1;
+			m_nHalfT &= 1;
+		}
+		else
+		{
+			m_nTstates += nCycles;
+		}
+	}
+	void UpdateCPUTurbo (void);
 	inline void WriteByte (uint16_t nAddress, uint8_t nValue);
 	u8 Plus3FloatingBus (void);
 	unsigned TKIOContention (u16 nPort) const;
@@ -354,9 +528,65 @@ private:
 	// Disquetera del +3
 	CPlus3Disk *m_pDisk;
 
-	void UpdateDivActive (void)	{ m_Div.SetActive (IsDivMMCActive () && m_bPeripherals); }
+	boolean m_bPentagonPortFF;
+	boolean m_bCovox;
+	u8 m_nCovoxValue;
+	unsigned m_nSoundriveModels;	// Soundrive (soundrive=)
+	unsigned m_nSoundriveMode;	// 1 o 2 (sdmode=)
+	u8 m_SoundriveValue[4];		// sus cuatro DAC
+	unsigned m_nSpecDrumModels;	// SpecDrum (specdrum=)
+	boolean m_bMIDIOut;		// MIDI Out (midi=)
+	CMIDIOut m_MIDI;
+	u8 m_nSpecDrumValue;
+	boolean m_bTurboSwitch;		// Pentagon 1024: el turbo permitido (pentturbo=)
+	boolean m_bCPUTurbo;		// la CPU a 7 MHz ahora
+	boolean m_bScorpionTurbo;	// Scorpion: con el Turbo+ (scorpturbo=)
+	boolean m_bEvenM1;
+	boolean m_bTKMEMWanted;		// la TKMEM-128 en los TK (tkmem=)		// Scorpion: los M1 de la RAM, en t-state par
+	boolean m_bScorpionFast;	// y con los 7 MHz elegidos (lectura del 7FFD)
+	u8 *m_pProfROM;			// la ProfROM (256 KB) o 0
+	boolean m_bProfWanted;		// scorpprof=
+	unsigned m_nProfBank;		// el juego de ROMs de la ProfROM (0-3)
+	void ApplyScorpionROM (void);
+	void ProfROMSwitch (u16 nAddress);
+	int m_nHalfT;
+
+	// AY: el del modelo o el de la interfaz (ay48=)
+	boolean m_bAYInterface;
+	boolean m_bAY;
+	void UpdateAY (boolean bForce = FALSE);
+
+	// TurboSound: el segundo AY (m_pAY2 = &m_AY2 si está puesto) y el chip
+	// elegido (0 o 1)
+	CAY8912 m_AY2;
+	CAY8912 *m_pAY2;
+	unsigned m_nTurboSoundModels;
+	unsigned m_nAYChip;
+	CTurboSoundFM m_FM;
+	CCMOS m_CMOS;
+	unsigned m_nTSFMModels;
+	boolean m_bTSFM;		// puesta (con la TurboSound)
+	boolean m_bFMStatus;		// 0xFFFD da el estado del FM (bit 1 a 0)
+	CAY8912 &SelectedAY (void)		{ return m_nAYChip != 0 ? m_AY2 : m_AY; }
+
+	// Beta 128 del Pentagon
+	CBeta128 m_Beta;
+	unsigned m_nBetaModels;
+	boolean Is48BASIC (void) const;
+	void UpdateBeta128 (void);
+	boolean m_bGluk;
+
+	// con la ROM del 2068 (sin los periféricos del Spectrum), la divMMC va con
+	// la esxDOS del TC2068, si está
+	void UpdateDivActive (void)
+	{
+		boolean bTimex = !m_bPeripherals && m_bTimexDock;
+		m_Div.UseTimexROM (bTimex);
+		m_Div.SetActive (IsDivMMCActive () && (m_bPeripherals || (bTimex && m_Div.HasTimexROM ())));
+	}
 
 	boolean m_bNMIPending;
+	boolean m_bMagicPending;	// Scorpion: MAGIC pulsado, espera a leer de la RAM
 
 	// Spectranet
 	CSpectranet m_Snet;
@@ -365,6 +595,9 @@ private:
 	CSDCard m_SDCard;
 	CDivMMC m_Div;
 	CZXMMC m_ZXMMC;
+	CSMUC m_SMUC;			// Scorpion: SMUC (smuc=), con el disco de la tarjeta
+	CGeneralSound m_GS;		// General Sound (gs=), en cualquier modelo
+	boolean m_bSMUCWanted;
 
 	// casete (después de m_CPU, m_Mem y m_Div)
 	CTapeDeck m_Deck;

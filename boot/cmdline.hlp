@@ -25,6 +25,7 @@ defecto.
  model=128k       Modelo al arrancar (F7 lo elige en marcha):
                     16k     ZX Spectrum 16K
                     48k     ZX Spectrum 48K
+                    48kes   ZX Spectrum+ espanol (Investronica, 1985)
                     128k    ZX Spectrum 128K                (por defecto)
                     128kes  ZX Spectrum 128K espanol (Investronica, 1985)
                     plus2   ZX Spectrum +2 (gris)
@@ -43,6 +44,12 @@ defecto.
                     ts2068  Timex Sinclair 2068 (el TC2068 a 60 Hz, con
                             su misma ROM)
                     uk2086  Unipolbrit Komputer 2086 (el TC2068 polaco)
+                    pentagon Pentagon 128 (el clon ruso; sin contencion,
+                            71680 T, 48,83 cuadros por segundo)
+                    pentagon512 Pentagon 512 (el mismo con 512 KB; su
+                            ROM, la del Pentagon 128)
+                    pentagon1024 Pentagon 1024SL v2.2 (1 MB, puerto
+                            EFF7 y 16 colores; la ROM del 128)
                     zx80    Sinclair ZX80 (con su ROM de 4K; F7, marca
                             ZX80/ZX81)
                     zx80-8k Sinclair ZX80 con la ROM de 8K (la del ZX81)
@@ -75,19 +82,21 @@ defecto.
                   sesion se monta desde el selector, la pantalla de
                   unidades (Alt+U) o con "cargar" en la web. hdd=none: ninguno.
 
- rom48=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=  romplus3e=
- rominves=  romtc2048=  romts2068=  romuk2086=  romif1=
+ rom48=  rom48es=  rom128=  rom128es=  romplus2=  romplus2a=  romplus3=
+ romplus3e=  rominves=  romtc2048=  romts2068=  romuk2086=  rompentagon=
+ romif1=  romtrdos=
                   (default = la de siempre; tambien en la configuracion: la
                   de cada maquina en sus opciones, F1, C, "Opciones del
-                  modelo", y la del Interface 1 en la pagina 8 "ROMs de
-                  perifericos")
+                  modelo", y las del Interface 1 y TR-DOS en la pagina 8
+                  "ROMs de perifericos")
                   Otro nombre de fichero (en la carpeta roms de la SD) para la
-                  ROM de cada maquina o del Interface 1. Sin la opcion se usan
-                  48.rom, 128.rom, 128es.rom, plus2.rom, la de la version
-                  del +2A y del +3 (plus2aver=, plus3ver=), plus3e.rom (o
-                  plus3e-es.rom / plus3e-en.rom), inves.rom, tc2048.rom,
+                  ROM de cada maquina, del Interface 1 o de TR-DOS (el Beta
+                  128 del Pentagon, 16 KB). Sin la opcion se usan
+                  48.rom, 48es.rom, 128.rom, 128es.rom, plus2.rom, la de la
+                  version del +2A y del +3 (plus2aver=, plus3ver=), plus3e.rom
+                  (o plus3e-es.rom / plus3e-en.rom), inves.rom, tc2048.rom,
                   ts2068.rom (el TC2068 y el TS2068), uk2086.rom
-                  (el UK2086) e if1.rom.
+                  (el UK2086), pentagon.rom, if1.rom y trdos.rom.
                   Solo el 48K y el 128K tienen ROM dentro del emulador: si
                   falta la ROM de otra maquina, esa maquina no esta disponible
                   (ver roms/LEEME.txt). Ejemplo: romplus3e=zxp3.rom
@@ -202,17 +211,28 @@ defecto.
  pad2=auto          Mando del jugador 2, igual
  padextra=p1        Los demas mandos: p1 o p2 (se suman a ese jugador) o
                     menu (solo sirven en los menus)
- kbdfire=win        Tecla del disparo con el teclado: win (las dos teclas
-                    Windows), rctrl (Ctrl derecho) o none
+ tabkey=ext         TAB: ext (modo extendido; por defecto) o fire (disparo)
+ winkeys=fire       Teclas Windows: fire (disparo; por defecto), ext o none
+ rctrlkey=ss        Ctrl derecho: ss (SYMBOL SHIFT; por defecto), fire o ext
+ altgrkey=fire      AltGr: fire (disparo; por defecto) o alt (atajos)
+                    El disparo solo con joystick en el teclado; si no, cada
+                    tecla hace lo suyo (antes: kbdfire=win|rctrl|none|tab,
+                    que se sigue leyendo). Con un joystick, el teclado numerico
+                    es el joystick (8 4 6 2, el 5 abajo, diagonales, 0
+                    dispara)
                     Perfiles de los botones de cada mando: joysticks/ (ver
                     docs/04_usb_gamepads_es.md)
 
  cursors=both     Que hacen los cursores del teclado del PC:
-                    both      teclas de cursor del Spectrum (CAPS SHIFT+5-8)
-                              y ademas el joystick              (por defecto)
+                    both      automatico (por defecto): con un joystick,
+                              solo joystick (Mayusculas + cursor: la tecla
+                              de cursor del Spectrum); sin joystick,
+                              teclas; en el ZX81 y el ZX80 con Kempston,
+                              Fuller o Timex, las dos cosas
                     keys      solo teclas de cursor del Spectrum (y el
                               Ctrl derecho es SYMBOL SHIFT, no el disparo)
                     joystick  solo joystick
+                  Alt+F4 (o Mayusculas+F4) los cambia por turno
 
  f5=nmi           Que hace la tecla F5 (Alt+F5 hace la otra cosa):
                     nmi       NMI: Multiface, esxDOS o Spectranet (por defecto)
@@ -232,7 +252,9 @@ defecto.
                            Usa los GPIO21, 16 y 12: sin pulsadores de modo
                            extendido ni NMI, y sin gpioaudio. La entrada de
                            cinta (ear=gpio) va entonces por el GPIO15
-                    0      sin teclado GPIO (deja libres los pines)
+                    0      sin teclado GPIO (deja libres los pines). Es el
+                           de por defecto en las Pi 1 Model A y B, las del
+                           conector de 26 pines, donde no se puede montar
 
  zx81rom=3        ROM del ZX81 (y del ZX80 con la de 8K): 3 (la 3.a edicion,
                   la habitual), 2 o 1
@@ -292,7 +314,8 @@ zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
                   Alt+G graba lo que entra a saves/rec_NNN.tzx
 
  earpin=20        GPIO (numero BCM) de la entrada con ear=gpio. Por defecto
-                  el 20 (pin 38); con gpiokbd=plus3, el 15 (pin 10), que es
+                  el 20 (pin 38); con gpiokbd=plus3 o en las Pi 1 A y B
+                  (conector de 26 pines), el 15 (pin 10), que es
                   la RX del puerto serie (el registro por serie sigue
                   funcionando: solo usa la TX, GPIO14). Si el GPIO ya se usa
                   para otra cosa, la entrada no se activa

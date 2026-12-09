@@ -30,7 +30,7 @@ class CAudioMixer;
 
 // Lo más que ocupa el estado de una máquina (el búfer del kernel para F8 y
 // para cargar snapshots). Spectrum: un .Z80 de 128K sin comprimir, ~131 KB
-#define SNAPSHOT_MAX_SIZE	(256 * 1024)
+#define SNAPSHOT_MAX_SIZE	(1152 * 1024)	// el .SZX del Pentagon 1024 (64 bancos sin comprimir)
 
 class CMachine
 {

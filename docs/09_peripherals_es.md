@@ -29,7 +29,7 @@ La **Spectranet** de Dylan Smith (https://spectrum.alioth.net) da red de verdad 
 
 ## Periféricos que se paginan sobre la ROM
 
-La Spectranet (Alt+T), la divMMC con esxDOS (Alt+X), la memoria LEC (Alt+L) y el Interface 1 se conectan con su tecla o en la página 6 de la configuración (F1, C). No pueden estar a la vez: al conectar uno se desconectan los demás. Cada cambio reinicia el Spectrum. La divMMC no se usa en el +3e (allí la tarjeta va por la ZXMMC), y la memoria LEC en los 128K se usa desde 48 BASIC.
+La Spectranet (Alt+T), la divMMC o la divIDE con esxDOS (Alt+X), la memoria LEC (Alt+L) y el Interface 1 se conectan con su tecla o en la página 6 de la configuración (F1, C). No pueden estar a la vez: al conectar uno se desconectan los demás. Cada cambio reinicia el Spectrum. La divMMC no se usa en el +3e (allí la tarjeta va por la ZXMMC), y la memoria LEC en los 128K se usa desde 48 BASIC.
 
 ## ULAplus
 

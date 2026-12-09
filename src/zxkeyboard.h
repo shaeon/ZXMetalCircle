@@ -42,19 +42,50 @@ extern const char *const JoystickKeys[JoystickModeCount];
 #define MAX_GAMEPADS	4
 
 // Qué hacen los cursores del teclado del PC cuando hay un joystick elegido
+// (cursors=; Alt+F4 o Mayúsculas+F4 los cambia)
 enum TCursorMode
 {
-	CursorBoth,		// teclas de cursor del Spectrum y joystick a la vez
+	CursorBoth,		// teclas de cursor del Spectrum y joystick a la vez; con
+				// un joystick que se lee como teclas (Sinclair, Cursor,
+				// QAOP), solo joystick: sus teclas chocarían con las del cursor
 	CursorKeysOnly,		// solo CAPS SHIFT + 5/6/7/8
-	CursorJoystickOnly	// solo joystick
+	CursorJoystickOnly,	// solo joystick
+	CursorModeCount
 };
 
-// Tecla del teclado que hace de disparo del joystick (kbdfire=)
+// Lo que hace cada una de las teclas que se pueden cambiar (tabkey=,
+// winkeys=, rctrlkey=, altgrkey=). «Disparo» solo cuando el teclado maneja
+// un joystick (hay uno y los cursores no son «teclas»); si no, la tecla hace
+// lo suyo: TAB el modo extendido, el Ctrl derecho SYMBOL SHIFT, AltGr el Alt
+// de los atajos y las teclas Windows nada
+enum TKeyRole
+{
+	KeyRoleExtended,	// modo extendido (CAPS SHIFT + SYMBOL SHIFT)
+	KeyRoleFire,		// disparo del joystick
+	KeyRoleSymbolShift,	// SYMBOL SHIFT (solo el Ctrl derecho)
+	KeyRoleNone,		// nada (solo las teclas Windows)
+	KeyRoleAlt		// el Alt de los atajos del emulador (solo AltGr)
+};
+
+enum TRoleKey
+{
+	RoleKeyTab,		// por defecto, modo extendido
+	RoleKeyWindows,		// las dos; por defecto, disparo
+	RoleKeyRightCtrl,	// por defecto, SYMBOL SHIFT
+	RoleKeyAltGr,		// por defecto, disparo
+	RoleKeyCount
+};
+
+// La opción de antes (kbdfire=, hasta la 1.14): SetKbdFire pone los papeles
+// equivalentes de las cuatro teclas
 enum TKbdFire
 {
-	KbdFireWindows,		// las dos teclas Windows (por defecto); los dos Ctrl, SYMBOL SHIFT
+	KbdFireWindows,		// las dos teclas Windows; los dos Ctrl, SYMBOL SHIFT
 	KbdFireRightCtrl,	// el Ctrl derecho (como antes de la 1.08)
-	KbdFireNone		// ninguna (sigue el 0 del teclado numérico)
+	KbdFireNone,		// ninguna (sigue el 0 del teclado numérico)
+	KbdFireTab		// (por defecto) TAB, cuando los cursores son solo
+				// joystick, y las teclas Windows hacen de modo extendido;
+				// si no, como KbdFireWindows
 };
 
 // El teclado y los joysticks del Spectrum: las teclas del PC (de CHostInput),
@@ -98,7 +129,18 @@ public:
 
 	void SetJoystickMode (TJoystickMode Mode);
 	void SetCursorMode (TCursorMode Mode)	{ m_CursorMode = Mode; }
-	void SetKbdFire (TKbdFire Fire)		{ m_KbdFire = Fire; }
+	TCursorMode GetCursorMode (void) const	{ return m_CursorMode; }
+	// Los cursores mueven solo el joystick (sin las teclas de cursor): con
+	// cursors=joystick, o con «both» y un joystick que se lee como teclas
+	boolean CursorsAreJoystickOnly (void) const;
+	// AltGr dispara: con joystick, los cursores con él y un disparo elegido
+	boolean IsRAltFire (void) const override
+		{ return GetEffectiveRole (RoleKeyAltGr) == KeyRoleFire; }
+	void SetKbdFire (TKbdFire Fire);	// (kbdfire=, la opción de antes)
+	void SetKeyRole (TRoleKey Key, TKeyRole Role)	{ if (Key < RoleKeyCount) m_KeyRole[Key] = Role; }
+	TKeyRole GetKeyRole (TRoleKey Key) const	{ return m_KeyRole[Key]; }
+	// Lo que hace ahora: «disparo» sin joystick en el teclado, lo suyo
+	TKeyRole GetEffectiveRole (TRoleKey Key) const;
 
 	// La tecla de borrar del PC envía cursor izquierda en lugar de DELETE
 	// (lo activa el kernel mientras el CP/M de LEC está en marcha)
@@ -173,7 +215,7 @@ private:
 	TJoystickMode m_JoystickMode;
 	TJoystickMode m_JoystickMode2;		// jugador 2 (JoystickNone: no hay)
 	TCursorMode m_CursorMode;
-	TKbdFire m_KbdFire;
+	TKeyRole m_KeyRole[RoleKeyCount];
 	volatile boolean m_bBackspaceAsLeft;
 	volatile boolean m_bCaptured;
 

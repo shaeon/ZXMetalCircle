@@ -17,7 +17,7 @@ All the options go on a single line:
 | `updboot=` | `1`: check for a new version the first time there is network. Also on page 10 of the settings | `0` |
 | `updkeep=` | Packages kept in `update/`: `2` (the installed one and the previous one) or `all` | `2` |
 | `updconfig=` | On update, the configuration files: `keep` (kept; the new one is left as `.nuevo`) or `new` (the new one is used; yours is kept as `.bak`) | `keep` |
-| `tape=` | `flash` (instant), `fast`, `normal` (real) | `flash` |
+| `tape=` | `flash` (instant), `fast`, `normal` (real). With instant loading, if the tape has blocks for a custom loader (turbo, tones, pulses...), the whole tape is loaded by pulses, as with fast | `flash` |
 | `tapeaccel=` | `1` (accelerate known loaders), `0` | `1` |
 | `diskaccel=` | `1` (+3/+3e: accelerated emulation while the disk drive is in use; copy protections are not affected; in the menu, "Accelerate floppies", in the +3 and +3e options), `0` | `0` |
 | `plus2aver=`, `plus3ver=` | ROM version of the +2A and +3: `41` (4.1 English), `40` (4.0 English), `es` (Spanish); `roms/plus3-41.rom`, `plus3-40.rom` or `plus3-es.rom` is used | `41` on the +2A, `40` on the +3 |
@@ -26,8 +26,12 @@ All the options go on a single line:
 | `speaker=` | `auto`, `beeper`, `tv`, `off` (beeper speaker model) | `auto` |
 | `beeperfilter=` | `1` (removes the 1-bit whine), `0` | `1` |
 | `recreated=` | `0` (never), `auto` (through a USB cable it is recognised when connected; otherwise, automatic detection), `1` (every USB keyboard is a Recreated) | `auto` |
-| `cursors=` | `both` (cursors = CAPS SHIFT+5-8 and joystick), `keys` (keys only), `joystick` (joystick only) | `both` |
-| `kbdfire=` | Keyboard key that acts as joystick fire: `win` (both Windows keys; both Ctrl keys are SYMBOL SHIFT), `rctrl` (right Ctrl, as before 1.08) or `none` | `win` |
+| `logifn=` | `1`: on the Logitech K400 Plus keyboard (with its Unifying receiver), F1-F12 without pressing Fn (the media functions then need Fn), like the Logitech Options setting; the keyboard forgets it when it sleeps and the emulator sends it again with the first key. Assumes the keyboard is paired as the receiver's first device. In the menu, "K400 Plus F keys" | `0` |
+| `cursors=` | `both` ("automatic": with a joystick, joystick only, and Shift + cursor key is the Spectrum's cursor key; on the ZX81 and ZX80 with Kempston, Fuller or Timex, both), `keys` (keys only), `joystick` (joystick only). Alt+F4 switches them | `both` |
+| `tabkey=` | Tab: `ext` (EXTENDED MODE) or `fire` (fire, with a keyboard joystick) | `ext` |
+| `winkeys=` | Windows keys: `fire`, `ext` or `none` (nothing) | `fire` |
+| `rctrlkey=` | Right Ctrl: `ss` (SYMBOL SHIFT), `fire` or `ext` | `ss` |
+| `altgrkey=` | AltGr: `fire` or `alt` (Alt for the shortcuts) | `fire` |
 | `joystick2=` | Player 2 joystick: same values as `joystick=`; it cannot be player 1's, nor Cursor with Sinclair 1 | `none` |
 | `pad1=` | Player 1 gamepad: `auto` (connection order) or a specific gamepad (`vendor:product`, for example `045e:028e`) | `auto` |
 | `pad2=` | Player 2 gamepad, likewise | `auto` |
@@ -42,6 +46,18 @@ All the options go on a single line:
 | `indicators=` | `1` (the D, H, M1-M8 and recording dot at the top of the picture), `0` (none of them; the keyboard extended-mode icon is still shown) | `1` |
 | `multicore=` | `1` (image scaling on core 1, Pi 2/3/4), `0` | `1` |
 | `issue=` | `3` (Issue 3), `2` (Issue 2, only affects the 16K/48K) | `3` |
+| `covox=` | `0` or `1`: the Covox of the Pentagons and the Scorpion, an 8-bit DAC on port FB (DD on the Scorpion) that sounds with the AY. In the settings, «Covox» in the model's options | `0` |
+| `pentturbo=` | `0` or `1`: Pentagon 1024, the board's turbo switch; with `1`, bit 4 of port EFF7 at 0 puts the CPU at 7 MHz (frame, screen and sound stay at 3.5 MHz). In the settings, «Turbo 7 MHz» in the model's options | `0` |
+| `scorpturbo=` | `0` or `1`: the Scorpion ZS-256 Turbo+: reading port 7FFD runs the CPU at 7 MHz and reading 1FFD brings it back to 3.5 MHz. In the settings, «Turbo+ (7 MHz)» in the model's options | `0` |
+| `scorpprof=` | `0` or `1`: the Scorpion with ProfROM 4.01 (`roms/profrom.rom`, another one with `romprof=`). In the settings, «ProfROM» in the model's options | `0` |
+| `smuc=` | `0` or `1`: the Scorpion's SMUC: the mounted hard disk over IDE, its clock and its EEPROM, on the TR-DOS ports. In the settings, «SMUC (hard disk)» in the model's options | `0` |
+| `pentff=` | `0` (Pentagon: port FF returns FF, like the stock machine), `1` (with the "port #FF" mod: it returns the attribute being drawn; for the original Arkanoid and other games that read it) | `0` |
+| `gluk=` | `1` (Pentagon 512 and 1024 boot into the Gluk service ROM, `roms/gluk.rom`), `0` (into the Pentagon menu). Another Gluk ROM: `romgluk=` | `1` |
+| `ay48=` | `1` (AY interface on the 16K, 48K, 48ES, TK90X and TK95, on the 128K ports: 0xFFFD and 0xBFFD, like the Melodik; the 128K music of the 48K games that have it), `0` | `0` |
+| `tkmem=` | `1` (TKMEM-128 on the TK90X and TK95: 128 KB through port 7FFD, see [12_models_and_roms.md](12_models_and_roms.md)), `0` | `0` |
+| `turbosound=` | the models fitted with TurboSound, separated by commas (`pentagon,128k`; the `model=` names), `1` (every model that can have it) or `0` (none). TurboSound: a second AY on the 128K ports, selected by writing FE to 0xFFFD and the first one again with FF; six-channel music. On the models with an AY on those ports and on the 48K ones with the AY interface; in the settings, «TurboSound (2 AY)» in each model's options | `0` |
+| `beta128=` | the models fitted with the **Beta 128** (TR-DOS, .TRD and .SCL disks), with the same names as `turbosound=`, `1` (all that can: 16K, 48K, 48ES, TK90X, TK95, 128K, 128ES and +2) or `0`. As in ESPectrum; the Pentagon always has it. In the settings, «Beta 128 (TR-DOS)» in each model's options | `0` |
+| `tsfm=` | the models whose TurboSound is the **TurboSound FM** (two YM2203: each one adds three FM channels to its AY), with the same names as `turbosound=`, `1` or `0`. It only counts on models that have TurboSound; in the settings, «TurboSound FM» in each model's options. It costs CPU: on a Pi Zero or Pi 1 it may not keep up | `0` |
 | `speed=` | `1`, `2`, `4`, `10` | `1` |
 | `ulaplus=` | `1` (ULAplus available), `0` (disabled) | `1` |
 | `snow=` | `1` (16K, 48K, 128K and +2 snow effect, like the real machine), `0` (no snow) | `1` |
@@ -53,15 +69,20 @@ All the options go on a single line:
 | `lec=` | `1` (LEC memory connected; on the 128K models it is used from 48 BASIC), `0` | `0` |
 | `if1=` | `auto` (connects when a microdrive is inserted), `1` (always), `0` (never) | `auto` |
 | `rs232=`, `zxnet=` | `1`, `0` (Interface 1 RS232 and ZX Net) | `1` |
-| `divmmc=` | `0`, `esxdos` | `0` |
+| `divmmc=` | `0`, `esxdos` (divMMC), `divide` (divIDE: the same disk over IDE, ROM `roms/esxide.bin`) | `0` |
 | `esxdir=` | folder imported into the esxDOS card, `0` for none | `esxdos_i` |
 | `spectranet=` | `1`, `0` | `0` |
+| `gs=` | `0`, `128`, `512`, `1024`, `2048`: the General Sound with that much memory in KB, on any model (64-bit version only). Its ROM, `roms/gs.rom`; another one with `romgs=`. In the settings, «General Sound» in «Peripherals» | `0` |
+| `midi=` | `usb`, `gpio14` or `gpio8` (Pi 4 and 5): MIDI out of the 128K, +2, +2A, +3 and +3e (see [11_picture_and_sound.md](11_picture_and_sound.md)); "MIDI out" in "Peripherals"; when the Pi restarts | `0` |
+| `soundrive=` | the models fitted with the **Soundrive 1.05**, with the same names as `turbosound=`, `1` (all that can: the Pentagons and the Scorpion) or `0`. In the settings, "Soundrive" in each model's options | `0` |
+| `sdmode=` | `1` (ports 0F, 1F, 4F and 5F) or `2` (F1, F3, F9 and FB): the Soundrive switch. In the model options, "Soundrive ports" | `1` |
+| `specdrum=` | the models fitted with the Cheetah **SpecDrum** (an 8-bit DAC on port DF), with the same names as `turbosound=`, `1` (all that can: the Sinclair models and the TC2048) or `0`. In the settings, "SpecDrum" in each model's options | `0` |
 | `savefmt=` | `tap`, `tzx` (format of SAVE recordings) | `tap` |
 | `snapformat=` | `z80`, `sna`, `szx` (F8 format) | `z80` |
 | `savetrap=` | `1` (SAVE writes to `saves/` on the SD card), `0` (disabled) | `1` |
 | `multiface=` | `1` (active if its ROM is on the SD card), `0` (disabled) | `1` |
 | `gpioaudio=` | `1` (with `sounddev=sndpwm`, audio also comes out of GPIO12, in mono), `0` | `1` |
-| `gpiokbd=` | `48`, `plus3` (GPIO keyboard type), `0` (none) | `48` |
+| `gpiokbd=` | `48`, `plus3` (GPIO keyboard type), `0` (none) | `48` (`0` on the 26-pin Pi 1 A and B) |
 | `zx81rom=`, `zx81ram=`, `zx81hz=`, `zx81fps=`, `zx81wrx=`, `zx81lowram=`, `zx81m1not=`, `zx81chr=`, `zx81sound=`, `zx81tv=`, `zx81printer=`, `zx81chroma=` | ZX81 and ZX80 options (see guide 12): ROM edition (`3`, `2`, `1`), memory (`16`, `1`, `2`, `3`, `4`, `32`, `48`), 50/60 Hz link (`50`, `60`), pace (`smooth`, `exact`), WRX (`auto`, `1`, `0`), RAM at 8K-16K (`0`, `1`), M1NOT (`0`, `1`) graphics board (`none`, `chr128`, `qsudg`), sound board (`none`, `zonx`, `qs`) TV sound (`0`, `1`) ZX Printer (`0`, `1`) and Chroma (`0`, `1`) | `3`, `16`, `50`, `smooth`, `auto`, `0`, `0`, `none`, `none`, `0`, `0`, `0` |
 | `zx81kbd=` | `zx81` (original ZX81 layout), `128` (the 128-style layout of Paul Farrow's ROM) | `zx81` |
 | `mousesens=` | USB mouse sensitivity (Kempston Mouse), from `10` to `200` in steps of 10 (%): `100` is the movement as is; lower, slower | `100` |
@@ -71,7 +92,7 @@ If the chosen sound device fails, the emulator automatically tries the other one
 
 ## Languages
 
-The emulator is in **Spanish** (the main language, built into the program), **English** and **Portuguese**, Brazilian and European. Choose it with `lang=en` in `cmdline.txt` or on page 1 of the settings (F1, C), where the change is seen at once and saved with G. The web page changes too.
+The emulator is in **Spanish** (the main language, built into the program), **English** and **Portuguese**, Brazilian and European. Choose it with `lang=en` in `cmdline.txt` or in "Emulator language" on page 1 of the settings (F1, C), where the change is seen at once and saved with G. It is the language of the emulator's menus; the language of the TK90X and TK95 ROM is separate, in their model options (`tklang=`). The web page changes too.
 
 - The translations are in the `locales/` folder of the SD card (visible in the web page, so they can be downloaded and uploaded): one file per language, `en.json`, with the Spanish text as the key and its translation as the value. If a translation is missing (or empty, `""`), the Spanish text is shown.
 - `es.json` is only a reference: the full list of texts, for anyone who wants to translate into another language. To add one, copy `en.json` to, for example, `fr.json`, change `"_idioma"` to `"Français"` and translate the values: the emulator finds it by itself and it appears in the settings.
@@ -91,24 +112,26 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | Page | Options |
 | --- | --- |
 | 1 Machine | language, **brand**, model, **model options** (see below), speed, ULAplus |
-| 2 Video and sound | border, scanlines, drive indicators, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12*, video on core 1* |
+| 2 Video and sound | border, scanlines, GPU scaling* (in `config.txt`, see [11_picture_and_sound.md](11_picture_and_sound.md)), drive indicators, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12*, video on core 1* |
 | 3 Tapes and saving | loading mode, hear loading, SAVE to the SD card, SAVE format, F8 format |
 | 4 Keyboard | F5 / Alt+F5, Recreated ZX, GPIO keyboard*, ZX81 keyboard, mouse sensitivity (greyed out with no mouse or when the Kempston is the joystick's) |
-| 5 Joysticks and pads | players 1 and 2 joysticks, each player's gamepad, extra gamepads, PC cursor keys, keyboard fire, gamepad buttons (see [04_usb_gamepads.md](04_usb_gamepads.md)) |
-| 6 Peripherals | Spectranet, divMMC with esxDOS, import into esxDOS*, LEC memory, Interface 1, Multiface, RS232*, ZX Net*, real cassette*, invert cassette*, cassette GPIO* |
+| 5 Joysticks and pads | players 1 and 2 joysticks, each player's gamepad, extra gamepads, PC cursor keys, keyboard fire, gamepad buttons, test gamepads (see [04_usb_gamepads.md](04_usb_gamepads.md)) |
+| 6 Peripherals | Spectranet, esxDOS interface (divMMC or divIDE), import into esxDOS*, LEC memory, Interface 1, Multiface, RS232*, ZX Net*, real cassette*, invert cassette*, cassette GPIO* |
 | 7 Network and time | network*, WiFi network and WiFi country (saved in `wpa_supplicant.conf` and used after a restart, see [10_network.md](10_network.md)), time zone*, summer time*, fixed IP*, mask*, gateway*, DNS*, check HTTPS*, WiFi log* |
-| 8 Peripheral ROMs | Interface 1 ROM*, esxDOS ROM* and Spectranet flash* (those in the `roms` folder with the right size), changes from the Pi (F2 in the file browser) |
+| 8 Peripheral ROMs | Interface 1 ROM*, TR-DOS ROM* (Beta 128), Gluk ROM* (Pentagon 512 and 1024), esxDOS ROM* and Spectranet flash* (those in the `roms` folder with the right size), changes from the Pi (F2 in the file browser) |
 | 9 Web server | web page* (yes, read-only or no) and its password* |
 | 10 Update | check and install, saved package, check at boot, saved packages, settings on update |
 
-- **Brand and model** (page 1): "Brand" is that of the chosen model (Sinclair, Amstrad, Microdigital, Investrónica, Timex, ZX80/ZX81). With left and right, "Brand" moves to the next brand with its first model, and "Model" moves between the models of the same brand. ENTER on "Brand" opens the same chooser as F7, with the brands and their models; ENTER on "Model" goes straight to the models of its brand, where 0 takes you to the brands (ESC goes back to the settings).
+- **Brand and model** (page 1): "Brand" is that of the chosen model (Sinclair, Amstrad, Microdigital, Investrónica, Timex, Pentagon, ZX80/ZX81). With left and right, "Brand" moves to the next brand with its first model, and "Model" moves between the models of the same brand. ENTER on "Brand" opens the same chooser as F7, with the brands and their models; ENTER on "Model" goes straight to the models of its brand, where 0 takes you to the brands (ESC goes back to the settings).
 - **Model options** (page 1): ENTER opens a screen with the options that only the model chosen in "Model" has (the title says which), and ESC goes back to page 1. The line shows "ENTER: 48K", or "no options" in grey on the ZX81. PgUp and PgDn do not reach this screen, which is not one more page; G and R work the same. The first line is the model's **ROM** (those in the `roms` folder with the right size). The `cmdline.txt` options keep their names:
-  - **16K and 48K**: ROM (the same for both), Issue 2/3 keyboard, snow effect and pure black;
-  - **128K, Spanish 128K and +2**: ROM and snow effect;
-  - **+2A**: ROM and ROM version (4.1 English, 4.0 English or Spanish);
-  - **+3**: ROM, ROM version and accelerate floppies;
-  - **+3e**: ROM, +3e language, boot hard disk and accelerate floppies;
-  - **TK90X and TK95**: TK ULA, TK90X ROM and its ROM language;
+  - **16K and 48K**: ROM (the same for both), Issue 2/3 keyboard, AY interface, TurboSound and TurboSound FM (with the AY interface), Beta 128, snow effect and pure black;
+  - **Spanish Spectrum+ (48ES)**: ROM, AY interface, TurboSound and TurboSound FM (with the AY interface), Beta 128 and snow effect;
+  - **128K, Spanish 128K and +2**: ROM, TurboSound (and TurboSound FM), Beta 128 and snow effect;
+  - **+2A**: ROM, ROM version (4.1 English, 4.0 English or Spanish) and TurboSound (and TurboSound FM);
+  - **+3**: ROM, ROM version, TurboSound (and TurboSound FM) and accelerate floppies;
+  - **Pentagon 128, 512 and 1024**: ROM, TurboSound (and TurboSound FM), boot (Gluk; 512 and 1024 only), port FF, Covox, 7 MHz turbo (1024 only) and accelerate floppies (the Beta 128);
+  - **+3e**: ROM, TurboSound (and TurboSound FM), +3e language, boot hard disk and accelerate floppies;
+  - **TK90X and TK95**: TK ULA, TK90X ROM, its ROM language, AY interface, TurboSound and TurboSound FM (with the AY interface) and Beta 128;
   - **Inves**: ROM and bright error.
 - If the chosen model did not start because its ROM was missing, choosing one in its options that is there (or a version that is there) switches to it.
 - Up and down to choose; **left and right** (or ENTER) to change the value; **PgUp and PgDn** (or Tab) to change page.
