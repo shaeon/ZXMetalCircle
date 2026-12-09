@@ -75,7 +75,7 @@ Este proyecto se ofrece **"tal cual", sin garantía de ningún tipo**, expresa o
 
 ZX Spectrum y Sinclair son marcas de sus respectivos propietarios; Raspberry Pi es una marca de Raspberry Pi Ltd. Este proyecto no está afiliado a ellos ni cuenta con su respaldo.
 
-## Estado (versión 1.13)
+## Estado (versión 1.14)
 
 Hecho:
 
@@ -84,12 +84,15 @@ Hecho:
 - Timex TC2048, TC2068, Timex Sinclair 2068 y Unipolbrit Komputer 2086: los modos de vídeo del SCLD (segunda pantalla, color de 8×1 y alta resolución de 512 puntos), el AY y los joysticks Timex del 2068, cartuchos .DCK (DOCK, EXROM y HOME), snapshots con su modo de vídeo, carga en silencio como los de verdad y el teclado propio del 2068 (ver la guía 12).
 - Pentagon 128, 512 y 1024, el clon ruso más extendido: sus tiempos (71680 T, 48,83 cuadros por segundo), sin contención, el puerto FF de fábrica o con la modificación «puerto #FF», 512 KB en el 512 y 1 MB con el puerto EFF7, 16 colores, el reloj CMOS y el turbo a 7 MHz en el 1024, Covox, su ROM con el menú del Pentagon y su **Beta 128 con TR-DOS** (también en los 48K y 128K, como en ESPectrum): discos .TRD y .SCL que arrancan al abrirlos y grabación en el disco (ver la guía 12).
 - Scorpion ZS-256, el otro gran clon ruso (en F7, con los Pentagon en «Rusos»): 256 KB con el puerto 1FFD, su ROM de 64 KB con el monitor de servicio y su Beta 128 dentro con su propia TR-DOS, el botón MAGIC (F5) con el monitor de servicio, Covox en el DD, sin contención; y, si se quiere, el Turbo+ (7 MHz), la ProfROM 4.01 y la interfaz de disco duro SMUC.
+- Microdigital TK90X y TK95, los clones brasileños del 48K, con las ROM v3 de Rodolfo Guerra en 17 idiomas; y, si se quiere, la ampliación de memoria TKMEM-128 (8 bancos de 16 KB por el puerto 7FFD, sin la ROM del 128) y una interfaz AY en los puertos del 128K (también en el 16K, el 48K y el Spectrum+ español), para que suene la música de 128K de los juegos de 48K que la llevan (ver la guía 12).
 - Contención de memoria y de E/S, bus flotante y lectura de 0x7FFD en el 128K (inglés y español).
 - Borde completo y pantalla redibujados según el t-state, de modo que funcionan los efectos multicolor y del borde.
 - ULAplus: modo de 64 colores, incluidos los cambios de paleta en mitad del cuadro.
 - **Efecto nieve** en el 16K, 48K, 128K (inglés y español) y +2 gris, como en la máquina real (tabla de fases de Weiv): con el registro I en memoria lenta, el refresco del Z80 estorba la lectura de la pantalla de la ULA. `snow=0` lo quita.
 - Tamaño de borde seleccionable (sin borde, estándar, completo, enorme) y scanlines.
 - Beeper y AY-3-8912 a 48 kHz, por HDMI o por el jack de 3,5 mm (PWM). El AY tiene reparto estéreo seleccionable (ABC, ACB, BAC o mono), y el TurboSound (dos AY, seis canales), el TurboSound FM (dos YM2203, doce canales) y, en la versión de 64 bits, el General Sound (su propio Z80 a 12 MHz, módulos MOD, hasta 2 MB) son opcionales. El beeper pasa por un modelo del altavoz tomado de Fuse.
+- Tarjetas de sonido digital, cada una en los modelos que la tuvieron: Covox (Pentagon y Scorpion), Soundrive 1.05 (cuatro DAC de 8 bits en estéreo, Pentagon y Scorpion) y el SpecDrum de Cheetah (modelos de Sinclair y TC2048).
+- MIDI Out del 128K, 128K español, +2, +2A, +3 y +3e (`PLAY "Y..."` y los programas que lo usan), a un aparato USB MIDI o al puerto serie del GPIO a 31250 baudios (ver las guías 03 y 11).
 - Sonido de la carga: la señal de la cinta se oye por el altavoz, como en el Spectrum real.
 - Teclado Issue 2 o Issue 3 y velocidad de emulación x1, x2, x4 o x10.
 - Cintas TAP, TZX, PZX y CSW con tres modos de carga:
@@ -133,23 +136,25 @@ Hecho:
 - Spectrum +3e (ROMs de Garry Lancaster) con disco duro en una tarjeta ZXMMC: imágenes .VHD, .IMG, .RAW y .HDF.
 - divMMC con esxDOS 0.9.0: su tarjeta es una imagen (`hdd/esxdos.img`) y lo que se deja en la carpeta `esxdos_i` se copia a ella; puertos divMMC en el +3e; en el TC2068 con su ROM, la versión de esxDOS para el TC2068. O una divIDE (`divmmc=divide`) con el mismo disco como maestro IDE.
 - Tarjeta de red Spectranet, con el firmware oficial.
-- ROMs propias para cualquier máquina (carpeta `roms` de la SD).
+- ROMs propias para cualquier máquina (carpeta `roms` de la SD). Se incluye OpenSE BASIC 3.2.1, una ROM libre, como ROM alternativa del 16K y el 48K.
 - Red por WiFi o cable: servidor web para gestionar la SD desde el navegador (se puede apagar, dejar en solo lectura o proteger con contraseña), hora por NTP y búsqueda y descarga de programas de ZXDB por HTTPS, desde la web o desde el navegador de ficheros del propio emulador (F3).
 - Configuración desde el emulador (F1, C), con guardado en `cmdline.txt` y reinicio de la Pi. F7 elige el modelo por marcas (Sinclair, Amstrad, Investrónica, Timex, Microdigital...) y cada modelo tiene sus opciones (entre ellas, su ROM).
 - Red WiFi elegida desde la propia Pi (configuración, página 7), con la lista de las redes de alrededor por intensidad de la señal y el paso de la conexión en pantalla.
 - Pantalla Sistema (F1, S): modelo de Pi y RAM, CPU y temperatura (con los avisos de bajo voltaje y CPU frenada), pantalla, sonido, versión y tarjeta. La hora lleva ahora los segundos en todas partes.
 - Menús y página web en español e inglés (se pueden añadir más idiomas sin recompilar).
 - En las Pi de 4 núcleos, la ampliación de la imagen va en el núcleo 1.
+- El filtro de escalado de la GPU se elige en la configuración: nítido, suave o muy suave (`scaling_kernel` en `config.txt`).
 - Navegador de ficheros de la SD con directorios y salto por letra; al volver a abrirlo, el cursor sigue en el último fichero elegido. Con F2: renombrar, borrar, crear carpetas, copiar y mover (con barra de progreso), con las mismas protecciones que la web (`filechanges=0` lo quita).
 - **Pokes y trucos**: Alt+C lista los pokes del juego desde un .POK (en `pokes/`, o descargado de ZXDB si hay red) y Alt+O mete un POKE a mano.
 - **Arrancar desde un pincho USB sin tarjeta microSD**: el primer disco USB hace de `SD:`. También vale un lector de tarjetas, con la tarjeta en cualquier ranura (se usa la primera que tiene tarjeta), y mientras se busca se avisa en la pantalla.
-- Teclado USB con conexión en caliente.
+- Teclado USB con conexión en caliente. En el Logitech K400 Plus, F1-F12 pueden ir sin la tecla Fn (configuración, página 4).
 - Entrada de cinta desde un casete real, por un GPIO (con un comparador) o por una tarjeta de sonido USB (Pi 4/400), con grabación a .TZX (Alt+G).
 - Teclado real de Spectrum y dos joysticks Atari por GPIO, con el montaje de pastbytes para ZXBaremulator: teclados de 48K, Spectrum+, 128 y +2 gris (8 × 5) o del +2A/+2B/+3 (13 × 11), elegido con `gpiokbd=` (ver más abajo).
 - Joysticks Kempston, Fuller, Sinclair 1/2, Cursor/AGF/Protek y QAOPSpaceM, manejados con mandos USB o con los cursores del teclado. El Kempston se decodifica solo por A5, como el interfaz original, así que funciona también con los juegos que no leen el puerto 0x1F (Las Tres Luces de Glaurung, Silent Shadow).
 - Mandos USB con conexión en caliente (hasta 4):
   - con mapeo conocido: PS3, PS4 DualShock, Xbox 360, Xbox One, Switch Pro y 8BitDo;
-  - mandos HID genéricos, incluidos los adaptadores Mayflash en modo DirectInput.
+  - mandos HID genéricos, incluidos los adaptadores Mayflash en modo DirectInput;
+  - pantalla «Probar mandos» (configuración, página 5), para ver cada botón tal como le llega al Spectrum.
 - Ratón Kempston (con rueda, como el Kempston Mouse Turbo) usando un ratón USB.
 - Teclado Recreated ZX Spectrum por USB en la capa de juego (Layer A): por cable se reconoce al conectarlo (VID:PID) y, si no, con detección automática.
 - Multiface One (48K), Multiface 128 (128K) y Multiface 3 (+2A). Se activa con F5 o con el botón de NMI por GPIO.
