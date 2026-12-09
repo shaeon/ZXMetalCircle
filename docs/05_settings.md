@@ -73,8 +73,9 @@ All the options go on a single line:
 | `spectranet=` | `1`, `0` | `0` |
 | `gs=` | `0`, `128`, `512`, `1024`, `2048`: the General Sound with that much memory in KB, on any model (64-bit version only). Its ROM, `roms/gs.rom`; another one with `romgs=`. In the settings, «General Sound» in «Peripherals» | `0` |
 | `midi=` | `usb`, `gpio14` or `gpio8` (Pi 4 and 5): MIDI out of the 128K, +2, +2A, +3 and +3e (see [11_picture_and_sound.md](11_picture_and_sound.md)); "MIDI out" in "Peripherals"; when the Pi restarts | `0` |
-| `soundrive=` | `0`, `1` (mode 1: ports 0F, 1F, 4F and 5F), `2` (mode 2: F1, F3, F9 and FB): the Soundrive 1.05, on the Pentagons and the Scorpion. In the settings, "Soundrive" in "Video and sound" | `0` |
-| `specdrum=` | `1` (the Cheetah SpecDrum: an 8-bit DAC on port DF, on the Sinclair models and the TC2048; "SpecDrum" in "Video and sound"), `0` | `0` |
+| `soundrive=` | the models fitted with the **Soundrive 1.05**, with the same names as `turbosound=`, `1` (all that can: the Pentagons and the Scorpion) or `0`. In the settings, "Soundrive" in each model's options | `0` |
+| `sdmode=` | `1` (ports 0F, 1F, 4F and 5F) or `2` (F1, F3, F9 and FB): the Soundrive switch. In the model options, "Soundrive ports" | `1` |
+| `specdrum=` | the models fitted with the Cheetah **SpecDrum** (an 8-bit DAC on port DF), with the same names as `turbosound=`, `1` (all that can: the Sinclair models and the TC2048) or `0`. In the settings, "SpecDrum" in each model's options | `0` |
 | `savefmt=` | `tap`, `tzx` (format of SAVE recordings) | `tap` |
 | `snapformat=` | `z80`, `sna`, `szx` (F8 format) | `z80` |
 | `savetrap=` | `1` (SAVE writes to `saves/` on the SD card), `0` (disabled) | `1` |
@@ -110,7 +111,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | Page | Options |
 | --- | --- |
 | 1 Machine | language, **brand**, model, **model options** (see below), speed, ULAplus |
-| 2 Video and sound | border, scanlines, GPU scaling* (in `config.txt`, see [11_picture_and_sound.md](11_picture_and_sound.md)), drive indicators, AY sound, SpecDrum, Soundrive, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12*, video on core 1* |
+| 2 Video and sound | border, scanlines, GPU scaling* (in `config.txt`, see [11_picture_and_sound.md](11_picture_and_sound.md)), drive indicators, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12*, video on core 1* |
 | 3 Tapes and saving | loading mode, hear loading, SAVE to the SD card, SAVE format, F8 format |
 | 4 Keyboard | F5 / Alt+F5, Recreated ZX, GPIO keyboard*, ZX81 keyboard, mouse sensitivity (greyed out with no mouse or when the Kempston is the joystick's) |
 | 5 Joysticks and pads | players 1 and 2 joysticks, each player's gamepad, extra gamepads, PC cursor keys, keyboard fire, gamepad buttons, test gamepads (see [04_usb_gamepads.md](04_usb_gamepads.md)) |

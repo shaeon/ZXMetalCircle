@@ -241,23 +241,28 @@ public:
 	// en Fuse, o en el DD en el Scorpion, como ZEsarUX)
 	void SetCovox (boolean bOn)		{ m_bCovox = bOn; if (!bOn) { m_nCovoxValue = 128; m_Audio.SetCovox (128); } }
 	boolean GetCovox (void) const		{ return m_bCovox; }
-	// Soundrive 1.05 (soundrive=, en cualquier modelo): cuatro DAC de 8 bits,
-	// A y B a la izquierda, C y D a la derecha. Modo 1: puertos 0F, 1F, 4F y
-	// 5F (se miran A0 = 1, A5 = 0, A4 el canal y A6 el lado); modo 2: F1, F3,
-	// F9 y FB (A0 = 1, A2 = 0, A1 el canal y A3 el lado). Solo escritura
-	void SetSoundrive (unsigned nMode);
-	// SpecDrum de Cheetah (specdrum=, en cualquier modelo): un DAC de 8 bits
-	// (un ZN428) en el puerto DF (solo la parte baja, como Fuse), solo de
-	// escritura; suena a los dos lados
-	void SetSpecDrum (boolean bOn);
+	// Soundrive 1.05 (soundrive=, opción de cada modelo: la máscara de
+	// ModelMaskFromList, de los de ModelCanSoundrive): cuatro DAC de 8 bits,
+	// A y B a la izquierda, C y D a la derecha. Modo (sdmode=) 1: puertos 0F,
+	// 1F, 4F y 5F (se miran A0 = 1, A5 = 0, A4 el canal y A6 el lado); 2: F1,
+	// F3, F9 y FB (A0 = 1, A2 = 0, A1 el canal y A3 el lado). Solo escritura
+	void SetSoundriveModels (unsigned nMask);
+	unsigned GetSoundriveModels (void) const	{ return m_nSoundriveModels; }
+	void SetSoundriveMode (unsigned nMode)		{ m_nSoundriveMode = nMode == 2 ? 2 : 1; }
+	unsigned GetSoundriveMode (void) const		{ return m_nSoundriveMode; }
+	boolean IsSoundriveOn (void) const		{ return (m_nSoundriveModels >> m_Model) & 1; }
+	// SpecDrum de Cheetah (specdrum=, opción de cada modelo, de los de
+	// ModelCanSpecDrum): un DAC de 8 bits (un ZN428) en el puerto DF (solo la
+	// parte baja, como Fuse), solo de escritura; suena a los dos lados
+	void SetSpecDrumModels (unsigned nMask);
+	unsigned GetSpecDrumModels (void) const		{ return m_nSpecDrumModels; }
+	boolean IsSpecDrumOn (void) const		{ return (m_nSpecDrumModels >> m_Model) & 1; }
 	// MIDI Out del 128K (midiout.h; en los modelos de ModelCanMIDI): con él,
 	// los cambios del bit 2 del puerto A del AY se pasan a bytes, que el
 	// kernel recoge con ReadMIDI y manda por USB o por el puerto serie
 	void SetMIDIOut (boolean bOn)		{ m_bMIDIOut = bOn; m_MIDI.Reset (); }
 	boolean GetMIDIOut (void) const		{ return m_bMIDIOut; }
 	unsigned ReadMIDI (u8 *pBuffer, unsigned nMax)	{ return m_MIDI.Read (pBuffer, nMax); }
-	boolean GetSpecDrum (void) const	{ return m_bSpecDrum; }
-	unsigned GetSoundrive (void) const	{ return m_nSoundrive; }
 	// Pentagon 1024: el turbo a 7 MHz (el interruptor de la placa, pentturbo=;
 	// con él, el bit 4 del EFF7 a 0 lo pone en marcha)
 	void SetPentagonTurbo (boolean bOn)	{ m_bTurboSwitch = bOn; UpdateCPUTurbo (); }
@@ -526,9 +531,10 @@ private:
 	boolean m_bPentagonPortFF;
 	boolean m_bCovox;
 	u8 m_nCovoxValue;
-	unsigned m_nSoundrive;		// Soundrive: 0 no, 1 o 2 el modo (soundrive=)
+	unsigned m_nSoundriveModels;	// Soundrive (soundrive=)
+	unsigned m_nSoundriveMode;	// 1 o 2 (sdmode=)
 	u8 m_SoundriveValue[4];		// sus cuatro DAC
-	boolean m_bSpecDrum;		// SpecDrum (specdrum=)
+	unsigned m_nSpecDrumModels;	// SpecDrum (specdrum=)
 	boolean m_bMIDIOut;		// MIDI Out (midi=)
 	CMIDIOut m_MIDI;
 	u8 m_nSpecDrumValue;

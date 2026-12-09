@@ -888,8 +888,9 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetPentagonPortFF (m_Options.GetAppOptionDecimal ("pentff", 0) != 0);
 	m_pSpectrum->SetCovox (m_Options.GetAppOptionDecimal ("covox", 0) != 0);
 	m_pSpectrum->SetGeneralSound (m_Options.GetAppOptionDecimal ("gs", 0));
-	m_pSpectrum->SetSoundrive (m_Options.GetAppOptionDecimal ("soundrive", 0));
-	m_pSpectrum->SetSpecDrum (m_Options.GetAppOptionDecimal ("specdrum", 0) != 0);
+	m_pSpectrum->SetSoundriveModels (ModelMaskFromList (m_Options.GetAppOptionString ("soundrive", "0"), ModelCanSoundrive));
+	m_pSpectrum->SetSoundriveMode (m_Options.GetAppOptionDecimal ("sdmode", 1));
+	m_pSpectrum->SetSpecDrumModels (ModelMaskFromList (m_Options.GetAppOptionString ("specdrum", "0"), ModelCanSpecDrum));
 	m_pSpectrum->SetPentagonTurbo (m_Options.GetAppOptionDecimal ("pentturbo", 0) != 0);
 	m_pSpectrum->SetTKMEM (m_Options.GetAppOptionDecimal ("tkmem", 0) != 0);
 	m_pSpectrum->SetScorpionTurbo (m_Options.GetAppOptionDecimal ("scorpturbo", 0) != 0);
@@ -3148,12 +3149,19 @@ void CKernel::SyncSetting (const char *pKey)
 		pValue = Value;
 	}
 	else if (strcmp (pKey, "gluk") == 0)		pValue = m_pSpectrum->GetGluk () ? "1" : "0";
-	else if (strcmp (pKey, "specdrum") == 0)	pValue = m_pSpectrum->GetSpecDrum () ? "1" : "0";
+	else if (strcmp (pKey, "specdrum") == 0)
+	{
+		static char List[SETTING_VALUE_LEN];
+		ModelListFromMask (m_pSpectrum->GetSpecDrumModels (), List, sizeof List, ModelCanSpecDrum);
+		pValue = List;
+	}
 	else if (strcmp (pKey, "soundrive") == 0)
 	{
-		Value.Format ("%u", m_pSpectrum->GetSoundrive ());
-		pValue = Value;
+		static char List[SETTING_VALUE_LEN];
+		ModelListFromMask (m_pSpectrum->GetSoundriveModels (), List, sizeof List, ModelCanSoundrive);
+		pValue = List;
 	}
+	else if (strcmp (pKey, "sdmode") == 0)		pValue = m_pSpectrum->GetSoundriveMode () == 2 ? "2" : "1";
 	else if (strcmp (pKey, "turbosound") == 0)
 	{
 		static char List[SETTING_VALUE_LEN];
@@ -3306,8 +3314,9 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "scorpprof") == 0)	m_pSpectrum->SetScorpionProfROM (strcmp (pValue, "1") == 0);	// (reset)
 	else if (strcmp (pKey, "smuc") == 0)		m_pSpectrum->SetSMUC (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "gs") == 0)		m_pSpectrum->SetGeneralSound (atoi (pValue));
-	else if (strcmp (pKey, "soundrive") == 0)	m_pSpectrum->SetSoundrive (atoi (pValue));
-	else if (strcmp (pKey, "specdrum") == 0)	m_pSpectrum->SetSpecDrum (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "soundrive") == 0)	m_pSpectrum->SetSoundriveModels (ModelMaskFromList (pValue, ModelCanSoundrive));
+	else if (strcmp (pKey, "sdmode") == 0)		m_pSpectrum->SetSoundriveMode (atoi (pValue));
+	else if (strcmp (pKey, "specdrum") == 0)	m_pSpectrum->SetSpecDrumModels (ModelMaskFromList (pValue, ModelCanSpecDrum));
 	else if (strcmp (pKey, "gluk") == 0)		m_pSpectrum->SetGluk (strcmp (pValue, "1") == 0);	// (al hacer reset)
 	else if (strcmp (pKey, "turbosound") == 0)	m_pSpectrum->SetTurboSoundModels (ModelMaskFromList (pValue));
 	else if (strcmp (pKey, "tsfm") == 0)		m_pSpectrum->SetTSFMModels (ModelMaskFromList (pValue));
@@ -6171,6 +6180,9 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	SyncSetting ("tsfm");		// (y la FM)
 	SyncSetting ("beta128");	// y uno de 48K/128K con el Beta 128 (.SZX)
 	SyncSetting ("covox");		// y un Pentagon con Covox (.SZX)
+	SyncSetting ("specdrum");	// y uno con SpecDrum o Soundrive (.SZX)
+	SyncSetting ("soundrive");
+	SyncSetting ("sdmode");
 	PokeSetGame (pPath, PokeGameSnapshot);
 	m_nNextFrameTime = 0;
 

@@ -58,18 +58,18 @@ int main (void)
 	S->SetModel (Model48K);
 	S->Reset ();
 	run (5);
-	S->SetSoundrive (1);
+	S->SetSoundriveModels (~0U); S->SetSoundriveMode (1);
 	Out (0x0F, 0x11);
 	chk ("Soundrive en el 48K: no hace nada", Is (128, 128, 128, 128));
-	S->SetSoundrive (0);
+	S->SetSoundriveModels (0);
 	S->SetModel (ModelPentagon);
 	S->Reset ();
 	run (5);
 
 	Out (0x0F, 0x11);
-	chk ("sin la opción, nada", S->GetSoundrive () == 0 && Is (128, 128, 128, 128));
+	chk ("sin la opción, nada", !S->IsSoundriveOn () && Is (128, 128, 128, 128));
 
-	S->SetSoundrive (1);
+	S->SetSoundriveModels (~0U); S->SetSoundriveMode (1);
 	Out (0x0F, 0x10); Out (0x1F, 0x20); Out (0x4F, 0x30); Out (0x5F, 0x40);
 	chk ("modo 1: 0F 1F 4F 5F, los DAC A B C D", Is (0x10, 0x20, 0x30, 0x40));
 	Out (0x8F, 0x11); Out (0xFF5F, 0x44);
@@ -77,7 +77,7 @@ int main (void)
 	Out (0x2F, 0x99); Out (0x0E, 0x99); Out (0xF1, 0x99);
 	chk ("modo 1: 2F (A5 = 1), 0E (A0 = 0) y F1, no", Is (0x11, 0x20, 0x30, 0x44));
 
-	S->SetSoundrive (2);
+	S->SetSoundriveModels (~0U); S->SetSoundriveMode (2);
 	Out (0xF1, 0x50); Out (0xF3, 0x60); Out (0xF9, 0x70); Out (0xFB, 0x80);
 	chk ("modo 2: F1 F3 F9 FB, los DAC A B C D", Is (0x50, 0x60, 0x70, 0x80));
 	Out (0x31, 0x51); Out (0x0F, 0x99); Out (0xF5, 0x99);
@@ -86,10 +86,10 @@ int main (void)
 	S->Reset ();
 	chk ("el reset no borra los DAC", Is (0x51, 0x60, 0x70, 0x80));
 
-	S->SetSoundrive (0);
+	S->SetSoundriveModels (0);
 	chk ("quitarlo los deja en silencio", Is (128, 128, 128, 128));
 
-	S->SetSoundrive (1);
+	S->SetSoundriveModels (~0U); S->SetSoundriveMode (1);
 	run (5);
 	int nL, nR, nQL, nQR;
 	Peak (0x0F, 0x80, &nQL, &nQR);
@@ -107,24 +107,24 @@ int main (void)
 	Out (0x0F, 0x12); Out (0x1F, 0x34); Out (0x4F, 0x56); Out (0x5F, 0x78);
 	static u8 Buffer[0x40000];
 	unsigned nSize = S->SaveState (2, Buffer, sizeof Buffer);
-	S->SetSoundrive (0);
+	S->SetSoundriveModels (0);
 	chk (".SZX con SDRV: vuelve el Soundrive con su modo y sus DAC",
-	     nSize > 0 && S->LoadState (Buffer, nSize, "s.szx") == 0 && S->GetSoundrive () == 1
+	     nSize > 0 && S->LoadState (Buffer, nSize, "s.szx") == 0 && S->IsSoundriveOn () && S->GetSoundriveMode () == 1
 	     && Is (0x12, 0x34, 0x56, 0x78));
 
 	// SpecDrum
-	S->SetSoundrive (0);
-	S->SetSpecDrum (TRUE);
+	S->SetSoundriveModels (0);
+	S->SetSpecDrumModels (~0U);
 	Out (0xDF, 0x66);
 	chk ("SpecDrum en el Pentagon: no hace nada", S->m_nSpecDrumValue == 128);
-	S->SetSpecDrum (FALSE);
+	S->SetSpecDrumModels (0);
 	S->SetModel (Model48K);
 	S->Reset ();
 	run (5);
-	S->SetSpecDrum (FALSE);
+	S->SetSpecDrumModels (0);
 	Out (0xDF, 0x55);
-	chk ("SpecDrum: sin la opción, nada", !S->GetSpecDrum () && S->m_nSpecDrumValue == 128);
-	S->SetSpecDrum (TRUE);
+	chk ("SpecDrum: sin la opción, nada", !S->IsSpecDrumOn () && S->m_nSpecDrumValue == 128);
+	S->SetSpecDrumModels (~0U);
 	Out (0x12DF, 0x55);
 	Out (0xDE, 0x99); Out (0x5F, 0x99);
 	chk ("SpecDrum: el DF (la parte alta no se mira); DE y 5F no", S->m_nSpecDrumValue == 0x55);
@@ -137,9 +137,9 @@ int main (void)
 	chk ("SpecDrum: el reset no lo borra", S->m_nSpecDrumValue == 0xFF);
 	Out (0xDF, 0x42);
 	nSize = S->SaveState (2, Buffer, sizeof Buffer);
-	S->SetSpecDrum (FALSE);
+	S->SetSpecDrumModels (0);
 	chk (".SZX con DRUM (Fuse): vuelve el SpecDrum con su valor",
-	     nSize > 0 && S->LoadState (Buffer, nSize, "d.szx") == 0 && S->GetSpecDrum () && S->m_nSpecDrumValue == 0x42);
+	     nSize > 0 && S->LoadState (Buffer, nSize, "d.szx") == 0 && S->IsSpecDrumOn () && S->m_nSpecDrumValue == 0x42);
 	bool bDrum = false;
 	for (unsigned i = 0; i + 9 <= nSize; i++)
 	{

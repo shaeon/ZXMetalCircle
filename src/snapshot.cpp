@@ -975,7 +975,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 		else if (memcmp (pID, "DRUM", 4) == 0 && nLen >= 1 && ModelCanSpecDrum (p->m_Model))
 		{
 			// SpecDrum (Fuse): el valor del DAC (el kernel lo ve, SyncSetting)
-			p->SetSpecDrum (TRUE);
+			p->SetSpecDrumModels (p->m_nSpecDrumModels | 1U << p->m_Model);
 			p->m_nSpecDrumValue = pBlock[0];
 		}
 		else if (   memcmp (pID, "SDRV", 4) == 0 && nLen >= 5 && pBlock[0] >= 1 && pBlock[0] <= 2
@@ -983,7 +983,8 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 		{
 			// Soundrive (bloque nuestro): el modo y los cuatro DAC (el
 			// kernel ve el modo, SyncSetting)
-			p->SetSoundrive (pBlock[0]);
+			p->SetSoundriveModels (p->m_nSoundriveModels | 1U << p->m_Model);
+			p->SetSoundriveMode (pBlock[0]);
 			for (unsigned i = 0; i < 4; i++)
 			{
 				p->m_SoundriveValue[i] = pBlock[1 + i];
@@ -1429,7 +1430,7 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	}
 
 	// SpecDrum (como Fuse: el valor del DAC)
-	if (p->m_bSpecDrum && ModelCanSpecDrum (p->m_Model))
+	if (p->IsSpecDrumOn ())
 	{
 		NEED (8 + 1);
 		memcpy (pBuffer + nPos, "DRUM", 4);
@@ -1439,13 +1440,13 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	}
 
 	// Soundrive (bloque nuestro): el modo y los cuatro DAC
-	if (p->m_nSoundrive != 0 && ModelCanSoundrive (p->m_Model))
+	if (p->IsSoundriveOn ())
 	{
 		NEED (8 + 5);
 		memcpy (pBuffer + nPos, "SDRV", 4);
 		PutDWord (pBuffer + nPos + 4, 5);
 		q = pBuffer + nPos + 8;
-		q[0] = p->m_nSoundrive;
+		q[0] = p->m_nSoundriveMode;
 		memcpy (q + 1, p->m_SoundriveValue, 4);
 		nPos += 8 + 5;
 	}

@@ -69,12 +69,13 @@ static const TOptionDef Options[] =
 	{"scorpprof",	"0|1"},
 	{"smuc",	"0|1"},
 	{"gs",		"0|128|512|1024|2048"},
-	{"soundrive",	"0|1|2"},
-	{"specdrum",	"0|1"},
+	{"sdmode",	"1|2"},
 	{"midi",	"0|usb|gpio14|gpio8"},
 	{"gluk",	"0|1"},
 	{"turbosound",	0},		// 0, 1 o una lista de modelos (ver ModelMaskFromList)
 	{"beta128",	0},
+	{"specdrum",	0},
+	{"soundrive",	0},
 	{"tsfm",	0},		// (igual)
 	{"speed",	"1|2|4|10"},
 	{"border",	"none|standard|full|huge"},

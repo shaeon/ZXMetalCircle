@@ -74,6 +74,9 @@ static TSettingDef Settings[] =
 	{"turbosound",	N_("TurboSound (2 AY)"), SETTINGS_MODEL_PAGE, "*models", N_("no|sí"),			"0",	TRUE},
 	{"tsfm",	N_("TurboSound FM"),	SETTINGS_MODEL_PAGE, "*models", N_("no|sí"),			"0",	TRUE},
 	{"beta128",	N_("Beta 128 (TR-DOS)"), SETTINGS_MODEL_PAGE, "*models", N_("no|sí"),			"0",	TRUE},
+	{"specdrum",	N_("SpecDrum"),		SETTINGS_MODEL_PAGE, "*models", N_("no|sí"),			"0",	TRUE},
+	{"soundrive",	N_("Soundrive"),	SETTINGS_MODEL_PAGE, "*models", N_("no|sí"),			"0",	TRUE},
+	{"sdmode",	N_("Puertos del Soundrive"), SETTINGS_MODEL_PAGE, "1|2", N_("0F 1F 4F 5F|F1 F3 F9 FB"),	"1",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"snow",	N_("Efecto nieve"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
@@ -102,8 +105,6 @@ static TSettingDef Settings[] =
 	{"invesbright",	N_("Error de brillo"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (aproximado)"),		"0",	TRUE},
 	{"indicators",	N_("Indicadores de unidad"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"aystereo",	N_("Sonido AY"),	1, "abc|acb|bac|mono", "ABC|ACB|BAC|mono",		"abc",	TRUE},
-	{"specdrum",	N_("SpecDrum"),	1, "0|1", N_("no|sí (puerto DF)"),			"0",	TRUE},
-	{"soundrive",	N_("Soundrive"),	1, "0|1|2", N_("no|0F 1F 4F 5F|F1 F3 F9 FB"),	"0",	TRUE},
 	{"volume",	N_("Volumen"),		1, "100|90|80|70|60|50|40|30|20|10|0",
 					   "100 %|90 %|80 %|70 %|60 %|50 %|40 %|30 %|20 %|10 %|0 %",	"100",	TRUE},
 	{"speaker",	N_("Altavoz"),		1, "auto|beeper|tv|off", N_("automático|el del 48K|televisor|sin modelo"), "auto", TRUE},
@@ -561,7 +562,10 @@ unsigned CSettings::ModelBit (void) const
 // Los modelos que pueden llevarla («1»)
 static TModelCan *PerModelCan (unsigned nIndex)
 {
-	return strcmp (Settings[nIndex].pKey, "beta128") == 0 ? ModelCanBeta : ModelCanTurboSound;
+	const char *pKey = Settings[nIndex].pKey;
+	return   strcmp (pKey, "beta128") == 0 ? ModelCanBeta
+	       : strcmp (pKey, "specdrum") == 0 ? ModelCanSpecDrum
+	       : strcmp (pKey, "soundrive") == 0 ? ModelCanSoundrive : ModelCanTurboSound;
 }
 
 // Pone o quita el modelo elegido en la lista
@@ -1117,12 +1121,17 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return pInfo != 0 && ModelCanMIDI (pInfo->Model);
 	}
 	// las tarjetas de sonido de 8 bits, en sus modelos (ModelCanSpecDrum y
-	// ModelCanSoundrive)
+	// ModelCanSoundrive); los puertos del Soundrive, con él puesto
 	if (strcmp (pKey, "specdrum") == 0 || strcmp (pKey, "soundrive") == 0)
 	{
-		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+		const TModelInfo *pInfo = bZX81 ? 0 : FindModel (m_Value[Find ("model")]);
 		return    pInfo != 0
 		       && (strcmp (pKey, "specdrum") == 0 ? ModelCanSpecDrum (pInfo->Model) : ModelCanSoundrive (pInfo->Model));
+	}
+	if (strcmp (pKey, "sdmode") == 0)
+	{
+		int nSD = Find ("soundrive");
+		return nSD >= 0 && IsApplicable ((unsigned) nSD) && GetValueItem ((unsigned) nSD) == 1;
 	}
 	// la TKMEM-128, en el TK90X y el TK95
 	if (strcmp (pKey, "tkmem") == 0)

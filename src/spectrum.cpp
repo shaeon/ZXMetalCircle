@@ -114,9 +114,10 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bPentagonPortFF = FALSE;
 	m_bCovox = FALSE;
 	m_nCovoxValue = 128;
-	m_nSoundrive = 0;
+	m_nSoundriveModels = 0;
+	m_nSoundriveMode = 1;
 	for (unsigned i = 0; i < 4; i++) m_SoundriveValue[i] = 128;
-	m_bSpecDrum = FALSE;
+	m_nSpecDrumModels = 0;
 	m_nSpecDrumValue = 128;
 	m_bMIDIOut = FALSE;
 	m_nBetaModels = 0;
@@ -208,10 +209,10 @@ void CSpectrum::SetProfROM (const u8 *pROM)
 	UpdatePaging ();
 }
 
-void CSpectrum::SetSoundrive (unsigned nMode)
+void CSpectrum::SetSoundriveModels (unsigned nMask)
 {
-	m_nSoundrive = nMode <= 2 ? nMode : 0;
-	if (m_nSoundrive == 0)
+	m_nSoundriveModels = nMask & ModelMaskFromList ("1", ModelCanSoundrive);	// (solo en los suyos)
+	if (!IsSoundriveOn ())
 	{
 		for (unsigned i = 0; i < 4; i++)
 		{
@@ -221,10 +222,10 @@ void CSpectrum::SetSoundrive (unsigned nMode)
 	}
 }
 
-void CSpectrum::SetSpecDrum (boolean bOn)
+void CSpectrum::SetSpecDrumModels (unsigned nMask)
 {
-	m_bSpecDrum = bOn;
-	if (!bOn)
+	m_nSpecDrumModels = nMask & ModelMaskFromList ("1", ModelCanSpecDrum);
+	if (!IsSpecDrumOn ())
 	{
 		m_nSpecDrumValue = 128;
 		m_Audio.SetSpecDrum (128);
@@ -1984,7 +1985,7 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 	}
 
 	// SpecDrum (specdrum=): su DAC en el DF
-	if (m_bSpecDrum && (port & 0xFF) == 0xDF && ModelCanSpecDrum (m_Model))
+	if (IsSpecDrumOn () && (port & 0xFF) == 0xDF)
 	{
 		m_Audio.AdvanceTo (m_nTstates);
 		m_Audio.SetSpecDrum (value);
@@ -1992,14 +1993,14 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 	}
 
 	// Soundrive (soundrive=): cuatro DAC, en el modo 1 o en el 2
-	if (m_nSoundrive != 0 && ModelCanSoundrive (m_Model))
+	if (IsSoundriveOn ())
 	{
 		int nDAC = -1;
-		if (m_nSoundrive == 1 && (port & 0x21) == 0x01)
+		if (m_nSoundriveMode == 1 && (port & 0x21) == 0x01)
 		{
 			nDAC = ((port >> 5) & 2) | ((port >> 4) & 1);	// A6 el lado, A4 el canal
 		}
-		else if (m_nSoundrive == 2 && (port & 0x05) == 0x01)
+		else if (m_nSoundriveMode == 2 && (port & 0x05) == 0x01)
 		{
 			nDAC = ((port >> 2) & 2) | ((port >> 1) & 1);	// A3 el lado, A1 el canal
 		}
