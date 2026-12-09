@@ -11,6 +11,13 @@
 #include "configtxt.h"
 
 #define CONFIG_TXT_MAX	16384		// lo más grande de config.txt que se lee
+
+// Los búferes estáticos en los que se lee al arrancar (cmdline.txt,
+// config.txt, perfiles de mandos), alineados a la línea de caché
+// (CACHE_ALIGN): FatFs lee los sectores enteros directamente en ellos, y en la
+// Pi 5 con el pincho USB como SD (xHCI del RP1) el arranque se quedaba en negro
+// cuando un cambio en otra parte desalineaba el de config.txt (con la 0221
+// sí, con la 0220 no); en la SD no pasaba
 #include "webserver.h"
 #include "webfiles.h"
 #include <circle/sound/pwmsoundbasedevice.h>
@@ -1481,7 +1488,7 @@ void CKernel::LoadPadProfile (unsigned nPad, TJoystickMode Mode)
 	const char *pType = Types[Mode % JoystickModeCount];
 
 	// el perfil activo de este tipo (activo.txt)
-	static char Buffer[4096];
+	static char Buffer[4096] CACHE_ALIGN;
 	FIL File;
 	UINT nRead = 0;
 	CString Path;
@@ -3017,7 +3024,7 @@ void CKernel::LoadSettings (void)
 	// algunas opciones para sí (sounddev) y no las devuelve como opciones de
 	// la aplicación, así que con m_Options saldría siempre el valor por defecto
 	// (y al guardar se perdería, por ejemplo, la salida por el jack)
-	static char CmdLine[1024];
+	static char CmdLine[1024] CACHE_ALIGN;
 	CmdLine[0] = '\0';
 	FIL File;
 	UINT nRead = 0;
@@ -3062,7 +3069,7 @@ void CKernel::LoadSettings (void)
 	// el escalado de la GPU, de config.txt (sin la línea, la GPU usa el 6;
 	// con otro valor, sale el parecido, pero solo se escribe si se cambia)
 	m_ConfigScaling = "6";
-	static char Config[CONFIG_TXT_MAX];
+	static char Config[CONFIG_TXT_MAX] CACHE_ALIGN;
 	if (m_bSDMounted && ReadTextFile ("SD:/config.txt", Config, sizeof Config))
 	{
 		char Value[8];
@@ -3605,7 +3612,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 // justo lo que se ha pedido.
 void CKernel::SaveSettings (void)
 {
-	static char Old[1024];
+	static char Old[1024] CACHE_ALIGN;
 	static char New[1100];
 	FIL File;
 	UINT nBytes = 0;
@@ -3696,7 +3703,7 @@ void CKernel::SaveSettings (void)
 // config.bak y config.tmp a config.txt. TRUE si ha ido bien
 boolean CKernel::WriteConfigTxt (const char *pKey, const char *pValue)
 {
-	static char Old[CONFIG_TXT_MAX];
+	static char Old[CONFIG_TXT_MAX] CACHE_ALIGN;
 	static char New[CONFIG_TXT_MAX + 64];
 	if (!m_bSDMounted || !ReadTextFile ("SD:/config.txt", Old, sizeof Old))
 	{
@@ -4582,7 +4589,7 @@ void CKernel::CheckCmdLine (void)
 		return;
 	}
 
-	static char Buffer[1024];
+	static char Buffer[1024] CACHE_ALIGN;
 	FIL File;
 	UINT nRead = 0;
 	if (f_open (&File, "SD:/cmdline.txt", FA_READ | FA_OPEN_EXISTING) != FR_OK)
