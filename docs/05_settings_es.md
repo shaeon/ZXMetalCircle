@@ -17,7 +17,7 @@ Todas las opciones van en una sola línea:
 | `updboot=` | `1`: buscar una versión nueva la primera vez que hay red. Se cambia también en la página 10 de la configuración | `0` |
 | `updkeep=` | Paquetes que se dejan en `update/`: `2` (el instalado y el anterior) o `all` | `2` |
 | `updconfig=` | Al actualizar, los ficheros de configuración: `keep` (se conservan; el nuevo queda como `.nuevo`) o `new` (se pone el nuevo; el tuyo queda como `.bak`) | `keep` |
-| `tape=` | `flash` (instantánea), `fast` (rápida), `normal` (real) | `flash` |
+| `tape=` | `flash` (instantánea), `fast` (rápida), `normal` (real). Con la instantánea, si la cinta lleva bloques de un cargador propio (turbo, tonos, pulsos...), toda la cinta se carga por pulsos, como con la rápida | `flash` |
 | `tapeaccel=` | `1` (acelerar cargadores conocidos), `0` | `1` |
 | `diskaccel=` | `1` (+3/+3e: emulación acelerada mientras se usa la disquetera; las protecciones no cambian; en el menú, «Acelerar disquetes», en las opciones del +3 y del +3e), `0` | `0` |
 | `plus2aver=`, `plus3ver=` | versión de la ROM del +2A y del +3: `41` (4.1 inglés), `40` (4.0 inglés), `es` (española); se usa `roms/plus3-41.rom`, `plus3-40.rom` o `plus3-es.rom` | `41` en el +2A, `40` en el +3 |

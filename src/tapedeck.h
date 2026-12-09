@@ -153,6 +153,7 @@ private:
 	unsigned m_nIdleFrames;
 	unsigned m_nLoadingFrames;
 	boolean m_bAutoStopped;
+	boolean m_bCustomTape;		// lleva bloques de un cargador propio (ver Inserted)
 
 	TAccelMode m_AccelMode;
 	u16 m_nAccelPC;

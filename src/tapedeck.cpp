@@ -44,6 +44,7 @@ CTapeDeck::CTapeDeck (CTape *pTape, Z80 &rCPU, const CMemory &rMem, const CDivMM
 	m_nIdleFrames (0),
 	m_nLoadingFrames (0),
 	m_bAutoStopped (TRUE),
+	m_bCustomTape (FALSE),
 	m_AccelMode (AccelNone),
 	m_nAccelPC (0),
 	m_nAccelEdges (0),
@@ -83,6 +84,18 @@ void CTapeDeck::Stop (void)
 
 void CTapeDeck::Inserted (void)
 {
+	// Con carga instantánea, si la cinta lleva bloques de un cargador propio
+	// (turbo...), sus bloques estándar también van por pulsos, como con la
+	// rápida: la cinta suena seguida, como en la máquina real, y el cargador
+	// propio encuentra la señal donde la encontraría. Si los primeros se
+	// cargaban al instante, la cinta arrancaba desde el bloque turbo en otro
+	// momento, y los cargadores que van justos con los tiempos fallaban
+	// siempre: 1999 (Summit, 1987), con un sincronismo de 714 T en el TZX
+	// para un umbral de unos 700, tomaba el primer bit por sincronismo y se
+	// reiniciaba al acabar de cargar. Con solo bloques estándar (todos los
+	// TAP y muchos TZX), la carga sigue siendo al instante.
+	m_bCustomTape = m_pTape->HasCustomBlocks ();
+
 	m_pTape->Stop ();
 	m_bAutoStopped = TRUE;
 	m_nIdleFrames = 0;
@@ -132,6 +145,7 @@ boolean CTapeDeck::SaveTrap (void)
 boolean CTapeDeck::LoadTrap (void)
 {
 	return    m_Mode == TapeModeFlash
+	       && !m_bCustomTape
 	       && m_pTape->IsInserted ()
 	       && !m_pTape->IsPlaying ()
 	       && FlashLoad ();
@@ -151,6 +165,7 @@ void CTapeDeck::LoadBytes (u64 nNow)
 	// y allí carga la trampa
 	unsigned nLength;
 	if (   m_Mode == TapeModeFlash
+	    && !m_bCustomTape
 	    && m_pTape->GetStandardBlock (&nLength) != 0
 	    && nLength > 0)
 	{

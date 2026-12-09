@@ -17,7 +17,7 @@ All the options go on a single line:
 | `updboot=` | `1`: check for a new version the first time there is network. Also on page 10 of the settings | `0` |
 | `updkeep=` | Packages kept in `update/`: `2` (the installed one and the previous one) or `all` | `2` |
 | `updconfig=` | On update, the configuration files: `keep` (kept; the new one is left as `.nuevo`) or `new` (the new one is used; yours is kept as `.bak`) | `keep` |
-| `tape=` | `flash` (instant), `fast`, `normal` (real) | `flash` |
+| `tape=` | `flash` (instant), `fast`, `normal` (real). With instant loading, if the tape has blocks for a custom loader (turbo, tones, pulses...), the whole tape is loaded by pulses, as with fast | `flash` |
 | `tapeaccel=` | `1` (accelerate known loaders), `0` | `1` |
 | `diskaccel=` | `1` (+3/+3e: accelerated emulation while the disk drive is in use; copy protections are not affected; in the menu, "Accelerate floppies", in the +3 and +3e options), `0` | `0` |
 | `plus2aver=`, `plus3ver=` | ROM version of the +2A and +3: `41` (4.1 English), `40` (4.0 English), `es` (Spanish); `roms/plus3-41.rom`, `plus3-40.rom` or `plus3-es.rom` is used | `41` on the +2A, `40` on the +3 |
