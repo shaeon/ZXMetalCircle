@@ -148,6 +148,7 @@ static TSettingDef Settings[] =
 	{"spectranet",	N_("Spectranet"),	5, "0|1", N_("no|sí"),					"0",	TRUE},
 	{"divmmc",	N_("Interfaz esxDOS"), 5, "0|esxdos|divide", N_("no|divMMC|divIDE"),		"0",	TRUE},
 	{"gs",		N_("General Sound"),	5, "0|128|512|1024|2048", N_("no|128 KB|512 KB|1 MB|2 MB"),	"0",	TRUE},
+	{"midi",	N_("Salida MIDI"),	5, "0|usb|gpio14|gpio8", N_("no|USB|serie GPIO14|serie GPIO8"),	"0",	FALSE},
 	{"esxdir",	N_("Importar a esxDOS"), 5, "esxdos_i|0", N_("esxdos_i|no"),		"esxdos_i", FALSE},
 	{"lec",		N_("Memoria LEC"),	5, "0|1", N_("no|sí"),					"0",	TRUE},
 	{"if1",		N_("Interface 1"),	5, "auto|0|1", N_("al usarlo|nunca|siempre"),		"auto",	TRUE},
@@ -1108,6 +1109,12 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "tklang") == 0)
 	{
 		return ModelIs (MODEL_TK);
+	}
+	// MIDI Out, en los que tienen el conector RS232/MIDI (ModelCanMIDI)
+	if (strcmp (pKey, "midi") == 0)
+	{
+		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
+		return pInfo != 0 && ModelCanMIDI (pInfo->Model);
 	}
 	// las tarjetas de sonido de 8 bits, en sus modelos (ModelCanSpecDrum y
 	// ModelCanSoundrive)

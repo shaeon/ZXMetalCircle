@@ -72,6 +72,7 @@ Todas las opciones van en una sola línea:
 | `esxdir=` | carpeta desde la que se importa a la tarjeta de esxDOS, `0` para ninguna | `esxdos_i` |
 | `spectranet=` | `1`, `0` | `0` |
 | `gs=` | `0`, `128`, `512`, `1024`, `2048`: el General Sound con esa memoria en KB, en cualquier modelo (solo en la versión de 64 bits). Su ROM, `roms/gs.rom`; otra con `romgs=`. En la configuración, «General Sound» en «Periféricos» | `0` |
+| `midi=` | `usb`, `gpio14` o `gpio8` (Pi 4 y 5): la salida MIDI del 128K, +2, +2A, +3 y +3e (ver [11_picture_and_sound_es.md](11_picture_and_sound_es.md)); «Salida MIDI» en «Periféricos»; al reiniciar la Pi | `0` |
 | `soundrive=` | `0`, `1` (modo 1: puertos 0F, 1F, 4F y 5F), `2` (modo 2: F1, F3, F9 y FB): el Soundrive 1.05, en los Pentagon y el Scorpion. En la configuración, «Soundrive» en «Imagen y sonido» | `0` |
 | `specdrum=` | `1` (el SpecDrum de Cheetah: un DAC de 8 bits en el puerto DF, en los modelos de Sinclair y el TC2048; «SpecDrum» en «Imagen y sonido»), `0` | `0` |
 | `savefmt=` | `tap`, `tzx` (formato de las grabaciones con SAVE) | `tap` |

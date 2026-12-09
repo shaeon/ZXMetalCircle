@@ -35,6 +35,11 @@ void CKernel::MachineFrame (void)
 
 	ZX81Frame ();				// la carga de un .P, si hay una en marcha
 
+	if (m_MIDIOut != MIDIOutNone)
+	{
+		SendMIDI ();			// MIDI Out del 128K
+	}
+
 	// Reloj para esxDOS (RTC.SYS): la hora de la Pi, si ya la tiene (NTP)
 	if (m_pSpectrum->IsDivMMCActive ())
 	{

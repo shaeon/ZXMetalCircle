@@ -93,6 +93,18 @@ On the 16K, 48K, 128K and grey +2, if a program leaves the I register pointing a
 - **Soundrive** ("Soundrive" in "Video and sound", or `soundrive=1` or `2`; off by default): the Russian card with four 8-bit DACs, like four Covox, in stereo: channels A and B go left and C and D right. It was used for sample music and in demos. It was a card for the Russian clones, so it works on the **Pentagons and the Scorpion** (on the Sinclair models, Velesoft explains that only some ports work, because the AY and 7FFD ports are not fully decoded); more models can be added if needed. On the others the option is greyed out. It is version 1.05, with its two modes (a switch on the card): **mode 1** uses the original Soundrive ports, **0F, 1F, 4F and 5F** (A, B, C and D; the card decodes A0 = 1 and A5 = 0, and A4 and A6 pick the DAC), and **mode 2**, **F1, F3, F9 and FB** (it decodes A0 = 1 and A2 = 0, and A1 and A3 pick the DAC). In mode 2, FB is also the Pentagon Covox port: with both on, both sound. As on the card, few lines are decoded, so other ports write to it too (in mode 1, the Scorpion Covox DD; in mode 2, the divMMC E3 or the General Sound B3). The ports are write-only (the Kempston and Beta 128 1F are read, so they do not clash; with TR-DOS paged in, 1F belongs to the Beta). Reset does not clear the DACs. In .SZX files it goes in a block of ours, `SDRV`.
 - **SpecDrum** ("SpecDrum" in "Video and sound", or `specdrum=1`; off by default): Cheetah's drum machine, an 8-bit DAC (a ZN428) on **port DF**, write-only, heard on both sides. It was used by its own drum program, with its sound kits on tape. It plugged into Sinclair Spectrums, so it works on the **Sinclair models (16K to +3e) and the TC2048**, as in Fuse; more models can be added if needed. On the others the option is greyed out. As in Fuse, only the low byte of the port is decoded; it does not clash with the Kempston mouse, which reads DF. In Soundrive mode 1, DF is also its channel D. Reset does not clear the DAC. In .SZX files it goes in the `DRUM` block, Fuse's.
 
+## 128K MIDI out
+
+The 128K, the Spanish 128K, the +2, the +2A, the +3 and the +3e have an RS232/MIDI socket that sends MIDI (output only). The signal is bit 2 of the AY's I/O port (register 14), and the ROM and programs send each byte in software, bit by bit, at 31250 baud (8N1). It is used by 128 BASIC's `PLAY` with the `Y` command (the MIDI channel: `PLAY "Y1cde"` plays on the AY and sends the notes to channel 1), and by programs like ZX MIDI Player.
+
+The emulator watches that line with its exact t-state, rebuilds the bytes like a serial receiver and sends them out of the Pi. It is chosen in "MIDI out" in "Peripherals" (or `midi=`; off by default), only on those models (on the others it is greyed out), and it applies when the Pi restarts:
+
+- **USB** (`midi=usb`): to the first USB MIDI device plugged in, a synthesizer or a USB-MIDI interface (it can be plugged in with the emulator running). Whole messages are sent (with "running status" filled in).
+- **Serial on GPIO14** (`midi=gpio14`, pin 8; on every Pi): the serial port at 31250 baud. No logging through the serial port, which uses that pin.
+- **Serial on GPIO8** (`midi=gpio8`, pin 24; only on the Pi 4 and 5, which have more serial ports): it leaves GPIO14 for logging. Not with the +3 keyboard, which uses GPIO8.
+
+For the serial output you need a MIDI socket (5-pin female DIN) and two resistors, as the MIDI specification asks for 3.3 V: from the GPIO pin, a **10 Ω** one to DIN pin **5**; from **3.3 V** (pin 1 or 17), a **33 Ω** one to pin **4**; and pin **2** to ground. The GPIO table is in [03_gpio.md](03_gpio.md).
+
 ## Issue 2/3 and speed
 
 - **Issue 2/3**:

@@ -324,6 +324,20 @@ static inline bool ModelCanSoundrive (TModel Model)
 	return ModelHas (Model, MODEL_PENTAGON | MODEL_SCORPION);
 }
 
+// MIDI Out (midiout.h): los que tienen el conector RS232/MIDI, con el bit 2
+// del puerto A del AY: el 128K, el 128K español, el +2, el +2A, el +3 y el +3e
+static inline bool ModelCanMIDI (TModel Model)
+{
+	switch (Model)
+	{
+	case Model128K: case Model128KEs: case ModelPlus2:
+	case ModelPlus2A: case ModelPlus3: case ModelPlus3E:
+		return true;
+	default:
+		return false;
+	}
+}
+
 typedef bool TModelCan (TModel Model);
 
 static inline unsigned ModelMaskFromList (const char *pList, TModelCan *pCan = ModelCanTurboSound)

@@ -7,6 +7,7 @@
 // (at your option) any later version.
 //
 #include "kernel.h"
+#include <circle/usb/usbmidi.h>
 #include "configtxt.h"
 
 #define CONFIG_TXT_MAX	16384		// lo más grande de config.txt que se lee
@@ -252,7 +253,12 @@ static_assert (ModelROMCount + 7 == ROM_LISTS, "listas de ROMs: las de los model
 CKernel *CKernel::s_pThis = 0;
 
 CKernel::CKernel (void)
-:	m_Timer (&m_Interrupt),
+	// el puerto serie del GPIO14: con el MIDI por él, con interrupciones (para
+	// no esperar al mandar) y abierto en StartMIDI; si no, el del registro.
+	// Circle solo deja un objeto por puerto
+:	m_Serial (GetMIDIOutOption (m_Options.GetAppOptionString ("midi", "0")) == MIDIOutGPIO14
+		  ? &m_Interrupt : 0, FALSE),
+	m_Timer (&m_Interrupt),
 	m_Logger (m_Options.GetLogLevel (), &m_Timer),
 	m_GPIOManager (&m_Interrupt),
 	m_USBHCI (&m_Interrupt, &m_Timer, TRUE),	// TRUE: conexión en caliente
@@ -402,6 +408,8 @@ CKernel::CKernel (void)
 	m_bRebootChoice = FALSE;
 	m_bConfigRebootChoice = FALSE;
 	m_bConfigTxtSaved = FALSE;
+	m_MIDIOut = GetMIDIOutOption (m_Options.GetAppOptionString ("midi", "0"));
+	m_pMIDISerial = 0;
 	m_WiFiStep = WiFiStepNone;
 	m_pWiFiConfig = 0;
 	m_WiFiSSID[0] = '\0';
@@ -488,14 +496,16 @@ CKernel::~CKernel (void)
 
 boolean CKernel::Initialize (void)
 {
-	boolean bOK = m_Serial.Initialize (115200);
+	// con el MIDI por el GPIO14 (el TX del puerto serie), el puerto es suyo
+	// (StartMIDI) y el registro no va al puerto serie
+	boolean bOK = m_MIDIOut == MIDIOutGPIO14 || m_Serial.Initialize (115200);
 
 	if (bOK)
 	{
 		CDevice *pTarget = m_DeviceNameService.GetDevice (m_Options.GetLogDevice (), FALSE);
 		if (pTarget == 0)
 		{
-			pTarget = &m_Serial;
+			pTarget = m_MIDIOut == MIDIOutGPIO14 ? (CDevice *) &m_NullLog : &m_Serial;
 		}
 		bOK = m_Logger.Initialize (pTarget);
 	}
@@ -2061,6 +2071,90 @@ static boolean ParseIP (const char *pText, u8 *pIP)
 	}
 }
 
+// MIDI Out (midi=): por USB (el primer aparato USB MIDI, umidi1, cuando se
+// enchufe) o por el puerto serie a 31250 baudios: el del GPIO14 (pin 8; en
+// todas las Pi, sin registro por el puerto serie) o, en la Pi 4 y la 5, el
+// del GPIO8 (pin 24; no con el teclado del +3, que lo usa)
+CKernel::TMIDIOut CKernel::GetMIDIOutOption (const char *pValue)
+{
+	return   strcmp (pValue, "usb") == 0 ? MIDIOutUSB
+	       : strcmp (pValue, "gpio14") == 0 ? MIDIOutGPIO14
+	       : strcmp (pValue, "gpio8") == 0 ? MIDIOutGPIO8 : MIDIOutNone;
+}
+
+void CKernel::StartMIDI (void)
+{
+	if (m_MIDIOut == MIDIOutGPIO8)
+	{
+#if RASPPI >= 4
+		if (m_bGPIOKeyboard && m_GPIOKeyboard.GetType () == GPIOKeyboardPlus3)
+		{
+			m_Logger.Write (FromKernel, LogWarning, "midi=gpio8: el GPIO8 es del teclado del +3");
+			ShowMessage (T ("MIDI por el GPIO8: lo usa el teclado del +3"));
+			m_MIDIOut = MIDIOutNone;
+		}
+		else
+		{
+			m_pMIDISerial = new CSerialDevice (&m_Interrupt, FALSE, RASPPI == 4 ? 4 : 3);
+		}
+#else
+		m_Logger.Write (FromKernel, LogWarning, "midi=gpio8: solo en la Pi 4 y la 5");
+		ShowMessage (T ("MIDI por el GPIO8: solo en la Pi 4 y la 5"));
+		m_MIDIOut = MIDIOutNone;
+#endif
+	}
+	else if (m_MIDIOut == MIDIOutGPIO14)
+	{
+		m_pMIDISerial = &m_Serial;		// (con interrupciones: ver el constructor)
+	}
+
+	if (m_pMIDISerial != 0 && !m_pMIDISerial->Initialize (MIDI_BAUD))
+	{
+		m_Logger.Write (FromKernel, LogWarning, "MIDI: no se pudo abrir el puerto serie");
+		if (m_pMIDISerial != &m_Serial)
+		{
+			delete m_pMIDISerial;
+		}
+		m_pMIDISerial = 0;
+		m_MIDIOut = MIDIOutNone;
+	}
+
+	m_pSpectrum->SetMIDIOut (m_MIDIOut != MIDIOutNone);
+	if (m_MIDIOut != MIDIOutNone)
+	{
+		m_Logger.Write (FromKernel, LogNotice, "MIDI Out: %s",
+				m_MIDIOut == MIDIOutUSB ? "USB" : m_MIDIOut == MIDIOutGPIO14 ? "GPIO14" : "GPIO8");
+	}
+}
+
+void CKernel::SendMIDI (void)
+{
+	u8 Buffer[MIDI_OUT_BUFFER];
+	unsigned nBytes = m_pSpectrum->ReadMIDI (Buffer, sizeof Buffer);
+	if (nBytes == 0)
+	{
+		return;
+	}
+
+	if (m_pMIDISerial != 0)
+	{
+		m_pMIDISerial->Write (Buffer, nBytes);	// (con interrupciones: no espera)
+		return;
+	}
+
+	// USB: mensajes enteros, si hay un aparato enchufado
+	CUSBMIDIDevice *pMIDI = (CUSBMIDIDevice *) m_DeviceNameService.GetDevice ("umidi1", FALSE);
+	static u8 Message[MIDI_SYSEX_MAX];
+	for (unsigned i = 0; i < nBytes; i++)
+	{
+		unsigned nLength = m_MIDIMessages.Feed (Buffer[i], Message);
+		if (nLength != 0 && pMIDI != 0)
+		{
+			pMIDI->SendPlainMIDI (0, Message, nLength);
+		}
+	}
+}
+
 // Entrada de cinta (casete real): ear=gpio (comparador en earpin=, 20 por
 // defecto; earinvert=1 si la señal llega invertida) o ear=usb (entrada de una
 // tarjeta de sonido USB); ear=0, sin entrada (por defecto)
@@ -2082,7 +2176,8 @@ void CKernel::StartEarInput (void)
 		// Pines que ya están en uso
 		static const unsigned Keyboard48[] = {18, 23, 24, 25, 22, 27, 17, 4, 26, 19, 13, 6, 5, 21, 16};
 		static const unsigned Plus3Extra[] = {20, 21, 16, 12, 7, 8, 9, 10, 11, 2, 3};
-		boolean bBusy = nPin < 2 || nPin > 27 || nPin == 14 || (nPin == 12 && m_pAudioGPIO != 0);
+		boolean bBusy =    nPin < 2 || nPin > 27 || nPin == 14 || (nPin == 12 && m_pAudioGPIO != 0)
+				|| (m_MIDIOut == MIDIOutGPIO8 && (nPin == 8 || nPin == 9));	// (su TX y su RX)
 		if (m_bGPIOKeyboard)
 		{
 			for (unsigned i = 0; i < sizeof Keyboard48 / sizeof Keyboard48[0]; i++)
@@ -7806,6 +7901,7 @@ TShutdownMode CKernel::Run (void)
 	}
 
 	StartEarInput ();
+	StartMIDI ();
 
 	if (m_bStartZX81)
 	{

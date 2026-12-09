@@ -13,6 +13,8 @@
 #include <circle/koptions.h>
 #include <circle/devicenameservice.h>
 #include <circle/serial.h>
+#include <circle/nulldevice.h>
+#include "midiout.h"
 #include <circle/exceptionhandler.h>
 #include <circle/interrupt.h>
 #include <circle/timer.h>
@@ -150,6 +152,13 @@ private:
 	boolean IsZX81ROMPresent (void);
 	void ToggleRecording (boolean bEarInput = FALSE);
 	void StartEarInput (void);
+	// MIDI Out del 128K (midi=): usb, gpio14 o gpio8 (Pi 4 y 5); ver
+	// midiout.h. StartMIDI, al arrancar (los del puerto serie no cambian
+	// sin reiniciar); SendMIDI, en cada cuadro
+	enum TMIDIOut { MIDIOutNone, MIDIOutUSB, MIDIOutGPIO14, MIDIOutGPIO8 };
+	static TMIDIOut GetMIDIOutOption (const char *pValue);
+	void StartMIDI (void);
+	void SendMIDI (void);
 	void LoadAnyFile (const char *pPath);
 	// Búsqueda en ZXDB desde el navegador (la línea de la raíz o F3)
 	void ZXDBAsk (void);				// pide el título
@@ -398,6 +407,7 @@ private:
 	CKernelOptions		m_Options;
 	CDeviceNameService	m_DeviceNameService;
 	CSerialDevice		m_Serial;
+	CNullDevice		m_NullLog;	// el registro, con el MIDI por el GPIO14
 	CExceptionHandler	m_ExceptionHandler;
 	CInterruptSystem	m_Interrupt;
 	CTimer			m_Timer;
@@ -541,6 +551,9 @@ private:
 	boolean			m_bNewDisk720;		// el disco nuevo es de 720K
 	TModel			m_SuggestedModel;
 	boolean			m_bRebootChoice;	// la lista abierta es la del reinicio
+	TMIDIOut		m_MIDIOut;
+	CSerialDevice		*m_pMIDISerial;
+	CMIDIMessages		m_MIDIMessages;	// para el USB
 	boolean			m_bConfigRebootChoice;	// ... o la de reiniciar por config.txt
 	boolean			m_bConfigTxtSaved;	// el último guardado cambió config.txt
 	CString			m_ConfigScaling;	// scaling_kernel= de config.txt (8, 6 o 3)

@@ -72,6 +72,7 @@ All the options go on a single line:
 | `esxdir=` | folder imported into the esxDOS card, `0` for none | `esxdos_i` |
 | `spectranet=` | `1`, `0` | `0` |
 | `gs=` | `0`, `128`, `512`, `1024`, `2048`: the General Sound with that much memory in KB, on any model (64-bit version only). Its ROM, `roms/gs.rom`; another one with `romgs=`. In the settings, «General Sound» in «Peripherals» | `0` |
+| `midi=` | `usb`, `gpio14` or `gpio8` (Pi 4 and 5): MIDI out of the 128K, +2, +2A, +3 and +3e (see [11_picture_and_sound.md](11_picture_and_sound.md)); "MIDI out" in "Peripherals"; when the Pi restarts | `0` |
 | `soundrive=` | `0`, `1` (mode 1: ports 0F, 1F, 4F and 5F), `2` (mode 2: F1, F3, F9 and FB): the Soundrive 1.05, on the Pentagons and the Scorpion. In the settings, "Soundrive" in "Video and sound" | `0` |
 | `specdrum=` | `1` (the Cheetah SpecDrum: an 8-bit DAC on port DF, on the Sinclair models and the TC2048; "SpecDrum" in "Video and sound"), `0` | `0` |
 | `savefmt=` | `tap`, `tzx` (format of SAVE recordings) | `tap` |

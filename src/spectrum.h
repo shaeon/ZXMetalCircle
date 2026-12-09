@@ -21,6 +21,7 @@
 #include "divmmc.h"
 #include "palette.h"
 #include "ay8912.h"
+#include "midiout.h"
 #include "tsfm.h"
 #include "cmos.h"
 #include "smuc.h"
@@ -249,6 +250,12 @@ public:
 	// (un ZN428) en el puerto DF (solo la parte baja, como Fuse), solo de
 	// escritura; suena a los dos lados
 	void SetSpecDrum (boolean bOn);
+	// MIDI Out del 128K (midiout.h; en los modelos de ModelCanMIDI): con él,
+	// los cambios del bit 2 del puerto A del AY se pasan a bytes, que el
+	// kernel recoge con ReadMIDI y manda por USB o por el puerto serie
+	void SetMIDIOut (boolean bOn)		{ m_bMIDIOut = bOn; m_MIDI.Reset (); }
+	boolean GetMIDIOut (void) const		{ return m_bMIDIOut; }
+	unsigned ReadMIDI (u8 *pBuffer, unsigned nMax)	{ return m_MIDI.Read (pBuffer, nMax); }
 	boolean GetSpecDrum (void) const	{ return m_bSpecDrum; }
 	unsigned GetSoundrive (void) const	{ return m_nSoundrive; }
 	// Pentagon 1024: el turbo a 7 MHz (el interruptor de la placa, pentturbo=;
@@ -522,6 +529,8 @@ private:
 	unsigned m_nSoundrive;		// Soundrive: 0 no, 1 o 2 el modo (soundrive=)
 	u8 m_SoundriveValue[4];		// sus cuatro DAC
 	boolean m_bSpecDrum;		// SpecDrum (specdrum=)
+	boolean m_bMIDIOut;		// MIDI Out (midi=)
+	CMIDIOut m_MIDI;
 	u8 m_nSpecDrumValue;
 	boolean m_bTurboSwitch;		// Pentagon 1024: el turbo permitido (pentturbo=)
 	boolean m_bCPUTurbo;		// la CPU a 7 MHz ahora

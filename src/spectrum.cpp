@@ -118,6 +118,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	for (unsigned i = 0; i < 4; i++) m_SoundriveValue[i] = 128;
 	m_bSpecDrum = FALSE;
 	m_nSpecDrumValue = 128;
+	m_bMIDIOut = FALSE;
 	m_nBetaModels = 0;
 	m_bTurboSwitch = FALSE;
 	m_bCPUTurbo = FALSE;
@@ -368,6 +369,8 @@ void CSpectrum::SetModel (TModel Model)
 void CSpectrum::Reset (void)
 {
 	m_Mem.Reset ();
+	m_MIDI.SetClock (m_pTiming->nClockFreq);
+	m_MIDI.Reset ();			// (el AY se queda con el puerto A de entrada: la línea, a 1)
 	m_nResetCount++;
 
 	// .DCK: su RAM, como en el fichero; la de HOME de 0x4000 en adelante va
@@ -1939,6 +1942,18 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 			else
 			{
 				SelectedAY ().WriteRegister (value);
+				// MIDI Out: la línea es el bit 2 del puerto A (registro 14)
+				// si el registro 7 lo pone de salida; si no, queda a 1
+				if (m_bMIDIOut && m_nAYChip == 0 && ModelCanMIDI (m_Model))
+				{
+					u8 nReg = m_AY.GetAddressLatch ();
+					if (nReg == 7 || nReg == 14)
+					{
+						boolean bLevel =    !(m_AY.GetRegister (7) & 0x40)
+								 || (m_AY.GetRegister (14) & 0x04);
+						m_MIDI.SetLine (m_nFrameStart + m_nTstates, bLevel);
+					}
+				}
 			}
 		}
 	}
@@ -2125,6 +2140,10 @@ void CSpectrum::RunFrame (void)
 	m_nTstates -= nTstatesFrame;
 	m_nFrameStart += nTstatesFrame;
 	m_Deck.EndFrame (GetAbsoluteTstates ());
+	if (m_bMIDIOut)
+	{
+		m_MIDI.Flush (m_nFrameStart + m_nTstates);
+	}
 }
 
 uint8_t CSpectrum::breakpoint (uint16_t address, uint8_t opcode)

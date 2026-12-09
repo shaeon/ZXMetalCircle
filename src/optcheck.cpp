@@ -71,6 +71,7 @@ static const TOptionDef Options[] =
 	{"gs",		"0|128|512|1024|2048"},
 	{"soundrive",	"0|1|2"},
 	{"specdrum",	"0|1"},
+	{"midi",	"0|usb|gpio14|gpio8"},
 	{"gluk",	"0|1"},
 	{"turbosound",	0},		// 0, 1 o una lista de modelos (ver ModelMaskFromList)
 	{"beta128",	0},
