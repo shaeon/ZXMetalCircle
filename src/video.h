@@ -84,7 +84,6 @@ public:
 	// Los colores son índices: 0-15 del Spectrum y COLOR_UI_* de la interfaz.
 	// Fuente de la ROM (32-127) más las letras de Europa (ver BuildExtFont)
 	void SetFont (const u8 *pFont)		{ m_pFont = pFont; BuildExtFont (); }
-	const u8 *GetFont (void) const		{ return m_pFont; }
 	void FillRect (TPixel *pScreen, int x, int y, int w, int h, u8 nColor);
 	void DrawChar (TPixel *pScreen, int x, int y, char chChar, u8 nInk, u8 nPaper);
 	void DrawText (TPixel *pScreen, int x, int y, const char *pText, u8 nInk, u8 nPaper,

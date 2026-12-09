@@ -94,7 +94,6 @@ public:
 	u64 GetSize (void) const override;
 	int IOCtl (unsigned long ulCmd, void *pData) override;
 
-	static void SetTrace (boolean bOn)	{ s_bTrace = bOn; }
 
 private:
 	u8 *GetBuffer (const void *pBuffer, size_t nCount);	// 0: vale el de FatFs
@@ -103,7 +102,6 @@ private:
 	u8 *m_pBuffer;
 	size_t m_nBufferSize;
 	u64 m_ullOffset;
-	static boolean s_bTrace;
 };
 
 class CKernel : public CTapeSaveHandler
@@ -125,8 +123,6 @@ private:
 	void UpdateUSB (void);
 	boolean MountUSBAsSD (void);		// sin microSD: un pincho USB como SD:
 	void ShowUSBSearch (unsigned nSeconds);	// su aviso mientras lo busca
-	void DrawUSBSearch (void);
-	static void USBSearchLogHandler (void);	// cada mensaje del registro, en él
 	static boolean HasGPIO26Pins (void);	// Pi 1 A/B: conector de 26 pines
 	void HandleKeyEvent (const TKeyEvent &rEvent);
 	void UpdateKeyRepeat (void);		// repetición de los cursores en los menús
