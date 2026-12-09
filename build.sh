@@ -291,6 +291,28 @@ for T in $TARGETS; do
 		make -C "$C/lib/net" -j"$JOBS" > /dev/null
 	fi
 
+	# Lectores de tarjetas con varias ranuras: cada ranura es una unidad lógica
+	# (LUN) y Circle solo usaba la 0, así que si la tarjeta estaba en otra no
+	# la veía (el firmware de la Pi 5 sí: arrancaba desde ella, pero el
+	# emulador se quedaba sin SD). Ahora se usa la primera con tarjeta
+	# (tools/circle/usbmass_zxmc_lun.inc). Con una sola LUN (pinchos, lectores
+	# de una ranura) no cambia nada ni tarda más: solo una pregunta al aparato.
+	UMSD="$C/lib/usb/usbmassdevice.cpp"
+	UMSDH="$C/include/circle/usb/usbmassdevice.h"
+	if ! grep -q "zxmc_multi_lun" "$UMSD"; then
+		sed -i 's/^\tunsigned m_nDeviceNumber;$/&\n\tunsigned m_nLUN;\t\/\/ zxmc_multi_lun/' "$UMSDH"
+		sed -i 's/^\tpCBW->bCBWLUN\t\t     = CBWLUN;$/\tpCBW->bCBWLUN\t\t     = m_nLUN;/' "$UMSD"
+		sed -i "/^\tTSCSIInquiry SCSIInquiry;\$/{
+r $ROOT/tools/circle/usbmass_zxmc_lun.inc
+}" "$UMSD"
+		[ "$(grep -c "zxmc_multi_lun" "$UMSDH")" = 1 ] \
+		&& [ "$(grep -c "= m_nLUN;" "$UMSD")" = 1 ] \
+		&& [ "$(grep -c "zxmc_multi_lun" "$UMSD")" = 1 ] \
+			|| { echo "No se pudieron poner las LUN de los lectores de tarjetas (usbmassdevice.cpp)"; exit 1; }
+		rm -f "$C/lib/usb/usbmassdevice.o" "$C/lib/usb/usbdevicefactory.o"	# (la clase ha crecido)
+		make -C "$C/lib/usb" -j"$JOBS" > /dev/null
+	fi
+
 	# Carpeta de trabajo de cada objetivo (la de QEMU, aparte: compila con otra
 	# definición). Se conserva entre compilaciones para que make solo recompile
 	# lo que ha cambiado (los .d de Circle dicen qué cabeceras usa cada fichero).

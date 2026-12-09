@@ -10,14 +10,14 @@
 #include <circle/usb/usbmidi.h>
 #include "configtxt.h"
 
+extern "C" const u8 rom_48[];		// roms.S (su letra, para el aviso del USB)
+
 #define CONFIG_TXT_MAX	16384		// lo más grande de config.txt que se lee
 
 // Los búferes estáticos en los que se lee al arrancar (cmdline.txt,
 // config.txt, perfiles de mandos), alineados a la línea de caché
-// (CACHE_ALIGN): FatFs lee los sectores enteros directamente en ellos, y en la
-// Pi 5 con el pincho USB como SD (xHCI del RP1) el arranque se quedaba en negro
-// cuando un cambio en otra parte desalineaba el de config.txt (con la 0221
-// sí, con la 0220 no); en la SD no pasaba
+// (CACHE_ALIGN): FatFs lee los sectores enteros directamente en ellos, y así
+// la lectura es igual sea cual sea el sitio donde caigan al compilar
 #include "webserver.h"
 #include "webfiles.h"
 #include <circle/sound/pwmsoundbasedevice.h>
@@ -564,6 +564,22 @@ boolean CKernel::Initialize (void)
 #endif
 	}
 
+	// La tarjeta SD no es imprescindible: sin ella no hay cintas, pero el
+	// emulador arranca. Se mira antes que el USB: sin ella, el disco USB (un
+	// pincho o un lector de tarjetas) hace de SD, y mientras el USB lo busca
+	// (con un lector puede tardar varios segundos) se avisa en la pantalla
+	boolean bSDCard = FALSE;
+	if (bOK)
+	{
+		bSDCard =    m_EMMC.Initialize ()
+			  && f_mount (&m_FileSystem, "SD:", 1) == FR_OK;
+		if (!bSDCard)
+		{
+			m_Logger.Write (FromKernel, LogWarning, "Cannot mount SD card");
+			ShowUSBSearch (0);
+		}
+	}
+
 	if (bOK)
 	{
 		bOK = m_USBHCI.Initialize ();
@@ -574,17 +590,14 @@ boolean CKernel::Initialize (void)
 		bOK = m_GPIOManager.Initialize ();
 	}
 
-	// La tarjeta SD no es imprescindible: sin ella no hay cintas, pero el emulador arranca
 	if (bOK)
 	{
-		if (   m_EMMC.Initialize ()
-		    && f_mount (&m_FileSystem, "SD:", 1) == FR_OK)
+		if (bSDCard)
 		{
 			m_bSDMounted = TRUE;
 		}
 		else
 		{
-			m_Logger.Write (FromKernel, LogWarning, "Cannot mount SD card");
 			m_bSDMounted = MountUSBAsSD ();
 			m_bSDOnUSB = m_bSDMounted;
 		}
@@ -638,6 +651,28 @@ static void USBDiskRemoved (CDevice *pDevice, void *pContext)
 	CDeviceNameService::Get ()->RemoveDevice ("emmc1", TRUE);	// no dejarlo apuntando a nada
 }
 
+// Sin microSD, mientras se busca el disco USB que hace de SD: un aviso en el
+// centro de la pantalla en vez de dejarla en negro (aún no hay máquina ni
+// traducciones: el texto en castellano o, con otro lang=, en inglés, y la
+// letra de la ROM del 48K). nSeconds: los que quedan (0: no se dice)
+void CKernel::ShowUSBSearch (unsigned nSeconds)
+{
+	static TPixel Screen[SCREEN_WIDTH * SCREEN_HEIGHT];
+	boolean bSpanish = strcmp (m_Options.GetAppOptionString ("lang", "es"), "es") == 0;
+	CString Text (bSpanish ? "Buscando la tarjeta en el USB..." : "Looking for the card on USB...");
+	if (nSeconds != 0)
+	{
+		CString Seconds;
+		Seconds.Format (" %u", nSeconds);
+		Text.Append (Seconds);
+	}
+	m_Video.SetFont (rom_48 + 0x3D00);
+	m_Video.FillRect (Screen, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, 0);
+	int x = (SCREEN_WIDTH - 8 * (int) Text.GetLength ()) / 2;
+	m_Video.DrawText (Screen, x > 0 ? x : 0, SCREEN_HEIGHT / 2 - 4, Text, 15, 0);
+	ShowFrameNow (Screen);
+}
+
 boolean CKernel::MountUSBAsSD (void)
 {
 	CDeviceNameService *pNames = CDeviceNameService::Get ();
@@ -649,6 +684,10 @@ boolean CKernel::MountUSBAsSD (void)
 	{
 		m_Timer.MsDelay (100);
 		nWaited += 100;
+		if (nWaited % 1000 == 0)
+		{
+			ShowUSBSearch (10 - nWaited / 1000);	// los segundos que quedan
+		}
 		m_USBHCI.UpdatePlugAndPlay ();
 		pDisk = pNames->GetDevice ("umsd1", TRUE);
 	}

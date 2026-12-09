@@ -142,7 +142,7 @@ Hecho:
 - En las Pi de 4 núcleos, la ampliación de la imagen va en el núcleo 1.
 - Navegador de ficheros de la SD con directorios y salto por letra; al volver a abrirlo, el cursor sigue en el último fichero elegido. Con F2: renombrar, borrar, crear carpetas, copiar y mover (con barra de progreso), con las mismas protecciones que la web (`filechanges=0` lo quita).
 - **Pokes y trucos**: Alt+C lista los pokes del juego desde un .POK (en `pokes/`, o descargado de ZXDB si hay red) y Alt+O mete un POKE a mano.
-- **Arrancar desde un pincho USB sin tarjeta microSD**: el primer disco USB hace de `SD:`.
+- **Arrancar desde un pincho USB sin tarjeta microSD**: el primer disco USB hace de `SD:`. También vale un lector de tarjetas, con la tarjeta en cualquier ranura (se usa la primera que tiene tarjeta), y mientras se busca se avisa en la pantalla.
 - Teclado USB con conexión en caliente.
 - Entrada de cinta desde un casete real, por un GPIO (con un comparador) o por una tarjeta de sonido USB (Pi 4/400), con grabación a .TZX (Alt+G).
 - Teclado real de Spectrum y dos joysticks Atari por GPIO, con el montaje de pastbytes para ZXBaremulator: teclados de 48K, Spectrum+, 128 y +2 gris (8 × 5) o del +2A/+2B/+3 (13 × 11), elegido con `gpiokbd=` (ver más abajo).

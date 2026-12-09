@@ -136,7 +136,7 @@ Done:
 - On the 4-core Pis, the image scaling runs on core 1.
 - SD card file browser with folders and jump by letter; when reopened, the cursor stays on the last file chosen. With F2: rename, delete, create folders, copy and move (with a progress bar), protected like the web page (`filechanges=0` turns it off).
 - **Pokes and cheats**: Alt+C lists the game's pokes from a .POK file (in `pokes/`, or downloaded from ZXDB when there is network), and Alt+O enters a POKE by hand.
-- **Booting from a USB stick without a microSD card**: the first USB disk becomes `SD:`.
+- **Booting from a USB stick without a microSD card**: the first USB disk becomes `SD:`. A card reader also works with the card in any slot (the first one with a card is used), and while it is being searched for the screen says so.
 - Hot-plug USB keyboard.
 - Tape input from a real cassette player, through a GPIO (with a comparator) or a USB sound card (Pi 4/400), with recording to .TZX (Alt+G).
 - Real Spectrum keyboard and two Atari joysticks through GPIO, with pastbytes' wiring for ZXBaremulator: 48K, Spectrum+, 128 and grey +2 keyboards (8 × 5) or the +2A/+2B/+3 one (13 × 11), chosen with `gpiokbd=` (see below).
