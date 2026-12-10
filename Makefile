@@ -42,7 +42,9 @@ LIBS	= $(CIRCLE_STDLIB_INSTALL_DIR)/lib/libm.a \
 
 # VCHIQ (el servicio de TV del firmware, para cambiar el modo HDMI al vuelo):
 # solo en las Pi 1 a 4; la 5 no lo tiene
-ifneq ($(strip $(RASPPI)),5)
+# (RASPPI lo define Rules.mk más abajo, tarde para LIBS: se lee del Config.mk de Circle)
+ZXMC_RASPPI := $(shell sed -n 's/^RASPPI *= *//p' $(CIRCLEHOME)/Config.mk)
+ifneq ($(strip $(ZXMC_RASPPI)),5)
 LIBS	+= $(CIRCLEHOME)/addon/vc4/vchiq/libvchiq.a \
 	   $(CIRCLEHOME)/addon/linux/liblinuxemu.a
 endif
