@@ -86,6 +86,7 @@ static TSettingDef Settings[] =
 	{"tklang",	N_("Idioma ROM del TK"),	SETTINGS_MODEL_PAGE, "auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl",
 					   N_("automático|español|inglés|portugués|catalán|checo|alemán|esperanto|euskera|gallego|italiano|neerlandés|noruego|polaco|rumano|ruso|sueco|valenciano"), "auto", TRUE},
 	{"tkmem",	N_("Ampliación de memoria"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|TKMEM-128 (128K)"),	"0",	TRUE},
+	{"tkshadow",	N_("Pantalla sombra"),	SETTINGS_MODEL_PAGE, "0|1", N_("no (como la real)|sí (no original)"),	"0",	TRUE},
 	{"hdd",		N_("Disco duro al inicio"), SETTINGS_MODEL_PAGE, "none", N_("ninguno"),			"none",	TRUE},
 	{"gluk",	N_("Arranque"),		SETTINGS_MODEL_PAGE, "1|0", N_("Gluk (servicio)|menú del Pentagon"),	"1",	TRUE},
 	{"pentff",	N_("Puerto FF"),		SETTINGS_MODEL_PAGE, "0|1", N_("FF (de fábrica)|atributos (modificación)"),	"0",	TRUE},
@@ -1131,6 +1132,12 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "tkmem") == 0)
 	{
 		return ModelIs (MODEL_TK);
+	}
+	// su pantalla sombra (no original), con ella puesta
+	if (strcmp (pKey, "tkshadow") == 0)
+	{
+		int nMem = Find ("tkmem");
+		return ModelIs (MODEL_TK) && nMem >= 0 && GetValueItem ((unsigned) nMem) == 1;
 	}
 
 	// el puerto FF del Pentagon (la modificación «puerto #FF»)

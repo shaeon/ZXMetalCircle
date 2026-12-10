@@ -278,6 +278,11 @@ public:
 	// puesto, cambiarla hace un reset
 	void SetTKMEM (boolean bOn);
 	boolean GetTKMEM (void) const		{ return m_bTKMEMWanted; }
+	// y la pantalla sombra con ella (tkshadow=; el bit 3 del 7FFD, como en
+	// el 128K: no lo hace la placa real, es para juegos como La abadía del
+	// crimen). Sin reset
+	void SetTKShadow (boolean bOn);
+	boolean GetTKShadow (void) const	{ return m_bTKShadow; }
 	boolean IsTKMEMActive (void) const	{ return m_Mem.IsTKMEM (); }
 	// Scorpion con la ProfROM (scorpprof=, roms/profrom.rom de 256 KB): cuatro
 	// juegos de las cuatro ROMs de 16 KB; con el monitor puesto, leer de
@@ -542,6 +547,7 @@ private:
 	boolean m_bCPUTurbo;		// la CPU a 7 MHz ahora
 	boolean m_bScorpionTurbo;	// Scorpion: con el Turbo+ (scorpturbo=)
 	boolean m_bEvenM1;
+	boolean m_bTKShadow;		// la pantalla sombra con la TKMEM (tkshadow=)
 	boolean m_bTKMEMWanted;		// la TKMEM-128 en los TK (tkmem=)		// Scorpion: los M1 de la RAM, en t-state par
 	boolean m_bScorpionFast;	// y con los 7 MHz elegidos (lectura del 7FFD)
 	u8 *m_pProfROM;			// la ProfROM (256 KB) o 0

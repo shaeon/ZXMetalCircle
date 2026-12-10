@@ -6,7 +6,8 @@
 //    C000 cambia con los bits 0-2 del 7FFD.
 //  - 4000-7FFF es la RAM interna (la pantalla, sin contención en C000): lo
 //    escrito ahí va también al banco 5; lo escrito en el banco 5 en C000 no
-//    vuelve a la interna. El bit 3 no cambia la pantalla.
+//    vuelve a la interna. El bit 3 no cambia la pantalla, salvo con la
+//    «pantalla sombra» (tkshadow=, no original): entonces el banco 7.
 //  - El puerto: A15 = 0, A1 = 0, A0 = 1 (0x7FFD y 0x0001 sí; 0xFFFD, 0x7FFF
 //    no), solo de escritura; el bit 5 lo bloquea hasta el reset.
 //  - Arranca el BASIC del TK con ella puesta.
@@ -71,6 +72,17 @@ int main (void)
 	Out (0x7FFD, 0x0D);
 	chk ("la pantalla es la RAM interna y el bit 3 no la cambia",
 	     pScreen == S->m_Mem.Bank (TKMEM_LOW_BANK) && S->m_ULA.GetScreenPage () == pScreen);
+	S->SetTKShadow (TRUE);
+	chk ("con la pantalla sombra (no original), el bit 3 pone el banco 7 de fuera",
+	     S->m_ULA.GetScreenPage () == S->m_Mem.Bank (7));
+	Out (0x7FFD, 0x05);
+	chk ("y sin el bit 3, otra vez la RAM interna", S->m_ULA.GetScreenPage () == pScreen);
+	Out (0x7FFD, 0x0F);
+	S->poke8 (0xC000, 0x5A);
+	chk ("lo escrito en el banco 7 en C000 se ve", S->m_ULA.GetScreenPage ()[0] == 0x5A);
+	S->SetTKShadow (FALSE);
+	chk ("quitada, la RAM interna aunque esté el bit 3", S->m_ULA.GetScreenPage () == pScreen);
+	Out (0x7FFD, 0x0D);
 	chk ("C000 (el banco 5 de fuera) sin contención; 4000 con ella",
 	     !S->m_Mem.IsContendedAddr (0xC000) && S->m_Mem.IsContendedAddr (0x4000));
 

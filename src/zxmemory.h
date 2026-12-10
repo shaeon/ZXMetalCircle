@@ -152,6 +152,10 @@ public:
 	// Después, UpdatePaging
 	void SetTKMEM (boolean bOn)			{ m_bTKMEM = bOn; }
 	boolean IsTKMEM (void) const			{ return m_bTKMEM; }
+	// Pantalla sombra con la TKMEM-128 (tkshadow=, no está en la placa
+	// real): el bit 3 del 7FFD pone en la pantalla el banco 7 de fuera, como
+	// en el 128K. Después, UpdatePaging
+	void SetTKShadow (boolean bOn)			{ m_bTKShadow = bOn; }
 	// Pentagon 1024: el puerto EFF7 (se guarda en el sitio del 1FFD, como
 	// en el .SZX de Fuse): bit 0, 16 colores; bit 2, modo 128K (el bit 5 del
 	// 7FFD bloquea, como siempre); bit 3, la RAM 0 en lugar de la ROM
@@ -205,6 +209,7 @@ private:
 	const TMachineTiming *m_pTiming;
 
 	boolean m_bTKMEM;
+	boolean m_bTKShadow;
 	u8 m_RAM[RAM_BANKS][0x4000];	// 8 en los 128K; 32 en el Pentagon 512; 64 en el 1024
 	u8 m_ROMSink[0x4000];		// destino de las escrituras en ROM
 	u8 m_NoRAM[0x4000];		// memoria inexistente (16K): se lee 0xFF

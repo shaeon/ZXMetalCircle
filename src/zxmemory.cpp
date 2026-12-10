@@ -30,6 +30,7 @@ CMemory::CMemory (void)
 	m_pDock (0)
 {
 	m_bTKMEM = FALSE;
+	m_bTKShadow = FALSE;
 	memset (m_RAM, 0, sizeof m_RAM);
 	memset (m_ROMSink, 0, sizeof m_ROMSink);
 	memset (m_NoRAM, 0xFF, sizeof m_NoRAM);
@@ -158,10 +159,15 @@ void CMemory::UpdatePaging (void)
 		m_pScreenPage = m_RAM[5];
 		if (m_bTKMEM)
 		{
-			// TKMEM-128: la RAM interna abajo (y la pantalla, siempre: el
-			// bit 3 no hace nada) y el banco del 7FFD arriba
+			// TKMEM-128: la RAM interna abajo (y la pantalla: el bit 3
+			// no hace nada, salvo con la pantalla sombra, que no es de la
+			// placa real) y el banco del 7FFD arriba
 			m_pReadPage[1] = m_pScreenPage = m_RAM[TKMEM_LOW_BANK];
 			m_pReadPage[3] = m_RAM[m_nPort7FFD & 7];
+			if (m_bTKShadow && (m_nPort7FFD & 0x08))
+			{
+				m_pScreenPage = m_RAM[7];
+			}
 		}
 		break;
 

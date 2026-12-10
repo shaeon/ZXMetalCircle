@@ -126,6 +126,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bScorpionTurbo = FALSE;
 	m_bEvenM1 = FALSE;
 	m_bTKMEMWanted = FALSE;
+	m_bTKShadow = FALSE;
 	m_bScorpionFast = FALSE;
 	m_pProfROM = 0;
 	m_bProfWanted = FALSE;
@@ -241,6 +242,13 @@ void CSpectrum::SetTKMEM (boolean bOn)
 		m_Mem.SetTKMEM (bOn);
 		Reset ();
 	}
+}
+
+void CSpectrum::SetTKShadow (boolean bOn)
+{
+	m_bTKShadow = bOn;
+	m_Mem.SetTKShadow (bOn);
+	UpdatePaging ();
 }
 
 void CSpectrum::SetScorpionProfROM (boolean bOn)
