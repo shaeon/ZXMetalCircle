@@ -48,6 +48,7 @@
 #include "exclusions.h"
 #include "snetcircle.h"
 #include "settings.h"
+#include "displaymode.h"
 #include "esxfolder.h"
 #include "if1link.h"
 #include "i18n.h"
@@ -356,6 +357,13 @@ private:
 	boolean CopyTextFile (const char *pFrom, const char *pTo, char *pBuffer, unsigned nSize);
 	static void HDMIDrawHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
 	void HDMIDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
+	// Prueba de 50/60 Hz al vuelo (kernelhztest.cpp)
+	boolean HzTestKeyEvent (const TKeyEvent &rEvent);
+	void HzTestOpen (void);
+	void HzTestUpdate (void);
+	void HzTestSetMode (boolean b50);
+	static void HzTestHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
+	void HzTestDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
 	void UpdatePadPlayers (void);
 	void LoadPadProfile (unsigned nPad, TJoystickMode Mode);	// joysticks/VVVV-PPPP/<tipo>.txt		// a qué jugador va cada mando (pad1, pad2, padextra)
 	void NextJoystick (unsigned nPlayer);
@@ -626,6 +634,16 @@ private:
 	CString			m_ConfigScaling;	// scaling_kernel= de config.txt (8, 6 o 3)
 	CString			m_ConfigHDMI;		// el modo HDMI de config.txt (auto, 31... o safe)
 	boolean			m_bHDMISaved;		// el último guardado cambió el modo HDMI
+	CDisplayMode		m_DisplayMode;		// el modo HDMI al vuelo (kernelhztest.cpp)
+	boolean			m_bHzTest;		// su pantalla de prueba abierta
+#define HZTEST_LINES	8
+	CString			m_HzTestLine[HZTEST_LINES];
+	CString			m_HzTestResult;
+	unsigned		m_nHzTestGroup;
+	unsigned		m_nHzTestMode;
+	unsigned		m_nHzTestWidth;
+	unsigned		m_nHzTestHeight;
+	int			m_nHzTestPPM;
 	unsigned		m_nHDMIScreen;		// pantalla de kernelhdmi.cpp abierta (o 0)
 	CString			m_HDMINew;		// la cuenta atrás: el modo nuevo y el de antes
 	CString			m_HDMIPrev;

@@ -2802,7 +2802,12 @@ void CMenu::Draw (TPixel *pScreen)
 					    COLOR_UI_TEXT, COLOR_UI_VALUE, COLOR_UI_PANEL, TEXT_COLS);
 			}
 		}
-		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2), T ("ESC volver"),
+		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2),
+#if RASPPI <= 4
+				    T ("ESC volver   H prueba 50/60 Hz"),
+#else
+				    T ("ESC volver"),
+#endif
 				    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		return;
 	}

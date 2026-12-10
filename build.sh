@@ -113,11 +113,15 @@ fi
 
 # Bibliotecas de Circle que usa el emulador
 CIRCLE_LIBS="lib lib/usb lib/input lib/fs lib/sound lib/net lib/sched addon/SDCard addon/fatfs addon/wlan"
+# y en las Pi 1 a 4, VCHIQ (el servicio de TV, para el modo HDMI al vuelo)
+CIRCLE_LIBS_VCHIQ="addon/linux addon/vc4/vchiq"
 
 build_circle_libs ()
 {
 	local C="$1" ACTION="$2"
-	for D in $CIRCLE_LIBS; do
+	local LIBS="$CIRCLE_LIBS"
+	[ "$3" != 5 ] && LIBS="$LIBS $CIRCLE_LIBS_VCHIQ"
+	for D in $LIBS; do
 		[ "$ACTION" = clean ] && make -C "$C/$D" clean > /dev/null
 		make -C "$C/$D" -j"$JOBS" > /dev/null
 	done
@@ -167,7 +171,13 @@ for T in $TARGETS; do
 		echo "Compilando newlib (unos minutos)..."
 		# MAKEINFO=true: sin texinfo (solo hace la documentación de newlib)
 		make -C "$S" newlib MAKEINFO=true > "$S/newlib.log" 2>&1 || { tail -50 "$S/newlib.log"; exit 1; }
-		build_circle_libs "$C"
+		build_circle_libs "$C" "" "$R"
+	fi
+	# VCHIQ (Pi 1-4): en una compilación incremental de antes de añadirlo
+	if [ "$R" != 5 ] && [ ! -f "$C/addon/vc4/vchiq/libvchiq.a" ]; then
+		for D in $CIRCLE_LIBS_VCHIQ; do
+			make -C "$C/$D" -j"$JOBS" > /dev/null
+		done
 	fi
 
 	# Pantalla Sistema: el nombre de la red WiFi y su señal. Se añaden dos

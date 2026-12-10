@@ -421,6 +421,12 @@ CKernel::CKernel (void)
 	m_bConfigTxtSaved = FALSE;
 	m_bHDMISaved = FALSE;
 	m_nHDMIScreen = 0;
+	m_bHzTest = FALSE;
+	m_nHzTestGroup = 0;
+	m_nHzTestMode = 0;
+	m_nHzTestWidth = 0;
+	m_nHzTestHeight = 0;
+	m_nHzTestPPM = 0;
 	m_nHDMIStart = 0;
 	m_nHDMILeft = 0;
 	m_nRescueStart = 0;
@@ -6845,7 +6851,8 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	{
 		// (la cuenta atrás del modo HDMI y las pantallas de recuperación
 		// van antes que el menú)
-		TMenuResult Result = HDMIKeyEvent (rEvent) ? MenuResultNone : m_Menu.HandleKey (rEvent);
+		TMenuResult Result = HDMIKeyEvent (rEvent) || HzTestKeyEvent (rEvent)
+				     ? MenuResultNone : m_Menu.HandleKey (rEvent);
 		if (PadTestMenuResult (Result))
 		{
 			// página 5: «Probar mandos»
