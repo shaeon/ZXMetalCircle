@@ -422,10 +422,15 @@ CKernel::CKernel (void)
 	m_bHDMISaved = FALSE;
 	m_nHDMIScreen = 0;
 	m_bHzTest = FALSE;
-	m_nHzTestGroup = 0;
-	m_nHzTestMode = 0;
-	m_nHzTestWidth = 0;
-	m_nHzTestHeight = 0;
+	m_nRefreshMode = 0;
+	m_nRefreshTarget = 0;
+	m_bRefreshInit = FALSE;
+	m_bRefreshReady = FALSE;
+	m_bRefreshChanged = FALSE;
+	m_bHDMISafeBoot = FALSE;
+	m_bHDMIBootKnown = FALSE;
+	memset (&m_RefreshBoot, 0, sizeof m_RefreshBoot);
+	memset (&m_RefreshEDID, 0, sizeof m_RefreshEDID);
 	m_nHzTestPPM = 0;
 	m_nHDMIStart = 0;
 	m_nHDMILeft = 0;
@@ -575,6 +580,7 @@ boolean CKernel::Initialize (void)
 			}
 		}
 		m_bScanlines = m_Options.GetAppOptionDecimal ("scanlines", 0) != 0;
+		m_nRefreshMode = RefreshModeFromString (m_Options.GetAppOptionString ("refresh", "0"));
 
 		bOK = m_Video.Initialize (m_BorderSize, m_bScanlines);
 		if (!bOK)
@@ -3322,6 +3328,11 @@ void CKernel::LoadSettings (void)
 	// el modo HDMI, también de config.txt (con hdmi_safe=1, «seguro», que en
 	// el menú es «automático»: guardar entonces quita hdmi_safe)
 	LoadHDMIConfig (m_bSDMounted && Config[0] != '\0' ? Config : 0);
+	if (!m_bHDMIBootKnown)			// (el de este arranque: «Frecuencia de la pantalla»)
+	{
+		m_bHDMIBootKnown = TRUE;
+		m_bHDMISafeBoot = strcmp (m_ConfigHDMI, "safe") == 0;
+	}
 	m_Settings.SetValue ("hdmi_mode", strcmp (m_ConfigHDMI, "safe") == 0 ? "auto" : (const char *) m_ConfigHDMI);
 
 	m_Settings.ClearDirty ();
@@ -3442,6 +3453,7 @@ void CKernel::SyncSetting (const char *pKey)
 		pValue = Borders[m_BorderSize % 4];
 	}
 	else if (strcmp (pKey, "scanlines") == 0)	pValue = m_bScanlines ? "1" : "0";
+	else if (strcmp (pKey, "refresh") == 0)		pValue = RefreshModeString (m_nRefreshMode);
 	else if (strcmp (pKey, "pureblack") == 0)	pValue = m_pSpectrum->IsPureBlack () ? "1" : "0";
 	else if (strcmp (pKey, "invesbright") == 0)	pValue = m_pSpectrum->IsInvesBrightError () ? "1" : "0";
 	else if (strcmp (pKey, "spectrumcart") == 0)	pValue = m_pSpectrum->IsSpectrumCartridge () ? "1" : "0";
@@ -3610,6 +3622,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	{
 		SetVolume (atoi (pValue));
 		m_bMute = FALSE;
+	}
+	else if (strcmp (pKey, "refresh") == 0)
+	{
+		SetRefreshMode (RefreshModeFromString (pValue));
 	}
 	else if (strcmp (pKey, "aystereo") == 0)
 	{
@@ -8270,6 +8286,7 @@ TShutdownMode CKernel::Run (void)
 		UpdateUSB ();
 		HandleGPIOKeyboard ();
 		RescueCheck ();		// R al arrancar (los primeros segundos)
+		RefreshPoll ();		// «Frecuencia de la pantalla»
 
 		TKeyEvent Event;
 		while (m_Input.GetKeyEvent (&Event))

@@ -82,6 +82,7 @@ static const TOptionDef Options[] =
 	{"speed",	"1|2|4|10"},
 	{"border",	"none|standard|full|huge"},
 	{"scanlines",	"0|1"},
+	{"refresh",	"0|auto|50|60"},
 	{"if1",		"auto|0|1"},
 	{"rs232",	"0|1"},
 	{"zxnet",	"0|1"},

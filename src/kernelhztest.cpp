@@ -20,28 +20,6 @@ static const char FromHz[] = "hztest";
 #define HZ_PPM_STEP	1000		// lo que mueve O y P (0,1 %)
 #define HZ_PPM_MAX	50000		// hasta ±5 %, como RGBtoHDMI
 
-// Los modos CEA de 60 Hz y su pareja de 50 (mismo tamaño y mismo reloj)
-static const u8 CEAPairs[][2] =
-{
-	{2, 17}, {3, 18},		// 480p / 576p
-	{4, 19},			// 720p
-	{5, 20},			// 1080i
-	{6, 21}, {7, 22},		// 480i / 576i
-	{16, 31},			// 1080p
-};
-
-static unsigned CEAPartner (unsigned nVIC, boolean b50)
-{
-	for (unsigned i = 0; i < sizeof CEAPairs / sizeof CEAPairs[0]; i++)
-	{
-		if (CEAPairs[i][0] == nVIC || CEAPairs[i][1] == nVIC)
-		{
-			return CEAPairs[i][b50 ? 1 : 0];
-		}
-	}
-	return 0;
-}
-
 void CKernel::HzTestHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam)
 {
 	static_cast<CKernel *> (pParam)->HzTestDraw (pScreen, x, y, nCols, nRows);
@@ -72,10 +50,6 @@ void CKernel::HzTestUpdate (void)
 				     State.nGroup == DISPLAY_GROUP_CEA ? "CEA" :
 				     State.nGroup == DISPLAY_GROUP_DMT ? "DMT" : "?",
 				     State.nMode, State.nState);
-			m_nHzTestGroup = State.nGroup;
-			m_nHzTestMode = State.nMode;
-			m_nHzTestWidth = State.nWidth;
-			m_nHzTestHeight = State.nHeight;
 		}
 		else
 		{
@@ -154,45 +128,17 @@ void CKernel::HzTestOpen (void)
 {
 	m_Menu.OpenCustom (T ("Prueba 50/60 Hz"), T ("ENTER o ESPACIO: salir"), HzTestHook, this);
 	m_bHzTest = TRUE;
-	m_DisplayMode.Initialize (&m_Interrupt);
+	RefreshInit ();
 	m_HzTestResult = "";
 	HzTestUpdate ();
 }
 
-// El cambio de modo: después, el framebuffer otra vez (el tamaño de la
-// pantalla puede cambiar) y la medida
+// El cambio de modo, como «Frecuencia de la pantalla» (kernelrefresh.cpp)
 void CKernel::HzTestSetMode (boolean b50)
 {
-	int nResult = -1;
-	unsigned nHz = b50 ? 50 : 60;
-	if (m_nHzTestGroup == DISPLAY_GROUP_CEA && CEAPartner (m_nHzTestMode, b50) != 0)
-	{
-		unsigned nVIC = CEAPartner (m_nHzTestMode, b50);
-		nResult = m_DisplayMode.SetMode (DISPLAY_GROUP_CEA, nVIC);
-		m_HzTestResult.Format ("CEA %u: %d", nVIC, nResult);
-	}
-	else if (m_nHzTestWidth != 0)
-	{
-		nResult = m_DisplayMode.SetCVT (m_nHzTestWidth, m_nHzTestHeight, nHz);
-		m_HzTestResult.Format ("CVT %ux%u@%u: %d", m_nHzTestWidth, m_nHzTestHeight, nHz, nResult);
-	}
-	else
-	{
-		m_HzTestResult = "?";
-	}
-
-	if (nResult == 0)
+	if (DisplayGoTo (b50 ? 50 : 60, &m_HzTestResult))
 	{
 		m_nHzTestPPM = 0;		// (el firmware pone el reloj de nuevo)
-		CTimer::Get ()->MsDelay (500);
-#ifdef ARM_ALLOW_MULTI_CORE
-		if (m_pVideoCore != 0) m_pVideoCore->Pause ();
-#endif
-		m_Video.Initialize (m_Video.GetBorderSize (), m_bScanlines);
-#ifdef ARM_ALLOW_MULTI_CORE
-		if (m_pVideoCore != 0) m_pVideoCore->Resume ();
-#endif
-		m_nDisplayHz = m_Video.MeasureRefresh ();
 	}
 	HzTestUpdate ();
 }
@@ -263,6 +209,7 @@ boolean CKernel::HzTestKeyEvent (const TKeyEvent &rEvent)
 	case 0x58:			// ENTER del teclado numérico
 	case HID_KEY_F1:
 		m_bHzTest = FALSE;
+		m_nRefreshTarget = (unsigned) -1;	// (otra vez lo de la opción)
 		m_Menu.Close ();
 		break;
 

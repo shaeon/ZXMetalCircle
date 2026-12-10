@@ -362,6 +362,16 @@ private:
 	void HzTestOpen (void);
 	void HzTestUpdate (void);
 	void HzTestSetMode (boolean b50);
+	// «Frecuencia de la pantalla» (kernelrefresh.cpp)
+	static unsigned RefreshModeFromString (const char *pValue);
+	static const char *RefreshModeString (unsigned nMode);
+	unsigned RefreshTarget (void);
+	boolean RefreshInit (void);
+	boolean DisplayGoTo (unsigned nTarget, CString *pResult);
+	void AfterDisplayModeChange (void);
+	void RestartHDMISound (void);
+	void RefreshPoll (void);
+	void SetRefreshMode (unsigned nMode);
 	static void HzTestHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
 	void HzTestDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
 	void UpdatePadPlayers (void);
@@ -639,10 +649,16 @@ private:
 #define HZTEST_LINES	8
 	CString			m_HzTestLine[HZTEST_LINES];
 	CString			m_HzTestResult;
-	unsigned		m_nHzTestGroup;
-	unsigned		m_nHzTestMode;
-	unsigned		m_nHzTestWidth;
-	unsigned		m_nHzTestHeight;
+	// «Frecuencia de la pantalla» (kernelrefresh.cpp)
+	unsigned		m_nRefreshMode;		// 0 sin cambiar, 1 auto, 50, 60
+	unsigned		m_nRefreshTarget;	// los Hz de la última vez (0 = el arranque)
+	boolean			m_bRefreshInit;
+	boolean			m_bRefreshReady;	// hay servicio de TV
+	boolean			m_bRefreshChanged;	// la pantalla no está en el modo del arranque
+	boolean			m_bHDMISafeBoot;	// este arranque, con hdmi_safe=1: nunca
+	boolean			m_bHDMIBootKnown;
+	TDisplayState		m_RefreshBoot;
+	TEDIDInfo		m_RefreshEDID;
 	int			m_nHzTestPPM;
 	unsigned		m_nHDMIScreen;		// pantalla de kernelhdmi.cpp abierta (o 0)
 	CString			m_HDMINew;		// la cuenta atrás: el modo nuevo y el de antes

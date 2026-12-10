@@ -22,35 +22,7 @@
 #include <circle/interrupt.h>
 #include <circle/string.h>
 #include <circle/types.h>
-
-#define DISPLAY_GROUP_CEA	1
-#define DISPLAY_GROUP_DMT	2
-
-struct TDisplayState
-{
-	u32	nState;		// bits del servicio de TV (HDMI encendido, DVI/HDMI...)
-	u32	nWidth;
-	u32	nHeight;
-	u32	nFrameRate;	// Hz enteros, según el firmware
-	u32	nGroup;		// DISPLAY_GROUP_*
-	u32	nMode;		// el VIC (CEA) o el número DMT
-	u32	nScanMode;	// 1 = entrelazado
-};
-
-// Lo que interesa del EDID
-struct TEDIDInfo
-{
-	boolean	bValid;
-	unsigned nBlocks;
-	u8	VIC[64];	// los modos CEA de la ampliación CEA-861 (SVD)
-	unsigned nVICs;
-	unsigned nMinVHz;	// el rango de refresco vertical (0 si no lo dice)
-	unsigned nMaxVHz;
-	unsigned nPrefWidth;	// el modo preferido (primer DTD)
-	unsigned nPrefHeight;
-	unsigned nPrefHz;
-	char	Name[14];
-};
+#include "displaychoose.h"
 
 class CDisplayMode
 {

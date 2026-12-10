@@ -208,6 +208,10 @@ int CDisplayMode::SetMode (unsigned nGroup, unsigned nMode)
 	int nResult = SendTV (TV_HDMI_ON_EXPLICIT, Param, sizeof Param, &Reply, sizeof Reply);
 	CLogger::Get ()->Write (From, LogNotice, "HDMI explicit %s %u: %d / %d",
 				nGroup == DISPLAY_GROUP_CEA ? "CEA" : "DMT", nMode, nResult, (int) Reply);
+	if (nResult == 0 && Reply == 0)
+	{
+		m_bClockSaved = FALSE;		// (el modo nuevo trae su reloj)
+	}
 	return nResult != 0 ? nResult : Reply;
 }
 
@@ -280,92 +284,33 @@ int CDisplayMode::GenCmd (const char *pCommand, CString *pResponse)	{ return -1;
 
 #endif
 
-// El EDID por el mailbox: bloque 0 y sus ampliaciones
+// El EDID por el mailbox: bloque 0 y sus ampliaciones (hasta 3)
 boolean CDisplayMode::ReadEDID (TEDIDInfo *pInfo)
 {
 	memset (pInfo, 0, sizeof *pInfo);
 	CBcmPropertyTags Tags;
 	TPropertyTagEDIDBlock Block;
-	u8 Base[128];
+	static u8 Data[4][128];
 	Block.nBlockNumber = 0;
 	if (   !Tags.GetTag (PROPTAG_GET_EDID_BLOCK, &Block, sizeof Block, 4)
 	    || Block.nStatus != EDID_STATUS_SUCCESS)
 	{
 		return FALSE;
 	}
-	memcpy (Base, Block.Block, 128);
-	static const u8 Header[8] = {0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00};
-	if (memcmp (Base, Header, 8) != 0)
-	{
-		return FALSE;
-	}
-	pInfo->bValid = TRUE;
-	pInfo->nBlocks = 1 + Base[126];
-
-	// los cuatro descriptores de 18 bytes
-	for (unsigned d = 0; d < 4; d++)
-	{
-		const u8 *p = Base + 54 + d * 18;
-		if (p[0] != 0 || p[1] != 0)
-		{
-			if (d == 0)		// el DTD preferido
-			{
-				unsigned nClock = (p[0] | p[1] << 8) * 10000;
-				unsigned nHA = p[2] | (p[4] >> 4) << 8, nHB = p[3] | (p[4] & 15) << 8;
-				unsigned nVA = p[5] | (p[7] >> 4) << 8, nVB = p[6] | (p[7] & 15) << 8;
-				pInfo->nPrefWidth = nHA;
-				pInfo->nPrefHeight = nVA;
-				if ((nHA + nHB) * (nVA + nVB) != 0)
-				{
-					pInfo->nPrefHz = (nClock + (nHA + nHB) * (nVA + nVB) / 2) / ((nHA + nHB) * (nVA + nVB));
-				}
-			}
-			continue;
-		}
-		if (p[3] == 0xFD)		// rango
-		{
-			pInfo->nMinVHz = p[5] + ((p[4] & 1) ? 255 : 0);
-			pInfo->nMaxVHz = p[6] + ((p[4] & 2) ? 255 : 0);
-		}
-		else if (p[3] == 0xFC)		// nombre
-		{
-			unsigned n = 0;
-			for (; n < 13 && p[5 + n] != 0x0A; n++)
-			{
-				pInfo->Name[n] = p[5 + n];
-			}
-			pInfo->Name[n] = '\0';
-		}
-	}
-
-	// las ampliaciones CEA-861: los VIC de los SVD
-	for (unsigned b = 1; b < pInfo->nBlocks && b < 4; b++)
+	memcpy (Data[0], Block.Block, 128);
+	unsigned nExt = 0;
+	for (unsigned b = 1; b <= Data[0][126] && b < 4; b++)
 	{
 		Block.nBlockNumber = b;
 		if (   !Tags.GetTag (PROPTAG_GET_EDID_BLOCK, &Block, sizeof Block, 4)
-		    || Block.nStatus != EDID_STATUS_SUCCESS || Block.Block[0] != 0x02)
+		    || Block.nStatus != EDID_STATUS_SUCCESS)
 		{
-			continue;
+			break;
 		}
-		const u8 *e = Block.Block;
-		unsigned nEnd = e[2];
-		for (unsigned i = 4; i < nEnd && i < 127; )
-		{
-			unsigned nTag = e[i] >> 5, nLen = e[i] & 31;
-			if (nTag == 2)		// vídeo
-			{
-				for (unsigned k = 1; k <= nLen && i + k < 127; k++)
-				{
-					if (pInfo->nVICs < sizeof pInfo->VIC)
-					{
-						pInfo->VIC[pInfo->nVICs++] = e[i + k] & 0x7F;
-					}
-				}
-			}
-			i += nLen + 1;
-		}
+		memcpy (Data[b], Block.Block, 128);
+		nExt++;
 	}
-	return TRUE;
+	return ParseEDID (Data[0], Data[1], nExt, pInfo);
 }
 
 // ---- el reloj de píxel ----------------------------------------------------

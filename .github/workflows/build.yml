@@ -183,6 +183,8 @@ jobs:
           ./modelopts_test
           g++ -O2 -std=c++17 -I$S -o configtxt_test configtxt_test.cpp $S/configtxt.cpp
           ./configtxt_test
+          g++ -O2 -std=c++17 -I$S -o display_test display_test.cpp $S/displaychoose.cpp
+          ./display_test
           g++ -O2 -std=c++17 -I. -I$S -o webfiles_test webfiles_test.cpp $S/webfiles.cpp
           ./webfiles_test
           g++ -O2 -std=c++17 -I. -I$S -o padprofile_test padprofile_test.cpp $S/padprofile.cpp
