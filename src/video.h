@@ -61,6 +61,9 @@ public:
 	unsigned GetDisplayWidth (void) const	{ return m_nDisplayWidth; }	// la pantalla (HDMI)
 	unsigned GetDisplayHeight (void) const	{ return m_nDisplayHeight; }
 	unsigned MeasureRefresh (void);		// su frecuencia en Hz (0 = no se sabe); tarda ~0,1 s
+	// En milésimas de Hz, contando nFrames cuadros (0 si no se puede); para
+	// «Frecuencia exacta» (con 30 cuadros, unos 0,6 s, el error es de ~2 ppm)
+	unsigned MeasureRefreshMilli (unsigned nFrames);
 	static const char *GetBorderName (TBorderSize Border);
 
 	// Muestra la parte visible de la imagen (cambio de página en el siguiente

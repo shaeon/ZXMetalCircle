@@ -27,6 +27,9 @@
 static const char FromRefresh[] = "refresh";
 
 #define REFRESH_SETTLE_MS	300	// tras cambiar el modo, antes de rehacer la imagen
+#define GENLOCK_STEP_PPM	2000	// cada paso, como mucho
+#define GENLOCK_STEP_MS		20	// y entre pasos
+#define GENLOCK_FRAMES		30	// los cuadros de la medida (~0,6 s)
 
 // refresh= de cmdline.txt (o del menú): 0 sin cambiar, 1 auto, 50 o 60
 unsigned CKernel::RefreshModeFromString (const char *pValue)
@@ -171,7 +174,13 @@ void CKernel::AfterDisplayModeChange (void)
 	}
 #endif
 	RestartHDMISound ();
-	m_nDisplayHz = m_Video.MeasureRefresh ();
+	m_DisplayMode.ForgetCTS ();
+	// el firmware ha puesto su reloj: «Frecuencia exacta» empieza de nuevo
+	m_nGenlockPPM = 0;
+	m_nDisplayExactMilliHz = 0;
+	m_nDisplayMilliHz = m_Video.MeasureRefreshMilli (GENLOCK_FRAMES);
+	m_nDisplayHz = (m_nDisplayMilliHz + 500) / 1000;
+	m_bGenlockDirty = TRUE;
 
 	TDisplayState State;
 	if (m_DisplayMode.GetState (&State))
@@ -213,7 +222,7 @@ void CKernel::RefreshPoll (void)
 	{
 		return;				// (lo normal: nada que mirar)
 	}
-	if (m_bHDMISafeBoot || m_nHDMIScreen != 0 || m_bHzTest)
+	if (m_bHDMISafeBoot || m_nHDMIScreen != 0)
 	{
 		return;
 	}
@@ -242,4 +251,108 @@ void CKernel::SetRefreshMode (unsigned nMode)
 	{
 		m_bRefreshChanged = TRUE;	// (vuelta al modo del arranque, si hace falta)
 	}
+}
+
+// ---- «Frecuencia exacta» (genlock=) ---------------------------------------
+//
+// Con la pantalla a 50 o a 60 Hz, el reloj de píxel se retoca (como hace
+// RGBtoHDMI) para que vaya a la frecuencia exacta de la máquina: 50,08 Hz el
+// 48K, 48,83 el Pentagon, 60,11 el TS2068... Así cada cuadro del Spectrum
+// es uno de la pantalla, sin saltos. Se mide la pantalla tal como la deja el
+// firmware (en milésimas de Hz), se calculan los ppm (DisplayGenlockPPM) y,
+// si caben en los topes de la Pi (Pi 1-3 ±3 %, Pi 4 −3 %/+0,5 %; probado
+// hasta ±5 % y −5 %/+1 %), se va hasta ellos a pasos para que la pantalla no
+// pierda la señal. El CTS del sonido HDMI sigue al reloj, para que el sonido
+// (y con él la emulación) vaya a su ritmo justo.
+
+
+// El reloj a nPPM, a pasos desde el de ahora
+void CKernel::GenlockSetClock (int nPPM)
+{
+	int nNow = m_nGenlockPPM;
+	while (nNow != nPPM)
+	{
+		int nDiff = nPPM - nNow;
+		if (nDiff > GENLOCK_STEP_PPM)		nDiff = GENLOCK_STEP_PPM;
+		else if (nDiff < -GENLOCK_STEP_PPM)	nDiff = -GENLOCK_STEP_PPM;
+		nNow += nDiff;
+		if (!m_DisplayMode.AdjustPixelClock (nNow))
+		{
+			return;
+		}
+		if (m_pSound != 0 && strcmp (m_pSoundName, "HDMI") == 0)
+		{
+			m_DisplayMode.AdjustHDMICTS (nNow);
+		}
+		m_nGenlockPPM = nNow;
+		if (nNow != nPPM)
+		{
+			CTimer::Get ()->MsDelay (GENLOCK_STEP_MS);
+		}
+	}
+}
+
+void CKernel::GenlockApply (unsigned nMachineMilliHz)
+{
+	int nPPM = 0;
+	if (nMachineMilliHz != 0)
+	{
+		if (m_nDisplayMilliHz == 0)		// la pantalla, sin retocar
+		{
+			GenlockSetClock (0);
+			m_nDisplayMilliHz = m_Video.MeasureRefreshMilli (GENLOCK_FRAMES);
+		}
+		int nMin, nMax;
+		CDisplayMode::GetClockLimits (&nMin, &nMax);
+		if (!DisplayGenlockPPM (nMachineMilliHz, m_nDisplayMilliHz, nMin, nMax, &nPPM))
+		{
+			m_Logger.Write (FromRefresh, LogNotice, "Exact rate: machine %u.%03u Hz, screen %u.%03u Hz:"
+					" out of range (%d..%d ppm)",
+					nMachineMilliHz / 1000, nMachineMilliHz % 1000,
+					m_nDisplayMilliHz / 1000, m_nDisplayMilliHz % 1000, nMin, nMax);
+		}
+	}
+	if (nPPM == m_nGenlockPPM)
+	{
+		return;
+	}
+
+	GenlockSetClock (nPPM);
+	m_nDisplayExactMilliHz = nPPM != 0 ? m_Video.MeasureRefreshMilli (GENLOCK_FRAMES) : 0;
+	m_Logger.Write (FromRefresh, LogNotice, "Exact rate: machine %u.%03u Hz, screen %u.%03u Hz, %s%d ppm"
+			" -> measured %u.%03u Hz",
+			nMachineMilliHz / 1000, nMachineMilliHz % 1000,
+			m_nDisplayMilliHz / 1000, m_nDisplayMilliHz % 1000, m_nGenlockPPM < 0 ? "" : "+",
+			m_nGenlockPPM, m_nDisplayExactMilliHz / 1000, m_nDisplayExactMilliHz % 1000);
+}
+
+// En cada vuelta del bucle, tras RefreshPoll
+void CKernel::GenlockPoll (void)
+{
+#if RASPPI <= 4
+	if (!m_bGenlock && m_nGenlockPPM == 0)
+	{
+		return;				// (lo normal: nada que mirar)
+	}
+	if (m_bHDMISafeBoot || m_nHDMIScreen != 0)
+	{
+		return;
+	}
+	unsigned nMachine = m_bGenlock && m_pMachine != 0
+			  ? DisplayMachineMilliHz (m_pMachine->GetClockFreq (), m_pMachine->GetFrameTstates ())
+			  : 0;
+	if (nMachine == m_nGenlockMachineMilliHz && !m_bGenlockDirty)
+	{
+		return;
+	}
+	m_nGenlockMachineMilliHz = nMachine;
+	m_bGenlockDirty = FALSE;
+	GenlockApply (nMachine);
+#endif
+}
+
+void CKernel::SetGenlock (boolean bOn)
+{
+	m_bGenlock = bOn;
+	m_bGenlockDirty = TRUE;
 }

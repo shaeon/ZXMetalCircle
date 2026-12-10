@@ -357,11 +357,6 @@ private:
 	boolean CopyTextFile (const char *pFrom, const char *pTo, char *pBuffer, unsigned nSize);
 	static void HDMIDrawHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
 	void HDMIDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
-	// Prueba de 50/60 Hz al vuelo (kernelhztest.cpp)
-	boolean HzTestKeyEvent (const TKeyEvent &rEvent);
-	void HzTestOpen (void);
-	void HzTestUpdate (void);
-	void HzTestSetMode (boolean b50);
 	// «Frecuencia de la pantalla» (kernelrefresh.cpp)
 	static unsigned RefreshModeFromString (const char *pValue);
 	static const char *RefreshModeString (unsigned nMode);
@@ -372,8 +367,11 @@ private:
 	void RestartHDMISound (void);
 	void RefreshPoll (void);
 	void SetRefreshMode (unsigned nMode);
-	static void HzTestHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
-	void HzTestDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
+	// «Frecuencia exacta» (kernelrefresh.cpp)
+	void GenlockSetClock (int nPPM);
+	void GenlockApply (unsigned nMachineMilliHz);
+	void GenlockPoll (void);
+	void SetGenlock (boolean bOn);
 	void UpdatePadPlayers (void);
 	void LoadPadProfile (unsigned nPad, TJoystickMode Mode);	// joysticks/VVVV-PPPP/<tipo>.txt		// a qué jugador va cada mando (pad1, pad2, padextra)
 	void NextJoystick (unsigned nPlayer);
@@ -644,11 +642,7 @@ private:
 	CString			m_ConfigScaling;	// scaling_kernel= de config.txt (8, 6 o 3)
 	CString			m_ConfigHDMI;		// el modo HDMI de config.txt (auto, 31... o safe)
 	boolean			m_bHDMISaved;		// el último guardado cambió el modo HDMI
-	CDisplayMode		m_DisplayMode;		// el modo HDMI al vuelo (kernelhztest.cpp)
-	boolean			m_bHzTest;		// su pantalla de prueba abierta
-#define HZTEST_LINES	8
-	CString			m_HzTestLine[HZTEST_LINES];
-	CString			m_HzTestResult;
+	CDisplayMode		m_DisplayMode;		// el modo HDMI al vuelo (kernelrefresh.cpp)
 	// «Frecuencia de la pantalla» (kernelrefresh.cpp)
 	unsigned		m_nRefreshMode;		// 0 sin cambiar, 1 auto, 50, 60
 	unsigned		m_nRefreshTarget;	// los Hz de la última vez (0 = el arranque)
@@ -659,7 +653,13 @@ private:
 	boolean			m_bHDMIBootKnown;
 	TDisplayState		m_RefreshBoot;
 	TEDIDInfo		m_RefreshEDID;
-	int			m_nHzTestPPM;
+	// «Frecuencia exacta» (genlock=)
+	boolean			m_bGenlock;
+	boolean			m_bGenlockDirty;	// mirar otra vez (opción, modo nuevo)
+	int			m_nGenlockPPM;		// el retoque del reloj de ahora
+	unsigned		m_nGenlockMachineMilliHz;
+	unsigned		m_nDisplayMilliHz;	// la pantalla sin retocar (0: sin medir)
+	unsigned		m_nDisplayExactMilliHz;	// y retocada (0: sin retoque)
 	unsigned		m_nHDMIScreen;		// pantalla de kernelhdmi.cpp abierta (o 0)
 	CString			m_HDMINew;		// la cuenta atrás: el modo nuevo y el de antes
 	CString			m_HDMIPrev;

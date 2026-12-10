@@ -104,6 +104,7 @@ static TSettingDef Settings[] =
 	{"scaling_kernel", N_("Escalado de la GPU"), 1, "8|6|3", N_("nítido (8)|suave (6)|muy suave (3)"), "8",	FALSE},
 	{"hdmi_mode",	N_("Modo HDMI"),	1, "auto|31|19|16|4", N_("automático|1080p 50 Hz|720p 50 Hz|1080p 60 Hz|720p 60 Hz"), "auto", FALSE},
 	{"refresh",	N_("Frecuencia pantalla"), 1, "0|auto|50|60", N_("sin cambiar|según la máquina|50 Hz|60 Hz"), "0", TRUE},
+	{"genlock",	N_("Frecuencia exacta"), 1, "0|1", N_("no|sí"), "0", TRUE},
 	{"pureblack",	N_("Negro puro (48K)"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"invesbright",	N_("Error de brillo"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (aproximado)"),		"0",	TRUE},
 	{"indicators",	N_("Indicadores de unidad"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
@@ -980,7 +981,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 
 	// la frecuencia de la pantalla al vuelo, con el servicio de TV del
 	// firmware (no lo tiene la Pi 5)
-	if (strcmp (pKey, "refresh") == 0)
+	if (strcmp (pKey, "refresh") == 0 || strcmp (pKey, "genlock") == 0)
 	{
 #if RASPPI <= 4
 		return TRUE;

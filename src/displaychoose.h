@@ -80,4 +80,14 @@ void DisplayChoose (const TDisplayState &rCur, const TDisplayState &rBoot,
 // pasa de 55 Hz; si no, 50
 unsigned DisplayMachineHz (unsigned nClockHz, unsigned nFrameTstates);
 
+// La frecuencia exacta de una máquina, en milésimas de Hz (48K: 50080)
+unsigned DisplayMachineMilliHz (unsigned nClockHz, unsigned nFrameTstates);
+
+// «Frecuencia exacta»: cuánto hay que retocar el reloj de píxel (en partes
+// por millón) para que la pantalla, que va a nDisplayMilliHz, vaya a
+// nMachineMilliHz. FALSE (y 0) si se sale de los topes de esa Pi o falta
+// una de las dos medidas
+bool DisplayGenlockPPM (unsigned nMachineMilliHz, unsigned nDisplayMilliHz,
+			int nMinPPM, int nMaxPPM, int *pPPM);
+
 #endif

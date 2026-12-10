@@ -166,6 +166,28 @@ unsigned CVideo::MeasureRefresh (void)
 	return (5 * 1000000 + nMicros / 2) / nMicros;
 }
 
+unsigned CVideo::MeasureRefreshMilli (unsigned nFrames)
+{
+	if (m_pFrameBuffer == 0 || nFrames == 0 || !m_pFrameBuffer->WaitForVerticalSync ())
+	{
+		return 0;
+	}
+	unsigned nStart = CTimer::Get ()->GetClockTicks ();
+	for (unsigned i = 0; i < nFrames; i++)
+	{
+		if (!m_pFrameBuffer->WaitForVerticalSync ())
+		{
+			return 0;
+		}
+	}
+	unsigned nMicros = CTimer::Get ()->GetClockTicks () - nStart;
+	if (nMicros < nFrames * (1000000 / 150) || nMicros > nFrames * (1000000 / 20))
+	{
+		return 0;			// más de 150 Hz o menos de 20 Hz: no ha esperado
+	}
+	return (unsigned) (((u64) nFrames * 1000000000 + nMicros / 2) / nMicros);
+}
+
 boolean CVideo::ScanlinesAvailable (void) const
 {
 	TScanlineLayout Layout = {};

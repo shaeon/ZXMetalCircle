@@ -241,6 +241,35 @@ void DisplayChoose (const TDisplayState &rCur, const TDisplayState &rBoot,
 	pAction->pReason = "CVT";
 }
 
+unsigned DisplayMachineMilliHz (unsigned nClockHz, unsigned nFrameTstates)
+{
+	if (nFrameTstates == 0)
+	{
+		return 0;
+	}
+	return (unsigned) (((unsigned long long) nClockHz * 1000 + nFrameTstates / 2) / nFrameTstates);
+}
+
+bool DisplayGenlockPPM (unsigned nMachineMilliHz, unsigned nDisplayMilliHz,
+			int nMinPPM, int nMaxPPM, int *pPPM)
+{
+	*pPPM = 0;
+	if (nMachineMilliHz == 0 || nDisplayMilliHz == 0)
+	{
+		return false;
+	}
+	// (m / d - 1) × 10^6, redondeado
+	long long nNum = ((long long) nMachineMilliHz - (long long) nDisplayMilliHz) * 1000000;
+	long long nPPM = (nNum >= 0 ? nNum + nDisplayMilliHz / 2 : nNum - (long long) nDisplayMilliHz / 2)
+		       / (long long) nDisplayMilliHz;
+	if (nPPM < nMinPPM || nPPM > nMaxPPM)
+	{
+		return false;
+	}
+	*pPPM = (int) nPPM;
+	return true;
+}
+
 unsigned DisplayMachineHz (unsigned nClockHz, unsigned nFrameTstates)
 {
 	if (nFrameTstates == 0)

@@ -162,6 +162,22 @@ int main (void)
 	chk ("CEAPartner (16, 50) = 31, (31, 60) = 16, (1, …) = 0",
 	     CEAPartner (16, true) == 31 && CEAPartner (31, false) == 16 && CEAPartner (1, true) == 0);
 
+	// --- «Frecuencia exacta» ---
+	chk ("48K: 50,080 Hz", DisplayMachineMilliHz (3500000, 69888) == 50080);
+	chk ("Pentagon: 48,828 Hz", DisplayMachineMilliHz (3500000, 71680) == 48828);
+	chk ("TS2068: 60,115 Hz", DisplayMachineMilliHz (3528000, 224 * 262) == 60115);
+	int nPPM = 0;
+	chk ("48K en 50,000: +1600 ppm", DisplayGenlockPPM (50080, 50000, -30000, 5000, &nPPM) && nPPM == 1600);
+	chk ("Pentagon en 50,000: −23440 ppm", DisplayGenlockPPM (48828, 50000, -30000, 30000, &nPPM) && nPPM == -23440);
+	chk ("128K en 50,000: +420 ppm", DisplayGenlockPPM (50021, 50000, -30000, 5000, &nPPM) && nPPM == 420);
+	chk ("TS2068 en 60,000: +1900 ppm", DisplayGenlockPPM (60114, 60000, -30000, 5000, &nPPM) && nPPM == 1900);
+	chk ("TK 60 en 59,940 (480p): −167 ppm", DisplayGenlockPPM (59930, 59940, -30000, 5000, &nPPM) && nPPM == -167);
+	chk ("48K en 60 Hz: fuera de los topes, 0",
+	     !DisplayGenlockPPM (50080, 60000, -30000, 30000, &nPPM) && nPPM == 0);
+	chk ("+0,6 % con tope +0,5 % (Pi 4): no", !DisplayGenlockPPM (50300, 50000, -30000, 5000, &nPPM));
+	chk ("sin medida de la pantalla: no", !DisplayGenlockPPM (50080, 0, -30000, 30000, &nPPM));
+	chk ("ya exacta: 0 ppm", DisplayGenlockPPM (50000, 50000, -30000, 5000, &nPPM) && nPPM == 0);
+
 	printf (fails ? "\n%d FALLOS\n" : "\ntodo bien\n", fails);
 	return fails ? 1 : 0;
 }

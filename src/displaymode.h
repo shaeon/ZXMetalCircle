@@ -46,10 +46,15 @@ public:
 	// El EDID (no necesita VCHIQ)
 	static boolean ReadEDID (TEDIDInfo *pInfo);
 
-	// El reloj de píxel: el valor del registro y retocarlo en ppm sobre el
-	// que había la primera vez (0 = volver a él)
-	boolean GetPixelClock (double *pMHz);
+	// El reloj de píxel: retocarlo en ppm sobre el que puso el firmware con
+	// el modo (0 = volver a él). FALSE en la Pi 5
 	boolean AdjustPixelClock (int nPPM);
+	// Y el CTS del sonido HDMI con él (si suena por HDMI), para que el sonido
+	// siga a 48 kHz justos; ForgetCTS, cuando el sonido empieza de nuevo
+	void AdjustHDMICTS (int nPPM);
+	void ForgetCTS (void)			{ m_nCTSBase = 0; }
+	// Los topes de esta Pi, en ppm (lo probado: Pi 4 −5 %/+1 %, Pi 3 ±5 %)
+	static void GetClockLimits (int *pMin, int *pMax);
 
 private:
 	int SendTV (u32 nCommand, const void *pParam, unsigned nParamLen,
@@ -69,6 +74,7 @@ private:
 
 	boolean	m_bClockSaved;
 	u32	m_nClockOrig[2];	// PLLH: CTRL y FRAC; Pi 4: RM_OFFSET
+	u32	m_nCTSBase;		// el CTS que puso Circle (0: por leer)
 };
 
 #endif

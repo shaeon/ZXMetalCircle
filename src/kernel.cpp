@@ -421,8 +421,13 @@ CKernel::CKernel (void)
 	m_bConfigTxtSaved = FALSE;
 	m_bHDMISaved = FALSE;
 	m_nHDMIScreen = 0;
-	m_bHzTest = FALSE;
 	m_nRefreshMode = 0;
+	m_bGenlock = FALSE;
+	m_bGenlockDirty = FALSE;
+	m_nGenlockPPM = 0;
+	m_nGenlockMachineMilliHz = 0;
+	m_nDisplayMilliHz = 0;
+	m_nDisplayExactMilliHz = 0;
 	m_nRefreshTarget = 0;
 	m_bRefreshInit = FALSE;
 	m_bRefreshReady = FALSE;
@@ -431,7 +436,6 @@ CKernel::CKernel (void)
 	m_bHDMIBootKnown = FALSE;
 	memset (&m_RefreshBoot, 0, sizeof m_RefreshBoot);
 	memset (&m_RefreshEDID, 0, sizeof m_RefreshEDID);
-	m_nHzTestPPM = 0;
 	m_nHDMIStart = 0;
 	m_nHDMILeft = 0;
 	m_nRescueStart = 0;
@@ -581,6 +585,7 @@ boolean CKernel::Initialize (void)
 		}
 		m_bScanlines = m_Options.GetAppOptionDecimal ("scanlines", 0) != 0;
 		m_nRefreshMode = RefreshModeFromString (m_Options.GetAppOptionString ("refresh", "0"));
+		m_bGenlock = m_Options.GetAppOptionDecimal ("genlock", 0) == 1;
 
 		bOK = m_Video.Initialize (m_BorderSize, m_bScanlines);
 		if (!bOK)
@@ -3462,6 +3467,7 @@ void CKernel::SyncSetting (const char *pKey)
 	}
 	else if (strcmp (pKey, "scanlines") == 0)	pValue = m_bScanlines ? "1" : "0";
 	else if (strcmp (pKey, "refresh") == 0)		pValue = RefreshModeString (m_nRefreshMode);
+	else if (strcmp (pKey, "genlock") == 0)		pValue = m_bGenlock ? "1" : "0";
 	else if (strcmp (pKey, "pureblack") == 0)	pValue = m_pSpectrum->IsPureBlack () ? "1" : "0";
 	else if (strcmp (pKey, "invesbright") == 0)	pValue = m_pSpectrum->IsInvesBrightError () ? "1" : "0";
 	else if (strcmp (pKey, "spectrumcart") == 0)	pValue = m_pSpectrum->IsSpectrumCartridge () ? "1" : "0";
@@ -3634,6 +3640,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "refresh") == 0)
 	{
 		SetRefreshMode (RefreshModeFromString (pValue));
+	}
+	else if (strcmp (pKey, "genlock") == 0)
+	{
+		SetGenlock (strcmp (pValue, "1") == 0);
 	}
 	else if (strcmp (pKey, "aystereo") == 0)
 	{
@@ -6875,8 +6885,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	{
 		// (la cuenta atrás del modo HDMI y las pantallas de recuperación
 		// van antes que el menú)
-		TMenuResult Result = HDMIKeyEvent (rEvent) || HzTestKeyEvent (rEvent)
-				     ? MenuResultNone : m_Menu.HandleKey (rEvent);
+		TMenuResult Result = HDMIKeyEvent (rEvent) ? MenuResultNone : m_Menu.HandleKey (rEvent);
 		if (PadTestMenuResult (Result))
 		{
 			// página 5: «Probar mandos»
@@ -8300,6 +8309,7 @@ TShutdownMode CKernel::Run (void)
 		HandleGPIOKeyboard ();
 		RescueCheck ();		// R al arrancar (los primeros segundos)
 		RefreshPoll ();		// «Frecuencia de la pantalla»
+		GenlockPoll ();		// «Frecuencia exacta»
 
 		TKeyEvent Event;
 		while (m_Input.GetKeyEvent (&Event))

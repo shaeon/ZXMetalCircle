@@ -83,6 +83,7 @@ static const TOptionDef Options[] =
 	{"border",	"none|standard|full|huge"},
 	{"scanlines",	"0|1"},
 	{"refresh",	"0|auto|50|60"},
+	{"genlock",	"0|1"},
 	{"ntp",		0},
 	{"if1",		"auto|0|1"},
 	{"rs232",	"0|1"},

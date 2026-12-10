@@ -253,7 +253,13 @@ void CKernel::UpdateSystemLines (boolean bOpening)
 	}
 	m_Menu.SetSystemLine (nLine++, Line);
 
-	if (m_nDisplayHz != 0)
+	if (m_nDisplayExactMilliHz != 0)	// «Frecuencia exacta»: con centésimas
+	{
+		unsigned nCenti = (m_nDisplayExactMilliHz + 5) / 10;
+		Line.Format (T ("Pantalla:  |%ux%u| a |%u,%02u Hz|"), m_Video.GetDisplayWidth (),
+			     m_Video.GetDisplayHeight (), nCenti / 100, nCenti % 100);
+	}
+	else if (m_nDisplayHz != 0)
 	{
 		Line.Format (T ("Pantalla:  |%ux%u| a |%u Hz|"), m_Video.GetDisplayWidth (),
 			     m_Video.GetDisplayHeight (), m_nDisplayHz);

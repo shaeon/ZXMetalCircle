@@ -47,7 +47,8 @@ CDisplayMode::CDisplayMode (void)
 	m_hTV (0),
 	m_hTVNotify (0),
 	m_hGenCmd (0),
-	m_bClockSaved (FALSE)
+	m_bClockSaved (FALSE),
+	m_nCTSBase (0)
 {
 }
 
@@ -211,6 +212,7 @@ int CDisplayMode::SetMode (unsigned nGroup, unsigned nMode)
 	if (nResult == 0 && Reply == 0)
 	{
 		m_bClockSaved = FALSE;		// (el modo nuevo trae su reloj)
+		m_nCTSBase = 0;
 	}
 	return nResult != 0 ? nResult : Reply;
 }
@@ -333,21 +335,6 @@ boolean CDisplayMode::ReadEDID (TEDIDInfo *pInfo)
 #define HDMI0_RM_OFFSET	(ARM_IO_BASE + 0xF00F00 + 0x98)
 #endif
 
-boolean CDisplayMode::GetPixelClock (double *pMHz)
-{
-#if RASPPI <= 3
-	u32 nCtrl = read32 (PLLH_CTRL), nFrac = read32 (PLLH_FRAC);
-	unsigned nPre = (read32 (PLLH_ANA1) >> 11) & 1 ? 2 : 1;
-	*pMHz = CRYSTAL_MHZ * ((nCtrl & 0x3FF) + (double) (nFrac & 0xFFFFF) / (1 << 20)) * nPre;
-	return TRUE;
-#elif RASPPI == 4
-	*pMHz = (double) (read32 (HDMI0_RM_OFFSET) & 0x7FFFFFFF);	// (en unidades del registro)
-	return TRUE;
-#else
-	return FALSE;
-#endif
-}
-
 boolean CDisplayMode::AdjustPixelClock (int nPPM)
 {
 #if RASPPI <= 3
@@ -367,8 +354,6 @@ boolean CDisplayMode::AdjustPixelClock (int nPPM)
 		write32 (PLLH_CTRL, CM_PASSWORD | (m_nClockOrig[0] & 0x00FFFC00) | nDiv);
 	}
 	write32 (PLLH_FRAC, CM_PASSWORD | nFrac);
-	CLogger::Get ()->Write (From, LogNotice, "PLLH %s%d ppm: div %u frac %u (read %u %u)", nPPM < 0 ? "" : "+", nPPM,
-				nDiv, nFrac, read32 (PLLH_CTRL) & 0x3FF, read32 (PLLH_FRAC) & 0xFFFFF);
 	return TRUE;
 #elif RASPPI == 4
 	if (!m_bClockSaved)
@@ -379,10 +364,55 @@ boolean CDisplayMode::AdjustPixelClock (int nPPM)
 	double f = (double) (m_nClockOrig[0] & 0x7FFFFFFF) * (1.0 + nPPM / 1e6);
 	u32 nNew = ((u32) f & 0x7FFFFFFF) | (m_nClockOrig[0] & 0x80000000);
 	write32 (HDMI0_RM_OFFSET, nNew);
-	CLogger::Get ()->Write (From, LogNotice, "HDMI0 RM_OFFSET %s%d ppm: %08X -> %08X (read %08X)", nPPM < 0 ? "" : "+", nPPM,
-				m_nClockOrig[0], nNew, read32 (HDMI0_RM_OFFSET));
 	return TRUE;
 #else
 	return FALSE;
+#endif
+}
+
+// El CTS (Cycle Time Stamp) del sonido HDMI: el número de ciclos del reloj
+// de píxel en cada paquete; Circle lo calcula al empezar con el reloj de
+// entonces. Con el reloj retocado, en la misma proporción. Los registros
+// (CTS0 y CTS1) son los de hdmisoundbasedevice.cpp de Circle
+#if RASPPI <= 3
+#define HDMI_CTS0	(ARM_HDMI_BASE + 0xAC)
+#define HDMI_CTS1	(ARM_HDMI_BASE + 0xB0)
+#elif RASPPI == 4
+#define HDMI_CTS0	(ARM_HDMI_BASE + 0xCC)
+#define HDMI_CTS1	(ARM_HDMI_BASE + 0xD0)
+#endif
+
+void CDisplayMode::AdjustHDMICTS (int nPPM)
+{
+#if RASPPI <= 4
+	if (m_nCTSBase == 0)
+	{
+		if (nPPM == 0)
+		{
+			return;			// (nada que tocar)
+		}
+		m_nCTSBase = read32 (HDMI_CTS0);
+		if (m_nCTSBase == 0)
+		{
+			return;
+		}
+	}
+	u32 nCTS = (u32) (((s64) m_nCTSBase * (1000000 + nPPM) + 500000) / 1000000);
+	write32 (HDMI_CTS0, nCTS);
+	write32 (HDMI_CTS1, nCTS);
+#endif
+}
+
+void CDisplayMode::GetClockLimits (int *pMin, int *pMax)
+{
+#if RASPPI <= 3
+	*pMin = -30000;
+	*pMax = 30000;
+#elif RASPPI == 4
+	*pMin = -30000;
+	*pMax = 5000;
+#else
+	*pMin = 0;
+	*pMax = 0;
 #endif
 }
