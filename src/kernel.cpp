@@ -462,11 +462,20 @@ CKernel::CKernel (void)
 	m_RecreatedMode = RecreatedOff;
 	m_bLogitechFn = FALSE;
 	m_bLogitechRestore = FALSE;
+	m_nLogitechQueueIn = 0;
+	m_nLogitechQueueOut = 0;
 	for (unsigned i = 0; i < MAX_KEYBOARDS; i++)
 	{
 		m_bLogitech[i] = FALSE;
 		m_bLogitechResend[i] = FALSE;
 		m_nLogitechLastReport[i] = 0;
+		m_nLogitechDevice[i] = 1;
+		m_nLogitechTries[i] = 0;
+		m_nLogitechRetryAt[i] = 0;
+		m_nLogitechGen[i] = 0;
+		m_nLogitechErrors[i] = 0;
+		m_pLogitechEndpoint[i] = 0;
+		m_pLogitechBuffer[i] = 0;
 	}
 	m_bScanlines = FALSE;
 	m_RecreatedMode = RecreatedOff;
@@ -1287,6 +1296,7 @@ void CKernel::KeyStatusHandlerRaw (unsigned char ucModifiers, const unsigned cha
 	    && nNow - s_pThis->m_nLogitechLastReport[nIndex] > LOGITECH_IDLE_US)
 	{
 		s_pThis->m_bLogitechResend[nIndex] = TRUE;
+		s_pThis->m_nLogitechTries[nIndex] = 0;
 	}
 	s_pThis->m_nLogitechLastReport[nIndex] = nNow;
 
@@ -1313,6 +1323,8 @@ void CKernel::KeyboardRemovedHandler (CDevice *pDevice, void *pContext)
 		s_pThis->m_pKeyboards[nIndex] = 0;
 		s_pThis->m_bLogitech[nIndex] = FALSE;
 		s_pThis->m_bLogitechResend[nIndex] = FALSE;
+		s_pThis->m_nLogitechRetryAt[nIndex] = 0;
+		s_pThis->m_nLogitechGen[nIndex]++;	// (su lectura se para)
 		s_pThis->m_Recreated[nIndex].Reset (s_pThis->m_RecreatedMode);
 	}
 
@@ -1338,30 +1350,26 @@ void CKernel::KeyboardRemovedHandler (CDevice *pDevice, void *pContext)
 // colección 0xFF00/1 del receptor 046D:C52B). La interfaz HID++ del receptor
 // (la 2) no tiene punto de salida: se manda con SET_REPORT (informe de salida
 // 0x10), que es lo que hacen hidapi y hidraw al escribir en ella.
-// No se lee la respuesta: Circle no tiene controlador para esa interfaz.
+// La respuesta y los avisos del receptor (al despertar el teclado) se leen
+// en kernellogitech.cpp.
 void CKernel::SendLogitechFn (unsigned nIndex)
 {
-	CUSBKeyboardDevice *pKeyboard = m_pKeyboards[nIndex];
-	if (pKeyboard == 0 || !m_bLogitech[nIndex])
+	if (m_pKeyboards[nIndex] == 0 || !m_bLogitech[nIndex])
 	{
 		return;
 	}
 
-	DMA_BUFFER (u8, Report, 7);
+	u8 Report[7];
 	Report[0] = 0x10;			// HID++ corto
-	Report[1] = 0x01;			// aparato 1 del receptor
+	Report[1] = m_nLogitechDevice[nIndex];	// aparato del receptor (1, o el del aviso)
 	Report[2] = 0x09;			// FN_INVERSION en el K400 Plus
 	Report[3] = m_bLogitechFn ? 0x19 : 0x18;	// función 1 (y el programa)
 	Report[4] = m_bLogitechFn ? 0x00 : 0x01;
 	Report[5] = 0x00;
 	Report[6] = 0x00;
 
-	int nResult = pKeyboard->GetHost ()->ControlMessage (pKeyboard->GetEndpoint0 (),
-				REQUEST_OUT | REQUEST_CLASS | REQUEST_TO_INTERFACE,
-				0x09,		// SET_REPORT
-				0x0210,		// informe de salida 0x10
-				2,		// interfaz HID++ del receptor
-				Report, 7);
+	m_nLogitechTries[nIndex]++;
+	int nResult = SendLogitechReport (nIndex, Report);
 	m_Logger.Write (FromKernel, LogNotice, "Logitech ukbd%u: F1-F12 %s (%d)",
 			nIndex + 1, m_bLogitechFn ? "sin Fn" : "con Fn", nResult);
 }
@@ -1382,6 +1390,7 @@ void CKernel::UpdateUSB (void)
 		}
 	}
 	m_bLogitechRestore = FALSE;
+	LogitechPoll ();			// avisos del receptor y repeticiones
 
 	if (m_bPadsChanged)
 	{
@@ -1425,6 +1434,10 @@ void CKernel::UpdateUSB (void)
 			m_nLogitechLastReport[i] = CTimer::GetClockTicks ();
 			pKeyboard->RegisterKeyStatusHandlerRaw (KeyStatusHandlerRaw, FALSE, (void *) (uintptr) i);
 			m_pKeyboards[i] = pKeyboard;
+			if (m_bLogitech[i])
+			{
+				LogitechAttach (i);	// la interfaz HID++ (kernellogitech.cpp)
+			}
 
 			m_Logger.Write (FromKernel, LogNotice, "Keyboard %s attached", (const char *) Name);
 		}

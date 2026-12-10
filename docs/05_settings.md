@@ -26,7 +26,7 @@ All the options go on a single line:
 | `speaker=` | `auto`, `beeper`, `tv`, `off` (beeper speaker model) | `auto` |
 | `beeperfilter=` | `1` (removes the 1-bit whine), `0` | `1` |
 | `recreated=` | `0` (never), `auto` (through a USB cable it is recognised when connected; otherwise, automatic detection), `1` (every USB keyboard is a Recreated) | `auto` |
-| `logifn=` | `1`: on the Logitech K400 Plus keyboard (with its Unifying receiver), F1-F12 without pressing Fn (the media functions then need Fn), like the Logitech Options setting; the keyboard forgets it when it sleeps and the emulator sends it again with the first key. Assumes the keyboard is paired as the receiver's first device. In the menu, "K400 Plus F keys" | `0` |
+| `logifn=` | `1`: on the Logitech K400 Plus keyboard (with its Unifying receiver), F1-F12 without pressing Fn (the media functions then need Fn), like the Logitech Options setting; the keyboard forgets it when it sleeps; the emulator asks the receiver for its connection notices and sends it again when the keyboard wakes up and links (and with the first key after 3 seconds without any), retrying if the keyboard answers with an error. The device number comes from that notice (the first paired one until then). In the menu, "K400 Plus F keys" | `0` |
 | `cursors=` | `both` ("automatic": with a joystick, joystick only, and Shift + cursor key is the Spectrum's cursor key; on the ZX81 and ZX80 with Kempston, Fuller or Timex, both), `keys` (keys only), `joystick` (joystick only). Alt+F4 switches them | `both` |
 | `tabkey=` | Tab: `ext` (EXTENDED MODE) or `fire` (fire, with a keyboard joystick) | `ext` |
 | `winkeys=` | Windows keys: `fire`, `ext` or `none` (nothing) | `fire` |

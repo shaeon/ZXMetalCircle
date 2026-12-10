@@ -21,6 +21,8 @@
 #include <circle/logger.h>
 #include <circle/usb/usbhcidevice.h>
 #include <circle/usb/usbkeyboard.h>
+#include <circle/usb/usbendpoint.h>
+#include <circle/usb/usbrequest.h>
 #include <circle/usb/usbgamepad.h>
 #include <circle/input/mouse.h>
 #include <circle/sound/soundbasedevice.h>
@@ -492,6 +494,24 @@ private:
 	boolean			m_bLogitech[MAX_KEYBOARDS];	// en un receptor Unifying
 	volatile boolean	m_bLogitechResend[MAX_KEYBOARDS];
 	volatile unsigned	m_nLogitechLastReport[MAX_KEYBOARDS];
+	// la interfaz HID++ del receptor: avisos y respuestas (kernellogitech.cpp)
+	void LogitechAttach (unsigned nIndex);
+	boolean LogitechStartRead (unsigned nIndex);
+	static void LogitechCompletion (CUSBRequest *pURB, void *pParam, void *pContext);
+	void LogitechPoll (void);
+	int SendLogitechReport (unsigned nIndex, const u8 *pReport);
+	u8			m_nLogitechDevice[MAX_KEYBOARDS];	// aparato del K400 Plus
+	unsigned		m_nLogitechTries[MAX_KEYBOARDS];
+	unsigned		m_nLogitechRetryAt[MAX_KEYBOARDS];	// (0: ninguna)
+	volatile unsigned	m_nLogitechGen[MAX_KEYBOARDS];		// cambia al desconectar
+	unsigned		m_nLogitechErrors[MAX_KEYBOARDS];
+	CUSBEndpoint		*m_pLogitechEndpoint[MAX_KEYBOARDS];
+	u8			*m_pLogitechBuffer[MAX_KEYBOARDS];
+#define LOGITECH_QUEUE		8
+#define LOGITECH_REPORT		20
+	u8			m_LogitechQueue[LOGITECH_QUEUE][LOGITECH_REPORT + 1];	// [0] = teclado
+	volatile unsigned	m_nLogitechQueueIn;
+	volatile unsigned	m_nLogitechQueueOut;
 
 	// Mandos USB
 	CUSBGamePadDevice * volatile m_pGamePads[MAX_GAMEPADS];

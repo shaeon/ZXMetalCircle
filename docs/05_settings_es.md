@@ -26,7 +26,7 @@ Todas las opciones van en una sola línea:
 | `speaker=` | `auto`, `beeper`, `tv`, `off` (modelo del altavoz del beeper) | `auto` |
 | `beeperfilter=` | `1` (quita el pitido de 1 bit), `0` | `1` |
 | `recreated=` | `0` (nunca), `auto` (por cable USB se reconoce al conectarlo; si no, detección automática), `1` (todos los teclados USB son Recreated) | `auto` |
-| `logifn=` | `1`: en el teclado Logitech K400 Plus (con su receptor Unifying), F1-F12 sin pulsar Fn (las funciones multimedia pasan a ir con Fn), como la opción de Logitech Options; el teclado lo olvida al dormirse y el emulador se lo vuelve a mandar con la primera tecla. Supone el teclado emparejado como primer aparato del receptor. En el menú, «Teclas F K400 Plus» | `0` |
+| `logifn=` | `1`: en el teclado Logitech K400 Plus (con su receptor Unifying), F1-F12 sin pulsar Fn (las funciones multimedia pasan a ir con Fn), como la opción de Logitech Options; el teclado lo olvida al dormirse; el emulador le pide al receptor sus avisos de conexión y se lo vuelve a mandar cuando el teclado despierta y enlaza (y con la primera tecla tras 3 segundos sin ninguna), y lo repite si el teclado contesta con un error. El número de aparato sale de ese aviso (hasta entonces, el primero emparejado). En el menú, «Teclas F K400 Plus» | `0` |
 | `cursors=` | `both` («automático»: con un joystick, solo joystick, y Mayúsculas + cursor es la tecla de cursor del Spectrum; en el ZX81 y el ZX80 con Kempston, Fuller o Timex, las dos cosas), `keys` (solo teclas), `joystick` (solo joystick). Alt+F4 los cambia | `both` |
 | `tabkey=` | TAB: `ext` (modo extendido) o `fire` (disparo, con joystick en el teclado) | `ext` |
 | `winkeys=` | Teclas Windows: `fire`, `ext` o `none` (nada) | `fire` |
