@@ -88,6 +88,9 @@ public:
 	// mantiene el horario de verano. Devuelve TRUE la primera vez que conecta.
 	boolean Process (void);
 
+	// ntp=: el servidor de hora (antes de Start; vacío = pool.ntp.org)
+	void SetNTPServer (const char *pServer)	{ m_NTPServer = pServer; }
+
 	TNetState GetState (void) const		{ return m_State; }
 	boolean IsWiFi (void) const		{ return m_bWiFi; }
 	const char *GetIPAddress (void) const	{ return m_IPAddress; }
@@ -153,6 +156,7 @@ private:
 	boolean m_bWiFi;
 	boolean m_bServicesStarted;
 	int m_nTimeZone;
+	CString m_NTPServer;
 	TSummerTime m_SummerTime;
 	unsigned m_nLastDSTCheck;
 

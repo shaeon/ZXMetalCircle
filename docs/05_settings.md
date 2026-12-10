@@ -67,6 +67,7 @@ All the options go on a single line:
 | `tz=` | time offset in minutes (60 = mainland Spain, 0 = UK and Canary Islands) | `60` |
 | `dst=` | `1` (automatic: European summer time, from late March to late October), `on` (always, one hour ahead) or `0` (never) | `1` |
 | `ip=`, `mask=`, `gw=`, `dns=` | fixed IP (without `ip=`, DHCP is used) | — |
+| `ntp=` | time server: a name or an IP (for example your router or one on your network) | `pool.ntp.org` |
 | `lec=` | `1` (LEC memory connected; on the 128K models it is used from 48 BASIC), `0` | `0` |
 | `if1=` | `auto` (connects when a microdrive is inserted), `1` (always), `0` (never) | `auto` |
 | `rs232=`, `zxnet=` | `1`, `0` (Interface 1 RS232 and ZX Net) | `1` |
@@ -118,7 +119,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | 4 Keyboard | F5 / Alt+F5, Recreated ZX, GPIO keyboard*, ZX81 keyboard, mouse sensitivity (greyed out with no mouse or when the Kempston is the joystick's) |
 | 5 Joysticks and pads | players 1 and 2 joysticks, each player's gamepad, extra gamepads, PC cursor keys, keyboard fire, gamepad buttons, test gamepads (see [04_usb_gamepads.md](04_usb_gamepads.md)) |
 | 6 Peripherals | Spectranet, esxDOS interface (divMMC or divIDE), import into esxDOS*, LEC memory, Interface 1, Multiface, RS232*, ZX Net*, real cassette*, invert cassette*, cassette GPIO* |
-| 7 Network and time | network*, WiFi network and WiFi country (saved in `wpa_supplicant.conf` and used after a restart, see [10_network.md](10_network.md)), time zone*, summer time*, fixed IP*, mask*, gateway*, DNS*, check HTTPS*, WiFi log* |
+| 7 Network and time | network*, WiFi network and WiFi country (saved in `wpa_supplicant.conf` and used after a restart, see [10_network.md](10_network.md)), time zone*, summer time*, fixed IP*, mask*, gateway*, DNS*, time server*, check HTTPS*, WiFi log* |
 | 8 Peripheral ROMs | Interface 1 ROM*, TR-DOS ROM* (Beta 128), Gluk ROM* (Pentagon 512 and 1024), esxDOS ROM* and Spectranet flash* (those in the `roms` folder with the right size), changes from the Pi (F2 in the file browser) |
 | 9 Web server | web page* (yes, read-only or no) and its password* |
 | 10 Update | check and install, saved package, check at boot, saved packages, settings on update |
@@ -138,7 +139,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 - Up and down to choose; **left and right** (or ENTER) to change the value; **PgUp and PgDn** (or Tab) to change page.
 - Also with the cursor keys: from the first option, **up** moves to the title; there **left and right** change page (the bar stays on the title), **ENTER** opens the list of pages to go straight to one, and **down** goes back to the options.
 - **For options with more than two values** (language, model, border, tape loading, joysticks, time zone...), **ENTER opens the whole list**, with the current value highlighted: choose with the cursor keys (or the key shown in front: 1-9, 0 for the tenth and A to Z for the next ones, in lists of up to 36) and ENTER to go back to the settings; ESC goes back without changing it. The arrows still go one by one. In two-value options (yes/no), ENTER switches to the other one.
-- **IP addresses are typed in**: ENTER on "Fixed IP", "Network mask", "Gateway" or "DNS server" and type the digits and dots (also on the numeric keypad); Backspace deletes, DEL empties it (automatic, with DHCP), ENTER accepts it if it is a valid IP and ESC leaves it as it was.
+- **IP addresses are typed in**: ENTER on "Fixed IP", "Network mask", "Gateway" or "DNS server" and type the digits and dots (also on the numeric keypad); Backspace deletes, DEL empties it (automatic, with DHCP), ENTER accepts it if it is a valid IP and ESC leaves it as it was. "Time server" is typed the same way, also with letters and the hyphen (SYMBOL SHIFT + J on the GPIO keyboard): a name or an IP; DEL leaves it "automatic" (`pool.ntp.org`).
 - The ROM and hard disk lists only show files without spaces in their names (`cmdline.txt` separates options with spaces).
 - Changes apply **at once**, except those marked with `*`, which need the Pi to be restarted.
 - **The ROMs** (16K/48K, 128K, Spanish 128K, +2, +2A, +3, +3e, Inves, Interface 1 and esxDOS), the +2A and +3 ROM version and the +3e language also apply at once: the new one is loaded and, if the Spectrum is using it (the running model, or the Interface 1 or divMMC connected), the Spectrum is reset with it; otherwise it is used when switching to that model or connecting the peripheral. The same goes for the hard disk at startup (it is mounted straight away), the time zone, summer time, "Check HTTPS" and "Invert cassette". The Spectranet flash still needs a Pi restart: it is only used the first time, after which the Spectranet uses its saved copy (`spectranet.flash`).

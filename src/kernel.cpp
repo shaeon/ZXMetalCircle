@@ -2561,6 +2561,14 @@ void CKernel::StartNetwork (void)
 	m_Network.SetWebOptions (strcmp (pWeb, "0") == 0 ? 0 : (strcasecmp (pWeb, "ro") == 0 ? 2 : 1),
 				 m_Options.GetAppOptionString ("webpass", ""));
 	m_Network.SetWebProtect (strcmp (m_Options.GetAppOptionString ("webprotect", "1"), "0") != 0);
+	// ntp=: el servidor de hora (un nombre o una IP; si no, pool.ntp.org)
+	const char *pNTP = m_Options.GetAppOptionString ("ntp", "");
+	if (!CSettings::IsValidHost (pNTP))
+	{
+		m_Logger.Write (FromKernel, LogWarning, "ntp=%s is not a valid server: using pool.ntp.org", pNTP);
+		pNTP = "";
+	}
+	m_Network.SetNTPServer (pNTP);
 	m_Network.Start (Mode, "zxmetalcircle", nTimeZone, DST,
 			 bStatic ? IP : 0, Mask, Gateway, DNS);
 
@@ -7796,6 +7804,11 @@ void CKernel::HandleGPIOKeyboard (void)
 			if (bSS && nHID == 0x10 && m_Menu.IsOpen () && m_Menu.IsEditing ())
 			{
 				m_Input.InjectKeyEvent (0x37, 0);	// '.'
+				continue;
+			}
+			if (bSS && nHID == 0x0D && m_Menu.IsOpen () && m_Menu.IsEditing ())
+			{
+				m_Input.InjectKeyEvent (0x2D, 0);	// '-' (SYMBOL SHIFT + J; ntp=)
 				continue;
 			}
 

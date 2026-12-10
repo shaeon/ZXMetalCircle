@@ -67,6 +67,7 @@ Todas las opciones van en una sola línea:
 | `tz=` | diferencia horaria en minutos (60 = España peninsular, 0 = Canarias) | `60` |
 | `dst=` | `1` (automático: el horario de verano europeo, de finales de marzo a finales de octubre), `on` (siempre, una hora más) o `0` (nunca) | `1` |
 | `ip=`, `mask=`, `gw=`, `dns=` | IP fija (si no se pone `ip=`, se usa DHCP) | — |
+| `ntp=` | servidor de hora: un nombre o una IP (p. ej. el de tu router o tu red) | `pool.ntp.org` |
 | `lec=` | `1` (memoria LEC conectada; en los 128K se usa desde 48 BASIC), `0` | `0` |
 | `if1=` | `auto` (se conecta al insertar un microdrive), `1` (siempre), `0` (nunca) | `auto` |
 | `rs232=`, `zxnet=` | `1`, `0` (RS232 y ZX Net del Interface 1) | `1` |
@@ -118,7 +119,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 | 4 Teclado | F5 / Alt+F5, Recreated ZX, teclado por GPIO*, teclado del ZX81, sensibilidad del ratón (en gris si no hay ratón o el Kempston es del joystick) |
 | 5 Joysticks y mandos | joystick de los jugadores 1 y 2, mando de cada jugador, mandos de más, cursores del PC, disparo con el teclado, botones del mando, probar mandos (ver [04_usb_gamepads_es.md](04_usb_gamepads_es.md)) |
 | 6 Periféricos | Spectranet, interfaz esxDOS (divMMC o divIDE), importar a esxDOS*, memoria LEC, Interface 1, Multiface, RS232*, ZX Net*, casete real*, invertir casete*, GPIO del casete* |
-| 7 Red y hora | red*, red WiFi y país WiFi (se guardan en `wpa_supplicant.conf` y se usan al reiniciar, ver [10_network_es.md](10_network_es.md)), zona horaria*, horario de verano*, IP fija*, máscara*, puerta de enlace*, DNS*, comprobar HTTPS*, registro WiFi* |
+| 7 Red y hora | red*, red WiFi y país WiFi (se guardan en `wpa_supplicant.conf` y se usan al reiniciar, ver [10_network_es.md](10_network_es.md)), zona horaria*, horario de verano*, IP fija*, máscara*, puerta de enlace*, DNS*, servidor de hora*, comprobar HTTPS*, registro WiFi* |
 | 8 ROMs de periféricos | ROM del Interface 1*, de TR-DOS* (Beta 128), Gluk* (Pentagon 512 y 1024), de esxDOS* y flash de la Spectranet* (las de la carpeta `roms` con el tamaño correcto), cambios desde la Pi (F2 en el navegador de ficheros) |
 | 9 Servidor web | página web* (sí, solo lectura o no) y su contraseña* |
 | 10 Actualización | buscar e instalar, paquete guardado, buscar al arrancar, paquetes guardados, configuración al actualizar |
@@ -138,7 +139,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 - Cursores arriba y abajo para elegir; **izquierda y derecha** (o ENTER) para cambiar el valor; **RePág y AvPág** (o Tab) para cambiar de página.
 - También con los cursores: desde la primera opción, **arriba** sube al título; ahí **izquierda y derecha** cambian de página (la barra se queda en el título), **ENTER** abre la lista de las páginas para ir directamente a una y **abajo** vuelve a las opciones.
 - **En las opciones de más de dos valores** (idioma, modelo, borde, carga de cintas, joysticks, zona horaria...), **ENTER abre la lista entera**, con el valor puesto marcado: se elige con los cursores (o con la tecla que sale delante: 1-9, 0 para la décima y de la A a la Z para las siguientes, en las listas de hasta 36) y ENTER, y se vuelve a la configuración; ESC vuelve sin cambiarlo. Las flechas siguen pasando de uno en uno. En las de dos valores (sí/no), ENTER cambia al otro.
-- **Las direcciones IP se escriben**: ENTER en "IP fija", "Máscara de red", "Puerta de enlace" o "Servidor DNS" y se teclean los números y los puntos (también con el teclado numérico); Retroceso borra, SUPR la deja vacía (automática, con DHCP), ENTER acepta si es una IP válida y ESC la deja como estaba.
+- **Las direcciones IP se escriben**: ENTER en "IP fija", "Máscara de red", "Puerta de enlace" o "Servidor DNS" y se teclean los números y los puntos (también con el teclado numérico); Retroceso borra, SUPR la deja vacía (automática, con DHCP), ENTER acepta si es una IP válida y ESC la deja como estaba. «Servidor de hora» se escribe igual, también con letras y el guion (SYMBOL SHIFT + J en el teclado GPIO): un nombre o una IP; SUPR la deja en «automático» (`pool.ntp.org`).
 - En las listas de ROMs y de discos duros solo salen los ficheros sin espacios en el nombre (`cmdline.txt` separa las opciones con espacios).
 - Los cambios se aplican **al momento**, salvo los marcados con `*`, que necesitan reiniciar la Pi.
 - **Las ROMs** (16K/48K, 128K, 128K español, +2, +2A, +3, +3e, Inves, Interface 1 y esxDOS), la versión de la ROM del +2A y del +3 y el idioma del +3e también se aplican al momento: se carga la nueva y, si el Spectrum está usando esa (el modelo en marcha, o el Interface 1 o la divMMC conectados), se reinicia el Spectrum con ella; si no, se usará al cambiar a ese modelo o al conectar el periférico. Igual el disco duro al inicio (se monta ya), la zona horaria, el horario de verano, «Comprobar HTTPS» e «Invertir casete». La flash de la Spectranet sigue necesitando reiniciar la Pi: solo se usa la primera vez, y después la Spectranet usa su copia guardada (`spectranet.flash`).

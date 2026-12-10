@@ -35,6 +35,7 @@ struct TSettingDef
 #define SETTINGS_MODEL_PAGE	100
 #define SETTING_NAME_LEN	32
 #define SETTING_VALUE_LEN	96	// (rutas de hdd=)
+#define SETTING_HOST_LEN	47	// el nombre de ntp= más largo
 #define SETTING_PAD_ID		16	// "045e:028e" o, el segundo igual, "045e:028e#2"
 #define SETTING_MAX_PADS	4
 
@@ -69,6 +70,7 @@ public:
 	// cuando están vacías
 	static boolean IsEditable (unsigned nIndex);
 	static boolean IsPassword (unsigned nIndex);
+	static boolean IsHost (unsigned nIndex);		// ntp=: un nombre o una IP
 	// Filas de acción (pValues = "*accion", clave con "_"): no tienen valores,
 	// se ejecutan con ENTER y nunca se escriben en cmdline.txt. Lo que se ve
 	// a la derecha lo pone el kernel con SetActionText.
@@ -96,6 +98,7 @@ public:
 	void SetPads (unsigned nCount, const char Ids[][SETTING_PAD_ID], const char Names[][SETTING_NAME_LEN]);
 	void SetActionText (const char *pKey, const char *pText);
 	static boolean IsValidIP (const char *p);
+	static boolean IsValidHost (const char *p);
 
 	// Cambia la lista de valores de una opción (los idiomas, al arrancar)
 	static void SetValueList (const char *pKey, const char *pValues, const char *pNames);

@@ -178,6 +178,7 @@ static TSettingDef Settings[] =
 	{"mask",	N_("Máscara de red"),	6, "*ip", "255.255.255.0",				"",	FALSE},
 	{"gw",		N_("Puerta de enlace"),	6, "*ip", N_("automática"),			"",	FALSE},
 	{"dns",		N_("Servidor DNS"),	6, "*ip", N_("automático"),			"",	FALSE},
+	{"ntp",		N_("Servidor de hora"),	6, "*host", N_("automático"),				"",	FALSE},
 	{"tlsverify",	N_("Comprobar HTTPS"),	6, "1|0", N_("sí|no"),					"1",	TRUE},
 
 	// 7 ROMs de periféricos (las listas de las ROMs, también las de los
@@ -321,7 +322,55 @@ int CSettings::Find (const char *pKey) const
 boolean CSettings::IsEditable (unsigned nIndex)
 {
 	return    nIndex < NUM_SETTINGS
-	       && (strcmp (Settings[nIndex].pValues, "*ip") == 0 || IsPassword (nIndex));
+	       && (strcmp (Settings[nIndex].pValues, "*ip") == 0 || IsPassword (nIndex) || IsHost (nIndex));
+}
+
+// Opción con un nombre de servidor o una IP (ntp=)
+boolean CSettings::IsHost (unsigned nIndex)
+{
+	return nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pValues, "*host") == 0;
+}
+
+// Un nombre de servidor (letras minúsculas, números, punto y guion; sin
+// punto ni guion al principio o al final de cada parte) o una IP; vacío vale
+// (el de fábrica)
+boolean CSettings::IsValidHost (const char *p)
+{
+	size_t nLen = strlen (p);
+	if (nLen == 0)
+	{
+		return TRUE;
+	}
+	if (nLen > SETTING_HOST_LEN)
+	{
+		return FALSE;
+	}
+	char cPrev = '.';
+	for (; *p != '\0'; p++)
+	{
+		char c = *p;
+		boolean bAlnum = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+		if (c == '.')
+		{
+			if (cPrev == '.' || cPrev == '-')
+			{
+				return FALSE;
+			}
+		}
+		else if (c == '-')
+		{
+			if (cPrev == '.')
+			{
+				return FALSE;
+			}
+		}
+		else if (!bAlnum)
+		{
+			return FALSE;
+		}
+		cPrev = c;
+	}
+	return cPrev != '.' && cPrev != '-';
 }
 
 // Opción de texto libre (contraseña): letras minúsculas y números

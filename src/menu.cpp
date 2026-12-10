@@ -2096,16 +2096,20 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		{
 			unsigned nLen = strlen (m_EditBuf);
 			boolean bPass = CSettings::IsPassword (Index[m_nSettingsRow]);
+			boolean bHost = CSettings::IsHost (Index[m_nSettingsRow]);
+			unsigned nMax = bHost ? SETTING_HOST_LEN : bPass ? 16 : 15;
 			char c = 0;
-			if (bPass && nKey >= 0x04 && nKey <= 0x1D)	c = 'a' + nKey - 0x04;	// contraseña: letras
+			if ((bPass || bHost) && nKey >= 0x04 && nKey <= 0x1D)	c = 'a' + nKey - 0x04;	// letras
 			else if (nKey >= 0x1E && nKey <= 0x26)	c = '1' + nKey - 0x1E;
 			else if (nKey == 0x27)			c = '0';
 			else if (nKey >= 0x59 && nKey <= 0x61)	c = '1' + nKey - 0x59;	// teclado numérico
 			else if (nKey == 0x62)			c = '0';
 			else if ((nKey == 0x37 || nKey == 0x63) && !bPass)	c = '.';
+			else if (bHost && (nKey == 0x2D || nKey == 0x38 || nKey == 0x56))
+				c = '-';		// (- en EE. UU., en España y en el numérico)
 
 			m_bEditBad = FALSE;
-			if (c != 0 && nLen < (bPass ? 16u : 15u))
+			if (c != 0 && nLen < nMax)
 			{
 				m_EditBuf[nLen] = c;
 				m_EditBuf[nLen + 1] = '\0';
@@ -2120,7 +2124,7 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			}
 			else if (nKey == HID_KEY_ENTER || nKey == 0x58)
 			{
-				if (bPass || CSettings::IsValidIP (m_EditBuf))
+				if (bPass || (bHost ? CSettings::IsValidHost (m_EditBuf) : CSettings::IsValidIP (m_EditBuf)))
 				{
 					m_bEditing = FALSE;
 					m_nChangedSetting = Index[m_nSettingsRow];
@@ -3099,7 +3103,9 @@ void CMenu::Draw (TPixel *pScreen)
 			CString Value;
 			if (m_bEditing && i == m_nSettingsRow)
 			{
-				Value = m_EditBuf;		// escribiendo: lo escrito y el cursor
+				// escribiendo: lo escrito y el cursor (si no cabe, el final)
+				size_t nLen = strlen (m_EditBuf);
+				Value = m_EditBuf + (nLen > 15 ? nLen - 15 : 0);
 				Value.Append ("_");
 			}
 			else
@@ -3198,8 +3204,11 @@ void CMenu::Draw (TPixel *pScreen)
 		if (m_bEditing)
 		{
 			boolean bPass = m_nSettingsRow < nRows && CSettings::IsPassword (Index[m_nSettingsRow]);
+			boolean bHost = m_nSettingsRow < nRows && CSettings::IsHost (Index[m_nSettingsRow]);
 			m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 6),
 					    bPass ? T ("Letras y números; SUPR la quita")
+					    : bHost ? (m_bEditBad ? T ("No vale (p. ej. ntp.lan o 192.168.1.1)")
+								  : T ("Nombre o IP; SUPR deja pool.ntp.org"))
 					    : m_bEditBad ? T ("No es una IP válida (p. ej. 192.168.1.50)")
 							 : T ("Números y punto; SUPR deja automática"),
 					    m_bEditBad ? COLOR_UI_TITLE : COLOR_UI_DIM, COLOR_UI_PANEL, TEXT_COLS);

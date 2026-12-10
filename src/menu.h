@@ -381,7 +381,7 @@ private:
 	char m_TapeMessage[64];		// aviso arriba (tras una edición)
 	boolean m_bEditing;		// escribiendo una opción (IP) de la configuración
 	boolean m_bEditBad;		// lo escrito no es una IP válida
-	char m_EditBuf[16];
+	char m_EditBuf[SETTING_HOST_LEN + 1];
 };
 
 #endif

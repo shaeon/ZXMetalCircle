@@ -181,6 +181,8 @@ jobs:
           ./padsettings_test
           g++ -O2 -std=c++17 -I. -I$S -o modelopts_test modelopts_test.cpp $S/settings.cpp t_stub.cpp
           ./modelopts_test
+          g++ -O2 -std=c++17 -I. -I$S -o ntphost_test ntphost_test.cpp $S/settings.cpp t_stub.cpp
+          ./ntphost_test
           g++ -O2 -std=c++17 -I$S -o configtxt_test configtxt_test.cpp $S/configtxt.cpp
           ./configtxt_test
           g++ -O2 -std=c++17 -I$S -o display_test display_test.cpp $S/displaychoose.cpp

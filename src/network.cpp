@@ -365,7 +365,9 @@ boolean CNetworkManager::Process (void)
 	{
 		m_bServicesStarted = TRUE;
 
-		new CNTPDaemon (NTP_SERVER, m_pNet);
+		const char *pNTP = m_NTPServer.GetLength () > 0 ? (const char *) m_NTPServer : NTP_SERVER;
+		CLogger::Get ()->Write (FromNet, LogNotice, "NTP server: %s", pNTP);
+		new CNTPDaemon (pNTP, m_pNet);
 		if (m_nWebMode != 0)			// web=0: sin servidor web
 		{
 			new CZXWebServer (m_pNet);
