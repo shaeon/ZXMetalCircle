@@ -845,6 +845,33 @@ void CMenu::OpenSettings (void)
 	}
 }
 
+// La configuración en la página y la fila de una opción
+void CMenu::OpenSettingsAt (const char *pKey)
+{
+	OpenSettings ();
+	if (m_pSettings == 0)
+	{
+		return;
+	}
+	int nIndex = m_pSettings->Find (pKey);
+	if (nIndex < 0)
+	{
+		return;
+	}
+	m_nSettingsPage = m_pSettings->GetDef (nIndex).nPage;
+	m_nSettingsRow = 0;
+	unsigned Index[SETTINGS_MAX];
+	unsigned nRows = SettingsOnPage (Index, SETTINGS_MAX);
+	for (unsigned i = 0; i < nRows; i++)
+	{
+		if (Index[i] == (unsigned) nIndex)
+		{
+			m_nSettingsRow = i;
+		}
+	}
+	FixSettingsRow ();
+}
+
 // ESPACIO en F7, con el modelo ya puesto: la configuración, en las opciones
 // del modelo (como ENTER en «Opciones del modelo»); ESC vuelve a «Máquina»,
 // en esa fila

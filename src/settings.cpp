@@ -101,6 +101,7 @@ static TSettingDef Settings[] =
 	{"scanlines",	N_("Scanlines"),	1, "0|1", N_("no|sí"),					"0",	TRUE},
 	// (en config.txt, no en cmdline.txt: ver IsConfigTxt)
 	{"scaling_kernel", N_("Escalado de la GPU"), 1, "8|6|3", N_("nítido (8)|suave (6)|muy suave (3)"), "8",	FALSE},
+	{"hdmi_mode",	N_("Modo HDMI"),	1, "auto|31|19|16|4", N_("automático|1080p 50 Hz|720p 50 Hz|1080p 60 Hz|720p 60 Hz"), "auto", FALSE},
 	{"pureblack",	N_("Negro puro (48K)"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"invesbright",	N_("Error de brillo"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (aproximado)"),		"0",	TRUE},
 	{"indicators",	N_("Indicadores de unidad"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
@@ -111,7 +112,6 @@ static TSettingDef Settings[] =
 	{"beeperfilter", N_("Quitar pitido 1 bit"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"sounddev",	N_("Salida de sonido"),	1, "sndhdmi|sndpwm|sndusb|none", N_("HDMI|jack (PWM)|USB|ninguna"), "sndhdmi", FALSE},
 	{"gpioaudio",	N_("Sonido por GPIO12"), 1, "1|0", N_("sí|no"),				"1",	FALSE},
-	{"multicore",	N_("Imagen en el núcleo 1"), 1, "1|0", N_("sí|no"),			"1",	FALSE},
 
 	// 2 Cintas y grabación
 	{"tape",	N_("Carga de cintas"),	2, "flash|fast|normal", N_("instantánea|rápida|real"), "flash", TRUE},
@@ -325,7 +325,9 @@ boolean CSettings::IsEditable (unsigned nIndex)
 // Opción de texto libre (contraseña): letras minúsculas y números
 boolean CSettings::IsConfigTxt (unsigned nIndex)
 {
-	return nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "scaling_kernel") == 0;
+	return    nIndex < NUM_SETTINGS
+	       && (   strcmp (Settings[nIndex].pKey, "scaling_kernel") == 0
+		   || strcmp (Settings[nIndex].pKey, "hdmi_mode") == 0);
 }
 
 boolean CSettings::IsAction (unsigned nIndex)
@@ -1068,15 +1070,6 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	{
 #if RASPPI <= 3
 		return Is ("sounddev", "sndpwm") && !Is ("gpiokbd", "plus3");
-#else
-		return FALSE;
-#endif
-	}
-	// la imagen en el núcleo 1: solo en las Pi con varios núcleos (2, 3 y 4)
-	if (strcmp (pKey, "multicore") == 0)
-	{
-#ifdef ARM_ALLOW_MULTI_CORE
-		return TRUE;
 #else
 		return FALSE;
 #endif

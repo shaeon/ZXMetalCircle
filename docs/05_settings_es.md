@@ -112,7 +112,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 | Página | Opciones |
 | --- | --- |
 | 1 Máquina | idioma, **marca**, modelo, **opciones del modelo** (ver abajo), velocidad, ULAplus |
-| 2 Imagen y sonido | borde, scanlines, escalado de la GPU* (en `config.txt`, ver [11_picture_and_sound_es.md](11_picture_and_sound_es.md)), indicadores de unidad, sonido AY, volumen, altavoz, quitar pitido 1 bit, salida de sonido*, sonido por GPIO12*, imagen en el núcleo 1* |
+| 2 Imagen y sonido | borde, scanlines, escalado de la GPU* y modo HDMI* (en `config.txt`, ver [11_picture_and_sound_es.md](11_picture_and_sound_es.md)), indicadores de unidad, sonido AY, volumen, altavoz, quitar pitido 1 bit, salida de sonido*, sonido por GPIO12* |
 | 3 Cintas y grabación | modo de carga, oír la carga, SAVE a la SD, formato de SAVE, formato de F8 |
 | 4 Teclado | F5 / Alt+F5, Recreated ZX, teclado por GPIO*, teclado del ZX81, sensibilidad del ratón (en gris si no hay ratón o el Kempston es del joystick) |
 | 5 Joysticks y mandos | joystick de los jugadores 1 y 2, mando de cada jugador, mandos de más, cursores del PC, disparo con el teclado, botones del mando, probar mandos (ver [04_usb_gamepads_es.md](04_usb_gamepads_es.md)) |

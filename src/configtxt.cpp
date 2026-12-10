@@ -138,3 +138,35 @@ bool ConfigTxtSet (const char *pText, const char *pKey, const char *pValue, char
 	strcpy (q, pTo);
 	return true;
 }
+
+bool ConfigTxtDelete (const char *pText, const char *pKey, char *pOut, unsigned nOutSize)
+{
+	char *q = pOut;
+	bool bTop = true;
+	for (const char *p = pText; *p != '\0'; )
+	{
+		const char *pEnd = LineEnd (p);
+		const char *pNext = NextLine (p);
+		if (bTop && IsSection (p, pEnd))
+		{
+			bTop = false;
+		}
+		if (!bTop || MatchKey (p, pEnd, pKey) == 0)
+		{
+			unsigned n = pNext - p;
+			if ((unsigned) (q - pOut) + n + 1 > nOutSize)
+			{
+				return false;
+			}
+			memcpy (q, p, n);
+			q += n;
+		}
+		p = pNext;
+	}
+	if ((unsigned) (q - pOut) + 1 > nOutSize)
+	{
+		return false;
+	}
+	*q = '\0';
+	return true;
+}

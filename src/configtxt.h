@@ -24,4 +24,8 @@ bool ConfigTxtGet (const char *pText, const char *pKey, char *pValue, unsigned n
 // no cabe en pOut
 bool ConfigTxtSet (const char *pText, const char *pKey, const char *pValue, char *pOut, unsigned nOutSize);
 
+// pText sin las líneas de pKey de la parte de arriba (todas; las comentadas
+// y las de las secciones se quedan). false si no cabe en pOut
+bool ConfigTxtDelete (const char *pText, const char *pKey, char *pOut, unsigned nOutSize);
+
 #endif

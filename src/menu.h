@@ -103,6 +103,7 @@ public:
 	void OpenKeyHelp (boolean bZX81 = FALSE, boolean b2068 = FALSE, boolean bRealZX81 = FALSE);
 	void SetSettings (CSettings *pSettings)	{ m_pSettings = pSettings; }
 	void OpenSettings (void);		// configuración (C desde la ayuda)
+	void OpenSettingsAt (const char *pKey);	// configuración, en la fila de esa opción
 	// La configuración en las opciones del modelo puesto (ESPACIO en F7)
 	void OpenModelOptions (void);
 	// ESPACIO en F7: elegir el modelo y abrir sus opciones (se lee una vez)

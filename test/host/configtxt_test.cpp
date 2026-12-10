@@ -78,6 +78,23 @@ int main (void)
 	char Small[8];
 	chk ("sin sitio: false", !ConfigTxtSet (Boot, "scaling_kernel", "8", Small, sizeof Small));
 
+	// quitar una opción
+	auto Del = [] (const char *pText, const char *pKey) -> std::string
+	{
+		char Out[512];
+		if (!ConfigTxtDelete (pText, pKey, Out, sizeof Out)) return "(no cabe)";
+		return Out;
+	};
+	chk ("borrar: se quita la línea", Del ("a=1\nhdmi_mode=31\nb=2\n", "hdmi_mode") == "a=1\nb=2\n");
+	chk ("borrar: todas las de arriba", Del ("hdmi_mode=4\na=1\n hdmi_mode = 31\n", "hdmi_mode") == "a=1\n");
+	chk ("borrar: la comentada se queda", Del ("#hdmi_mode=31\na=1\n", "hdmi_mode") == "#hdmi_mode=31\na=1\n");
+	chk ("borrar: la de una sección se queda", Del ("a=1\n[pi4]\nhdmi_mode=31\n", "hdmi_mode") == "a=1\n[pi4]\nhdmi_mode=31\n");
+	chk ("borrar: no está", Del ("a=1\n", "hdmi_mode") == "a=1\n");
+	chk ("borrar: CRLF", Del ("a=1\r\nhdmi_safe=1\r\nb=2\r\n", "hdmi_safe") == "a=1\r\nb=2\r\n");
+	chk ("borrar: última sin salto", Del ("a=1\nhdmi_safe=1", "hdmi_safe") == "a=1\n");
+	chk ("borrar: otra que empieza igual se queda", Del ("hdmi_mode_x=1\n", "hdmi_mode") == "hdmi_mode_x=1\n");
+	chk ("borrar sin sitio: false", !ConfigTxtDelete (Boot, "hdmi_mode", Small, sizeof Small));
+
 	printf ("%s\n", fails ? "FALLOS" : "todo bien");
 	return fails != 0;
 }

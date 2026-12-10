@@ -24,10 +24,12 @@ boot_delay=0
 # Si la pantalla no se detecta
 #hdmi_force_hotplug=1
 
-# Si no hay imagen: el modo HDMI más compatible
+# Si no hay imagen: el modo HDMI más compatible. Arrancar con la R pulsada
+# (mayúsculas + R: además, config.txt y cmdline.txt de fábrica) lo pone solo
 #hdmi_safe=1
 
-# Forzar un modo HDMI (quita el # de hdmi_group y de un hdmi_mode). El
+# Forzar un modo HDMI (quita el # de hdmi_group y de un hdmi_mode, o elígelo
+# en la configuración, página 2, «Modo HDMI», que pide confirmarlo). El
 # Spectrum va a 50 Hz: con la pantalla a 50 Hz el movimiento es más suave que
 # a 60. Si la pantalla no admite el modo elegido, se queda sin imagen.
 #hdmi_group=1

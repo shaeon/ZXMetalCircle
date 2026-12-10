@@ -419,6 +419,15 @@ CKernel::CKernel (void)
 	m_bRebootChoice = FALSE;
 	m_bConfigRebootChoice = FALSE;
 	m_bConfigTxtSaved = FALSE;
+	m_bHDMISaved = FALSE;
+	m_nHDMIScreen = 0;
+	m_nHDMIStart = 0;
+	m_nHDMILeft = 0;
+	m_nRescueStart = 0;
+	m_nRescueHeld = 0;
+	m_bRescueDone = TRUE;			// (hasta Run)
+	m_bRescueShift = FALSE;
+	memset (m_KeyMatrix, 0, sizeof m_KeyMatrix);
 	m_MIDIOut = GetMIDIOutOption (m_Options.GetAppOptionString ("midi", "0"));
 	m_pMIDISerial = 0;
 	m_WiFiStep = WiFiStepNone;
@@ -3278,6 +3287,7 @@ void CKernel::LoadSettings (void)
 	// con otro valor, sale el parecido, pero solo se escribe si se cambia)
 	m_ConfigScaling = "6";
 	static char Config[CONFIG_TXT_MAX] CACHE_ALIGN;
+	Config[0] = '\0';
 	if (m_bSDMounted && ReadTextFile ("SD:/config.txt", Config, sizeof Config))
 	{
 		char Value[8];
@@ -3288,6 +3298,11 @@ void CKernel::LoadSettings (void)
 		}
 	}
 	m_Settings.SetValue ("scaling_kernel", m_ConfigScaling);
+
+	// el modo HDMI, también de config.txt (con hdmi_safe=1, «seguro», que en
+	// el menú es «automático»: guardar entonces quita hdmi_safe)
+	LoadHDMIConfig (m_bSDMounted && Config[0] != '\0' ? Config : 0);
+	m_Settings.SetValue ("hdmi_mode", strcmp (m_ConfigHDMI, "safe") == 0 ? "auto" : (const char *) m_ConfigHDMI);
 
 	m_Settings.ClearDirty ();
 	m_bSettingsLoaded = TRUE;
@@ -3911,6 +3926,20 @@ void CKernel::SaveSettings (void)
 		m_ConfigScaling = m_Settings.GetValue (nScaling);
 		m_bConfigTxtSaved = TRUE;
 	}
+	// el modo HDMI, el último (su copia de config.txt ya lleva el escalado):
+	// en el arranque siguiente hay que confirmarlo (ver kernelhdmi.cpp)
+	m_bHDMISaved = FALSE;
+	int nHDMI = m_Settings.Find ("hdmi_mode");
+	if (nHDMI >= 0 && strcmp (m_Settings.GetValue (nHDMI), m_ConfigHDMI) != 0)
+	{
+		if (!SaveHDMIMode (m_Settings.GetValue (nHDMI)))
+		{
+			ShowMessage (T ("No se ha podido cambiar config.txt"));
+			return;
+		}
+		m_bConfigTxtSaved = TRUE;
+		m_bHDMISaved = TRUE;
+	}
 	ShowMessage (m_bConfigTxtSaved ? T ("Guardado en cmdline.txt y config.txt")
 				       : T ("Guardado en cmdline.txt (copia: cmdline.bak)"));
 }
@@ -3926,10 +3955,18 @@ boolean CKernel::WriteConfigTxt (const char *pKey, const char *pValue)
 	{
 		return FALSE;			// (o es más grande de lo que cabe)
 	}
-	if (!ConfigTxtSet (Old, pKey, pValue, New, sizeof New))
+	if (!ConfigTxtSet (Old, pKey, pValue, New, sizeof New) || !WriteConfigTxtText (New))
 	{
 		return FALSE;
 	}
+	m_Logger.Write (FromKernel, LogNotice, "config.txt: %s=%s", pKey, pValue);
+	return TRUE;
+}
+
+// config.txt nuevo entero (como en WriteConfigTxt: config.tmp, config.bak)
+boolean CKernel::WriteConfigTxtText (const char *pNew)
+{
+	const char *New = pNew;
 	unsigned nLength = strlen (New);
 
 	f_chmod ("SD:/config.tmp", 0, AM_RDO);
@@ -3957,7 +3994,6 @@ boolean CKernel::WriteConfigTxt (const char *pKey, const char *pValue)
 		f_rename ("SD:/config.bak", "SD:/config.txt");	// (el de antes, otra vez)
 		return FALSE;
 	}
-	m_Logger.Write (FromKernel, LogNotice, "config.txt: %s=%s", pKey, pValue);
 	return TRUE;
 }
 
@@ -6791,7 +6827,9 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 {
 	if (m_Menu.IsOpen ())
 	{
-		TMenuResult Result = m_Menu.HandleKey (rEvent);
+		// (la cuenta atrás del modo HDMI y las pantallas de recuperación
+		// van antes que el menú)
+		TMenuResult Result = HDMIKeyEvent (rEvent) ? MenuResultNone : m_Menu.HandleKey (rEvent);
 		if (PadTestMenuResult (Result))
 		{
 			// página 5: «Probar mandos»
@@ -7111,7 +7149,8 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 				// lo de config.txt (el escalado), al reiniciar: se pregunta
 				m_bConfigTxtSaved = FALSE;
 				m_bConfigRebootChoice = TRUE;
-				m_Menu.OpenChoice (T ("Escalado guardado en config.txt"));
+				m_Menu.OpenChoice (m_bHDMISaved ? T ("Modo HDMI guardado en config.txt")
+							       : T ("Escalado guardado en config.txt"));
 				m_Menu.SetChoiceNote (T ("Se aplica al reiniciar la Pi"));
 				m_Menu.SetChoiceItem (0, T ("Reiniciar ahora"));
 				m_Menu.SetChoiceItem (1, T ("Más tarde"));
@@ -7618,6 +7657,7 @@ void CKernel::HandleGPIOKeyboard (void)
 		}
 	}
 
+	memcpy (m_KeyMatrix, Combined, sizeof m_KeyMatrix);	// (para RescueCheck)
 	if (!bAny)
 	{
 		return;
@@ -8200,10 +8240,13 @@ TShutdownMode CKernel::Run (void)
 	m_Network.SetBusyHandler (NetBusyHandler, this);
 	m_Menu.SetRemoteSource (&m_TNFS);
 
+	HDMIBootCheck ();		// cuenta atrás del modo HDMI o aviso de la recuperación
+
 	while (TRUE)
 	{
 		UpdateUSB ();
 		HandleGPIOKeyboard ();
+		RescueCheck ();		// R al arrancar (los primeros segundos)
 
 		TKeyEvent Event;
 		while (m_Input.GetKeyEvent (&Event))
@@ -8223,6 +8266,7 @@ TShutdownMode CKernel::Run (void)
 				PadEditPoll ();		// "Botones del mando": el botón pulsado (aquí,
 							// porque con el menú abierto el bucle no sigue)
 				PadTestPoll ();		// «Probar mandos»: salir con un botón
+				HDMIPoll ();		// la cuenta atrás del modo HDMI
 				FileCopyPoll ();	// copiar un fichero (F2), a trozos
 				NetworkHousekeeping ();	// (antes de pintar: su mensaje sale ya)
 				UpdateStatusLines ();

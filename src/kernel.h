@@ -223,6 +223,7 @@ private:
 	void ApplySetting (unsigned nIndex);
 	void SaveSettings (void);
 	boolean WriteConfigTxt (const char *pKey, const char *pValue);
+	boolean WriteConfigTxtText (const char *pNew);
 	void SetupEsxFolder (void);
 	void SetupLanguages (void);
 	void OpenUnitsScreen (void);
@@ -338,6 +339,21 @@ private:
 	void PadTestPoll (void);
 	static void PadTestDrawHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
 	void PadTestDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
+	// «Modo HDMI» (página 2), su cuenta atrás y la recuperación con R al
+	// arrancar (kernelhdmi.cpp)
+	static const char *HDMIModeName (const char *pMode);
+	void LoadHDMIConfig (const char *pConfig);
+	boolean SaveHDMIMode (const char *pMode);
+	void HDMIBootCheck (void);
+	void HDMIConfirmFooter (void);
+	boolean HDMIKeyEvent (const TKeyEvent &rEvent);
+	void HDMIPoll (void);
+	void RescueCheck (void);
+	void DoRescue (boolean bFactory);
+	void RescueReboot (unsigned nBlinks);
+	boolean CopyTextFile (const char *pFrom, const char *pTo, char *pBuffer, unsigned nSize);
+	static void HDMIDrawHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
+	void HDMIDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
 	void UpdatePadPlayers (void);
 	void LoadPadProfile (unsigned nPad, TJoystickMode Mode);	// joysticks/VVVV-PPPP/<tipo>.txt		// a qué jugador va cada mando (pad1, pad2, padextra)
 	void NextJoystick (unsigned nPlayer);
@@ -588,6 +604,18 @@ private:
 	boolean			m_bConfigRebootChoice;	// ... o la de reiniciar por config.txt
 	boolean			m_bConfigTxtSaved;	// el último guardado cambió config.txt
 	CString			m_ConfigScaling;	// scaling_kernel= de config.txt (8, 6 o 3)
+	CString			m_ConfigHDMI;		// el modo HDMI de config.txt (auto, 31... o safe)
+	boolean			m_bHDMISaved;		// el último guardado cambió el modo HDMI
+	unsigned		m_nHDMIScreen;		// pantalla de kernelhdmi.cpp abierta (o 0)
+	CString			m_HDMINew;		// la cuenta atrás: el modo nuevo y el de antes
+	CString			m_HDMIPrev;
+	unsigned		m_nHDMIStart;
+	unsigned		m_nHDMILeft;		// segundos que le quedan
+	unsigned		m_nRescueStart;		// R al arrancar: desde cuándo se mira,
+	unsigned		m_nRescueHeld;		// desde cuándo está pulsada (o 0)
+	boolean			m_bRescueDone;		// y si ya no hay que mirarla
+	boolean			m_bRescueShift;		// con mayúsculas
+	u8			m_KeyMatrix[8];		// la matriz de los teclados de GPIO y Recreated
 	char			m_OptionWarning[44];	// aviso de cmdline.txt al arrancar
 	unsigned		m_nWarningFrames;	// cuadros que le quedan al aviso
 	CEarSource		*m_pEarSource;
