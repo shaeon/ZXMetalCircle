@@ -327,7 +327,9 @@ r $ROOT/tools/circle/usbmass_zxmc_lun.inc
 		rm -rf "$B"
 	fi
 	mkdir -p "$B"
-	tar -C "$ROOT" --exclude='*.o' --exclude='*.d' -cf - Makefile src roms third_party | tar -C "$B" -xf -
+	# (boot/config.txt y boot/cmdline.txt van dentro del kernel: los de fábrica de
+	# mayúsculas + R al arrancar, ver src/factory.S)
+	tar -C "$ROOT" --exclude='*.o' --exclude='*.d' -cf - Makefile src roms third_party boot/config.txt boot/cmdline.txt | tar -C "$B" -xf -
 	if [ "$QEMU" = 1 ]; then
 		# QEMU no emula el sonido HDMI ni PWM (al fallar, Circle toca registros
 		# HDMI que no existen y se cuelga) ni responde al DHCP
