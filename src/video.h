@@ -96,6 +96,11 @@ public:
 private:
 	boolean CreateFrameBuffer (void);
 	boolean AllocFrameBuffer (unsigned nMaxPages);
+	void ClearPages (void);
+#if RASPPI >= 5
+	boolean AllocOwnPages (void);
+	void FreeOwnPages (void);
+#endif
 
 private:
 	CBcmFrameBuffer *m_pFrameBuffer;
@@ -120,6 +125,15 @@ private:
 	TPixel *m_pWideLine;			// una línea de 512 con su borde al doble
 	unsigned m_nPage;
 	unsigned	m_nPages;		// páginas del framebuffer (3, o menos si el firmware no las da)
+#define VIDEO_MAX_PAGES	3
+	u8 *m_pPageBase[VIDEO_MAX_PAGES];	// el principio de cada página
+	unsigned m_nPagePitch;
+#if RASPPI >= 5
+	// Pi 5: si el firmware no da más de una página, tres propias en la
+	// memoria (con caché: se limpia tras dibujar), que el HVS lee igual
+	boolean m_bOwnPages;
+	void *m_pOwnBlock[VIDEO_MAX_PAGES];
+#endif
 
 	u16 m_Palette[256];
 	const u8 *m_pFont;

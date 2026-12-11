@@ -39,7 +39,6 @@ CPi5Plane::CPi5Plane (void)
 :	m_bTried (FALSE),
 	m_bAttached (FALSE),
 	m_bTaken (FALSE),
-	m_nAddress (0),
 	m_nPitch (0),
 	m_nWidth (0),
 	m_nHeight (0),
@@ -68,7 +67,7 @@ kms::Hvs *CPi5Plane::GetHvs (void)
 }
 
 boolean CPi5Plane::Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigned nHeight,
-			 unsigned nPages)
+			 unsigned nPages, u8 *const *ppPages)
 {
 	m_bTaken = FALSE;
 	if (pFrameBuffer == 0 || GetHvs () == 0)
@@ -77,7 +76,7 @@ boolean CPi5Plane::Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigne
 		return FALSE;
 	}
 	// Con dos se dibujaría en la que aún se ve hasta el barrido siguiente
-	if (nPages < PI5PLANE_PAGES)
+	if (nPages != PI5PLANE_PAGES)
 	{
 		CLogger::Get ()->Write (From, LogWarning, "Only %u framebuffer pages", nPages);
 		SET_ERROR ("%u pag.", nPages);
@@ -113,12 +112,37 @@ boolean CPi5Plane::Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigne
 	{
 		CLogger::Get ()->Write (From, LogWarning,
 					"The firmware's plane is not the framebuffer (%llx, pitch %u, ARM %llx, pitch %u)",
-					nFW, m_Hvs.FirmwarePitch (), nARM, nPitch);
+					(unsigned long long) nFW, m_Hvs.FirmwarePitch (),
+					(unsigned long long) nARM, nPitch);
 		SET_ERROR ("fw %llx/%u/%x", (unsigned long long) nFW, m_Hvs.FirmwarePitch (), (unsigned) m_Hvs.FirmwareFormat ());
 		return FALSE;
 	}
 
-	m_nAddress = nFW;
+	if (ppPages != 0)
+	{
+		// Páginas propias: solo si el HVS lee la memoria donde el ARM (así
+		// lee el framebuffer del firmware); si no, solo leería este
+		if (nFW != nARM)
+		{
+			CLogger::Get ()->Write (From, LogWarning,
+						"The HVS reads the framebuffer at %llx, not at %llx",
+						(unsigned long long) nFW, (unsigned long long) nARM);
+			SET_ERROR ("fw %llx != %llx", (unsigned long long) nFW,
+				   (unsigned long long) nARM);
+			return FALSE;
+		}
+		for (unsigned i = 0; i < nPages; i++)
+		{
+			m_nAddress[i] = (u64) (uintptr) ppPages[i];
+		}
+	}
+	else
+	{
+		for (unsigned i = 0; i < nPages; i++)
+		{
+			m_nAddress[i] = nFW + (u64) i * nPitch * nHeight;
+		}
+	}
 	m_nPitch = nPitch;
 	m_nWidth = nWidth;
 	m_nHeight = nHeight;
@@ -148,8 +172,9 @@ boolean CPi5Plane::Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigne
 	m_bTaken = TRUE;
 	m_Error[0] = '\0';
 	CLogger::Get ()->Write (From, LogNotice,
-				"Page flipping by the HVS: %u pages of %ux%u at %llx (ARM %llx), format %x",
-				nPages, nWidth, nHeight, nFW, nARM, m_nFormat);
+				"Page flipping by the HVS: %u pages of %ux%u %s, framebuffer at %llx (ARM %llx), format %x",
+				nPages, nWidth, nHeight, ppPages != 0 ? "in memory" : "in the framebuffer",
+				(unsigned long long) nFW, (unsigned long long) nARM, m_nFormat);
 	return TRUE;
 }
 
@@ -243,7 +268,7 @@ boolean CPi5Plane::ShowPage (unsigned nPage, boolean bReplace)
 
 	kms::Plane Plane;
 	memset (&Plane, 0, sizeof Plane);
-	Plane.address = m_nAddress + (u64) nPage * m_nPitch * m_nHeight;
+	Plane.address = m_nAddress[nPage];
 	Plane.pitch = m_nPitch;
 	Plane.src_width = nWidth;
 	Plane.src_height = nHeight;

@@ -22,9 +22,11 @@
 // entero, con las páginas una encima de otra. Allí las páginas las cambia el
 // HVS con una lista nuestra (pi5plane.h); si no se puede, una sola página
 // (con algún corte de imagen, como antes).
-#define FB_MAX_PAGES	3
+#define FB_MAX_PAGES	VIDEO_MAX_PAGES
 #if RASPPI >= 5
 #include "pi5plane.h"
+#include <circle/memory.h>
+#include <circle/synchronize.h>
 #endif
 
 // La GPU escala el framebuffer a la pantalla, salvo en la Pi 5: allí el
@@ -93,6 +95,10 @@ CVideo::CVideo (void)
 	m_pWideLine (0),
 	m_nPage (0),
 	m_nPages (1),
+	m_nPagePitch (0),
+#if RASPPI >= 5
+	m_bOwnPages (FALSE),
+#endif
 	m_pFont (0)
 {
 	m_nExtGlyphs = 0;
@@ -113,6 +119,7 @@ CVideo::~CVideo (void)
 {
 #if RASPPI >= 5
 	CPi5Plane::Get ()->Release ();
+	FreeOwnPages ();
 #endif
 	delete m_pFrameBuffer;
 	m_pFrameBuffer = 0;
@@ -354,11 +361,11 @@ boolean CVideo::CreateFrameBuffer (void)
 	    && m_pFrameBuffer->GetWidth () == m_nFBWidth
 	    && m_pFrameBuffer->GetHeight () == m_nFBHeight)
 	{
-		memset ((void *) (uintptr) m_pFrameBuffer->GetBuffer (), 0,
-			m_pFrameBuffer->GetPitch () * m_nFBHeight * m_nPages);
+		ClearPages ();
 		return TRUE;
 	}
 	CPi5Plane::Get ()->Release ();
+	FreeOwnPages ();
 #endif
 	delete m_pFrameBuffer;
 	m_pFrameBuffer = 0;
@@ -370,15 +377,38 @@ boolean CVideo::CreateFrameBuffer (void)
 	}
 
 #if RASPPI >= 5
-	// Las páginas solo sirven si el HVS las cambia: si no, una sola
-	if (   m_nPages > 1
-	    && !CPi5Plane::Get ()->Take (m_pFrameBuffer, m_nFBWidth, m_nFBHeight, m_nPages))
+	// El firmware de la Pi 5 no suele dar más de una página (a 1920x1080 no
+	// da ni dos): entonces tres propias en la memoria. Las páginas solo
+	// sirven si el HVS las cambia: si no, una sola
+	if (m_nPages < FB_MAX_PAGES)
 	{
-		delete m_pFrameBuffer;
-		m_pFrameBuffer = 0;
-		if (!AllocFrameBuffer (1))
+		if (m_nPages > 1)
 		{
-			return FALSE;
+			delete m_pFrameBuffer;
+			m_pFrameBuffer = 0;
+			if (!AllocFrameBuffer (1))
+			{
+				return FALSE;
+			}
+		}
+		AllocOwnPages ();
+	}
+	if (   m_nPages > 1
+	    && !CPi5Plane::Get ()->Take (m_pFrameBuffer, m_nFBWidth, m_nFBHeight, m_nPages,
+					 m_bOwnPages ? m_pPageBase : 0))
+	{
+		if (m_bOwnPages)
+		{
+			FreeOwnPages ();
+		}
+		else
+		{
+			delete m_pFrameBuffer;
+			m_pFrameBuffer = 0;
+			if (!AllocFrameBuffer (1))
+			{
+				return FALSE;
+			}
 		}
 	}
 #endif
@@ -425,12 +455,81 @@ boolean CVideo::AllocFrameBuffer (unsigned nMaxPages)
 		return FALSE;
 	}
 
-	// Limpia las páginas
 	u8 *pBuffer = (u8 *) (uintptr) m_pFrameBuffer->GetBuffer ();
-	memset (pBuffer, 0, m_pFrameBuffer->GetPitch () * m_nFBHeight * m_nPages);
+	m_nPagePitch = m_pFrameBuffer->GetPitch ();
+	for (unsigned i = 0; i < m_nPages; i++)
+	{
+		m_pPageBase[i] = pBuffer + i * m_nPagePitch * m_nFBHeight;
+	}
+	ClearPages ();
 
 	return TRUE;
 }
+
+// Limpia las páginas
+void CVideo::ClearPages (void)
+{
+	for (unsigned i = 0; i < m_nPages; i++)
+	{
+		memset (m_pPageBase[i], 0, m_nPagePitch * m_nFBHeight);
+#if RASPPI >= 5
+		if (m_bOwnPages)
+		{
+			CleanAndInvalidateDataCacheRange ((uintptr) m_pPageBase[i],
+							  m_nPagePitch * m_nFBHeight);
+		}
+#endif
+	}
+}
+
+#if RASPPI >= 5
+// Tres páginas propias, con el paso del framebuffer del firmware y alineadas
+// a 4 KB (líneas de caché enteras). FALSE: se sigue con la del firmware
+boolean CVideo::AllocOwnPages (void)
+{
+	unsigned nBytes = (m_nPagePitch * m_nFBHeight + 4095) & ~4095U;
+	for (unsigned i = 0; i < FB_MAX_PAGES; i++)
+	{
+		m_pOwnBlock[i] = CMemorySystem::HeapAllocate (nBytes + 4096, HEAP_DMA30);
+		if (m_pOwnBlock[i] == 0)
+		{
+			while (i-- > 0)
+			{
+				CMemorySystem::HeapFree (m_pOwnBlock[i]);
+			}
+			CLogger::Get ()->Write ("video", LogWarning, "No memory for the pages");
+			return FALSE;
+		}
+	}
+	for (unsigned i = 0; i < FB_MAX_PAGES; i++)
+	{
+		m_pPageBase[i] = (u8 *) (((uintptr) m_pOwnBlock[i] + 4095) & ~(uintptr) 4095);
+	}
+	m_bOwnPages = TRUE;
+	m_nPages = FB_MAX_PAGES;
+	ClearPages ();
+	return TRUE;
+}
+
+// Vuelve a la página del firmware
+void CVideo::FreeOwnPages (void)
+{
+	if (!m_bOwnPages)
+	{
+		return;
+	}
+	for (unsigned i = 0; i < FB_MAX_PAGES; i++)
+	{
+		CMemorySystem::HeapFree (m_pOwnBlock[i]);
+	}
+	m_bOwnPages = FALSE;
+	m_nPages = 1;
+	if (m_pFrameBuffer != 0)
+	{
+		m_pPageBase[0] = (u8 *) (uintptr) m_pFrameBuffer->GetBuffer ();
+	}
+}
+#endif
 
 void CVideo::Present (const TPixel *pScreen, const TWideLines *pWide)
 {
@@ -572,9 +671,8 @@ void CVideo::Render (const TPixel *pScreen, const TWideLines *pWide)
 		pWide = 0;
 	}
 
-	unsigned nPitch = m_pFrameBuffer->GetPitch ();
-	u8 *pBase = (u8 *) (uintptr) m_pFrameBuffer->GetBuffer ()
-		    + (m_nPage * m_nFBHeight + m_nOffsetY) * nPitch + m_nOffsetX * sizeof (TPixel);
+	unsigned nPitch = m_nPagePitch;
+	u8 *pBase = m_pPageBase[m_nPage] + m_nOffsetY * nPitch + m_nOffsetX * sizeof (TPixel);
 
 	unsigned nWidth = m_Visible.nWidth;
 
@@ -694,6 +792,21 @@ void CVideo::Render (const TPixel *pScreen, const TWideLines *pWide)
 			CopyPixels (pDest, m_bScanlines ? m_pDimBuf : pRow, nLineBytes);
 		}
 	}
+
+#if RASPPI >= 5
+	// Las páginas propias tienen caché: a la memoria, para el HVS
+	// (solo las líneas dibujadas: el resto de la página sigue en negro)
+	if (m_bOwnPages)
+	{
+		unsigned nRows = m_nRepeat == 0 ? m_nOutHeight : m_Visible.nHeight * m_nRepeat;
+		if (m_nOffsetY + nRows > m_nFBHeight)
+		{
+			nRows = m_nFBHeight - m_nOffsetY;
+		}
+		CleanAndInvalidateDataCacheRange ((uintptr) (m_pPageBase[m_nPage] + m_nOffsetY * nPitch),
+						  nRows * nPitch);
+	}
+#endif
 }
 
 void CVideo::FillRect (TPixel *pScreen, int x, int y, int w, int h, u8 nColor)

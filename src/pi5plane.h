@@ -44,11 +44,13 @@ public:
 	// El HVS (enganchado la primera vez), o 0 si no hay puerto HDMI en marcha
 	kms::Hvs *GetHvs (void);
 
-	// Después de crear el framebuffer de nPages páginas de nWidth x nHeight
-	// (ya limpias): el HVS pasa a enseñar la página 0. FALSE si no se puede
-	// (el firmware sigue enseñando el framebuffer entero).
+	// Después de crear el framebuffer y nPages páginas de nWidth x nHeight
+	// (ya limpias), con el paso del framebuffer: el HVS pasa a enseñar la
+	// página 0. Las páginas son las del framebuffer (ppPages = 0) o propias
+	// en la memoria (ppPages, solo si el HVS lee la memoria en la dirección
+	// del ARM). FALSE si no se puede (el firmware sigue con su framebuffer).
 	boolean Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigned nHeight,
-		      unsigned nPages);
+		      unsigned nPages, u8 *const *ppPages);
 
 	// Antes de borrar el framebuffer: la imagen vuelve a la lista del firmware
 	void Release (void);
@@ -82,8 +84,7 @@ private:
 	boolean m_bAttached;
 	boolean m_bTaken;
 
-	u64 m_nAddress;			// la página 0 como la ve el HVS
-	u64 m_nOldAddress;		// la del framebuffer anterior (para no tomarla por la nueva)
+	u64 m_nAddress[PI5PLANE_PAGES];	// cada página como la ve el HVS
 	unsigned m_nPitch;
 	unsigned m_nWidth;
 	unsigned m_nHeight;
