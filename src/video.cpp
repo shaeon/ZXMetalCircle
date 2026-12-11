@@ -98,7 +98,9 @@ CVideo::CVideo (void)
 	m_nPagePitch (0),
 #if RASPPI >= 5
 	m_bOwnPages (FALSE),
+	m_bHvsScale (FALSE),
 #endif
+	m_bSmooth (FALSE),
 	m_pFont (0)
 {
 	m_nExtGlyphs = 0;
@@ -362,8 +364,10 @@ boolean CVideo::CreateFrameBuffer (void)
 	    && m_pFrameBuffer->GetHeight () == m_nFBHeight)
 	{
 		ClearPages ();
+		SetupHvsScale ();
 		return TRUE;
 	}
+	m_bHvsScale = FALSE;
 	CPi5Plane::Get ()->Release ();
 	FreeOwnPages ();
 #endif
@@ -415,6 +419,9 @@ boolean CVideo::CreateFrameBuffer (void)
 
 	// Se ve la página 0; se dibuja en la siguiente
 	m_nPage = m_nPages > 1 ? 1 : 0;
+#if RASPPI >= 5
+	SetupHvsScale ();
+#endif
 
 	CLogger::Get ()->Write ("video", LogNotice, "Framebuffer %ux%u, %u pagina%s",
 				m_nFBWidth, m_nFBHeight, m_nPages, m_nPages > 1 ? "s" : "");
@@ -465,6 +472,53 @@ boolean CVideo::AllocFrameBuffer (unsigned nMaxPages)
 
 	return TRUE;
 }
+
+boolean CVideo::IsHvsScaled (void) const
+{
+#if RASPPI >= 5
+	return m_bHvsScale;
+#else
+	return FALSE;
+#endif
+}
+
+boolean CVideo::SetSmooth (boolean bSmooth)
+{
+	if (bSmooth == m_bSmooth)
+	{
+		return FALSE;
+	}
+	m_bSmooth = bSmooth;
+	return TRUE;
+}
+
+#if RASPPI >= 5
+// La imagen la amplía el HVS en vez de la CPU: la del Spectrum se copia tal
+// cual arriba a la izquierda de la página y el HVS la lleva al mismo sitio y
+// tamaño en que la dibujaba la CPU. Con scanlines o líneas de 512, la CPU
+// como antes (el HVS no oscurece líneas ni mezcla anchos)
+void CVideo::SetupHvsScale (void)
+{
+	m_bHvsScale = FALSE;
+	CPi5Plane *pPlane = CPi5Plane::Get ();
+	if (!pPlane->IsTaken ())
+	{
+		return;
+	}
+	if (m_bScanlines || m_bWideMode)
+	{
+		pPlane->SetScale (0, 0, 0, 0, 0, 0, TRUE);
+		return;
+	}
+
+	unsigned nWidth = m_Visible.nWidth;
+	unsigned nHeight = m_Visible.nHeight;
+	unsigned nOutWidth = m_nRepeat == 0 ? m_nOutWidth : nWidth * m_nRepeat;
+	unsigned nOutHeight = m_nRepeat == 0 ? m_nOutHeight : nHeight * m_nRepeat;
+	m_bHvsScale = pPlane->SetScale (nWidth, nHeight, m_nOffsetX, m_nOffsetY,
+					nOutWidth, nOutHeight, !m_bSmooth);
+}
+#endif
 
 // Limpia las páginas
 void CVideo::ClearPages (void)
@@ -672,9 +726,25 @@ void CVideo::Render (const TPixel *pScreen, const TWideLines *pWide)
 	}
 
 	unsigned nPitch = m_nPagePitch;
-	u8 *pBase = m_pPageBase[m_nPage] + m_nOffsetY * nPitch + m_nOffsetX * sizeof (TPixel);
-
 	unsigned nWidth = m_Visible.nWidth;
+
+#if RASPPI >= 5
+	if (m_bHvsScale)
+	{
+		// tal cual, arriba a la izquierda: la amplía el HVS
+		u8 *pPage = m_pPageBase[m_nPage];
+		unsigned nLineBytes = nWidth * sizeof (TPixel);
+		for (int y = 0; y < m_Visible.nHeight; y++)
+		{
+			memcpy (pPage + y * nPitch,
+				pScreen + (m_Visible.y + y) * SCREEN_WIDTH + m_Visible.x, nLineBytes);
+		}
+		CleanAndInvalidateDataCacheRange ((uintptr) pPage, m_Visible.nHeight * nPitch);
+		return;
+	}
+#endif
+
+	u8 *pBase = m_pPageBase[m_nPage] + m_nOffsetY * nPitch + m_nOffsetX * sizeof (TPixel);
 
 	if (m_nRepeat == 1)
 	{

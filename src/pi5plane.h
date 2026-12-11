@@ -68,6 +68,14 @@ public:
 	// la que dibujar ahora: ni la que se ve ni la que espera para verse.
 	unsigned Flip (unsigned nPage);
 
+	// Escalado por el HVS: la imagen de nSrcWidth x nSrcHeight de arriba a la
+	// izquierda de cada página se amplía a nWidth x nHeight en x, y (nítido:
+	// el píxel más cercano; si no, filtrado). nSrcWidth = 0: sin escalar,
+	// como el firmware. Se aplica ya; FALSE si no se escala (el HVS no puede)
+	boolean SetScale (unsigned nSrcWidth, unsigned nSrcHeight,
+			  int x, int y, unsigned nWidth, unsigned nHeight, boolean bNearest);
+	boolean IsScaled (void) const	{ return m_bScaled; }
+
 	// Durante un cambio de modo (src/kms/pi5/modeset, con el canal parado):
 	// nuestra lista si la imagen es nuestra, si no la del firmware
 	void Reinstall (void);
@@ -75,6 +83,7 @@ public:
 private:
 	CPi5Plane (void);
 
+	boolean ShowNext (unsigned nPage);
 	boolean ShowPage (unsigned nPage, boolean bReplace);
 	unsigned FreePage (void) const;
 
@@ -95,6 +104,15 @@ private:
 	int m_nPending;			// la que espera al barrido siguiente (-1: ninguna)
 	unsigned m_nPendingFrame;	// el contador de barridos al darla
 	unsigned m_nPendingTicks;
+
+	boolean m_bScaled;
+	unsigned m_nSrcWidth;
+	unsigned m_nSrcHeight;
+	int m_nDstX;
+	int m_nDstY;
+	unsigned m_nDstWidth;
+	unsigned m_nDstHeight;
+	boolean m_bNearest;
 
 	char m_Error[40];
 	unsigned m_nFlips;

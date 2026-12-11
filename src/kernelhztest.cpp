@@ -113,6 +113,11 @@ void CKernel::HzTestUpdate (void)
 	Line.Format (T ("Páginas: %u"), m_Video.GetPages ());
 #endif
 	m_HzTestLine[n++] = Line;
+#if RASPPI >= 5
+	m_HzTestLine[n++] =   !m_Video.IsHvsScaled () ? T ("Escalado: CPU")
+			    : m_ConfigScaling.Compare ("8") == 0 ? T ("Escalado: HVS, nítido")
+			    : T ("Escalado: HVS, filtrado");
+#endif
 
 	m_HzTestLine[n++] = m_HzTestResult;
 	for (unsigned i = 0; i < n; i++)

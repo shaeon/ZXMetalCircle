@@ -256,7 +256,8 @@ private:
 	void EjectUnit (unsigned nUnit);
 	void ShowFrame (const TPixel *pScreen, const TWideLines *pWide = 0);
 	void SetVideoMode (TBorderSize Border, boolean bScanlines);
-	void SetWideMode (boolean bWide);	// imagen preparada para las líneas de 512
+	void SetWideMode (boolean bWide);
+	void ApplyHvsScaling (void);	// imagen preparada para las líneas de 512
 	static void FillWideTest (TWideLines *pWide);	// test512=1 (kernelbench.cpp)
 	void PollVideo (void);
 	void CheckTapeModel (void);

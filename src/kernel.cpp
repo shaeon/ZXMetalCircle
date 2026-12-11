@@ -3338,6 +3338,7 @@ void CKernel::LoadSettings (void)
 		}
 	}
 	m_Settings.SetValue ("scaling_kernel", m_ConfigScaling);
+	ApplyHvsScaling ();
 
 	// el modo HDMI, también de config.txt (con hdmi_safe=1, «seguro», que en
 	// el menú es «automático»: guardar entonces quita hdmi_safe)
@@ -3982,6 +3983,7 @@ void CKernel::SaveSettings (void)
 		}
 		m_ConfigScaling = m_Settings.GetValue (nScaling);
 		m_bConfigTxtSaved = TRUE;
+		ApplyHvsScaling ();
 	}
 	// el modo HDMI, el último (su copia de config.txt ya lleva el escalado):
 	// en el arranque siguiente hay que confirmarlo (ver kernelhdmi.cpp)
@@ -5951,6 +5953,19 @@ void CKernel::SetVideoMode (TBorderSize Border, boolean bScanlines)
 	}
 #endif
 	m_Video.SetMode (Border, bScanlines);
+}
+
+// Pi 5: el escalado de la GPU lo hace el HVS (CVideo), al momento: nítido
+// con el 8, filtrado con el 6 o el 3. En las otras Pi lo hace el firmware
+// con scaling_kernel de config.txt, al reiniciar
+void CKernel::ApplyHvsScaling (void)
+{
+#if RASPPI >= 5
+	if (m_Video.SetSmooth (m_ConfigScaling.Compare ("8") != 0))
+	{
+		SetVideoMode (m_Video.GetBorderSize (), m_Video.GetScanlines ());
+	}
+#endif
 }
 
 void CKernel::SetWideMode (boolean bWide)

@@ -78,6 +78,11 @@ public:
 	boolean SetWideMode (boolean bWide);
 	boolean IsWideMode (void) const		{ return m_bWideMode; }
 	unsigned GetPages (void) const		{ return m_nPages; }
+	// Pi 5: la imagen la amplía el HVS (sin scanlines ni líneas de 512) en
+	// vez de la CPU; bSmooth = filtrada (scaling_kernel 6 o 3), si no, nítida.
+	// SetSmooth: TRUE si cambia (se aplica con el SetMode siguiente)
+	boolean IsHvsScaled (void) const;
+	boolean SetSmooth (boolean bSmooth);
 	// Para la medida (bench=1): el framebuffer y cada cuánto se repite un
 	// píxel (0 = aumento fraccionario)
 	unsigned GetFBWidth (void) const	{ return m_nFBWidth; }
@@ -98,6 +103,7 @@ private:
 	boolean AllocFrameBuffer (unsigned nMaxPages);
 	void ClearPages (void);
 #if RASPPI >= 5
+	void SetupHvsScale (void);
 	boolean AllocOwnPages (void);
 	void FreeOwnPages (void);
 #endif
@@ -133,7 +139,9 @@ private:
 	// memoria (con caché: se limpia tras dibujar), que el HVS lee igual
 	boolean m_bOwnPages;
 	void *m_pOwnBlock[VIDEO_MAX_PAGES];
+	boolean m_bHvsScale;			// la amplía el HVS: se copia 1:1 arriba a la izquierda
 #endif
+	boolean m_bSmooth;
 
 	u16 m_Palette[256];
 	const u8 *m_pFont;

@@ -48,6 +48,14 @@ CPi5Plane::CPi5Plane (void)
 	m_nPending (-1),
 	m_nPendingFrame (0),
 	m_nPendingTicks (0),
+	m_bScaled (FALSE),
+	m_nSrcWidth (0),
+	m_nSrcHeight (0),
+	m_nDstX (0),
+	m_nDstY (0),
+	m_nDstWidth (0),
+	m_nDstHeight (0),
+	m_bNearest (TRUE),
 	m_nFlips (0),
 	m_nReplaced (0)
 {
@@ -148,6 +156,7 @@ boolean CPi5Plane::Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigne
 	m_nHeight = nHeight;
 	m_nPages = nPages;
 	m_nFormat = m_Hvs.FirmwareFormat ();
+	m_bScaled = FALSE;			// (lo pone CVideo después, si toca)
 
 	if (!ShowPage (0, FALSE))
 	{
@@ -206,6 +215,16 @@ unsigned CPi5Plane::Flip (unsigned nPage)
 		return nPage;
 	}
 
+	ShowNext (nPage);
+
+	unsigned nNext = FreePage ();
+	m_Lock.Release ();
+	return nNext;
+}
+
+// Da la página nPage para el barrido siguiente (con m_Lock)
+boolean CPi5Plane::ShowNext (unsigned nPage)
+{
 	unsigned nCount = m_Hvs.FrameCount ();
 	if (   m_nPending >= 0
 	    && (   nCount != m_nPendingFrame
@@ -217,21 +236,62 @@ unsigned CPi5Plane::Flip (unsigned nPage)
 
 	// Si la anterior aún espera (dos cuadros en un barrido), se cambia por
 	// esta sin tocar la lista que se está viendo; la anterior queda libre
-	if (m_nPending >= 0)
+	boolean bReplace = m_nPending >= 0;
+	if (!ShowPage (nPage, bReplace))
+	{
+		return FALSE;
+	}
+	m_nFlips++;
+	if (bReplace)
 	{
 		m_nReplaced++;
 	}
-	if (ShowPage (nPage, m_nPending >= 0))
+	m_nPending = nPage;
+	m_nPendingFrame = nCount;
+	m_nPendingTicks = CTimer::GetClockTicks ();
+	return TRUE;
+}
+
+boolean CPi5Plane::SetScale (unsigned nSrcWidth, unsigned nSrcHeight,
+			     int x, int y, unsigned nWidth, unsigned nHeight, boolean bNearest)
+{
+	m_Lock.Acquire ();
+	if (!m_bTaken)
 	{
-		m_nFlips++;
-		m_nPending = nPage;
-		m_nPendingFrame = nCount;
-		m_nPendingTicks = CTimer::GetClockTicks ();
+		m_bScaled = FALSE;
+		m_Lock.Release ();
+		return FALSE;
 	}
 
-	unsigned nNext = FreePage ();
+	m_bScaled = nSrcWidth != 0;
+	m_nSrcWidth = nSrcWidth;
+	m_nSrcHeight = nSrcHeight;
+	m_nDstX = x;
+	m_nDstY = y;
+	m_nDstWidth = nWidth;
+	m_nDstHeight = nHeight;
+	m_bNearest = bNearest;
+
+	// Se prueba ya con la página de ahora (las páginas se acaban de limpiar):
+	// si el HVS no puede (memoria de líneas, tamaños), sin escalar
+	unsigned nPage = m_nPending >= 0 ? (unsigned) m_nPending : m_nShown;
+	boolean bOK = ShowNext (nPage);
+	if (!bOK && m_bScaled)
+	{
+		CLogger::Get ()->Write (From, LogWarning, "Cannot scale %ux%u to %ux%u",
+					nSrcWidth, nSrcHeight, nWidth, nHeight);
+		m_bScaled = FALSE;
+		ShowNext (nPage);
+	}
+	else if (bOK && m_bScaled)
+	{
+		CLogger::Get ()->Write (From, LogNotice, "Scaled by the HVS: %ux%u to %ux%u at %d,%d (%s)",
+					nSrcWidth, nSrcHeight, nWidth, nHeight, x, y,
+					bNearest ? "sharp" : "smooth");
+	}
+	boolean bScaled = m_bScaled;
 	m_Lock.Release ();
-	return nNext;
+	return bScaled;
 }
 
 void CPi5Plane::Reinstall (void)
@@ -261,22 +321,36 @@ void CPi5Plane::Reinstall (void)
 
 boolean CPi5Plane::ShowPage (unsigned nPage, boolean bReplace)
 {
-	// Como la enseñaba el firmware: arriba a la izquierda, sin escalar (y sin
-	// salirse de la pantalla)
-	unsigned nWidth = m_nWidth < m_Hvs.Width () ? m_nWidth : m_Hvs.Width ();
-	unsigned nHeight = m_nHeight < m_Hvs.Height () ? m_nHeight : m_Hvs.Height ();
-
 	kms::Plane Plane;
 	memset (&Plane, 0, sizeof Plane);
 	Plane.address = m_nAddress[nPage];
 	Plane.pitch = m_nPitch;
-	Plane.src_width = nWidth;
-	Plane.src_height = nHeight;
-	Plane.x = 0;
-	Plane.y = 0;
-	Plane.width = nWidth;
-	Plane.height = nHeight;
-	Plane.nearest = true;
+	if (m_bScaled)
+	{
+		// La imagen del Spectrum arriba a la izquierda de la página; el HVS
+		// la amplía a su sitio en la pantalla
+		Plane.src_width = m_nSrcWidth;
+		Plane.src_height = m_nSrcHeight;
+		Plane.x = m_nDstX;
+		Plane.y = m_nDstY;
+		Plane.width = m_nDstWidth;
+		Plane.height = m_nDstHeight;
+		Plane.nearest = m_bNearest;
+	}
+	else
+	{
+		// Como la enseñaba el firmware: arriba a la izquierda, sin escalar
+		// (y sin salirse de la pantalla)
+		unsigned nWidth = m_nWidth < m_Hvs.Width () ? m_nWidth : m_Hvs.Width ();
+		unsigned nHeight = m_nHeight < m_Hvs.Height () ? m_nHeight : m_Hvs.Height ();
+		Plane.src_width = nWidth;
+		Plane.src_height = nHeight;
+		Plane.x = 0;
+		Plane.y = 0;
+		Plane.width = nWidth;
+		Plane.height = nHeight;
+		Plane.nearest = true;
+	}
 	Plane.alpha = false;
 	Plane.format = m_nFormat;
 
