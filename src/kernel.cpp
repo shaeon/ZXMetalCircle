@@ -334,6 +334,12 @@ CKernel::CKernel (void)
 	}
 	m_bSettingsLoaded = FALSE;
 	m_pTK95ROM = 0;
+	m_nLogSD = 0;
+	m_nLogSDBytes = 0;
+	m_nLogSDNext = 0;
+	m_nKeyLogIn = 0;
+	m_nKeyLogOut = 0;
+	m_nKeyLogLost = 0;
 	m_bTKROMv3 = TRUE;
 	m_bTKTurbo = FALSE;
 	m_pZX81ROM = 0;
@@ -1305,6 +1311,10 @@ void CKernel::KeyStatusHandlerRaw (unsigned char ucModifiers, const unsigned cha
 	}
 
 	unsigned nIndex = (unsigned) (uintptr) pArg;
+	if (s_pThis->m_nLogSD >= 2)
+	{
+		s_pThis->LogKeyReport (nIndex, ucModifiers, RawKeys);
+	}
 	if (nIndex >= MAX_KEYBOARDS)
 	{
 		s_pThis->m_Input.UpdateFromReport (ucModifiers, RawKeys);
@@ -2564,6 +2574,7 @@ void CKernel::StartNetwork (void)
 
 	m_Network.SetTLSVerify (m_Options.GetAppOptionDecimal ("tlsverify", 1) != 0);
 	m_Network.SetWiFiLog (m_Options.GetAppOptionDecimal ("wifilog", 0));
+	m_nLogSD = m_Options.GetAppOptionDecimal ("logsd", 0);
 	// web=1 (completa), ro (solo lectura) o 0 (apagada); webpass= contraseña
 	const char *pWeb = m_Options.GetAppOptionString ("web", "1");
 	WebSetInUseCheck (WebInUse, this);
@@ -3421,6 +3432,7 @@ void CKernel::SyncSetting (const char *pKey)
 	else if (strcmp (pKey, "tkmem") == 0)		pValue = m_pSpectrum->GetTKMEM () ? "1" : "0";
 	else if (strcmp (pKey, "tkshadow") == 0)	pValue = m_pSpectrum->GetTKShadow () ? "1" : "0";
 	else if (strcmp (pKey, "tkturbo") == 0)		pValue = m_bTKTurbo ? "1" : "0";
+	else if (strcmp (pKey, "logsd") == 0)		pValue = m_nLogSD >= 2 ? "2" : m_nLogSD == 1 ? "1" : "0";
 	else if (strcmp (pKey, "scorpturbo") == 0)	pValue = m_pSpectrum->GetScorpionTurbo () ? "1" : "0";
 	else if (strcmp (pKey, "scorpprof") == 0)	pValue = m_pSpectrum->GetScorpionProfROM () ? "1" : "0";
 	else if (strcmp (pKey, "smuc") == 0)		pValue = m_pSpectrum->GetSMUC () ? "1" : "0";
@@ -3595,6 +3607,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "tkmem") == 0)		m_pSpectrum->SetTKMEM (strcmp (pValue, "1") == 0);	// (con un TK, reset)
 	else if (strcmp (pKey, "tkshadow") == 0)	m_pSpectrum->SetTKShadow (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "tkturbo") == 0)		m_bTKTurbo = strcmp (pValue, "1") == 0;	// (desde el bloque siguiente)
+	else if (strcmp (pKey, "logsd") == 0)		m_nLogSD = atoi (pValue);
 	else if (strcmp (pKey, "scorpturbo") == 0)	m_pSpectrum->SetScorpionTurbo (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "scorpprof") == 0)	m_pSpectrum->SetScorpionProfROM (strcmp (pValue, "1") == 0);	// (reset)
 	else if (strcmp (pKey, "smuc") == 0)		m_pSpectrum->SetSMUC (strcmp (pValue, "1") == 0);
@@ -8329,6 +8342,7 @@ TShutdownMode CKernel::Run (void)
 	while (TRUE)
 	{
 		UpdateUSB ();
+		FlushLogSD ();			// registro en la SD (logsd=)
 		HandleGPIOKeyboard ();
 		RescueCheck ();		// R al arrancar (los primeros segundos)
 		RefreshPoll ();		// «Frecuencia de la pantalla»

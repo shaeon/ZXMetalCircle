@@ -28,6 +28,7 @@
 // (at your option) any later version.
 //
 #include "kernel.h"
+#include <stdio.h>
 #include <circle/usb/usbendpoint.h>
 #include <circle/usb/usbrequest.h>
 #include <circle/usb/usb.h>
@@ -191,6 +192,17 @@ void CKernel::LogitechPoll (void)
 		if (nIndex >= MAX_KEYBOARDS || !m_bLogitech[nIndex])
 		{
 			continue;
+		}
+		if (m_nLogSD >= 2)
+		{
+			// (logsd=2) todo lo que llega del receptor por la interfaz 2
+			unsigned nLen = r[0] == 0x11 ? LOGITECH_REPORT : 7;
+			char Hex[3 * LOGITECH_REPORT + 1];
+			for (unsigned i = 0; i < nLen; i++)
+			{
+				snprintf (Hex + 3 * i, 4, " %02X", r[i]);
+			}
+			m_Logger.Write (FromKernel, LogNotice, "Logitech ukbd%u <-%s", nIndex + 1, Hex);
 		}
 
 		if (r[0] == 0x10 && r[2] == 0x41)

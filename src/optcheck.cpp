@@ -101,6 +101,7 @@ static const TOptionDef Options[] =
 	{"dns",		0},
 	{"tlsverify",	"0|1"},
 	{"wifilog",	"0|1|2"},
+	{"logsd",	"0|1|2"},
 	{"hdd",		0},
 	{"p3elang",	"es|en"},
 	{"plus2aver",	"41|40|es"},

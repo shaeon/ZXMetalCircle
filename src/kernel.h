@@ -833,6 +833,20 @@ private:
 	boolean			m_bIndicators;		// indicators=1: D, H, M1-M8 y grabación
 	boolean			m_bF5Files;		// f5=files: F5 abre los ficheros y Alt+F5 hace la NMI
 	volatile u8		m_LastReport[8];	// último informe USB (modificadores + 6 teclas)
+
+	// Registro en la SD (logsd=, kernellogsd.cpp): 0 = no, 1 = el registro
+	// (lo mismo que sale por el puerto serie) en SD:/registro.txt, 2 =
+	// además cada informe de los teclados USB y del receptor Logitech
+	void FlushLogSD (void);
+	void LogKeyReport (unsigned nIndex, u8 ucModifiers, const u8 *pKeys);
+	unsigned		m_nLogSD;
+	unsigned		m_nLogSDBytes;
+	unsigned		m_nLogSDNext;		// segundo de la siguiente escritura
+#define KEYLOG_RING		32
+	u8			m_KeyLog[KEYLOG_RING][9];	// [0] = teclado, modificadores, 6 teclas, [8] = 1 lleno
+	volatile unsigned	m_nKeyLogIn;
+	unsigned		m_nKeyLogOut;
+	unsigned		m_nKeyLogLost;
 	unsigned		m_nSkippedFrames;	// cuadros no mostrados por ir con retraso
 	u64			m_nLastMDRSave;
 	TBorderSize		m_BorderSize;		// tamaño de borde elegido
