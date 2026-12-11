@@ -11,9 +11,9 @@
 // cambia la frecuencia pedida. Qué modo pedir lo decide DisplayChoose
 // (displaychoose.cpp): la pareja CEA del modo de ahora (las teles), o un
 // modo a medida si el rango del EDID lo admite (los monitores); si no se
-// puede, se queda como está y lo dice el registro. Solo en las Pi 1 a 4 (el
-// servicio de TV del firmware, displaymode.cpp), y nunca con hdmi_safe=1 (la
-// R del arranque).
+// puede, se queda como está y lo dice el registro. En las Pi 1 a 4, con el
+// servicio de TV del firmware; en la Pi 5, con src/kms (displaymode.cpp).
+// Nunca con hdmi_safe=1 (la R del arranque).
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -78,7 +78,7 @@ boolean CKernel::RefreshInit (void)
 		m_Logger.Write (FromRefresh, LogWarning, "Cannot read the HDMI mode");
 		return FALSE;
 	}
-	if (!CDisplayMode::ReadEDID (&m_RefreshEDID))
+	if (!m_DisplayMode.ReadEDIDInfo (&m_RefreshEDID))
 	{
 		m_Logger.Write (FromRefresh, LogNotice, "No EDID");
 	}
@@ -160,6 +160,10 @@ boolean CKernel::DisplayGoTo (unsigned nTarget, CString *pResult)
 void CKernel::AfterDisplayModeChange (void)
 {
 	CTimer::Get ()->MsDelay (REFRESH_SETTLE_MS);
+#if RASPPI <= 4
+	// (en la Pi 5 el cambio lo hacemos nosotros, con el mismo tamaño y el
+	// mismo framebuffer: pedir otro al firmware podría volver a su modo; y
+	// el sonido HDMI lo deja ajustado ModeSetter)
 #ifdef ARM_ALLOW_MULTI_CORE
 	if (m_pVideoCore != 0)
 	{
@@ -174,11 +178,12 @@ void CKernel::AfterDisplayModeChange (void)
 	}
 #endif
 	RestartHDMISound ();
+#endif
 	m_DisplayMode.ForgetCTS ();
 	// el firmware ha puesto su reloj: «Frecuencia exacta» empieza de nuevo
 	m_nGenlockPPM = 0;
 	m_nDisplayExactMilliHz = 0;
-	m_nDisplayMilliHz = m_Video.MeasureRefreshMilli (GENLOCK_FRAMES);
+	m_nDisplayMilliHz = MeasureDisplayMilli (GENLOCK_FRAMES);
 	m_nDisplayHz = (m_nDisplayMilliHz + 500) / 1000;
 	m_bGenlockDirty = TRUE;
 
@@ -217,12 +222,11 @@ void CKernel::RestartHDMISound (void)
 // En cada vuelta del bucle
 void CKernel::RefreshPoll (void)
 {
-#if RASPPI <= 4
 	if (m_nRefreshMode == 0 && !m_bRefreshChanged)
 	{
 		return;				// (lo normal: nada que mirar)
 	}
-	if (m_bHDMISafeBoot || m_nHDMIScreen != 0)
+	if (m_bHDMISafeBoot || m_nHDMIScreen != 0 || m_bHzTest)
 	{
 		return;
 	}
@@ -239,7 +243,6 @@ void CKernel::RefreshPoll (void)
 		Message.Format (T ("Pantalla a %u Hz"), m_nDisplayHz != 0 ? m_nDisplayHz : nTarget);
 		ShowMessage (Message);
 	}
-#endif
 }
 
 // La opción del menú, al momento
@@ -294,13 +297,16 @@ void CKernel::GenlockSetClock (int nPPM)
 
 void CKernel::GenlockApply (unsigned nMachineMilliHz)
 {
+#if RASPPI == 5
+	RefreshInit ();			// (en la Pi 5, el reloj y la medida van con src/kms)
+#endif
 	int nPPM = 0;
 	if (nMachineMilliHz != 0)
 	{
 		if (m_nDisplayMilliHz == 0)		// la pantalla, sin retocar
 		{
 			GenlockSetClock (0);
-			m_nDisplayMilliHz = m_Video.MeasureRefreshMilli (GENLOCK_FRAMES);
+			m_nDisplayMilliHz = MeasureDisplayMilli (GENLOCK_FRAMES);
 		}
 		int nMin, nMax;
 		CDisplayMode::GetClockLimits (&nMin, &nMax);
@@ -318,7 +324,7 @@ void CKernel::GenlockApply (unsigned nMachineMilliHz)
 	}
 
 	GenlockSetClock (nPPM);
-	m_nDisplayExactMilliHz = nPPM != 0 ? m_Video.MeasureRefreshMilli (GENLOCK_FRAMES) : 0;
+	m_nDisplayExactMilliHz = nPPM != 0 ? MeasureDisplayMilli (GENLOCK_FRAMES) : 0;
 	m_Logger.Write (FromRefresh, LogNotice, "Exact rate: machine %u.%03u Hz, screen %u.%03u Hz, %s%d ppm"
 			" -> measured %u.%03u Hz",
 			nMachineMilliHz / 1000, nMachineMilliHz % 1000,
@@ -329,12 +335,11 @@ void CKernel::GenlockApply (unsigned nMachineMilliHz)
 // En cada vuelta del bucle, tras RefreshPoll
 void CKernel::GenlockPoll (void)
 {
-#if RASPPI <= 4
 	if (!m_bGenlock && m_nGenlockPPM == 0)
 	{
 		return;				// (lo normal: nada que mirar)
 	}
-	if (m_bHDMISafeBoot || m_nHDMIScreen != 0)
+	if (m_bHDMISafeBoot || m_nHDMIScreen != 0 || m_bHzTest)
 	{
 		return;
 	}
@@ -348,11 +353,21 @@ void CKernel::GenlockPoll (void)
 	m_nGenlockMachineMilliHz = nMachine;
 	m_bGenlockDirty = FALSE;
 	GenlockApply (nMachine);
-#endif
 }
 
 void CKernel::SetGenlock (boolean bOn)
 {
 	m_bGenlock = bOn;
 	m_bGenlockDirty = TRUE;
+}
+
+unsigned CKernel::MeasureDisplayMilli (unsigned nFrames)
+{
+#if RASPPI == 5
+	if (m_DisplayMode.IsAvailable ())
+	{
+		return m_DisplayMode.MeasureRefreshMilli (nFrames);
+	}
+#endif
+	return m_Video.MeasureRefreshMilli (nFrames);
 }

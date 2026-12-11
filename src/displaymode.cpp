@@ -271,16 +271,84 @@ int CDisplayMode::SetCVT (unsigned nWidth, unsigned nHeight, unsigned nHz)
 	return SetMode (DISPLAY_GROUP_DMT, 87);
 }
 
-#else	// Pi 5: no hay servicio de TV
+#else	// Pi 5: el modo lo cambiamos nosotros (src/kms, de BMC64)
+
+#include "kms/pi5/modeset.h"
+#include "kms/pi5/regs.h"
+
+static kms::Hvs *s_pHvs = 0;
+static kms::ModeSetter *s_pModeSetter = 0;
+
+// Entre parar y arrancar otra vez el canal del HVS: la lista del firmware
+// (su framebuffer, que es el nuestro)
+static void Reinstall (void *pParam)
+{
+	s_pHvs->Restore ();
+}
 
 boolean CDisplayMode::Initialize (CInterruptSystem *pInterrupt)
 {
+	if (m_bTried)
+	{
+		return m_bAvailable;
+	}
 	m_bTried = TRUE;
-	m_Error = "Pi 5";
-	return FALSE;
+
+	s_pHvs = new kms::Hvs;
+	if (s_pHvs == 0 || !s_pHvs->Attach ())
+	{
+		m_Error = "HVS";
+		CLogger::Get ()->Write (From, LogWarning, "No HDMI port fed by the HVS");
+		return FALSE;
+	}
+	m_nPort = s_pHvs->Port ();
+	s_pModeSetter = new kms::ModeSetter;
+	s_pModeSetter->SetPort (m_nPort);
+
+	m_bAvailable = TRUE;
+	CLogger::Get ()->Write (From, LogNotice, "HDMI%u, HVS %c channel %u, %ux%u", m_nPort,
+				s_pHvs->SteppingD () ? 'D' : 'C', s_pHvs->Channel (),
+				s_pHvs->Width (), s_pHvs->Height ());
+	return TRUE;
 }
-boolean CDisplayMode::GetState (TDisplayState *pState)		{ return FALSE; }
-int CDisplayMode::SetMode (unsigned nGroup, unsigned nMode)		{ return -1; }
+
+boolean CDisplayMode::GetState (TDisplayState *pState)
+{
+	kms::Timing Timing;
+	if (!m_bAvailable || !s_pModeSetter->Current (&Timing))
+	{
+		return FALSE;
+	}
+	memset (pState, 0, sizeof *pState);
+	pState->nState = 1;
+	pState->nWidth = Timing.h_active;
+	pState->nHeight = Timing.v_active;
+	pState->nFrameRate = (u32) (Timing.Refresh () + 0.5);
+	pState->nGroup = DISPLAY_GROUP_CEA;
+	pState->nMode = Timing.vic;
+	return TRUE;
+}
+
+// Solo los modos CEA que conoce src/kms (del mismo tamaño que el de ahora)
+int CDisplayMode::SetMode (unsigned nGroup, unsigned nMode)
+{
+	const kms::Timing *pTiming = nGroup == DISPLAY_GROUP_CEA ? kms::CtaMode (nMode) : 0;
+	if (!m_bAvailable || pTiming == 0)
+	{
+		CLogger::Get ()->Write (From, LogNotice, "HDMI %s %u: not a mode the Pi 5 code knows",
+					nGroup == DISPLAY_GROUP_CEA ? "CEA" : "DMT", nMode);
+		return -1;
+	}
+	// (el sonido HDMI va a 48 kHz: ModeSetter ajusta su CTS al reloj nuevo)
+	if (!s_pModeSetter->Set (*s_pHvs, *pTiming, 48000, Reinstall, 0))
+	{
+		return -1;
+	}
+	m_bClockSaved = FALSE;		// (el modo nuevo trae su reloj)
+	m_nCTSBase = 0;
+	return 0;
+}
+
 int CDisplayMode::SetCVT (unsigned nWidth, unsigned nHeight, unsigned nHz) { return -1; }
 int CDisplayMode::GenCmd (const char *pCommand, CString *pResponse)	{ return -1; }
 
@@ -323,6 +391,7 @@ boolean CDisplayMode::ReadEDID (TEDIDInfo *pInfo)
 // contraseña 0x5A000000.
 // Pi 4: el bloque del HDMI0 en base + 0xF00F00, registro RM_OFFSET (0x98):
 // proporcional al reloj; el bit 31 se respeta.
+// Pi 5: igual, el RM_OFFSET del puerto que se usa (src/kms/pi5/regs.h).
 
 #if RASPPI <= 3
 #define CM_BASE_ADDR	(ARM_IO_BASE + 0x101000)
@@ -366,7 +435,19 @@ boolean CDisplayMode::AdjustPixelClock (int nPPM)
 	write32 (HDMI0_RM_OFFSET, nNew);
 	return TRUE;
 #else
-	return FALSE;
+	if (!m_bAvailable)
+	{
+		return FALSE;
+	}
+	uintptr nReg = kms::FromBus (kms::Ports[m_nPort].rm) + kms::hdmi::RmOffset;
+	if (!m_bClockSaved)
+	{
+		m_nClockOrig[0] = read32 (nReg);
+		m_bClockSaved = TRUE;
+	}
+	double f = (double) (m_nClockOrig[0] & 0x7FFFFFFF) * (1.0 + nPPM / 1e6);
+	write32 (nReg, ((u32) f & 0x7FFFFFFF) | (m_nClockOrig[0] & 0x80000000));
+	return TRUE;
 #endif
 }
 
@@ -380,11 +461,21 @@ boolean CDisplayMode::AdjustPixelClock (int nPPM)
 #elif RASPPI == 4
 #define HDMI_CTS0	(ARM_HDMI_BASE + 0xCC)
 #define HDMI_CTS1	(ARM_HDMI_BASE + 0xD0)
+#else
+// (Pi 5: los del puerto que se usa, si el CTS es externo: bit 24 de CRP_CFG)
+#define HDMI_CTS0	(kms::FromBus (kms::Ports[m_nPort].core) + kms::hdmi::Cts0)
+#define HDMI_CTS1	(kms::FromBus (kms::Ports[m_nPort].core) + kms::hdmi::Cts1)
 #endif
 
 void CDisplayMode::AdjustHDMICTS (int nPPM)
 {
-#if RASPPI <= 4
+#if RASPPI == 5
+	if (   !m_bAvailable
+	    || !(read32 (kms::FromBus (kms::Ports[m_nPort].core) + kms::hdmi::CrpCfg) & (1U << 24)))
+	{
+		return;
+	}
+#endif
 	if (m_nCTSBase == 0)
 	{
 		if (nPPM == 0)
@@ -400,7 +491,6 @@ void CDisplayMode::AdjustHDMICTS (int nPPM)
 	u32 nCTS = (u32) (((s64) m_nCTSBase * (1000000 + nPPM) + 500000) / 1000000);
 	write32 (HDMI_CTS0, nCTS);
 	write32 (HDMI_CTS1, nCTS);
-#endif
 }
 
 void CDisplayMode::GetClockLimits (int *pMin, int *pMax)
@@ -408,11 +498,68 @@ void CDisplayMode::GetClockLimits (int *pMin, int *pMax)
 #if RASPPI <= 3
 	*pMin = -30000;
 	*pMax = 30000;
-#elif RASPPI == 4
+#else			// (Pi 5: como la 4 hasta probarla)
 	*pMin = -30000;
 	*pMax = 5000;
+#endif
+}
+
+boolean CDisplayMode::ReadEDIDInfo (TEDIDInfo *pInfo)
+{
+	if (ReadEDID (pInfo))
+	{
+		return TRUE;
+	}
+#if RASPPI == 5
+	if (m_bAvailable)
+	{
+		const kms::Edid &rEdid = s_pModeSetter->GetEdid ();
+		if (rEdid.valid)
+		{
+			memset (pInfo, 0, sizeof *pInfo);
+			pInfo->bValid = true;
+			pInfo->nBlocks = 1;
+			for (unsigned i = 0; i < rEdid.vic_count && i < sizeof pInfo->VIC; i++)
+			{
+				pInfo->VIC[pInfo->nVICs++] = rEdid.vics[i];
+			}
+			strcpy (pInfo->Name, "?");
+			return TRUE;
+		}
+	}
+#endif
+	return FALSE;
+}
+
+unsigned CDisplayMode::MeasureRefreshMilli (unsigned nFrames)
+{
+#if RASPPI == 5
+	if (!m_bAvailable || nFrames == 0)
+	{
+		return 0;
+	}
+	// el contador de cuadros del canal (6 bits): esperar a que cambie
+	unsigned nCount = s_pHvs->FrameCount ();
+	if (!s_pHvs->WaitForChange (nCount, 100))
+	{
+		return 0;
+	}
+	unsigned nStart = CTimer::GetClockTicks ();
+	for (unsigned i = 0; i < nFrames; i++)
+	{
+		nCount = s_pHvs->FrameCount ();
+		if (!s_pHvs->WaitForChange (nCount, 100))
+		{
+			return 0;
+		}
+	}
+	unsigned nMicros = CTimer::GetClockTicks () - nStart;
+	if (nMicros == 0)
+	{
+		return 0;
+	}
+	return (unsigned) (((u64) nFrames * 1000000000 + nMicros / 2) / nMicros);
 #else
-	*pMin = 0;
-	*pMax = 0;
+	return 0;
 #endif
 }

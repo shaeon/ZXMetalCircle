@@ -979,16 +979,6 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return n >= 0 && strcmp (GetValue (n), pValue) == 0;
 	};
 
-	// la frecuencia de la pantalla al vuelo, con el servicio de TV del
-	// firmware (no lo tiene la Pi 5)
-	if (strcmp (pKey, "refresh") == 0 || strcmp (pKey, "genlock") == 0)
-	{
-#if RASPPI <= 4
-		return TRUE;
-#else
-		return FALSE;
-#endif
-	}
 	// el General Sound, de momento solo en la versión de 64 bits
 	if (strcmp (pKey, "gs") == 0 || strcmp (pKey, "romgs") == 0)
 	{

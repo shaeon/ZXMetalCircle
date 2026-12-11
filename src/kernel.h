@@ -372,6 +372,15 @@ private:
 	void GenlockApply (unsigned nMachineMilliHz);
 	void GenlockPoll (void);
 	void SetGenlock (boolean bOn);
+	// la frecuencia de la pantalla en milésimas de Hz (en la Pi 5, con el
+	// contador de cuadros del HVS)
+	unsigned MeasureDisplayMilli (unsigned nFrames);
+	// Prueba de 50/60 Hz (kernelhztest.cpp)
+	boolean HzTestKeyEvent (const TKeyEvent &rEvent);
+	void HzTestOpen (void);
+	void HzTestUpdate (void);
+	static void HzTestHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
+	void HzTestDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
 	void UpdatePadPlayers (void);
 	void LoadPadProfile (unsigned nPad, TJoystickMode Mode);	// joysticks/VVVV-PPPP/<tipo>.txt		// a qué jugador va cada mando (pad1, pad2, padextra)
 	void NextJoystick (unsigned nPlayer);
@@ -660,6 +669,10 @@ private:
 	unsigned		m_nGenlockMachineMilliHz;
 	unsigned		m_nDisplayMilliHz;	// la pantalla sin retocar (0: sin medir)
 	unsigned		m_nDisplayExactMilliHz;	// y retocada (0: sin retoque)
+	boolean			m_bHzTest;		// la pantalla de prueba abierta
+#define HZTEST_LINES	8
+	CString			m_HzTestLine[HZTEST_LINES];
+	CString			m_HzTestResult;
 	unsigned		m_nHDMIScreen;		// pantalla de kernelhdmi.cpp abierta (o 0)
 	CString			m_HDMINew;		// la cuenta atrás: el modo nuevo y el de antes
 	CString			m_HDMIPrev;

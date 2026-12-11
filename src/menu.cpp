@@ -285,6 +285,8 @@ static const char *AboutLines[] =
 	N_("MAME (Olivier Galibert): uPD765 del +3."),
 	N_("picozx81 (Ian Jordan), sz81 y"),
 	N_("  EightyOne: la ULA del ZX81."),
+	N_("BMC64 (R. Rossi) y BMA800XL (aminch):"),
+	N_("  modo HDMI al vuelo en la Pi 5."),
 	N_("Spectranet: firmware (c) Dylan Smith."),
 	N_("esxDOS (c) Papaya Dezign (uso no"),
 	N_("  comercial)."),
@@ -2806,7 +2808,7 @@ void CMenu::Draw (TPixel *pScreen)
 					    COLOR_UI_TEXT, COLOR_UI_VALUE, COLOR_UI_PANEL, TEXT_COLS);
 			}
 		}
-		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2), T ("ESC volver"),
+		m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 2), T ("ESC volver   H prueba 50/60 Hz"),
 				    COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		return;
 	}
