@@ -421,7 +421,6 @@
 	"Prueba 50/60 Hz": "50/60 Hz test",
 	"ENTER o ESPACIO: salir": "ENTER or SPACE: exit",
 	"En esta Pi no se puede.": "Not possible on this Pi.",
-	"%s, puerto %s": "%s, port %s",
 	"Mando %u (%04X:%04X)": "Gamepad %u (%04X:%04X)",
 	"No hay ningún mando conectado": "No gamepad connected",
 	"Elige el mando": "Choose the gamepad",

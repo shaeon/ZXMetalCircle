@@ -129,7 +129,7 @@ CString CKernel::PadId (unsigned nPad) const
 }
 
 // En la lista de «Mando del jugador»: su alias o su código, y su puerto USB
-// («XBOX, puerto 1-1.3»; sin puerto conocido, como PadName)
+// («XBOX 1-1.3»: solo el camino del puerto; sin puerto conocido, como PadName)
 CString CKernel::PadPortName (unsigned nPad) const
 {
 	if (m_PadPort[nPad][0] == '\0')
@@ -145,7 +145,7 @@ CString CKernel::PadPortName (unsigned nPad) const
 	{
 		Model.Format ("%04X:%04X", m_PadVID[nPad], m_PadPID[nPad]);
 	}
-	Name.Format (T ("%s, puerto %s"), (const char *) Model, m_PadPort[nPad]);
+	Name.Format ("%s %s", (const char *) Model, m_PadPort[nPad]);
 	return Name;
 }
 
