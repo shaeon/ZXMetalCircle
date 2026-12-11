@@ -332,6 +332,17 @@ r $ROOT/tools/circle/usbmass_zxmc_lun.inc
 		make -C "$C/lib/usb" -j"$JOBS" > /dev/null
 	fi
 
+	# El puerto USB de cada mando (su ruta desde la Pi, «1-1.3»: pad1= y pad2=
+	# lo recuerdan): el hub y el puerto al que está conectado un aparato son
+	# privados en CUSBDevice; se añaden dos funciones para leerlos (solo la
+	# cabecera: la clase no cambia).
+	UDEVH="$C/include/circle/usb/usbdevice.h"
+	if ! grep -q "zxmc_port_path" "$UDEVH"; then
+		sed -i 's/^\tCUSBDevice \*GetTTHubDevice (void) const;$/&\n\tCUSBStandardHub *GetParentHub (void) const\t{ return m_pHub; }\t\/\/ zxmc_port_path\n\tunsigned GetParentPortIndex (void) const\t{ return m_nHubPortIndex; }/' "$UDEVH"
+		[ "$(grep -c "zxmc_port_path" "$UDEVH")" = 1 ] \
+			|| { echo "No se pudo leer el puerto de los aparatos USB (usbdevice.h)"; exit 1; }
+	fi
+
 	# Carpeta de trabajo de cada objetivo (la de QEMU, aparte: compila con otra
 	# definición). Se conserva entre compilaciones para que make solo recompile
 	# lo que ha cambiado (los .d de Circle dicen qué cabeceras usa cada fichero).

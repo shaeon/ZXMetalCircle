@@ -12,6 +12,7 @@
 #include "gsavail.h"
 #include <circle/util.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 static const char *PageTitles[] =
 {
@@ -449,12 +450,10 @@ const char *CSettings::GetValueName (unsigned nIndex) const
 		{
 			return T (Settings[nIndex].pNames);		// automático
 		}
-		for (unsigned i = 0; i < m_nPads; i++)
+		int nPad = FindPad (m_Value[nIndex]);
+		if (nPad >= 0)
 		{
-			if (strcmp (m_Value[nIndex], m_PadId[i]) == 0)
-			{
-				return m_PadName[i];
-			}
+			return m_PadName[nPad];
 		}
 		static char Missing[SETTING_VALUE_LEN + 24];	// guardado, pero no conectado
 		strcpy (Missing, m_Value[nIndex]);
@@ -590,6 +589,42 @@ static boolean JoyConflict (const char *a, const char *b)
 
 // Mandos conectados, para las filas "Mando del jugador": su id (vid:pid)
 // y lo que se ve
+// El mando conectado que corresponde a un valor de pad1= o pad2=: el mismo
+// id (modelo y puerto) o, si no, el único conectado de ese modelo (como en
+// padassign.cpp); -1 si no hay
+int CSettings::FindPad (const char *pValue) const
+{
+	unsigned nModel = 0;
+	while (pValue[nModel] != '\0' && pValue[nModel] != '@' && pValue[nModel] != '#')
+	{
+		nModel++;
+	}
+	// (de antes: «vvvv:pppp», el primero de ese modelo, o «#2», el segundo)
+	unsigned nNth =   pValue[nModel] == '#' ? atoi (pValue + nModel + 1)
+			: (pValue[nModel] == '\0' && strcmp (pValue, "auto") != 0 ? 1 : 0);
+	int nOnly = -1;
+	unsigned nSame = 0;
+	for (unsigned i = 0; i < m_nPads; i++)
+	{
+		if (   nNth > 0 && strncmp (pValue, m_PadId[i], nModel) == 0
+		    && (m_PadId[i][nModel] == '\0' || m_PadId[i][nModel] == '@') && --nNth == 0)
+		{
+			return i;
+		}
+		if (strcmp (pValue, m_PadId[i]) == 0)
+		{
+			return i;
+		}
+		if (   nModel > 0 && strncmp (pValue, m_PadId[i], nModel) == 0
+		    && (m_PadId[i][nModel] == '\0' || m_PadId[i][nModel] == '@'))
+		{
+			nOnly = i;
+			nSame++;
+		}
+	}
+	return nSame == 1 ? nOnly : -1;
+}
+
 void CSettings::SetPads (unsigned nCount, const char Ids[][SETTING_PAD_ID], const char Names[][SETTING_NAME_LEN])
 {
 	m_nPads = nCount < SETTING_MAX_PADS ? nCount : SETTING_MAX_PADS;
@@ -714,14 +749,7 @@ void CSettings::Step (unsigned nIndex, int nDirection)
 	if (IsPad (nIndex))
 	{
 		// "auto" y los mandos conectados (sin repetir el mismo modelo)
-		int nCur = -1;			// -1 = auto
-		for (unsigned i = 0; i < m_nPads; i++)
-		{
-			if (strcmp (m_Value[nIndex], m_PadId[i]) == 0)
-			{
-				nCur = i;
-			}
-		}
+		int nCur = FindPad (m_Value[nIndex]);	// -1 = auto
 		if (strcmp (m_Value[nIndex], "auto") != 0 && nCur < 0)
 		{
 			nCur = -1;		// uno que no está: se vuelve a auto

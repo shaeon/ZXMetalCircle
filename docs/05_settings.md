@@ -35,7 +35,7 @@ All the options go on a single line:
 | `rctrlkey=` | Right Ctrl: `ss` (SYMBOL SHIFT), `fire` or `ext` | `ss` |
 | `altgrkey=` | AltGr: `fire` or `alt` (Alt for the shortcuts) | `fire` |
 | `joystick2=` | Player 2 joystick: same values as `joystick=`; it cannot be player 1's, nor Cursor with Sinclair 1 | `none` |
-| `pad1=` | Player 1 gamepad: `auto` (connection order) or a specific gamepad (`vendor:product`, for example `045e:028e`) | `auto` |
+| `pad1=` | Player 1 gamepad: `auto` (connection order) or a specific gamepad, by its model and USB port (`vendor:product@port`, for example `045e:028e@1-1.3`; see guide 04) | `auto` |
 | `pad2=` | Player 2 gamepad, likewise | `auto` |
 | `padextra=` | The other gamepads: `p1` or `p2` (they join that player) or `menu` (menus only) | `p1` |
 | `f5=` | `nmi` (F5 = NMI, Alt+F5 = files), `files` (F5 = files, Alt+F5 = NMI) | `nmi` |

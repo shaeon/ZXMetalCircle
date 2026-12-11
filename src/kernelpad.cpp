@@ -111,6 +111,27 @@ unsigned CKernel::PadInstance (unsigned nPad) const
 	return n;
 }
 
+// En la lista de «Mando del jugador»: su alias o su código, y su puerto USB
+// («XBOX, puerto 1-1.3»; sin puerto conocido, como PadName)
+CString CKernel::PadPortName (unsigned nPad) const
+{
+	if (m_PadPort[nPad][0] == '\0')
+	{
+		return PadName (nPad);
+	}
+	CString Model, Name;
+	if (m_PadAlias[nPad][0] != '\0')
+	{
+		Model = m_PadAlias[nPad];
+	}
+	else
+	{
+		Model.Format ("%04X:%04X", m_PadVID[nPad], m_PadPID[nPad]);
+	}
+	Name.Format (T ("%s, puerto %s"), (const char *) Model, m_PadPort[nPad]);
+	return Name;
+}
+
 // Cómo se llama un mando en pantalla: su alias o "Mando N (VVVV:PPPP)"; si hay
 // otro igual antes, con su número ("XBOX 2")
 CString CKernel::PadName (unsigned nPad) const

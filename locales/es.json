@@ -421,6 +421,7 @@
 	"Prueba 50/60 Hz": "Prueba 50/60 Hz",
 	"ENTER o ESPACIO: salir": "ENTER o ESPACIO: salir",
 	"En esta Pi no se puede.": "En esta Pi no se puede.",
+	"%s, puerto %s": "%s, puerto %s",
 	"Mando %u (%04X:%04X)": "Mando %u (%04X:%04X)",
 	"No hay ningún mando conectado": "No hay ningún mando conectado",
 	"Elige el mando": "Elige el mando",

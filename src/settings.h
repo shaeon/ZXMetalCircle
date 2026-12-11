@@ -36,7 +36,7 @@ struct TSettingDef
 #define SETTING_NAME_LEN	32
 #define SETTING_VALUE_LEN	96	// (rutas de hdd=)
 #define SETTING_HOST_LEN	47	// el nombre de ntp= más largo
-#define SETTING_PAD_ID		16	// "045e:028e" o, el segundo igual, "045e:028e#2"
+#define SETTING_PAD_ID		32	// "045e:028e@1-1.3": el modelo y el puerto USB
 #define SETTING_MAX_PADS	4
 
 class CSettings
@@ -96,6 +96,7 @@ public:
 	void ChooseValue (unsigned nIndex, unsigned nItem);
 	int FindValueItem (unsigned nIndex, const char *pValue) const;	// -1 si no está
 	void SetPads (unsigned nCount, const char Ids[][SETTING_PAD_ID], const char Names[][SETTING_NAME_LEN]);
+	int FindPad (const char *pValue) const;	// el conectado de un valor de pad1=/pad2=, o -1
 	void SetActionText (const char *pKey, const char *pText);
 	static boolean IsValidIP (const char *p);
 	static boolean IsValidHost (const char *p);

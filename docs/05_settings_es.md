@@ -35,7 +35,7 @@ Todas las opciones van en una sola línea:
 | `rctrlkey=` | Ctrl derecho: `ss` (SYMBOL SHIFT), `fire` o `ext` | `ss` |
 | `altgrkey=` | AltGr: `fire` o `alt` (el Alt de los atajos) | `fire` |
 | `joystick2=` | Joystick del jugador 2: los mismos valores que `joystick=`; no puede ser el del jugador 1, ni Cursor con Sinclair 1 | `none` |
-| `pad1=` | Mando del jugador 1: `auto` (por orden de conexión) o un mando concreto (`fabricante:modelo`, por ejemplo `045e:028e`) | `auto` |
+| `pad1=` | Mando del jugador 1: `auto` (por orden de conexión) o un mando concreto, por su modelo y su puerto USB (`fabricante:modelo@puerto`, por ejemplo `045e:028e@1-1.3`; ver la guía 04) | `auto` |
 | `pad2=` | Mando del jugador 2, igual | `auto` |
 | `padextra=` | Los demás mandos: `p1` o `p2` (se suman a ese jugador) o `menu` (solo sirven en los menús) | `p1` |
 | `f5=` | `nmi` (F5 = NMI, Alt+F5 = ficheros), `files` (F5 = ficheros, Alt+F5 = NMI) | `nmi` |

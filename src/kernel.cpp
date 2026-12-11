@@ -294,6 +294,7 @@ CKernel::CKernel (void)
 	for (unsigned i = 0; i < MAX_GAMEPADS; i++)
 	{
 		m_PadVID[i] = m_PadPID[i] = 0;
+		m_PadPort[i][0] = '\0';
 		m_PadLED[i] = 0xFF;
 		m_PadProfileMode[i] = 0xFF;
 		m_PadButtonCount[i] = 0;
@@ -1471,7 +1472,10 @@ void CKernel::UpdateUSB (void)
 				LogitechAttach (i);	// la interfaz HID++ (kernellogitech.cpp)
 			}
 
-			m_Logger.Write (FromKernel, LogNotice, "Keyboard %s attached", (const char *) Name);
+			char Port[USB_PORT_PATH_LEN];
+			USBPortPath (pKeyboard->GetDevice (), Port, sizeof Port);
+			m_Logger.Write (FromKernel, LogNotice, "Keyboard %s attached (USB port %s)", (const char *) Name,
+					Port[0] != '\0' ? Port : "?");
 		}
 	}
 
@@ -1495,6 +1499,7 @@ void CKernel::UpdateUSB (void)
 		const TUSBDeviceDescriptor *pPadDesc = pGamePad->GetDevice ()->GetDeviceDescriptor ();
 		m_PadVID[i] = pPadDesc != 0 ? pPadDesc->idVendor : 0;
 		m_PadPID[i] = pPadDesc != 0 ? pPadDesc->idProduct : 0;
+		USBPortPath (pGamePad->GetDevice (), m_PadPort[i], sizeof m_PadPort[i]);
 		m_PadLED[i] = 0xFF;			// la luz se pone al asignarle jugador
 		m_PadProfile[i].SetDefault ((m_GamePadProps[i] & GamePadPropertyIsKnown) != 0);
 		m_PadProfileMode[i] = 0xFF;		// el suyo, al asignarle jugador
@@ -1508,8 +1513,10 @@ void CKernel::UpdateUSB (void)
 
 		const TGamePadState *pState = pGamePad->GetInitialState ();
 		m_PadButtonCount[i] = pState != 0 ? pState->nbuttons : 0;
-		m_Logger.Write (FromKernel, LogNotice, "Gamepad %u attached (%s mapping, %d buttons, %d axes, %d hats)",
-				i + 1, (m_GamePadProps[i] & GamePadPropertyIsKnown) ? "known" : "generic",
+		m_Logger.Write (FromKernel, LogNotice, "Gamepad %u attached (%04x:%04x at USB port %s, %s mapping, "
+				"%d buttons, %d axes, %d hats)", i + 1, m_PadVID[i], m_PadPID[i],
+				m_PadPort[i][0] != '\0' ? m_PadPort[i] : "?",
+				(m_GamePadProps[i] & GamePadPropertyIsKnown) ? "known" : "generic",
 				pState->nbuttons, pState->naxes, pState->nhats);
 
 		CString Message;
@@ -1908,11 +1915,11 @@ void CKernel::UpdatePadPlayers (void)
 	for (unsigned i = 0; i < MAX_GAMEPADS; i++)
 	{
 		CString Id;
-		// el código del modelo; los mandos iguales, con su número (045e:028e#2)
-		unsigned nInstance = m_pGamePads[i] != 0 ? PadInstance (i) : 1;
-		if (nInstance > 1)
+		// el modelo y el puerto USB (045e:028e@1-1.3): así se distinguen dos
+		// mandos iguales, cada uno por su puerto
+		if (m_PadPort[i][0] != '\0')
 		{
-			Id.Format ("%04x:%04x#%u", m_PadVID[i], m_PadPID[i], nInstance);
+			Id.Format ("%04x:%04x@%s", m_PadVID[i], m_PadPID[i], m_PadPort[i]);
 		}
 		else
 		{
@@ -1962,7 +1969,7 @@ void CKernel::UpdatePadPlayers (void)
 		if (nPads < MAX_GAMEPADS)
 		{
 			strcpy (Ids[nPads], Ids[i]);
-			CString Name (PadName (i));
+			CString Name (PadPortName (i));
 			strncpy (Names[nPads], Name, SETTING_NAME_LEN - 1);
 			Names[nPads][SETTING_NAME_LEN - 1] = '\0';
 			nPads++;

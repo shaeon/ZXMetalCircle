@@ -32,6 +32,7 @@
 
 #include "download/zxinfo.h"	// TZXInfoResult (búsqueda en ZXDB)
 #include "video.h"
+#include "usbport.h"
 #include "zxkeyboard.h"
 #include "padprofile.h"
 #include "tape.h"
@@ -271,6 +272,7 @@ private:
 	void RebootPi (boolean bSaveSettings);
 	void LoadPadAlias (unsigned nPad);		// joysticks/VVVV-PPPP/alias.txt
 	unsigned PadInstance (unsigned nPad) const;	// 1 = el primero de su modelo, 2 = el segundo...
+	CString PadPortName (unsigned nPad) const;	// el alias (o el código) y su puerto USB
 	CString PadName (unsigned nPad) const;		// el alias (o "Mando N (VVVV:PPPP)"), con su número
 	void PadEditStart (void);
 	void PadEditOpen (unsigned nPad);
@@ -544,6 +546,7 @@ private:
 	unsigned		m_GamePadProps[MAX_GAMEPADS];
 	u16			m_PadVID[MAX_GAMEPADS];		// fabricante y modelo de cada mando
 	u16			m_PadPID[MAX_GAMEPADS];
+	char			m_PadPort[MAX_GAMEPADS][USB_PORT_PATH_LEN];	// su puerto USB ("1-1.3", usbport.h)
 	u8			m_PadLED[MAX_GAMEPADS];		// luz de jugador puesta (0xFF = ninguna aún)
 	CPadProfile		m_PadProfile[MAX_GAMEPADS];	// qué hace cada botón (joysticks/VVVV-PPPP/)
 	unsigned		m_PadButtonCount[MAX_GAMEPADS];	// botones de cada mando (genéricos)
