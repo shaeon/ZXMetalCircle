@@ -437,6 +437,7 @@ CKernel::CKernel (void)
 	m_bHzTest = FALSE;
 	m_bGenlockDirty = FALSE;
 	m_nGenlockPPM = 0;
+	m_bPi5CTSFixed = FALSE;
 	m_nGenlockMachineMilliHz = 0;
 	m_nDisplayMilliHz = 0;
 	m_nDisplayExactMilliHz = 0;
@@ -1240,6 +1241,7 @@ boolean CKernel::InitSound (const char *pDevice)
 	{
 		m_pSound = new CHDMISoundBaseDevice (&m_Interrupt, AUDIO_SAMPLE_RATE, SOUND_CHUNK_SIZE);
 		m_pSoundName = "HDMI";
+		m_bPi5CTSFixed = FALSE;		// (Pi 5: su CTS, en RefreshPoll)
 	}
 
 	if (   m_pSound == 0

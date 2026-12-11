@@ -471,12 +471,27 @@ boolean CDisplayMode::AdjustPixelClock (int nPPM)
 void CDisplayMode::AdjustHDMICTS (int nPPM)
 {
 #if RASPPI == 5
-	if (   !m_bAvailable
-	    || !(read32 (kms::FromBus (kms::Ports[m_nPort].core) + kms::hdmi::CrpCfg) & (1U << 24)))
+	// En la Pi 5, Circle calcula el CTS con el reloj PIXEL_BVB del firmware,
+	// que no es el de píxel (a 1080p da 324000 en vez de 148500): la tele
+	// saca mal el reloj del sonido. Aquí se calcula siempre con el reloj de
+	// píxel del modo, como hace el ModeSetter de BMC64 (src/kms) al cambiar
+	// de modo, también sin retoque
+	u32 nCrp = m_bAvailable ? read32 (kms::FromBus (kms::Ports[m_nPort].core) + kms::hdmi::CrpCfg) : 0;
+	kms::Timing Timing;
+	if (!(nCrp & (1U << 24)) || !s_pModeSetter->Current (&Timing))
 	{
 		return;
 	}
-#endif
+	u32 nBase = kms::AudioCts (Timing.pixel_hz, nCrp & 0xFFFFF, 48000);
+	u32 nCTS = (u32) (((s64) nBase * (1000000 + nPPM) + 500000) / 1000000);
+	if (m_nCTSBase != nBase)		// (al empezar o con otro modo)
+	{
+		CLogger::Get ()->Write (From, LogNotice, "HDMI sound CTS %u -> %u (%d ppm)", read32 (HDMI_CTS0), nCTS, nPPM);
+		m_nCTSBase = nBase;
+	}
+	write32 (HDMI_CTS0, nCTS);
+	write32 (HDMI_CTS1, nCTS);
+#else
 	if (m_nCTSBase == 0)
 	{
 		if (nPPM == 0)
@@ -492,6 +507,7 @@ void CDisplayMode::AdjustHDMICTS (int nPPM)
 	u32 nCTS = (u32) (((s64) m_nCTSBase * (1000000 + nPPM) + 500000) / 1000000);
 	write32 (HDMI_CTS0, nCTS);
 	write32 (HDMI_CTS1, nCTS);
+#endif
 }
 
 void CDisplayMode::GetClockLimits (int *pMin, int *pMax)

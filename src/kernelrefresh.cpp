@@ -222,6 +222,18 @@ void CKernel::RestartHDMISound (void)
 // En cada vuelta del bucle
 void CKernel::RefreshPoll (void)
 {
+#if RASPPI == 5
+	// El CTS del sonido HDMI que pone Circle en la Pi 5 no vale (ver
+	// CDisplayMode::AdjustHDMICTS): una vez arrancado el sonido, el bueno
+	if (!m_bPi5CTSFixed && m_pSound != 0 && strcmp (m_pSoundName, "HDMI") == 0)
+	{
+		m_bPi5CTSFixed = TRUE;
+		if (RefreshInit ())
+		{
+			m_DisplayMode.AdjustHDMICTS (m_nGenlockPPM);
+		}
+	}
+#endif
 	if (m_nRefreshMode == 0 && !m_bRefreshChanged)
 	{
 		return;				// (lo normal: nada que mirar)

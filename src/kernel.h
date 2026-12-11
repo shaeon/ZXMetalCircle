@@ -674,6 +674,7 @@ private:
 	boolean			m_bGenlock;
 	boolean			m_bGenlockDirty;	// mirar otra vez (opción, modo nuevo)
 	int			m_nGenlockPPM;		// el retoque del reloj de ahora
+	boolean			m_bPi5CTSFixed;			// Pi 5: el CTS del sonido HDMI, ya corregido
 	unsigned		m_nGenlockMachineMilliHz;
 	unsigned		m_nDisplayMilliHz;	// la pantalla sin retocar (0: sin medir)
 	unsigned		m_nDisplayExactMilliHz;	// y retocada (0: sin retoque)
