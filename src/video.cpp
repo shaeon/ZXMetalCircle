@@ -495,8 +495,9 @@ boolean CVideo::SetSmooth (boolean bSmooth)
 #if RASPPI >= 5
 // La imagen la amplía el HVS en vez de la CPU: la del Spectrum se copia tal
 // cual arriba a la izquierda de la página y el HVS la lleva al mismo sitio y
-// tamaño en que la dibujaba la CPU. Con scanlines o líneas de 512, la CPU
-// como antes (el HVS no oscurece líneas ni mezcla anchos)
+// tamaño en que la dibujaba la CPU. Con scanlines, la CPU pone las líneas
+// y el HVS amplía en horizontal. Con líneas de 512, la CPU como antes (el
+// HVS no mezcla anchos)
 void CVideo::SetupHvsScale (void)
 {
 	m_bHvsScale = FALSE;
@@ -505,7 +506,7 @@ void CVideo::SetupHvsScale (void)
 	{
 		return;
 	}
-	if (m_bScanlines || m_bWideMode)
+	if (m_bWideMode)
 	{
 		pPlane->SetScale (0, 0, 0, 0, 0, 0, TRUE);
 		return;
@@ -515,7 +516,11 @@ void CVideo::SetupHvsScale (void)
 	unsigned nHeight = m_Visible.nHeight;
 	unsigned nOutWidth = m_nRepeat == 0 ? m_nOutWidth : nWidth * m_nRepeat;
 	unsigned nOutHeight = m_nRepeat == 0 ? m_nOutHeight : nHeight * m_nRepeat;
-	m_bHvsScale = pPlane->SetScale (nWidth, nHeight, m_nOffsetX, m_nOffsetY,
+	// Con scanlines, las líneas ya las pone la CPU (con la oscura de cada
+	// grupo, como antes) y el HVS solo amplía en horizontal: así el filtro
+	// no las emborrona
+	unsigned nSrcHeight = m_bScanlines ? nOutHeight : nHeight;
+	m_bHvsScale = pPlane->SetScale (nWidth, nSrcHeight, m_nOffsetX, m_nOffsetY,
 					nOutWidth, nOutHeight, !m_bSmooth);
 }
 #endif
@@ -734,12 +739,48 @@ void CVideo::Render (const TPixel *pScreen, const TWideLines *pWide)
 		// tal cual, arriba a la izquierda: la amplía el HVS
 		u8 *pPage = m_pPageBase[m_nPage];
 		unsigned nLineBytes = nWidth * sizeof (TPixel);
-		for (int y = 0; y < m_Visible.nHeight; y++)
+		unsigned nRows = m_Visible.nHeight;
+		if (!m_bScanlines)
 		{
-			memcpy (pPage + y * nPitch,
-				pScreen + (m_Visible.y + y) * SCREEN_WIDTH + m_Visible.x, nLineBytes);
+			for (unsigned y = 0; y < nRows; y++)
+			{
+				memcpy (pPage + y * nPitch,
+					pScreen + (m_Visible.y + y) * SCREEN_WIDTH + m_Visible.x,
+					nLineBytes);
+			}
 		}
-		CleanAndInvalidateDataCacheRange ((uintptr) pPage, m_Visible.nHeight * nPitch);
+		else
+		{
+			// las líneas de pantalla, con su ancho del Spectrum: cada una
+			// es la de su línea de origen o, la última del grupo, oscura
+			nRows = m_nRepeat == 0 ? m_nOutHeight : m_Visible.nHeight * m_nRepeat;
+			for (unsigned y = 0; y < nRows; y++)
+			{
+				unsigned nSrc;
+				boolean bDim;
+				if (m_nRepeat == 0)
+				{
+					nSrc = m_pYMap[y];
+					bDim = m_pYDim[y];
+				}
+				else
+				{
+					nSrc = y / m_nRepeat;
+					bDim = y % m_nRepeat == m_nRepeat - 1;
+				}
+				const TPixel *pSrc = pScreen + (m_Visible.y + nSrc) * SCREEN_WIDTH + m_Visible.x;
+				TPixel *pDest = (TPixel *) (pPage + y * nPitch);
+				if (bDim)
+				{
+					DimPixels (pDest, pSrc, nWidth);
+				}
+				else
+				{
+					memcpy (pDest, pSrc, nLineBytes);
+				}
+			}
+		}
+		CleanAndInvalidateDataCacheRange ((uintptr) pPage, nRows * nPitch);
 		return;
 	}
 #endif
