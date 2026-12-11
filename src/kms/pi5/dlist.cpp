@@ -17,12 +17,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
-// Taken unchanged for ZXMetalCircle from BMC64 (github.com/randyrossi/bmc64,
+// Taken for ZXMetalCircle from BMC64 (github.com/randyrossi/bmc64,
 // commit 1b85f53, src/kms/pi5/dlist.cpp), only used on the Raspberry Pi 5
-// (src/displaymode.cpp: «Frecuencia pantalla» and «Frecuencia exacta»).
+// (src/displaymode.cpp: «Frecuencia pantalla» and «Frecuencia exacta»;
+// src/pi5plane.cpp: page flipping).
 //
 // Modified for BMC64 from BMA800XL's src/kms/pi5/dlist.cpp: planes can be
 // blended by per-pixel alpha.
+//
+// Modified for ZXMetalCircle: other pixel formats (Plane::format).
 //
 // See dlist.h.
 //
@@ -116,8 +119,10 @@ unsigned BuildList(const Plane &plane, const PlaneMemory &memory, bool stepping_
   }
 
   unsigned n = 0;
-  out[n++] = hvs::CtlValid | (hvs::OrderArgb << hvs::CtlOrderLow) |
-             hvs::FormatRgba8888 | (unity ? hvs::CtlUnity : 0) |
+  out[n++] = hvs::CtlValid |
+             (plane.format != 0 ? plane.format & FormatBits
+                                : (hvs::OrderArgb << hvs::CtlOrderLow) | hvs::FormatRgba8888) |
+             (unity ? hvs::CtlUnity : 0) |
              (scl << hvs::CtlScl0Low) | (scl << hvs::CtlScl1Low) |
              (stepping_d && !plane.alpha ? hvs::AlphaMaskFixed << hvs::CtlAlphaMaskLow : 0);
   out[n++] = Field(plane.x, hvs::Pos0XHigh, hvs::Pos0XLow) |

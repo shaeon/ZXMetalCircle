@@ -17,12 +17,17 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
-// Taken unchanged for ZXMetalCircle from BMC64 (github.com/randyrossi/bmc64,
+// Taken for ZXMetalCircle from BMC64 (github.com/randyrossi/bmc64,
 // commit 1b85f53, src/kms/pi5/hvs.h), only used on the Raspberry Pi 5
-// (src/displaymode.cpp: «Frecuencia pantalla» and «Frecuencia exacta»).
+// (src/displaymode.cpp: «Frecuencia pantalla» and «Frecuencia exacta»;
+// src/pi5plane.cpp: page flipping).
 //
 // Modified for BMC64 from BMA800XL's src/kms/pi5/hvs.h: shows up to four
 // planes, a prefetch handle each.
+//
+// Modified for ZXMetalCircle: the firmware plane's pixel format
+// (FirmwareFormat), and Replace (page flipping without writing the list
+// being shown).
 //
 // The Pi 5's direct display driver's use of the BCM2712's HVS: finds the
 // channel that feeds the HDMI port in use, and shows planes on it
@@ -66,6 +71,9 @@ public:
   uint64_t FirmwareAddress(void) const { return m_nFirmwareAddress; }
   // Its pitch in bytes.
   unsigned FirmwarePitch(void) const { return m_nFirmwarePitch; }
+  // ZXMetalCircle: its control word 0's format and order bits
+  // (Plane::format).
+  uint32_t FirmwareFormat(void) const { return m_nFirmwareFormat; }
 
   // Shows PLANE (or, with 0, just the black background) from the next
   // frame on. False if the plane can't be shown.
@@ -74,6 +82,10 @@ public:
   // background), from the next frame on. False if they can't be shown.
   static const unsigned MaxPlanes = 4;
   bool Show(const Plane *planes, unsigned count);
+  // ZXMetalCircle: like Show, but writes over the list given by the last
+  // Show, when it is still waiting for the next frame (so it was never
+  // shown), instead of over the list being shown.
+  bool Replace(const Plane *planes, unsigned count);
 
   // The channel's frame count (6 bits).
   unsigned FrameCount(void) const;
@@ -118,6 +130,7 @@ private:
   uint32_t m_nFirmwareList;    // the firmware's list start, to restore
   uint64_t m_nFirmwareAddress;
   unsigned m_nFirmwarePitch;
+  uint32_t m_nFirmwareFormat;
   unsigned m_nRegion;          // BMC64's display list memory (words)
   unsigned m_nKernelSmooth, m_nKernelSharp;
   unsigned m_nSlot[2];

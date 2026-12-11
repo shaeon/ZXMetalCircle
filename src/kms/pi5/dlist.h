@@ -17,12 +17,17 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
-// Taken unchanged for ZXMetalCircle from BMC64 (github.com/randyrossi/bmc64,
+// Taken for ZXMetalCircle from BMC64 (github.com/randyrossi/bmc64,
 // commit 1b85f53, src/kms/pi5/dlist.h), only used on the Raspberry Pi 5
-// (src/displaymode.cpp: «Frecuencia pantalla» and «Frecuencia exacta»).
+// (src/displaymode.cpp: «Frecuencia pantalla» and «Frecuencia exacta»;
+// src/pi5plane.cpp: page flipping).
 //
 // Modified for BMC64 from BMA800XL's src/kms/pi5/dlist.h: planes can be
 // blended by per-pixel alpha.
+//
+// Modified for ZXMetalCircle: a plane can have another pixel format (the
+// firmware's framebuffer is RGB565), given as control word 0's format and
+// order bits.
 //
 // Builds the BCM2712 HVS's display list entries: one RGB plane from
 // memory, placed and scaled on the screen; and reads the entries of a
@@ -47,7 +52,13 @@ struct Plane {
   unsigned width, height; // on the screen
   bool nearest;           // sharp (nearest neighbour) rather than smooth
   bool alpha;             // blended by each pixel's alpha (else opaque)
+  uint32_t format;        // ZXMetalCircle: 0 for RGBA8888 in ARGB order (as
+                          // BMC64), else control word 0's format and order
+                          // bits (FormatBits) to use
 };
+
+// ZXMetalCircle: control word 0's pixel format (bits 4:0) and order (14:13).
+const uint32_t FormatBits = 0x1F | (3u << 13);
 
 // Where the plane's share of the HVS's memories is.
 struct PlaneMemory {

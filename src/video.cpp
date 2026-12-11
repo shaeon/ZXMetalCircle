@@ -19,12 +19,12 @@
 // Si el firmware no da tres, se prueba con dos y luego con una.
 //
 // El firmware de la Pi 5 no cambia de página: muestra el framebuffer virtual
-// entero, con las páginas una encima de otra. Allí se usa una sola página
-// (puede verse algún corte de imagen).
+// entero, con las páginas una encima de otra. Allí las páginas las cambia el
+// HVS con una lista nuestra (pi5plane.h); si no se puede, una sola página
+// (con algún corte de imagen, como antes).
+#define FB_MAX_PAGES	3
 #if RASPPI >= 5
-	#define FB_MAX_PAGES	1
-#else
-	#define FB_MAX_PAGES	3
+#include "pi5plane.h"
 #endif
 
 // La GPU escala el framebuffer a la pantalla, salvo en la Pi 5: allí el
@@ -111,6 +111,9 @@ CVideo::CVideo (void)
 
 CVideo::~CVideo (void)
 {
+#if RASPPI >= 5
+	CPi5Plane::Get ()->Release ();
+#endif
 	delete m_pFrameBuffer;
 	m_pFrameBuffer = 0;
 	delete [] m_pXMap;
@@ -223,6 +226,9 @@ boolean CVideo::SetMode (TBorderSize Border, boolean bScanlines)
 
 boolean CVideo::CreateFrameBuffer (void)
 {
+#if RASPPI >= 5
+	CPi5Plane::Get ()->Release ();
+#endif
 	delete m_pFrameBuffer;
 	m_pFrameBuffer = 0;
 
@@ -345,7 +351,38 @@ boolean CVideo::CreateFrameBuffer (void)
 	}
 
 	// Tres páginas; si el firmware no las da, dos, y si no, una
-	for (m_nPages = FB_MAX_PAGES; m_nPages >= 1; m_nPages--)
+	if (!AllocFrameBuffer (FB_MAX_PAGES))
+	{
+		return FALSE;
+	}
+
+#if RASPPI >= 5
+	// Las páginas solo sirven si el HVS las cambia: si no, una sola
+	if (   m_nPages > 1
+	    && !CPi5Plane::Get ()->Take (m_pFrameBuffer, m_nFBWidth, m_nFBHeight, m_nPages))
+	{
+		delete m_pFrameBuffer;
+		m_pFrameBuffer = 0;
+		if (!AllocFrameBuffer (1))
+		{
+			return FALSE;
+		}
+	}
+#endif
+
+	// Se ve la página 0; se dibuja en la siguiente
+	m_nPage = m_nPages > 1 ? 1 : 0;
+
+	CLogger::Get ()->Write ("video", LogNotice, "Framebuffer %ux%u, %u pagina%s",
+				m_nFBWidth, m_nFBHeight, m_nPages, m_nPages > 1 ? "s" : "");
+
+	return TRUE;
+}
+
+// El framebuffer con hasta nMaxPages páginas, limpias
+boolean CVideo::AllocFrameBuffer (unsigned nMaxPages)
+{
+	for (m_nPages = nMaxPages; m_nPages >= 1; m_nPages--)
 	{
 		m_pFrameBuffer = new CBcmFrameBuffer (m_nFBWidth, m_nFBHeight, 16,
 						      m_nFBWidth, m_nFBHeight * m_nPages);
@@ -379,12 +416,6 @@ boolean CVideo::CreateFrameBuffer (void)
 	u8 *pBuffer = (u8 *) (uintptr) m_pFrameBuffer->GetBuffer ();
 	memset (pBuffer, 0, m_pFrameBuffer->GetPitch () * m_nFBHeight * m_nPages);
 
-	// Se ve la página 0; se dibuja en la siguiente
-	m_nPage = m_nPages > 1 ? 1 : 0;
-
-	CLogger::Get ()->Write ("video", LogNotice, "Framebuffer %ux%u, %u pagina%s",
-				m_nFBWidth, m_nFBHeight, m_nPages, m_nPages > 1 ? "s" : "");
-
 	return TRUE;
 }
 
@@ -413,6 +444,10 @@ void CVideo::Flip (void)
 	}
 	if (m_nPages > 1)
 	{
+#if RASPPI >= 5
+		m_nPage = CPi5Plane::Get ()->Flip (m_nPage);
+		return;
+#endif
 		m_pFrameBuffer->SetVirtualOffset (0, m_nPage * m_nFBHeight);
 		m_nPage = (m_nPage + 1) % m_nPages;	// la siguiente: ni la que se ve ni la que se va a ver
 	}

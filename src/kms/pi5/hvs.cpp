@@ -17,12 +17,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
-// Taken unchanged for ZXMetalCircle from BMC64 (github.com/randyrossi/bmc64,
+// Taken for ZXMetalCircle from BMC64 (github.com/randyrossi/bmc64,
 // commit 1b85f53, src/kms/pi5/hvs.cpp), only used on the Raspberry Pi 5
-// (src/displaymode.cpp: «Frecuencia pantalla» and «Frecuencia exacta»).
+// (src/displaymode.cpp: «Frecuencia pantalla» and «Frecuencia exacta»;
+// src/pi5plane.cpp: page flipping).
 //
 // Modified for BMC64 from BMA800XL's src/kms/pi5/hvs.cpp: shows up to four
 // planes, a prefetch handle each.
+//
+// Modified for ZXMetalCircle: FirmwareFormat and Replace (see hvs.h).
 //
 // See hvs.h.
 //
@@ -53,7 +56,8 @@ const unsigned RunCheckMs = 100;
 
 Hvs::Hvs(void)
     : m_Base(FromBus(hvs::Bus)), m_bD(false), m_nPort(0), m_nChannel(0), m_nWidth(0),
-      m_nHeight(0), m_nFirmwareList(0), m_nFirmwareAddress(0), m_nFirmwarePitch(0), m_nRegion(0),
+      m_nHeight(0), m_nFirmwareList(0), m_nFirmwareAddress(0), m_nFirmwarePitch(0),
+      m_nFirmwareFormat(0), m_nRegion(0),
       m_nKernelSmooth(0), m_nKernelSharp(0), m_nNextSlot(0), m_bAttached(false),
       m_nListAreas(0), m_nUpmHandlesUsed(0), m_nUpmAreas(0), m_nLbmAreas(0),
       m_nUpmHandles(0) {
@@ -158,6 +162,7 @@ void Hvs::NoteFirmwareList(unsigned chan) {
           ((uint64_t)GetField(entry[ptr0], hvs::Ptr0AddressHigh, hvs::Ptr0AddressLow) << 32) |
           entry[ptr0 + 1];
       m_nFirmwarePitch = GetField(entry[ptr0 + 2], hvs::PitchHigh, hvs::PitchLow);
+      m_nFirmwareFormat = entry[0] & FormatBits;
     }
     first = false;
     word += use.words;
@@ -230,6 +235,7 @@ bool Hvs::Attach(void) {
   m_nUpmHandlesUsed = 0;
   m_nFirmwareAddress = 0;
   m_nFirmwarePitch = 0;
+  m_nFirmwareFormat = 0;
   for (unsigned chan = 0; chan < 3; chan++) {
     if (ReadChannel(chan, hvs::Ctrl0) & hvs::CtrlEnable) {
       NoteFirmwareList(chan);
@@ -339,6 +345,15 @@ bool Hvs::Show(const Plane *planes, unsigned count) {
   // Taken from the start of the next frame.
   WriteChannel(m_nChannel, hvs::Lptrs(m_bD), Field(slot, hvs::ListHigh, hvs::ListLow));
   m_nNextSlot ^= 1;
+  return true;
+}
+
+bool Hvs::Replace(const Plane *planes, unsigned count) {
+  m_nNextSlot ^= 1;
+  if (!Show(planes, count)) {
+    m_nNextSlot ^= 1;
+    return false;
+  }
   return true;
 }
 

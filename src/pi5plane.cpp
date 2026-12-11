@@ -1,0 +1,255 @@
+//
+// pi5plane.cpp
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Pi 5: cambio de página con el HVS (ver pi5plane.h).
+//
+#include "pi5plane.h"
+
+#if RASPPI >= 5
+
+#include <circle/logger.h>
+#include <circle/timer.h>
+#include <circle/util.h>
+
+static const char From[] = "pi5plane";
+
+// Barridos que se espera a que el firmware enseñe el framebuffer nuevo
+#define TAKE_TRIES		6
+// Una página dada ya se ve si ha cambiado el contador de barridos (6 bits:
+// da la vuelta en 64) o si ha pasado más de esto (us)
+#define PENDING_MAX_US		40000
+
+CPi5Plane *CPi5Plane::Get (void)
+{
+	static CPi5Plane *s_pThis = 0;
+	if (s_pThis == 0)
+	{
+		s_pThis = new CPi5Plane;
+	}
+	return s_pThis;
+}
+
+CPi5Plane::CPi5Plane (void)
+:	m_bTried (FALSE),
+	m_bAttached (FALSE),
+	m_bTaken (FALSE),
+	m_nAddress (0),
+	m_nPitch (0),
+	m_nWidth (0),
+	m_nHeight (0),
+	m_nPages (1),
+	m_nFormat (0),
+	m_nShown (0),
+	m_nPending (-1),
+	m_nPendingFrame (0),
+	m_nPendingTicks (0)
+{
+}
+
+kms::Hvs *CPi5Plane::GetHvs (void)
+{
+	if (!m_bTried)
+	{
+		m_bTried = TRUE;
+		m_bAttached = m_Hvs.Attach ();
+	}
+	return m_bAttached ? &m_Hvs : 0;
+}
+
+boolean CPi5Plane::Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigned nHeight,
+			 unsigned nPages)
+{
+	m_bTaken = FALSE;
+	if (pFrameBuffer == 0 || GetHvs () == 0)
+	{
+		return FALSE;
+	}
+	// Con dos se dibujaría en la que aún se ve hasta el barrido siguiente
+	if (nPages < PI5PLANE_PAGES)
+	{
+		CLogger::Get ()->Write (From, LogWarning, "Only %u framebuffer pages", nPages);
+		return FALSE;
+	}
+	u64 nARM = (uintptr) pFrameBuffer->GetBuffer ();
+	unsigned nPitch = pFrameBuffer->GetPitch ();
+
+	// La lista del firmware con el framebuffer nuevo: puede tardar un barrido
+	// en ponerla. Se vuelve a enganchar el HVS para leerla (y para no pisar
+	// la memoria que use ahora el firmware).
+	u64 nFW = 0;
+	boolean bFound = FALSE;
+	for (unsigned i = 0; i < TAKE_TRIES && !bFound; i++)
+	{
+		m_Hvs.WaitForChange (m_Hvs.FrameCount (), 100);
+		if (!m_Hvs.Attach ())
+		{
+			m_bAttached = FALSE;
+			CLogger::Get ()->Write (From, LogWarning, "HVS lost");
+			return FALSE;
+		}
+		nFW = m_Hvs.FirmwareAddress ();
+		// (la misma alineación dentro de la página de 4 KB que el
+		// framebuffer: si no, el firmware aún enseña otra cosa)
+		bFound =    nFW != 0
+			 && m_Hvs.FirmwarePitch () == nPitch
+			 && ((nFW ^ nARM) & 0xFFF) == 0
+			 && m_Hvs.FirmwareFormat () != 0;
+	}
+	if (!bFound)
+	{
+		CLogger::Get ()->Write (From, LogWarning,
+					"The firmware's plane is not the framebuffer (%llx, pitch %u, ARM %llx, pitch %u)",
+					nFW, m_Hvs.FirmwarePitch (), nARM, nPitch);
+		return FALSE;
+	}
+
+	m_nAddress = nFW;
+	m_nPitch = nPitch;
+	m_nWidth = nWidth;
+	m_nHeight = nHeight;
+	m_nPages = nPages;
+	m_nFormat = m_Hvs.FirmwareFormat ();
+
+	if (!ShowPage (0, FALSE))
+	{
+		CLogger::Get ()->Write (From, LogWarning, "Cannot show a %ux%u plane", nWidth, nHeight);
+		m_Hvs.Restore ();
+		return FALSE;
+	}
+	// El HVS tiene que seguir barriendo con nuestra lista
+	unsigned nCount = m_Hvs.FrameCount ();
+	if (   !m_Hvs.WaitForChange (nCount, 100)
+	    || !m_Hvs.WaitForChange (m_Hvs.FrameCount (), 100))
+	{
+		CLogger::Get ()->Write (From, LogWarning, "The HVS stopped with our list");
+		m_Hvs.Restore ();
+		return FALSE;
+	}
+
+	m_nShown = 0;
+	m_nPending = -1;
+	m_bTaken = TRUE;
+	CLogger::Get ()->Write (From, LogNotice,
+				"Page flipping by the HVS: %u pages of %ux%u at %llx (ARM %llx), format %x",
+				nPages, nWidth, nHeight, nFW, nARM, m_nFormat);
+	return TRUE;
+}
+
+void CPi5Plane::Release (void)
+{
+	m_Lock.Acquire ();
+	boolean bTaken = m_bTaken;
+	m_bTaken = FALSE;
+	if (bTaken)
+	{
+		m_Hvs.Restore ();
+	}
+	m_Lock.Release ();
+
+	if (bTaken)
+	{
+		// (la lista del firmware se toma en el barrido siguiente: hasta
+		// entonces se sigue leyendo el framebuffer)
+		m_Hvs.WaitForChange (m_Hvs.FrameCount (), 100);
+	}
+}
+
+unsigned CPi5Plane::Flip (unsigned nPage)
+{
+	m_Lock.Acquire ();
+	if (!m_bTaken || nPage >= m_nPages)
+	{
+		m_Lock.Release ();
+		return nPage;
+	}
+
+	unsigned nCount = m_Hvs.FrameCount ();
+	if (   m_nPending >= 0
+	    && (   nCount != m_nPendingFrame
+		|| CTimer::GetClockTicks () - m_nPendingTicks > PENDING_MAX_US))
+	{
+		m_nShown = m_nPending;		// ya se ve
+		m_nPending = -1;
+	}
+
+	// Si la anterior aún espera (dos cuadros en un barrido), se cambia por
+	// esta sin tocar la lista que se está viendo; la anterior queda libre
+	if (ShowPage (nPage, m_nPending >= 0))
+	{
+		m_nPending = nPage;
+		m_nPendingFrame = nCount;
+		m_nPendingTicks = CTimer::GetClockTicks ();
+	}
+
+	unsigned nNext = FreePage ();
+	m_Lock.Release ();
+	return nNext;
+}
+
+void CPi5Plane::Reinstall (void)
+{
+	m_Lock.Acquire ();
+	if (m_bTaken)
+	{
+		// (canal parado: la lista nueva se toma al arrancarlo)
+		unsigned nPage = m_nPending >= 0 ? (unsigned) m_nPending : m_nShown;
+		if (ShowPage (nPage, FALSE))
+		{
+			m_nShown = nPage;
+			m_nPending = -1;
+		}
+		else
+		{
+			m_bTaken = FALSE;
+			m_Hvs.Restore ();
+		}
+	}
+	else if (m_bAttached)
+	{
+		m_Hvs.Restore ();
+	}
+	m_Lock.Release ();
+}
+
+boolean CPi5Plane::ShowPage (unsigned nPage, boolean bReplace)
+{
+	// Como la enseñaba el firmware: arriba a la izquierda, sin escalar (y sin
+	// salirse de la pantalla)
+	unsigned nWidth = m_nWidth < m_Hvs.Width () ? m_nWidth : m_Hvs.Width ();
+	unsigned nHeight = m_nHeight < m_Hvs.Height () ? m_nHeight : m_Hvs.Height ();
+
+	kms::Plane Plane;
+	memset (&Plane, 0, sizeof Plane);
+	Plane.address = m_nAddress + (u64) nPage * m_nPitch * m_nHeight;
+	Plane.pitch = m_nPitch;
+	Plane.src_width = nWidth;
+	Plane.src_height = nHeight;
+	Plane.x = 0;
+	Plane.y = 0;
+	Plane.width = nWidth;
+	Plane.height = nHeight;
+	Plane.nearest = true;
+	Plane.alpha = false;
+	Plane.format = m_nFormat;
+
+	return bReplace ? m_Hvs.Replace (&Plane, 1) : m_Hvs.Show (&Plane, 1);
+}
+
+unsigned CPi5Plane::FreePage (void) const
+{
+	for (unsigned i = 0; i < m_nPages; i++)
+	{
+		if (i != m_nShown && (m_nPending < 0 || i != (unsigned) m_nPending))
+		{
+			return i;
+		}
+	}
+	return m_nShown;			// (no pasa con tres páginas)
+}
+
+#endif

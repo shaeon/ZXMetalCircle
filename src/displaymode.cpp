@@ -275,15 +275,16 @@ int CDisplayMode::SetCVT (unsigned nWidth, unsigned nHeight, unsigned nHz)
 
 #include "kms/pi5/modeset.h"
 #include "kms/pi5/regs.h"
+#include "pi5plane.h"
 
-static kms::Hvs *s_pHvs = 0;
+static kms::Hvs *s_pHvs = 0;		// el de CPi5Plane (uno solo para todo)
 static kms::ModeSetter *s_pModeSetter = 0;
 
-// Entre parar y arrancar otra vez el canal del HVS: la lista del firmware
-// (su framebuffer, que es el nuestro)
+// Entre parar y arrancar otra vez el canal del HVS: nuestra lista con la
+// página que se ve (pi5plane.h) o, si no, la del firmware
 static void Reinstall (void *pParam)
 {
-	s_pHvs->Restore ();
+	CPi5Plane::Get ()->Reinstall ();
 }
 
 boolean CDisplayMode::Initialize (CInterruptSystem *pInterrupt)
@@ -294,8 +295,8 @@ boolean CDisplayMode::Initialize (CInterruptSystem *pInterrupt)
 	}
 	m_bTried = TRUE;
 
-	s_pHvs = new kms::Hvs;
-	if (s_pHvs == 0 || !s_pHvs->Attach ())
+	s_pHvs = CPi5Plane::Get ()->GetHvs ();
+	if (s_pHvs == 0)
 	{
 		m_Error = "HVS";
 		CLogger::Get ()->Write (From, LogWarning, "No HDMI port fed by the HVS");

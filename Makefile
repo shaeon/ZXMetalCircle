@@ -47,7 +47,8 @@ ZXMC_RASPPI := $(shell sed -n 's/^RASPPI *= *//p' $(CIRCLEHOME)/Config.mk)
 # Pi 5: el cambio de modo HDMI al vuelo, con el código de BMC64 (src/kms)
 ifeq ($(strip $(ZXMC_RASPPI)),5)
 OBJS	+= src/kms/common/filter.o src/kms/common/modes.o \
-	   src/kms/pi5/dlist.o src/kms/pi5/hvs.o src/kms/pi5/modeset.o src/kms/pi5/phy.o
+	   src/kms/pi5/dlist.o src/kms/pi5/hvs.o src/kms/pi5/modeset.o src/kms/pi5/phy.o \
+	   src/pi5plane.o
 endif
 ifneq ($(strip $(ZXMC_RASPPI)),5)
 LIBS	+= $(CIRCLEHOME)/addon/vc4/vchiq/libvchiq.a \

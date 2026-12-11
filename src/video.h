@@ -94,6 +94,7 @@ public:
 
 private:
 	boolean CreateFrameBuffer (void);
+	boolean AllocFrameBuffer (unsigned nMaxPages);
 
 private:
 	CBcmFrameBuffer *m_pFrameBuffer;
