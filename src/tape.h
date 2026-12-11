@@ -117,6 +117,11 @@ public:
 	// Reloj del modelo emulado (las duraciones de la cinta son a 3,5 MHz)
 	void SetMachine (unsigned nClockFreq, boolean b48K);
 
+	// Tiempos turbo de la ROM v3 del TK90X (tkturbo=): los bloques estándar
+	// suenan a unos 4000 baudios. Vale desde el bloque siguiente.
+	void SetRGTimings (boolean bOn)		{ m_bRGTimings = bOn; }
+	boolean GetRGTimings (void) const	{ return m_bRGTimings; }
+
 	// Reproducción por pulsos. nNow = t-states absolutos.
 	void Play (u64 nNow);			// (re)empieza el bloque actual
 	void Stop (void);
@@ -161,6 +166,7 @@ private:
 	boolean IndexTZX (void);
 	unsigned TZXBlockSize (unsigned nOffset) const;
 	boolean PrepareBlock (void);		// configura el estado para el bloque actual
+	void StandardTimings (void);
 	boolean PrepareCSW (const u8 *p);
 	void JumpRelative (unsigned nFrom, int nRel);
 	unsigned GetSelectCountAt (const u8 *p) const;
@@ -227,6 +233,7 @@ private:
 	const u8 *m_pPZXSym[2];	// duraciones de los pulsos del bit 0 y del bit 1
 	u8 m_nPZXSymLen[2];
 	boolean m_bPlaying;
+	boolean m_bRGTimings;
 	boolean m_bEar;
 	u64 m_nNextEdge;
 	TPulseClass m_PulseClass;		// pulso en curso (aceleración)

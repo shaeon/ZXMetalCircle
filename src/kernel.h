@@ -712,6 +712,8 @@ private:
 	unsigned		m_nZipChoices;
 	const u8		*m_pTKROM;		// ROMs del TK cargadas (LoadTKROMs)
 	const u8		*m_pTK95ROM;
+	boolean			m_bTKROMv3;		// la ROM del TK90X es la v3 (tkrom=)
+	boolean			m_bTKTurbo;		// tiempos turbo de la v3 en la cinta (tkturbo=)
 	const u8		*m_pModelROMFile[ModelROMCount];	// ROMs de modelo cargadas de roms/ (LoadModelROM)
 	boolean			m_bSettingsLoaded;	// desde entonces, las ROMs según la configuración
 	boolean			m_bModelList;		// pregunta: F7, lista de modelos

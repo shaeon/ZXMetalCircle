@@ -57,6 +57,18 @@ int main (void)
 	Model ("inves");
 	chk ("Inves: su ROM y el error de brillo", Shows ("rominves") && Shows ("invesbright"));
 	chk ("Inves: sin interfaz AY", !Shows ("ay48"));
+	// la carga turbo de la v3, solo en el TK90X y con esa ROM
+	Model ("tk90x");
+	S.SetValue ("tkrom", "v3");
+	chk ("TK90X con la v3: «Carga turbo v3»", Shows ("tkturbo"));
+	S.SetValue ("tkrom", "v1");
+	chk ("TK90X con la v1: sin «Carga turbo v3»", !Shows ("tkturbo"));
+	S.SetValue ("tkrom", "v3");
+	Model ("tk95");
+	chk ("TK95 (su ROM es la v2): sin «Carga turbo v3»", !Shows ("tkturbo"));
+	Model ("48k");
+	chk ("48K: sin «Carga turbo v3»", !Shows ("tkturbo") && S.GetDef (S.Find ("tkturbo")).nPage == SETTINGS_MODEL_PAGE);
+
 	Model ("pentagon");
 	chk ("Pentagon: «Acelerar disquetes» (el Beta 128), sin interfaz AY (lo lleva)", Shows ("diskaccel") && !Shows ("ay48"));
 	Model ("pentagon512");

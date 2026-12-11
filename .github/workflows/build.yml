@@ -129,6 +129,10 @@ jobs:
           ./tzx_blocks_test
           g++ $FLAGS -o tape_custom_test tape_custom_test.cpp $CORE roms_host.S
           ./tape_custom_test
+          g++ $FLAGS -o tape_rg_test tape_rg_test.cpp $CORE roms_host.S
+          ./tape_rg_test
+          g++ $FLAGS -o tape_rg_load_test tape_rg_load_test.cpp $CORE roms_host.S
+          ./tape_rg_load_test
           g++ $FLAGS -o floatbus_test plus3/floatbus_test.cpp $CORE roms_host.S
           ./floatbus_test
           g++ $FLAGS -o multiface_test multiface_test.cpp $CORE roms_host.S

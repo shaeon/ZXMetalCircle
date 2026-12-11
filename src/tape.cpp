@@ -22,6 +22,19 @@
 #define ONE_PULSE		1710
 #define TAP_PAUSE_MS		1000
 
+// Tiempos turbo de la ROM v3 del TK90X (Rodolfo Guerra, «R.G. ROM timings»,
+// como tape_timing_rg de ESPectrum): unos 4000 baudios en vez de 1500. Solo
+// para los bloques estándar (TAP y TZX 0x10), que la ROM v3 lee así ~2,6
+// veces más deprisa. La pausa tras cada bloque, como mucho 318 ms.
+#define RG_PILOT_PULSE		1408
+#define RG_PILOT_HEADER		4835
+#define RG_PILOT_DATA		1930
+#define RG_SYNC1_PULSE		397
+#define RG_SYNC2_PULSE		317
+#define RG_ZERO_PULSE		325
+#define RG_ONE_PULSE		649
+#define RG_PAUSE_MS		318
+
 #define TSTATES_PER_MS		3500
 
 CTape::CTape (void)
@@ -41,6 +54,7 @@ CTape::CTape (void)
 	m_b48K (TRUE),
 	m_State (StateEnd),
 	m_bPlaying (FALSE),
+	m_bRGTimings (FALSE),
 	m_bEar (FALSE),
 	m_nNextEdge (0),
 	m_PulseClass (PulseUnknown),
@@ -998,6 +1012,26 @@ void CTape::NextBlock (void)
 ////////////////////////////////////////////////////////////////////////////////
 // Reproducción por pulsos
 
+// Un bloque estándar (TAP o TZX 0x10) ya preparado con los tiempos de la ROM:
+// con los de la v3 si están puestos (SetRGTimings)
+void CTape::StandardTimings (void)
+{
+	if (!m_bRGTimings)
+	{
+		return;
+	}
+	m_nPilotLen = RG_PILOT_PULSE;
+	m_nPilotPulses = m_nPilotPulses == PILOT_HEADER ? RG_PILOT_HEADER : RG_PILOT_DATA;
+	m_nSync1 = RG_SYNC1_PULSE;
+	m_nSync2 = RG_SYNC2_PULSE;
+	m_nZeroLen = RG_ZERO_PULSE;
+	m_nOneLen = RG_ONE_PULSE;
+	if (m_nPauseMs > RG_PAUSE_MS)
+	{
+		m_nPauseMs = RG_PAUSE_MS;	// (una pausa más corta, o 0, se deja)
+	}
+}
+
 boolean CTape::PrepareBlock (void)
 {
 	FreeCSWBuffer ();
@@ -1030,6 +1064,7 @@ boolean CTape::PrepareBlock (void)
 			m_pBlockData = p + 2;
 			m_nPauseMs = TAP_PAUSE_MS;
 			m_nPilotPulses = (m_nDataLen > 0 && m_pBlockData[0] < 0x80) ? PILOT_HEADER : PILOT_DATA;
+			StandardTimings ();
 			m_nCount = m_nPilotPulses;
 			m_State = StatePilot;
 			return TRUE;
@@ -1042,6 +1077,7 @@ boolean CTape::PrepareBlock (void)
 			m_nDataLen = Word (p + 3);
 			m_pBlockData = p + 5;
 			m_nPilotPulses = (m_nDataLen > 0 && m_pBlockData[0] < 0x80) ? PILOT_HEADER : PILOT_DATA;
+			StandardTimings ();
 			m_nCount = m_nPilotPulses;
 			m_State = StatePilot;
 			return TRUE;

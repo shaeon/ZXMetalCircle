@@ -83,6 +83,7 @@ static TSettingDef Settings[] =
 	{"p3elang",	N_("Idioma del +3e"),	SETTINGS_MODEL_PAGE, "es|en", N_("español|inglés"),		"es",	TRUE},
 	{"tkula",	N_("ULA del TK"),		SETTINGS_MODEL_PAGE, "50|60|ferranti", N_("Microdigital 50Hz|Microdigital 60Hz|Ferranti"), "50", TRUE},
 	{"tkrom",	N_("ROM del TK90X"),	SETTINGS_MODEL_PAGE, "v3|v1|v2", N_("Rodolfo Guerra v3|original v1|original v2"), "v3", TRUE},
+	{"tkturbo",	N_("Carga turbo v3"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (4000 baudios)"),		"0",	TRUE},
 	{"tklang",	N_("Idioma ROM del TK"),	SETTINGS_MODEL_PAGE, "auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl",
 					   N_("automático|español|inglés|portugués|catalán|checo|alemán|esperanto|euskera|gallego|italiano|neerlandés|noruego|polaco|rumano|ruso|sueco|valenciano"), "auto", TRUE},
 	{"tkmem",	N_("Ampliación de memoria"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|TKMEM-128 (128K)"),	"0",	TRUE},
@@ -1159,6 +1160,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "tklang") == 0)
 	{
 		return ModelIs (MODEL_TK);
+	}
+	// la carga turbo, con la ROM v3 del TK90X (los tiempos son los suyos)
+	if (strcmp (pKey, "tkturbo") == 0)
+	{
+		return Is ("model", "tk90x") && Is ("tkrom", "v3");
 	}
 	// MIDI Out, en los que tienen el conector RS232/MIDI (ModelCanMIDI)
 	if (strcmp (pKey, "midi") == 0)

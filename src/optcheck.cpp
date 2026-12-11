@@ -107,6 +107,7 @@ static const TOptionDef Options[] =
 	{"plus3ver",	"41|40|es"},
 	{"tkula",	"50|60|ferranti"},
 	{"tkrom",	"v3|v1|v2"},
+	{"tkturbo",	"0|1"},
 	{"tklang",	"auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl"},
 	{"updboot",	"0|1"},
 	{"updkeep",	"2|all"},

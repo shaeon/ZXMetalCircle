@@ -334,6 +334,8 @@ CKernel::CKernel (void)
 	}
 	m_bSettingsLoaded = FALSE;
 	m_pTK95ROM = 0;
+	m_bTKROMv3 = TRUE;
+	m_bTKTurbo = FALSE;
 	m_pZX81ROM = 0;
 	m_bZX81 = FALSE;
 	m_bStartZX81 = FALSE;
@@ -1064,6 +1066,7 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetPentagonTurbo (m_Options.GetAppOptionDecimal ("pentturbo", 0) != 0);
 	m_pSpectrum->SetTKMEM (m_Options.GetAppOptionDecimal ("tkmem", 0) != 0);
 	m_pSpectrum->SetTKShadow (m_Options.GetAppOptionDecimal ("tkshadow", 0) != 0);
+	m_bTKTurbo = m_Options.GetAppOptionDecimal ("tkturbo", 0) != 0;
 	m_pSpectrum->SetScorpionTurbo (m_Options.GetAppOptionDecimal ("scorpturbo", 0) != 0);
 	m_pSpectrum->SetScorpionProfROM (m_Options.GetAppOptionDecimal ("scorpprof", 0) != 0);
 	m_pSpectrum->SetGluk (m_Options.GetAppOptionDecimal ("gluk", 1) != 0);
@@ -3417,6 +3420,7 @@ void CKernel::SyncSetting (const char *pKey)
 	else if (strcmp (pKey, "pentturbo") == 0)	pValue = m_pSpectrum->GetPentagonTurbo () ? "1" : "0";
 	else if (strcmp (pKey, "tkmem") == 0)		pValue = m_pSpectrum->GetTKMEM () ? "1" : "0";
 	else if (strcmp (pKey, "tkshadow") == 0)	pValue = m_pSpectrum->GetTKShadow () ? "1" : "0";
+	else if (strcmp (pKey, "tkturbo") == 0)		pValue = m_bTKTurbo ? "1" : "0";
 	else if (strcmp (pKey, "scorpturbo") == 0)	pValue = m_pSpectrum->GetScorpionTurbo () ? "1" : "0";
 	else if (strcmp (pKey, "scorpprof") == 0)	pValue = m_pSpectrum->GetScorpionProfROM () ? "1" : "0";
 	else if (strcmp (pKey, "smuc") == 0)		pValue = m_pSpectrum->GetSMUC () ? "1" : "0";
@@ -3590,6 +3594,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "pentturbo") == 0)	m_pSpectrum->SetPentagonTurbo (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "tkmem") == 0)		m_pSpectrum->SetTKMEM (strcmp (pValue, "1") == 0);	// (con un TK, reset)
 	else if (strcmp (pKey, "tkshadow") == 0)	m_pSpectrum->SetTKShadow (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "tkturbo") == 0)		m_bTKTurbo = strcmp (pValue, "1") == 0;	// (desde el bloque siguiente)
 	else if (strcmp (pKey, "scorpturbo") == 0)	m_pSpectrum->SetScorpionTurbo (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "scorpprof") == 0)	m_pSpectrum->SetScorpionProfROM (strcmp (pValue, "1") == 0);	// (reset)
 	else if (strcmp (pKey, "smuc") == 0)		m_pSpectrum->SetSMUC (strcmp (pValue, "1") == 0);
@@ -4964,6 +4969,7 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 		{
 			TKName.Format ("tk90x-v3-%s.rom", pLang);
 		}
+		m_bTKROMv3 = strcasecmp (pTKROM, "v1") != 0 && strcasecmp (pTKROM, "v2") != 0;
 		m_pSpectrum->SetTKDiode (bDiode);
 
 		// las anteriores se liberan cuando ya no las usa el Spectrum

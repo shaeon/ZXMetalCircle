@@ -35,6 +35,10 @@ void CKernel::MachineFrame (void)
 
 	ZX81Frame ();				// la carga de un .P, si hay una en marcha
 
+	// tiempos turbo de la v3 en la cinta: solo con el TK90X y su ROM v3
+	m_Tape.SetRGTimings (   m_bTKTurbo && m_bTKROMv3
+			     && m_pSpectrum->GetModel () == ModelTK90X);
+
 	if (m_MIDIOut != MIDIOutNone)
 	{
 		SendMIDI ();			// MIDI Out del 128K
