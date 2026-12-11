@@ -111,6 +111,23 @@ unsigned CKernel::PadInstance (unsigned nPad) const
 	return n;
 }
 
+// Lo que se guarda en pad1= y pad2=: el modelo y el puerto USB
+// (045e:028e@1-1.3): así se distinguen dos mandos iguales, cada uno por su
+// puerto
+CString CKernel::PadId (unsigned nPad) const
+{
+	CString Id;
+	if (m_PadPort[nPad][0] != '\0')
+	{
+		Id.Format ("%04x:%04x@%s", m_PadVID[nPad], m_PadPID[nPad], m_PadPort[nPad]);
+	}
+	else
+	{
+		Id.Format ("%04x:%04x", m_PadVID[nPad], m_PadPID[nPad]);
+	}
+	return Id;
+}
+
 // En la lista de «Mando del jugador»: su alias o su código, y su puerto USB
 // («XBOX, puerto 1-1.3»; sin puerto conocido, como PadName)
 CString CKernel::PadPortName (unsigned nPad) const
@@ -154,6 +171,32 @@ CString CKernel::PadName (unsigned nPad) const
 		Name.Format (T ("Mando %u (%04X:%04X)"), nPad + 1, m_PadVID[nPad], m_PadPID[nPad]);
 	}
 	return Name;
+}
+
+// La lista de «Mando del jugador» (ENTER en pad1= o pad2=) abierta: el mando
+// en el que se pulse un botón es el elegido, como si se eligiera en la lista
+void CKernel::PadPickPoll (void)
+{
+	int nSetting = m_Menu.GetPadChoiceSetting ();
+	m_bPadPicking = nSetting >= 0;
+	int nPad = m_nPadPicked;
+	m_nPadPicked = -1;
+	if (nSetting < 0 || nPad < 0 || nPad >= MAX_GAMEPADS || m_pGamePads[nPad] == 0)
+	{
+		return;
+	}
+
+	int nItem = m_Settings.FindPad (PadId (nPad));	// su número en la lista
+	if (nItem < 0)
+	{
+		return;
+	}
+	m_Menu.PickPad (nItem);
+	m_bPadPicking = FALSE;
+	ApplySetting (m_Menu.GetChangedSetting ());
+	CString Message;
+	Message.Format ("%s: %s", T (m_Settings.GetDef ((unsigned) nSetting).pLabel), m_Settings.GetPadName (nItem));
+	UpdateMessage (Message);
 }
 
 void CKernel::PadEditStart (void)

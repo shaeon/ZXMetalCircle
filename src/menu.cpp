@@ -69,6 +69,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_nListTop = 0;
 	m_nListKey = 0;
 	m_bSettingChoice = FALSE;
+	m_bPadChoice = FALSE;
 	m_bSettingsTitle = FALSE;
 	m_bModelChoice = FALSE;
 	m_nModelFamily = -1;
@@ -628,8 +629,27 @@ TMenuResult CMenu::ModelChosen (int nRow)
 	return MenuResultChoice;
 }
 
+int CMenu::GetPadChoiceSetting (void) const
+{
+	return m_bPadChoice && m_bSettingChoice && m_Mode == ModeChoice ? (int) m_nSettingChoiceIndex : -1;
+}
+
+void CMenu::PickPad (unsigned nPad)
+{
+	if (GetPadChoiceSetting () < 0)
+	{
+		return;
+	}
+	m_bSettingChoice = FALSE;
+	m_bPadChoice = FALSE;
+	m_Mode = ModeSettings;
+	m_nChangedSetting = m_nSettingChoiceIndex;
+	m_pSettings->ChoosePad (m_nSettingChoiceIndex, (int) nPad);
+}
+
 void CMenu::OpenChoice (const char *pTitle)
 {
+	m_bPadChoice = FALSE;			// (ENTER en «Mando del jugador» lo pone después)
 	m_nScrollTick = 0;			// el nombre elegido, desde el principio
 	m_nScrollChoice = 0;
 	strncpy (m_ChoiceTitle, pTitle, sizeof m_ChoiceTitle - 1);
@@ -2075,10 +2095,20 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		{
 			m_bSettingChoice = FALSE;
 			m_Mode = ModeSettings;
+			boolean bPad = m_bPadChoice;
+			m_bPadChoice = FALSE;
 			if (Result == MenuResultChoice && m_nChoiceSelected < m_nSettingChoiceItems)
 			{
 				m_nChangedSetting = m_nSettingChoiceIndex;
-				m_pSettings->ChooseValue (m_nSettingChoiceIndex, m_SettingChoiceItem[m_nChoiceSelected]);
+				if (bPad)
+				{
+					// 0: automático; luego los mandos conectados
+					m_pSettings->ChoosePad (m_nSettingChoiceIndex, (int) m_nChoiceSelected - 1);
+				}
+				else
+				{
+					m_pSettings->ChooseValue (m_nSettingChoiceIndex, m_SettingChoiceItem[m_nChoiceSelected]);
+				}
 				return MenuResultSetting;
 			}
 			return MenuResultNone;
@@ -2274,6 +2304,27 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			unsigned nCurrent = pInfo != 0 ? ModelRow[pInfo->Model]
 						       : ModelCount + (nOther < OtherModelCount ? nOther : 0);
 			OpenModelChoice (T (m_pSettings->GetDef (nIndex).pLabel), nCurrent, (int) nIndex, bModels);
+		}
+		else if ((nKey == HID_KEY_ENTER || nKey == 0x58) && bApplies && CSettings::IsPad (Index[m_nSettingsRow]))
+		{
+			// «Mando del jugador»: la lista de los conectados (con su puerto)
+			// y, mientras está abierta, un botón de un mando lo elige (PickPad)
+			unsigned nIndex = Index[m_nSettingsRow];
+			m_nSettingChoiceIndex = nIndex;
+			OpenChoice (T (m_pSettings->GetDef (nIndex).pLabel));
+			SetChoiceNote (m_pSettings->GetPadCount () > 0 ? T ("O pulsa un botón del mando que quieras")
+								      : T ("No hay ningún mando conectado"));
+			SetChoiceItem (0, T (m_pSettings->GetDef (nIndex).pNames));	// automático
+			m_nSettingChoiceItems = 1;
+			for (unsigned i = 0; i < m_pSettings->GetPadCount () && m_nSettingChoiceItems < MENU_CHOICE_ITEMS; i++)
+			{
+				SetChoiceItem (m_nSettingChoiceItems++, m_pSettings->GetPadName (i));
+			}
+			const char *pValue = m_pSettings->GetValue (nIndex);
+			int nPad = strcmp (pValue, "auto") == 0 ? -1 : m_pSettings->FindPad (pValue);
+			SetChoiceSelected (nPad + 1 < (int) m_nSettingChoiceItems ? nPad + 1 : 0);
+			m_bSettingChoice = TRUE;
+			m_bPadChoice = TRUE;
 		}
 		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58) && bApplies
 			 && CSettings::GetValueCount (Index[m_nSettingsRow]) > SETTING_LIST_MIN)

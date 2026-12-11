@@ -97,6 +97,9 @@ public:
 	int FindValueItem (unsigned nIndex, const char *pValue) const;	// -1 si no está
 	void SetPads (unsigned nCount, const char Ids[][SETTING_PAD_ID], const char Names[][SETTING_NAME_LEN]);
 	int FindPad (const char *pValue) const;	// el conectado de un valor de pad1=/pad2=, o -1
+	unsigned GetPadCount (void) const			{ return m_nPads; }
+	const char *GetPadName (unsigned nPad) const		{ return m_PadName[nPad]; }
+	void ChoosePad (unsigned nIndex, int nPad);	// pad1=/pad2=: ese mando conectado (-1 = auto)
 	void SetActionText (const char *pKey, const char *pText);
 	static boolean IsValidIP (const char *p);
 	static boolean IsValidHost (const char *p);

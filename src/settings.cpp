@@ -625,6 +625,16 @@ int CSettings::FindPad (const char *pValue) const
 	return nSame == 1 ? nOnly : -1;
 }
 
+void CSettings::ChoosePad (unsigned nIndex, int nPad)
+{
+	if (!IsPad (nIndex))
+	{
+		return;
+	}
+	strcpy (m_Value[nIndex], nPad >= 0 && (unsigned) nPad < m_nPads ? m_PadId[nPad] : "auto");
+	m_bDirty = TRUE;
+}
+
 void CSettings::SetPads (unsigned nCount, const char Ids[][SETTING_PAD_ID], const char Names[][SETTING_NAME_LEN])
 {
 	m_nPads = nCount < SETTING_MAX_PADS ? nCount : SETTING_MAX_PADS;

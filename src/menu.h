@@ -141,6 +141,12 @@ public:
 	// Lista solo informativa (el resultado de una actualización): sin la línea
 	// de "ENTER: elegir" de abajo
 	void SetChoiceInfo (boolean bInfo)	{ m_bChoiceInfo = bInfo; }
+	// La lista de «Mando del jugador» abierta (ENTER en pad1= o pad2=): qué
+	// opción (-1 = no está abierta). PickPad: un botón pulsado en ese mando
+	// conectado (el n de CSettings::FindPad) lo elige, como con ENTER (después,
+	// el kernel aplica la opción: GetChangedSetting)
+	int GetPadChoiceSetting (void) const;
+	void PickPad (unsigned nPad);
 	// Una línea de aviso debajo del título ("" = ninguna); OpenChoice la quita
 	void SetChoiceNote (const char *pNote);
 	// Las opciones llevan partes de color, como DrawMarked (|verde|, ~amarillo~,
@@ -288,6 +294,7 @@ private:
 	// ENTER en una opción de muchos valores: su lista (ver HandleKey)
 	#define SETTING_LIST_MIN	2	// con más valores que estos (las de sí/no, ENTER las cambia)
 	boolean m_bSettingChoice;
+	boolean m_bPadChoice;			// esa lista es la de «Mando del jugador» (pad1=, pad2=)
 
 	// el selector de modelo (OpenModelChoice)
 	void ModelFamilies (int nSelect = -1);	// nSelect: la marca con la barra (-1: la del modelo)

@@ -272,6 +272,7 @@ private:
 	void RebootPi (boolean bSaveSettings);
 	void LoadPadAlias (unsigned nPad);		// joysticks/VVVV-PPPP/alias.txt
 	unsigned PadInstance (unsigned nPad) const;	// 1 = el primero de su modelo, 2 = el segundo...
+	CString PadId (unsigned nPad) const;		// lo de pad1=: «045e:028e@1-1.3»
 	CString PadPortName (unsigned nPad) const;	// el alias (o el código) y su puerto USB
 	CString PadName (unsigned nPad) const;		// el alias (o "Mando N (VVVV:PPPP)"), con su número
 	void PadEditStart (void);
@@ -340,6 +341,7 @@ private:
 	void PokeAskSearch (void);
 	void PokeShowResults (unsigned nSelected);
 	void PadEditPoll (void);
+	void PadPickPoll (void);		// «Mando del jugador»: un botón pulsado lo elige
 	// «Probar mandos» (página 5; kernelpadtest.cpp)
 	boolean PadTestMenuResult (TMenuResult Result);
 	void PadTestPoll (void);
@@ -574,6 +576,8 @@ private:
 	unsigned		m_nPadEditKind;
 	unsigned		m_nPadEditButton;
 	unsigned		m_PadEditChoice[MAX_GAMEPADS];
+	volatile boolean	m_bPadPicking;			// la lista de «Mando del jugador» abierta
+	volatile int		m_nPadPicked;			// el mando en el que se pulsó un botón (-1)
 	volatile unsigned	m_nPadEditPressed;		// botón pulsado + 1 (desde el USB)
 	u8			m_PadProfileMode[MAX_GAMEPADS];	// tipo de joystick del perfil cargado (0xFF = ninguno)
 	volatile boolean	m_bPadsChanged;		// mandos conectados o quitados: repartir

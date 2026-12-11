@@ -312,6 +312,8 @@ CKernel::CKernel (void)
 	}
 	m_nPadEditStage = 0;
 	m_nPadEditPressed = 0;
+	m_bPadPicking = FALSE;
+	m_nPadPicked = -1;
 	m_nPadEditProfiles = 0;
 	m_nPadEditRows = 0;
 	m_bPadEditDirty = FALSE;
@@ -1616,6 +1618,20 @@ void CKernel::GamePadStatusHandler (unsigned nDeviceIndex, const TGamePadState *
 
 	unsigned nOldButtons = pThis->m_PrevPadButtons[nDeviceIndex];
 
+	// La lista de «Mando del jugador» abierta: un botón nuevo elige este
+	// mando (y no navega ni juega)
+	if (pThis->m_bPadPicking)
+	{
+		if ((nButtons & ~nOldButtons) != 0)
+		{
+			pThis->m_nPadPicked = nDeviceIndex;
+		}
+		pThis->m_PrevPadButtons[nDeviceIndex] = nButtons;
+		pThis->m_PrevPadJoy[nDeviceIndex] = 0;
+		pThis->m_Keyboard.SetGamePadState (nDeviceIndex, 0);
+		return;
+	}
+
 	// "Botones del mando" abierto para este mando: sus botones solo marcan
 	// su fila (ni juegan ni navegan)
 	if ((int) nDeviceIndex == pThis->m_nPadEdit)
@@ -1914,17 +1930,7 @@ void CKernel::UpdatePadPlayers (void)
 	unsigned nPads = 0;
 	for (unsigned i = 0; i < MAX_GAMEPADS; i++)
 	{
-		CString Id;
-		// el modelo y el puerto USB (045e:028e@1-1.3): así se distinguen dos
-		// mandos iguales, cada uno por su puerto
-		if (m_PadPort[i][0] != '\0')
-		{
-			Id.Format ("%04x:%04x@%s", m_PadVID[i], m_PadPID[i], m_PadPort[i]);
-		}
-		else
-		{
-			Id.Format ("%04x:%04x", m_PadVID[i], m_PadPID[i]);
-		}
+		CString Id (PadId (i));
 		strncpy (Ids[i], Id, SETTING_PAD_ID - 1);
 		Ids[i][SETTING_PAD_ID - 1] = '\0';
 	}
@@ -8370,6 +8376,7 @@ TShutdownMode CKernel::Run (void)
 
 			if (m_Menu.IsOpen ())
 			{
+				PadPickPoll ();		// «Mando del jugador»: el mando de un botón
 				PadEditPoll ();		// "Botones del mando": el botón pulsado (aquí,
 							// porque con el menú abierto el bucle no sigue)
 				PadTestPoll ();		// «Probar mandos»: salir con un botón
