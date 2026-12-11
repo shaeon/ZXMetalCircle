@@ -25,10 +25,9 @@
 #include <circle/timer.h>
 #include <fatfs/ff.h>
 
-#define MAX_CONTENT_SIZE	(4 * 1024 * 1024)	// descargas de hasta 4 MB
-#define MAX_UPLOAD_SIZE		(32 * 1024 * 1024)	// subidas de hasta 32 MB (como los ZIP); Circle
-							// reserva solo lo que se sube, y lo libera al acabar
-#define REQUEST_TIMEOUT		60			// segundos
+#define MAX_PAGE_SIZE		(2 * 1024 * 1024)	// las páginas (el búfer se reserva una vez); los
+							// ficheros van a trozos, sin límite de tamaño
+#define REQUEST_TIMEOUT		60			// segundos sin recibir nada
 
 ////////////////////////////////////////////////////////////////////////////////
 // Utilidades para la web
@@ -267,9 +266,14 @@ static void JSText (const char *pText, CString *pOut)
 ////////////////////////////////////////////////////////////////////////////////
 // Servidor web
 
-CZXWebServer::CZXWebServer (CNetSubSystem *pNetSubSystem, CSocket *pSocket)
-:	CHTTPDaemon (pNetSubSystem, pSocket, MAX_CONTENT_SIZE, HTTP_PORT, MAX_UPLOAD_SIZE,
-		     REQUEST_TIMEOUT)
+CZXWebServer::CZXWebServer (CNetSubSystem *pNetSubSystem, CZXWebServer *pListener, unsigned nWorker)
+:	CWebDaemon (pNetSubSystem, MAX_PAGE_SIZE, HTTP_PORT, REQUEST_TIMEOUT, pListener, nWorker),
+	m_pNet (pNetSubSystem),
+	m_bUploadOpen (FALSE),
+	m_bUploadExists (FALSE),
+	m_nUploadBytes (0),
+	m_nUploadSaved (0),
+	m_nUploadParts (0)
 {
 	m_Token[0] = '\0';
 	if (s_CSRF[0] == '\0')
@@ -281,9 +285,9 @@ CZXWebServer::CZXWebServer (CNetSubSystem *pNetSubSystem, CSocket *pSocket)
 	}
 }
 
-CHTTPDaemon *CZXWebServer::CreateWorker (CNetSubSystem *pNetSubSystem, CSocket *pSocket)
+CWebDaemon *CZXWebServer::CreateWorker (unsigned nWorker)
 {
-	return new CZXWebServer (pNetSubSystem, pSocket);
+	return new CZXWebServer (m_pNet, this, nWorker);
 }
 
 void CZXWebServer::WriteAccessLog (const CIPAddress &rRemoteIP, THTTPRequestMethod RequestMethod,
@@ -549,7 +553,7 @@ THTTPStatus CZXWebServer::GetContent (const char *pPath, const char *pParams, co
 		{
 			return HTTPBadRequest;
 		}
-		return SendFile (Clean, pBuffer, pLength, ppContentType);
+		return SendFile (Clean);
 	}
 
 	GetParam (pParams, "d", Arg, sizeof Arg);
@@ -610,7 +614,7 @@ THTTPStatus CZXWebServer::GetContent (const char *pPath, const char *pParams, co
 	}
 	else if (strcmp (pPath, "/up") == 0)
 	{
-		Message = Upload (Clean, pParams);
+		Message = UploadResult ();
 	}
 	else if (strcmp (pPath, "/del") == 0 || strcmp (pPath, "/load") == 0)
 	{
@@ -1003,180 +1007,225 @@ static void BusyFile (const char *pFormat, const char *pPath, unsigned nSize)
 	WebBusy (Text);
 }
 
-THTTPStatus CZXWebServer::SendFile (const char *pRelPath, u8 *pBuffer, unsigned *pLength,
-				    const char **ppContentType)
+THTTPStatus CZXWebServer::SendFile (const char *pRelPath)
 {
 	CString SDPath;
 	SDPath.Format ("SD:/%s", pRelPath);
 
-	FIL File;
-	if (f_open (&File, SDPath, FA_READ | FA_OPEN_EXISTING) != FR_OK)
+	FILINFO Info;
+	if (f_stat (SDPath, &Info) != FR_OK || (Info.fattrib & AM_DIR))
 	{
 		return HTTPNotFound;
 	}
 
-	unsigned nSize = f_size (&File);
-	unsigned nRead = 0;
-	if (nSize > *pLength)
-	{
-		f_close (&File);
-		return HTTPRequestEntityTooLarge;
-	}
-
-	BusyFile (T ("Red: enviando %s (%u KB)"), pRelPath, nSize);
-
-	FRESULT Result = f_read (&File, pBuffer, nSize, &nRead);
-	f_close (&File);
-	if (Result != FR_OK || nRead != nSize)
-	{
-		return HTTPInternalServerError;
-	}
-
-	*pLength = nSize;
-	*ppContentType = "application/octet-stream";
+	BusyFile (T ("Red: enviando %s (%u KB)"), pRelPath, (unsigned) Info.fsize);
+	SendFileLater (SDPath, BaseOf (pRelPath));	// a trozos, después de la cabecera
 
 	return HTTPOK;
 }
 
-// Sube uno o varios ficheros a pDir. Con r=<nombre>, el primero sustituye a
-// ese fichero (que tiene que existir). Se escribe en un temporal y solo al
-// terminar se pone en su sitio: si algo falla, el que había no se pierde
-CString CZXWebServer::Upload (const char *pDir, const char *pParams)
+////////////////////////////////////////////////////////////////////////////////
+// Subidas: el formulario multipart llega a trozos (CWebDaemon) y cada fichero
+// se escribe mientras llega, en un temporal; solo al terminar bien se pone en
+// su sitio, así que si algo falla el que había no se pierde. Con r=<nombre>,
+// el primero sustituye a ese fichero (que tiene que existir).
+
+void CZXWebServer::RequestStart (void)
 {
+	if (m_bUploadOpen)
+	{
+		f_close (&m_UploadFile);
+		f_unlink (m_UploadTemp);
+		m_bUploadOpen = FALSE;
+	}
+	m_nUploadSaved = 0;
+	m_nUploadParts = 0;
+	m_UploadError = "";
+}
+
+boolean CZXWebServer::UploadBegin (const char *pPath, const char *pParams, const char *pFormData,
+				   const char *pFileName)
+{
+	m_nUploadParts++;
+	if (strcmp (pPath, "/up") != 0 || m_UploadError.GetLength () > 0)
+	{
+		return FALSE;			// (tras un error, no se guarda nada más)
+	}
+
+	// lo mismo que mira GetContent antes de nada, pero antes de escribir
+	const char *pPassword = WebPassword ();
+	if (*pPassword != '\0')
+	{
+		char Token[24];
+		if (!GetParam (pParams, "k", Token, sizeof Token) && !GetParam (pFormData, "k", Token, sizeof Token))
+		{
+			Token[0] = '\0';
+		}
+		if (!ValidSession (Token))
+		{
+			return FALSE;		// (GetContent dará la página de entrada)
+		}
+	}
+	if (!ValidCSRF (pParams, pFormData))
+	{
+		m_UploadError = T ("Petición caducada: vuelve a cargar la página");
+		return FALSE;
+	}
+	if (WebMode () == 2)
+	{
+		m_UploadError = T ("La web está en modo solo lectura");
+		return FALSE;
+	}
+
+	char Arg[HTTP_MAX_PATH + 1], Dir[HTTP_MAX_PATH + 1];
+	GetParam (pParams, "d", Arg, sizeof Arg);
+	if (!CleanPath (Arg, Dir, sizeof Dir))
+	{
+		Dir[0] = '\0';
+	}
 	char Replace[HTTP_MAX_PATH + 1];
 	if (!GetParam (pParams, "r", Replace, sizeof Replace))
 	{
 		Replace[0] = '\0';
 	}
-	if (ProtectedFolder (pDir))
+	if (ProtectedFolder (Dir))
 	{
-		return CString (T ("Protegido: aquí no se puede crear nada"));
+		m_UploadError = T ("Protegido: aquí no se puede crear nada");
+		return FALSE;
 	}
-	unsigned nSaved = 0;
+
+	// algunos navegadores mandan la ruta completa: solo vale el nombre
+	const char *pBase = pFileName;
+	for (const char *p = pFileName; *p != '\0'; p++)
+	{
+		if (*p == '/' || *p == '\\' || *p == ':')
+		{
+			pBase = p + 1;
+		}
+	}
+	if (*pBase == '\0' || strstr (pBase, "..") != 0)
+	{
+		return FALSE;
+	}
+	if (Replace[0] != '\0')
+	{
+		if (m_nUploadParts > 1)
+		{
+			return FALSE;		// al sustituir, solo el primero
+		}
+		pBase = Replace;
+	}
+	if (!WebValidName (pBase))
+	{
+		m_UploadError.Format (T ("Nombre no válido: %s"), pBase);
+		return FALSE;
+	}
+
+	CString Rel;
+	m_UploadPath.Format (Dir[0] != '\0' ? "SD:/%s/%s" : "SD:/%s%s", Dir, pBase);
+	Rel.Format (Dir[0] != '\0' ? "%s/%s" : "%s%s", Dir, pBase);
+	m_UploadTemp.Format ("%s.~subida%u", (const char *) m_UploadPath, GetWorker ());	// (una por trabajador)
+	m_UploadName = pBase;
+	FILINFO Info;
+	m_bUploadExists = f_stat (m_UploadPath, &Info) == FR_OK;
+	if (Protected (Rel))
+	{
+		m_UploadError.Format (T ("Protegido: %s"), pBase);
+		return FALSE;
+	}
+	if (InUse (Rel))
+	{
+		m_UploadError.Format (T ("En uso: %s (sácalo antes)"), pBase);
+		return FALSE;
+	}
+	if (Replace[0] != '\0' && !m_bUploadExists)
+	{
+		m_UploadError.Format (T ("No existe: %s"), pBase);
+		return FALSE;
+	}
+	if (m_bUploadExists && (Info.fattrib & AM_DIR))
+	{
+		m_UploadError.Format (T ("Ya existe %s"), pBase);
+		return FALSE;
+	}
+
+	if (f_open (&m_UploadFile, m_UploadTemp, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
+	{
+		m_UploadError.Format (T ("No se pudo guardar %s"), pBase);
+		return FALSE;
+	}
+	m_bUploadOpen = TRUE;
+	m_nUploadBytes = 0;
+	BusyFile (T ("Red: guardando %s (%u KB)"), pBase, 0);
+	return TRUE;
+}
+
+boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
+{
+	UINT nWritten = 0;
+	if (   !m_bUploadOpen
+	    || f_write (&m_UploadFile, pData, nLength, &nWritten) != FR_OK || nWritten != nLength)
+	{
+		return FALSE;
+	}
+	// (el aviso en pantalla, cada MB)
+	if ((m_nUploadBytes >> 20) != ((m_nUploadBytes + nLength) >> 20))
+	{
+		BusyFile (T ("Red: guardando %s (%u KB)"), m_UploadName, (unsigned) (m_nUploadBytes + nLength));
+	}
+	m_nUploadBytes += nLength;
+	return TRUE;
+}
+
+void CZXWebServer::UploadEnd (boolean bComplete)
+{
+	if (!m_bUploadOpen)
+	{
+		return;
+	}
+	m_bUploadOpen = FALSE;
+	boolean bOK = f_close (&m_UploadFile) == FR_OK && bComplete;
+	if (bOK && m_bUploadExists)
+	{
+		bOK = f_unlink (m_UploadPath) == FR_OK;
+	}
+	if (bOK)
+	{
+		bOK = f_rename (m_UploadTemp, m_UploadPath) == FR_OK;
+	}
+	if (!bOK)
+	{
+		f_unlink (m_UploadTemp);
+		if (m_UploadError.GetLength () == 0)
+		{
+			m_UploadError.Format (T ("No se pudo guardar %s"), (const char *) m_UploadName);
+		}
+		return;
+	}
+	m_nUploadSaved++;
+}
+
+// El mensaje de /up, cuando ya ha llegado todo
+CString CZXWebServer::UploadResult (void)
+{
 	CString Message;
-
-	const char *pHeader;
-	const u8 *pData;
-	unsigned nLength;
-	while (GetMultipartFormPart (&pHeader, &pData, &nLength))
+	if (m_UploadError.GetLength () > 0)
 	{
-		// Content-Disposition: form-data; name="f"; filename="juego.tap"
-		const char *pFileName = strstr (pHeader, "filename=\"");
-		if (pFileName == 0)
+		if (m_nUploadSaved > 0)
 		{
-			continue;
+			Message.Format (T ("Subidos %u fichero(s)"), m_nUploadSaved);
+			Message.Append (". ");
 		}
-		pFileName += 10;
-		const char *pEnd = strchr (pFileName, '"');
-		if (pEnd == 0 || pEnd == pFileName)
-		{
-			continue;
-		}
-
-		char Name[HTTP_MAX_PATH + 1];
-		unsigned nNameLen = pEnd - pFileName;
-		if (nNameLen > HTTP_MAX_PATH)
-		{
-			nNameLen = HTTP_MAX_PATH;
-		}
-		memcpy (Name, pFileName, nNameLen);
-		Name[nNameLen] = '\0';
-
-		// algunos navegadores mandan la ruta completa: solo vale el nombre
-		const char *pBase = Name;
-		for (const char *p = Name; *p != '\0'; p++)
-		{
-			if (*p == '/' || *p == '\\' || *p == ':')
-			{
-				pBase = p + 1;
-			}
-		}
-		if (*pBase == '\0' || strstr (pBase, "..") != 0)
-		{
-			continue;
-		}
-
-		if (Replace[0] != '\0')
-		{
-			if (nSaved > 0)
-			{
-				break;			// al sustituir, solo el primero
-			}
-			pBase = Replace;
-		}
-		if (!WebValidName (pBase))
-		{
-			Message.Format (T ("Nombre no válido: %s"), pBase);
-			return Message;
-		}
-		CString SDPath, Rel, Temp;
-		SDPath.Format (pDir[0] != '\0' ? "SD:/%s/%s" : "SD:/%s%s", pDir, pBase);
-		Rel.Format (pDir[0] != '\0' ? "%s/%s" : "%s%s", pDir, pBase);
-		Temp.Format ("%s.~subida", (const char *) SDPath);
-		FILINFO Info;
-		boolean bExists = f_stat (SDPath, &Info) == FR_OK;
-		if (Protected (Rel))
-		{
-			Message.Format (T ("Protegido: %s"), pBase);
-			return Message;
-		}
-		if (InUse (Rel))
-		{
-			Message.Format (T ("En uso: %s (sácalo antes)"), pBase);
-			return Message;
-		}
-		if (Replace[0] != '\0' && !bExists)
-		{
-			Message.Format (T ("No existe: %s"), pBase);
-			return Message;
-		}
-		if (bExists && (Info.fattrib & AM_DIR))
-		{
-			Message.Format (T ("Ya existe %s"), pBase);
-			return Message;
-		}
-
-		BusyFile (T ("Red: guardando %s (%u KB)"), pBase, nLength);
-
-		FIL File;
-		unsigned nWritten = 0;
-		boolean bOK =    f_open (&File, Temp, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK
-			      && f_write (&File, pData, nLength, &nWritten) == FR_OK
-			      && nWritten == nLength;
-		bOK = f_close (&File) == FR_OK && bOK;
-		if (bOK && bExists)
-		{
-			bOK = f_unlink (SDPath) == FR_OK;
-		}
-		if (bOK)
-		{
-			bOK = f_rename (Temp, SDPath) == FR_OK;
-		}
-		if (!bOK)
-		{
-			f_unlink (Temp);
-		}
-
-		if (bOK)
-		{
-			nSaved++;
-		}
-		else
-		{
-			Message.Format (T ("No se pudo guardar %s"), pBase);
-			return Message;
-		}
+		Message.Append (m_UploadError);
 	}
-
-	if (nSaved == 0)
+	else if (m_nUploadSaved == 0)
 	{
 		Message = T ("No se ha recibido ningún fichero");
 	}
 	else
 	{
-		Message.Format (T ("Subidos %u fichero(s)"), nSaved);
+		Message.Format (T ("Subidos %u fichero(s)"), m_nUploadSaved);
 	}
-
 	return Message;
 }
 
@@ -1499,13 +1548,7 @@ THTTPStatus CZXWebServer::SendDirectory (const char *pDir, const char *pMessage,
 
 		// las acciones
 		CString Actions;
-		if (!bDir && pEntries[i].nSize > MAX_CONTENT_SIZE)
-		{
-			// el servidor de Circle prepara la respuesta entera en memoria
-			Line.Format ("<span class=\"pr\">%s</span>", T ("más de 4 MB"));
-			Actions.Append (Line);
-		}
-		else if (!bDir)
+		if (!bDir)
 		{
 			Line.Format ("<a href=\"/sd/%s\" download>%s</a>", (const char *) Enc, T ("descargar"));
 			Actions.Append (Line);

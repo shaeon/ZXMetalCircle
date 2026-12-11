@@ -9,7 +9,8 @@
 #ifndef _zx_webserver_h
 #define _zx_webserver_h
 
-#include <circle/net/httpdaemon.h>
+#include "webdaemon.h"
+#include <fatfs/ff.h>
 #include <circle/string.h>
 #include <circle/types.h>
 
@@ -28,12 +29,11 @@ typedef bool (*TWebInUse) (const char *pPath, void *pParam);
 void WebSetInUseCheck (TWebInUse pFunc, void *pParam);
 
 // Servidor web: navegador de la SD con subida, descarga, borrado y carga
-class CZXWebServer : public CHTTPDaemon
+// (sobre CWebDaemon, nuestro: los ficheros van a trozos, sin límite de tamaño)
+class CZXWebServer : public CWebDaemon
 {
 public:
-	CZXWebServer (CNetSubSystem *pNetSubSystem, CSocket *pSocket = 0);
-
-	CHTTPDaemon *CreateWorker (CNetSubSystem *pNetSubSystem, CSocket *pSocket) override;
+	CZXWebServer (CNetSubSystem *pNetSubSystem, CZXWebServer *pListener = 0, unsigned nWorker = 0);
 
 	THTTPStatus GetContent (const char *pPath, const char *pParams, const char *pFormData,
 				u8 *pBuffer, unsigned *pLength, const char **ppContentType) override;
@@ -41,12 +41,19 @@ public:
 	void WriteAccessLog (const CIPAddress &rRemoteIP, THTTPRequestMethod RequestMethod,
 			     const char *pRequestURI, THTTPStatus Status, unsigned nContentLength) override;
 
+protected:
+	CWebDaemon *CreateWorker (unsigned nWorker) override;
+	void RequestStart (void) override;
+	boolean UploadBegin (const char *pPath, const char *pParams, const char *pFormData,
+			     const char *pFileName) override;
+	boolean UploadData (const u8 *pData, unsigned nLength) override;
+	void UploadEnd (boolean bComplete) override;
+
 private:
-	THTTPStatus SendFile (const char *pSDPath, u8 *pBuffer, unsigned *pLength,
-			      const char **ppContentType);
+	THTTPStatus SendFile (const char *pSDPath);
 	THTTPStatus SendDirectory (const char *pDir, const char *pMessage,
 				   u8 *pBuffer, unsigned *pLength);
-	CString Upload (const char *pDir, const char *pParams);
+	CString UploadResult (void);
 	CString Rename (const char *pParams);
 	CString Move (const char *pParams);
 	CString Copy (const char *pParams);
@@ -55,7 +62,18 @@ private:
 	CString Download (const char *pPath);
 	THTTPStatus SendLogin (const char *pMessage, u8 *pBuffer, unsigned *pLength);
 	void AddToken (CString *pHtml);		// la clave de sesión en enlaces y formularios
+	CNetSubSystem *m_pNet;
 	char m_Token[24];			// clave de esta petición ("" = sin contraseña)
+
+	// la subida en curso (un fichero cada vez) y cómo va la petición
+	FIL m_UploadFile;
+	boolean m_bUploadOpen;
+	CString m_UploadTemp, m_UploadPath, m_UploadName;
+	boolean m_bUploadExists;
+	u64 m_nUploadBytes;
+	unsigned m_nUploadSaved;
+	unsigned m_nUploadParts;		// partes con fichero (para «sustituir»: solo la primera)
+	CString m_UploadError;			// el primer error ("" = ninguno)
 };
 
 // ZXDB desde el menú de la Pi (ver webserver.cpp): esperan a que termine

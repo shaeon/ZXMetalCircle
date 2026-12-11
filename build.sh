@@ -51,6 +51,14 @@ LIMPIO="${LIMPIO:-0}"
 KERNEL_MB=8
 KERNEL_MAX_HEX=$(printf "0x%X" $((KERNEL_MB * 0x100000)))
 
+# Tamaños de los bloques del heap de Circle (HEAP_BLOCK_BUCKET_SIZES): un
+# bloque liberado solo se vuelve a usar si cabe en uno de estos, y los de
+# fábrica acaban en 512 KB. Más grandes se perdían al liberarlos: las páginas
+# de la web de una carpeta con muchos ficheros (CString crece de una vez en
+# otra), las búsquedas y descargas de ZXDB (16 MB) o el ZIP que se abre en la
+# web. Con estos, hasta 32 MB se reutilizan.
+HEAP_BUCKETS="0x40,0x400,0x1000,0x4000,0x10000,0x40000,0x80000,0x100000,0x200000,0x400000,0x800000,0x1000000,0x2000000"
+
 TARGETS="${1:-1 2 3-32 4-32 3-64 4-64 5}"
 
 # Por objetivo: modelo para ./configure -r, bits, kernel y carpeta de
@@ -148,17 +156,18 @@ for T in $TARGETS; do
 		USBFIQ=1
 	fi
 	# Se rehace todo si faltan las bibliotecas o si se compilaron con otro
-	# tamaño de kernel o con o sin el USB por FIQ (una compilación
-	# incremental de antes de cambiarlo)
+	# tamaño de kernel, con o sin el USB por FIQ o con otros bloques del heap
+	# (una compilación incremental de antes de cambiarlo)
 	if [ ! -f "$C/lib/libcircle.a" ] || [ ! -f "$S/install/$NL/lib/libc.a" ] \
 	   || ! grep -q "KERNEL_MAX_SIZE=$KERNEL_MAX_HEX\b" "$C/Config.mk" \
-	   || [ "$(grep -c -- "-DUSE_USB_FIQ" "$C/Config.mk")" != "$USBFIQ" ]; then
+	   || [ "$(grep -c -- "-DUSE_USB_FIQ" "$C/Config.mk")" != "$USBFIQ" ] \
+	   || ! grep -q -- "-DHEAP_BLOCK_BUCKET_SIZES=$HEAP_BUCKETS\b" "$C/Config.mk"; then
 		rm -rf "$S"
 		cp -a "$SRC" "$S"
 		# Pi 2, 3 y 4: soporte multinúcleo de Circle (la imagen se amplía en
 		# el núcleo 1, ver src/videocore.h). La Pi 5 no lo necesita (va
 		# sobrada) y de momento se compila sin él.
-		OPT=""
+		OPT="-o HEAP_BLOCK_BUCKET_SIZES=$HEAP_BUCKETS"
 		if [ "$R" -ge 2 ] && [ "$R" -le 4 ]; then
 			OPT="-o ARM_ALLOW_MULTI_CORE"
 		fi
