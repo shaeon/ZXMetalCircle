@@ -77,6 +77,7 @@ public:
 	// usa el fraccionario (recrea el framebuffer)
 	boolean SetWideMode (boolean bWide);
 	boolean IsWideMode (void) const		{ return m_bWideMode; }
+	unsigned GetPages (void) const		{ return m_nPages; }
 	// Para la medida (bench=1): el framebuffer y cada cuánto se repite un
 	// píxel (0 = aumento fraccionario)
 	unsigned GetFBWidth (void) const	{ return m_nFBWidth; }

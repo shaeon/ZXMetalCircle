@@ -55,6 +55,13 @@ public:
 
 	boolean IsTaken (void) const	{ return m_bTaken; }
 
+	// Para la pantalla de prueba (F1 › Sistema, H): por qué no se tomó la
+	// imagen ("" si se tomó), cambios de página dados y cuántos sustituyeron
+	// a uno que aún esperaba
+	const char *GetError (void) const	{ return m_Error; }
+	unsigned GetFlips (void) const		{ return m_nFlips; }
+	unsigned GetReplaced (void) const	{ return m_nReplaced; }
+
 	// Enseña la página nPage desde el barrido siguiente. Devuelve la página en
 	// la que dibujar ahora: ni la que se ve ni la que espera para verse.
 	unsigned Flip (unsigned nPage);
@@ -87,6 +94,10 @@ private:
 	int m_nPending;			// la que espera al barrido siguiente (-1: ninguna)
 	unsigned m_nPendingFrame;	// el contador de barridos al darla
 	unsigned m_nPendingTicks;
+
+	char m_Error[40];
+	unsigned m_nFlips;
+	unsigned m_nReplaced;
 
 	CSpinLock m_Lock;		// Flip (núcleo de la imagen) frente a Reinstall
 };

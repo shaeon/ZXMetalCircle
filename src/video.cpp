@@ -226,12 +226,6 @@ boolean CVideo::SetMode (TBorderSize Border, boolean bScanlines)
 
 boolean CVideo::CreateFrameBuffer (void)
 {
-#if RASPPI >= 5
-	CPi5Plane::Get ()->Release ();
-#endif
-	delete m_pFrameBuffer;
-	m_pFrameBuffer = 0;
-
 	unsigned nWidth = m_Visible.nWidth;
 	unsigned nHeight = m_Visible.nHeight;
 
@@ -349,6 +343,25 @@ boolean CVideo::CreateFrameBuffer (void)
 			m_pDimBuf = new TPixel[nWidth * m_nRepeat + 4];
 		}
 	}
+
+#if RASPPI >= 5
+	// En la Pi 5 el framebuffer suele ser del tamaño de la pantalla, sea cual
+	// sea el borde (abrir el menú con el borde estándar pone el completo): si
+	// no cambia, se sigue con el mismo, sin soltar las páginas del HVS ni
+	// pedirle otro al firmware
+	if (   m_pFrameBuffer != 0
+	    && CPi5Plane::Get ()->IsTaken ()
+	    && m_pFrameBuffer->GetWidth () == m_nFBWidth
+	    && m_pFrameBuffer->GetHeight () == m_nFBHeight)
+	{
+		memset ((void *) (uintptr) m_pFrameBuffer->GetBuffer (), 0,
+			m_pFrameBuffer->GetPitch () * m_nFBHeight * m_nPages);
+		return TRUE;
+	}
+	CPi5Plane::Get ()->Release ();
+#endif
+	delete m_pFrameBuffer;
+	m_pFrameBuffer = 0;
 
 	// Tres páginas; si el firmware no las da, dos, y si no, una
 	if (!AllocFrameBuffer (FB_MAX_PAGES))

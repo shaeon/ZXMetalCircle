@@ -16,6 +16,10 @@
 #include "kernel.h"
 #include "i18n.h"
 
+#if RASPPI >= 5
+#include "pi5plane.h"
+#endif
+
 static const char FromHz[] = "hztest";
 
 #define HZ_PPM_STEP	1000		// lo que mueve O y P (0,1 %)
@@ -92,6 +96,23 @@ void CKernel::HzTestUpdate (void)
 	{
 		m_HzTestLine[n++] = T ("EDID: no se puede leer.");
 	}
+
+	// las páginas de la imagen (en la Pi 5, si las cambia el HVS)
+#if RASPPI >= 5
+	CPi5Plane *pPlane = CPi5Plane::Get ();
+	if (pPlane->IsTaken ())
+	{
+		Line.Format (T ("Páginas: %u (HVS, %u cambios, %u sustituidos)"),
+			     m_Video.GetPages (), pPlane->GetFlips (), pPlane->GetReplaced ());
+	}
+	else
+	{
+		Line.Format (T ("Páginas: %u (%s)"), m_Video.GetPages (), pPlane->GetError ());
+	}
+#else
+	Line.Format (T ("Páginas: %u"), m_Video.GetPages ());
+#endif
+	m_HzTestLine[n++] = Line;
 
 	m_HzTestLine[n++] = m_HzTestResult;
 	for (unsigned i = 0; i < n; i++)

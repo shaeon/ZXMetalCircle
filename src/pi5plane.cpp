@@ -15,11 +15,12 @@
 #include <circle/logger.h>
 #include <circle/timer.h>
 #include <circle/util.h>
+#include <stdio.h>
 
 static const char From[] = "pi5plane";
 
 // Barridos que se espera a que el firmware enseñe el framebuffer nuevo
-#define TAKE_TRIES		6
+#define TAKE_TRIES		12
 // Una página dada ya se ve si ha cambiado el contador de barridos (6 bits:
 // da la vuelta en 64) o si ha pasado más de esto (us)
 #define PENDING_MAX_US		40000
@@ -47,9 +48,14 @@ CPi5Plane::CPi5Plane (void)
 	m_nShown (0),
 	m_nPending (-1),
 	m_nPendingFrame (0),
-	m_nPendingTicks (0)
+	m_nPendingTicks (0),
+	m_nFlips (0),
+	m_nReplaced (0)
 {
+	strcpy (m_Error, "?");
 }
+
+#define SET_ERROR(...)	snprintf (m_Error, sizeof m_Error, __VA_ARGS__)
 
 kms::Hvs *CPi5Plane::GetHvs (void)
 {
@@ -67,12 +73,14 @@ boolean CPi5Plane::Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigne
 	m_bTaken = FALSE;
 	if (pFrameBuffer == 0 || GetHvs () == 0)
 	{
+		SET_ERROR ("HVS");
 		return FALSE;
 	}
 	// Con dos se dibujaría en la que aún se ve hasta el barrido siguiente
 	if (nPages < PI5PLANE_PAGES)
 	{
 		CLogger::Get ()->Write (From, LogWarning, "Only %u framebuffer pages", nPages);
+		SET_ERROR ("%u pag.", nPages);
 		return FALSE;
 	}
 	u64 nARM = (uintptr) pFrameBuffer->GetBuffer ();
@@ -90,6 +98,7 @@ boolean CPi5Plane::Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigne
 		{
 			m_bAttached = FALSE;
 			CLogger::Get ()->Write (From, LogWarning, "HVS lost");
+			SET_ERROR ("HVS lost");
 			return FALSE;
 		}
 		nFW = m_Hvs.FirmwareAddress ();
@@ -105,6 +114,7 @@ boolean CPi5Plane::Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigne
 		CLogger::Get ()->Write (From, LogWarning,
 					"The firmware's plane is not the framebuffer (%llx, pitch %u, ARM %llx, pitch %u)",
 					nFW, m_Hvs.FirmwarePitch (), nARM, nPitch);
+		SET_ERROR ("fw %llx/%u/%x", (unsigned long long) nFW, m_Hvs.FirmwarePitch (), (unsigned) m_Hvs.FirmwareFormat ());
 		return FALSE;
 	}
 
@@ -118,6 +128,7 @@ boolean CPi5Plane::Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigne
 	if (!ShowPage (0, FALSE))
 	{
 		CLogger::Get ()->Write (From, LogWarning, "Cannot show a %ux%u plane", nWidth, nHeight);
+		SET_ERROR ("Show");
 		m_Hvs.Restore ();
 		return FALSE;
 	}
@@ -127,6 +138,7 @@ boolean CPi5Plane::Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigne
 	    || !m_Hvs.WaitForChange (m_Hvs.FrameCount (), 100))
 	{
 		CLogger::Get ()->Write (From, LogWarning, "The HVS stopped with our list");
+		SET_ERROR ("stopped");
 		m_Hvs.Restore ();
 		return FALSE;
 	}
@@ -134,6 +146,7 @@ boolean CPi5Plane::Take (CBcmFrameBuffer *pFrameBuffer, unsigned nWidth, unsigne
 	m_nShown = 0;
 	m_nPending = -1;
 	m_bTaken = TRUE;
+	m_Error[0] = '\0';
 	CLogger::Get ()->Write (From, LogNotice,
 				"Page flipping by the HVS: %u pages of %ux%u at %llx (ARM %llx), format %x",
 				nPages, nWidth, nHeight, nFW, nARM, m_nFormat);
@@ -179,8 +192,13 @@ unsigned CPi5Plane::Flip (unsigned nPage)
 
 	// Si la anterior aún espera (dos cuadros en un barrido), se cambia por
 	// esta sin tocar la lista que se está viendo; la anterior queda libre
+	if (m_nPending >= 0)
+	{
+		m_nReplaced++;
+	}
 	if (ShowPage (nPage, m_nPending >= 0))
 	{
+		m_nFlips++;
 		m_nPending = nPage;
 		m_nPendingFrame = nCount;
 		m_nPendingTicks = CTimer::GetClockTicks ();
