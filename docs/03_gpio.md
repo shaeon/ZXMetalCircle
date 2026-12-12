@@ -15,6 +15,7 @@ Numbers are always **GPIO (BCM)**; in brackets, the **physical pin** on the head
 | No GPIO keyboard | `gpiokbd=0` | "Keyboard via GPIO" = none |
 | Extended mode button (48K/128 keyboard only) | comes with `gpiokbd=48` | — |
 | NMI button (48K/128 keyboard only) | comes with `gpiokbd=48` | — |
+| Reset button: GPIO10 (pin 19), or GPIO14 (pin 8) with the +2A/+3 keyboard | `resetbtn=1` (default); `resetbtn=0` removes it | 3 Keyboard: "Reset button" |
 | Copy of the PWM sound on GPIO12 (Pi 1, 2, 3 and Zero) | `sounddev=sndpwm gpioaudio=1` | 2 Picture and sound: "Sound via GPIO12" |
 | PWM sound on the Pi 5 (it has no jack) | `sounddev=sndpwm` | "Sound output" = jack (PWM) |
 | Input from a real cassette player (with a comparator, e.g. LM393) | `ear=gpio earpin=...` | 6 Peripherals: "Real cassette" = GPIO, "Cassette GPIO" |
@@ -37,11 +38,11 @@ The keyboard wiring is pastbytes' design for ZXBaremulator (https://pastbytes.co
 | 7 | 26 | | row R12 | | | |
 | 8 | 24 | | column C5 | | | MIDI out (`midi=gpio8`, Pi 4 and 5) |
 | 9 | 21 | | column C6 | | | (that serial port's RX, with `midi=gpio8`) |
-| 10 | 19 | | column C7 | | | |
+| 10 | 19 | **reset button** | column C7 | | | **reset button** with no GPIO keyboard |
 | 11 | 23 | | column C8 | | | |
 | 12 | 32 | | row R11 | copy of the PWM (Pi 1-3, `gpioaudio=1`); PWM on the Pi 5 | | |
 | 13 | 33 | column D2 | column D2 | PWM on the Pi 5 | | |
-| 14 | 8 | | | | | serial port TX (`logdev=ttyS1`) or MIDI out (`midi=gpio14`) |
+| 14 | 8 | | **reset button** | | | serial port TX (`logdev=ttyS1`) or MIDI out (`midi=gpio14`) |
 | 15 | 10 | | | | **default with the +3 keyboard** | serial port RX (not used for logging) |
 | 16 | 36 | NMI button | row R10 | | | |
 | 17 | 11 | row A14 | row A14 | | | |
@@ -57,13 +58,15 @@ The keyboard wiring is pastbytes' design for ZXBaremulator (https://pastbytes.co
 | 27 | 13 | row A13 | row A13 | | | |
 | 0, 1 | 27, 28 | | | | | (HAT board EEPROM: not used) |
 
-The buttons go from their GPIO to GND: the extended mode one from GPIO21 (pin 40) to pin 39, and the NMI one from GPIO16 (pin 36) to pin 34.
+The buttons go from their GPIO to GND: the extended mode one from GPIO21 (pin 40) to pin 39, the NMI one from GPIO16 (pin 36) to pin 34 and the reset one from GPIO10 (pin 19) to pin 20 or, with the +2A/+3 keyboard, from GPIO14 (pin 8) to pin 6.
+
+The reset button does the same as F12 (debounced; it does nothing with the menu open or while paused). With the +2A/+3 keyboard it uses the serial port's TX, so logging no longer goes out through it; if GPIO14 belongs to MIDI out (`midi=gpio14`) or you ask for logging on the serial port (`logdev=ttyS1`), there is no reset button and the warning "Reset button: GPIO14 is already in use" appears at boot. If you put the real cassette on its GPIO by hand (`earpin=10`), the cassette is not enabled ("earpin=10: that GPIO is already in use").
 
 Free pins depending on the keyboard:
 
-- **No GPIO keyboard**: all except 14 (if you use `logdev=ttyS1`).
-- **48K/128 keyboard**: 2, 3, 7, 8, 9, 10, 11, 12, 15 and 20 are free (and 14 without serial logging).
-- **+2A/+3 keyboard**: only 14 and 15 are left (the serial port).
+- **No GPIO keyboard**: all except 10 (reset button, unless `resetbtn=0`) and 14 (if you use `logdev=ttyS1`).
+- **48K/128 keyboard**: 2, 3, 7, 8, 9, 11, 12, 15 and 20 are free (and 14 without serial logging; 10 with `resetbtn=0`).
+- **+2A/+3 keyboard**: only 15 is left (the serial port's RX); 14 is the reset button's (or, with `resetbtn=0`, the serial port's).
 
 ## Shared pins: what is lost depending on the option
 
@@ -71,6 +74,7 @@ Free pins depending on the keyboard:
 | --- | --- | --- |
 | `gpiokbd=plus3` | No extended mode button (CAPS SHIFT + SYMBOL SHIFT + ENTER works instead) and no NMI button | GPIO21 and GPIO16 are rows of the +3 keyboard |
 | `gpiokbd=plus3` | No copy of the sound on GPIO12, even with `gpioaudio=1` | GPIO12 is row R11 |
+| `gpiokbd=plus3` | The reset button goes on GPIO14 (pin 8) and logging no longer goes out through the serial port; with `midi=gpio14` or `logdev=ttyS1` there is no reset button | GPIO10 is column C7; 14 is the serial port's TX |
 | `gpiokbd=plus3` and `ear=gpio` | The cassette goes to GPIO15 (pin 10) instead of 20 | GPIO20 is row R8; 15 is the serial port's RX input, which logging (`logdev=ttyS1`) does not use |
 | `gpiokbd=48` or `plus3` on the **Pi 5** with `sounddev=sndpwm` | The PWM does not start and the sound goes through HDMI | The Pi 5 outputs the PWM on GPIO12 and GPIO13, and 13 is a keyboard column: with the PWM playing, keys looked permanently pressed |
 | `gpioaudio=1` on the **Pi 4 / 400** | Does nothing | On the Pi 4 the jack audio uses PWM1, which does not reach the header |

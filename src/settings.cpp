@@ -147,6 +147,7 @@ static TSettingDef Settings[] =
 	{"recreated",	N_("Recreated ZX"),	3, "0|auto|1", N_("no|automático|sí"),			"auto",	TRUE},
 	{"logifn",	N_("Teclas F K400 Plus"),	3, "0|1", N_("con Fn|sin Fn"),			"0",	TRUE},
 	{"gpiokbd",	N_("Teclado por GPIO"),	3, "48|plus3|0", N_("48K/128|+2A/+3|ninguno"),		"48",	FALSE},
+	{"resetbtn",	N_("Pulsador de reset"),	3, "1|0", N_("sí|no"),					"1",	FALSE},
 	{"zx81kbd",	N_("Teclado del ZX81"),	3, "zx81|128", N_("el del ZX81|el del 128"),		"zx81",	TRUE},
 	{"mousesens",	N_("Sensibilidad ratón"), 3, "10|20|30|40|50|60|70|80|90|100|110|120|130|140|150|160|170|180|190|200",
 			"10 %|20 %|30 %|40 %|50 %|60 %|70 %|80 %|90 %|100 %|110 %|120 %|130 %|140 %|150 %|160 %|170 %|180 %|190 %|200 %", "100", TRUE},
@@ -1167,6 +1168,12 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 #else
 		return FALSE;
 #endif
+	}
+	// pulsador de reset: con el teclado del +2A/+3 va en el GPIO14, que es de
+	// la salida MIDI si midi=gpio14
+	if (strcmp (pKey, "resetbtn") == 0)
+	{
+		return !(Is ("gpiokbd", "plus3") && Is ("midi", "gpio14"));
 	}
 	// red: con la IP automática (DHCP) no se usan máscara, puerta ni DNS
 	if (strcmp (pKey, "mask") == 0 || strcmp (pKey, "gw") == 0 || strcmp (pKey, "dns") == 0)

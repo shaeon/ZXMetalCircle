@@ -128,6 +128,9 @@ private:
 	boolean MountUSBAsSD (void);		// sin microSD: un pincho USB como SD:
 	void ShowUSBSearch (unsigned nSeconds);	// su aviso mientras lo busca
 	static boolean HasGPIO26Pins (void);	// Pi 1 A/B: conector de 26 pines
+	unsigned ResetButtonPin (void);		// GPIO del pulsador de reset (0 = ninguno)
+	void StartResetButton (void);
+	void ResetMachine (void);		// F12, Alt+R y el pulsador
 	void HandleKeyEvent (const TKeyEvent &rEvent);
 	void UpdateKeyRepeat (void);		// repetición de los cursores en los menús
 	boolean LoadTape (const char *pPath);
@@ -595,6 +598,8 @@ private:
 	boolean			m_bPrevButton;
 	boolean			m_bPrevCombo;
 	unsigned		m_nNMIReleased;		// cuadros con el botón de NMI suelto
+	CGPIOPin		*m_pResetButton;	// pulsador de reset (ResetButtonPin)
+	unsigned		m_nResetReleased;	// cuadros con él suelto
 
 	// Audio PWM también por GPIO12 (pin 32)
 	CGPIOPin		*m_pAudioGPIO;

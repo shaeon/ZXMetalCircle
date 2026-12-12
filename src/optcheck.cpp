@@ -42,6 +42,7 @@ static const TOptionDef Options[] =
 	{"logifn",	"0|1"},
 	{"multiface",	"0|1"},
 	{"gpiokbd",	"0|off|1|48|128|plus3|plus2a|+3|+2a"},
+	{"resetbtn",	"0|1"},
 	{"zx81kbd",	"zx81|128"},
 	{"zx81rom",	"3|2|1"},
 	{"zx81ram",	"16|1|2|3|4|32|48"},

@@ -513,6 +513,8 @@ CKernel::CKernel (void)
 	m_bPrevButton = FALSE;
 	m_bPrevCombo = FALSE;
 	m_nNMIReleased = 0;
+	m_pResetButton = 0;
+	m_nResetReleased = 0;
 	m_pAudioGPIO = 0;
 	m_bMonoAudio = FALSE;
 	m_nVolume = 100;
@@ -562,15 +564,17 @@ CKernel::~CKernel (void)
 boolean CKernel::Initialize (void)
 {
 	// con el MIDI por el GPIO14 (el TX del puerto serie), el puerto es suyo
-	// (StartMIDI) y el registro no va al puerto serie
-	boolean bOK = m_MIDIOut == MIDIOutGPIO14 || m_Serial.Initialize (115200);
+	// (StartMIDI) y el registro no va al puerto serie; con el pulsador de reset
+	// en el GPIO14 (teclado del +3, ResetButtonPin), tampoco
+	boolean bSerialFree = m_MIDIOut == MIDIOutGPIO14 || ResetButtonPin () == 14;
+	boolean bOK = bSerialFree || m_Serial.Initialize (115200);
 
 	if (bOK)
 	{
 		CDevice *pTarget = m_DeviceNameService.GetDevice (m_Options.GetLogDevice (), FALSE);
 		if (pTarget == 0)
 		{
-			pTarget = m_MIDIOut == MIDIOutGPIO14 ? (CDevice *) &m_NullLog : &m_Serial;
+			pTarget = bSerialFree ? (CDevice *) &m_NullLog : &m_Serial;
 		}
 		bOK = m_Logger.Initialize (pTarget);
 	}
@@ -2462,6 +2466,7 @@ void CKernel::StartEarInput (void)
 		static const unsigned Keyboard48[] = {18, 23, 24, 25, 22, 27, 17, 4, 26, 19, 13, 6, 5, 21, 16};
 		static const unsigned Plus3Extra[] = {20, 21, 16, 12, 7, 8, 9, 10, 11, 2, 3};
 		boolean bBusy =    nPin < 2 || nPin > 27 || nPin == 14 || (nPin == 12 && m_pAudioGPIO != 0)
+				|| nPin == ResetButtonPin ()	// el pulsador de reset (StartResetButton)
 				|| (m_MIDIOut == MIDIOutGPIO8 && (nPin == 8 || nPin == 9));	// (su TX y su RX)
 		if (m_bGPIOKeyboard)
 		{
@@ -6929,6 +6934,60 @@ void CKernel::UpdateKeyRepeat (void)
 	}
 }
 
+// F12, Alt+R y el pulsador de reset
+void CKernel::ResetMachine (void)
+{
+	m_ZX81Loader.Cancel (&m_Keyboard);	// una carga de .P a medias se abandona
+	EsxFolderToImage (TRUE);		// esxDOS: lo nuevo de la carpeta, antes de arrancar
+	m_pMachine->Reset ();
+	ShowMessage (T ("Reset"));
+}
+
+// Pulsador de reset (resetbtn=1, de fábrica): del GPIO a GND, con la resistencia
+// interna. En el GPIO10 (pin 19), libre sin teclado por GPIO o con el del
+// 48K/128; con el teclado del +2A/+3, que los ocupa todos, en el GPIO14 (pin
+// 8), el TX del puerto serie: entonces el registro no sale por él. Si el
+// GPIO14 es de la salida MIDI (midi=gpio14) o se pide el registro por el
+// puerto serie (logdev=ttyS1), no hay pulsador. 0 = sin pulsador
+unsigned CKernel::ResetButtonPin (void)
+{
+	if (m_Options.GetAppOptionDecimal ("resetbtn", 1) == 0)
+	{
+		return 0;
+	}
+	const char *pKbd = m_Options.GetAppOptionString ("gpiokbd", HasGPIO26Pins () ? "0" : "48");
+	boolean bPlus3 =    strcasecmp (pKbd, "plus3") == 0 || strcasecmp (pKbd, "plus2a") == 0
+			 || strcasecmp (pKbd, "+3") == 0 || strcasecmp (pKbd, "+2a") == 0;
+	if (!bPlus3)
+	{
+		return 10;
+	}
+	if (   GetMIDIOutOption (m_Options.GetAppOptionString ("midi", "0")) == MIDIOutGPIO14
+	    || strcasecmp (m_Options.GetLogDevice (), "ttyS1") == 0)
+	{
+		return 0;
+	}
+	return 14;
+}
+
+void CKernel::StartResetButton (void)
+{
+	unsigned nPin = ResetButtonPin ();
+	if (nPin == 0)
+	{
+		if (   m_Options.GetAppOptionDecimal ("resetbtn", 1) != 0
+		    && m_bGPIOKeyboard && m_GPIOKeyboard.GetType () == GPIOKeyboardPlus3)
+		{
+			m_Logger.Write (FromKernel, LogWarning, "Reset button: GPIO14 is used by MIDI or the serial log");
+			ShowMessage (T ("Pulsador de reset: el GPIO14 ya se usa"));
+		}
+		return;
+	}
+	// (si earpin= lo pide a mano, el casete no se pone: StartEarInput)
+	m_pResetButton = new CGPIOPin (nPin, GPIOModeInputPullUp);
+	m_Logger.Write (FromKernel, LogNotice, "Reset button on GPIO%u", nPin);
+}
+
 void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 {
 	if (m_Menu.IsOpen ())
@@ -7501,10 +7560,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		break;
 
 	case ActionReset:
-		m_ZX81Loader.Cancel (&m_Keyboard);	// una carga de .P a medias se abandona
-		EsxFolderToImage (TRUE);	// esxDOS: lo nuevo de la carpeta, antes de arrancar
-		m_pMachine->Reset ();
-		ShowMessage (T ("Reset"));
+		ResetMachine ();
 		break;
 
 	case ActionPokes:
@@ -7787,6 +7843,20 @@ void CKernel::HandleGPIOKeyboard (void)
 	}
 	m_bPrevButton = bButton;
 	m_bPrevCombo = bCombo;
+
+	// Pulsador de reset (GPIO10, o GPIO14 con el teclado del +3), igual
+	if (m_pResetButton != 0 && m_pResetButton->Read () == LOW)
+	{
+		if (m_nResetReleased >= 3 && !m_Menu.IsOpen () && !m_bPaused)
+		{
+			ResetMachine ();
+		}
+		m_nResetReleased = 0;
+	}
+	else if (m_nResetReleased < 3)
+	{
+		m_nResetReleased++;
+	}
 
 	// Pulsador de NMI, con antirrebote: hay que soltarlo 3 cuadros antes de repetir
 	if (m_bGPIOKeyboard && m_GPIOKeyboard.IsNMIPressed ())
@@ -8289,6 +8359,7 @@ TShutdownMode CKernel::Run (void)
 	}
 
 	StartEarInput ();
+	StartResetButton ();
 	StartMIDI ();
 
 	if (m_bStartZX81)

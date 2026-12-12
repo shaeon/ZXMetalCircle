@@ -25,6 +25,7 @@ otra cosa, se respeta.
 | Sin teclado por GPIO | `gpiokbd=0` | "Teclado por GPIO" = ninguno |
 | Pulsador de modo extendido (solo con el teclado 48K/128) | va con `gpiokbd=48` | — |
 | Pulsador de NMI (solo con el teclado 48K/128) | va con `gpiokbd=48` | — |
+| Pulsador de reset: GPIO10 (pin 19), o GPIO14 (pin 8) con el teclado +2A/+3 | `resetbtn=1` (por defecto); `resetbtn=0` lo quita | 3 Teclado: "Pulsador de reset" |
 | Copia del sonido PWM por el GPIO12 (Pi 1, 2, 3 y Zero) | `sounddev=sndpwm gpioaudio=1` | 2 Imagen y sonido: "Sonido por GPIO12" |
 | Sonido PWM en la Pi 5 (no tiene jack) | `sounddev=sndpwm` | "Salida de sonido" = jack (PWM) |
 | Entrada de un casete real (con un comparador, p. ej. LM393) | `ear=gpio earpin=...` | 6 Periféricos: "Casete real" = GPIO, "GPIO del casete" |
@@ -50,11 +51,11 @@ que esa opción no usa el pin.
 | 7 | 26 | | fila R12 | | | |
 | 8 | 24 | | columna C5 | | | salida MIDI (`midi=gpio8`, Pi 4 y 5) |
 | 9 | 21 | | columna C6 | | | (RX de ese puerto serie, con `midi=gpio8`) |
-| 10 | 19 | | columna C7 | | | |
+| 10 | 19 | **pulsador de reset** | columna C7 | | | **pulsador de reset** sin teclado por GPIO |
 | 11 | 23 | | columna C8 | | | |
 | 12 | 32 | | fila R11 | copia del PWM (Pi 1-3, `gpioaudio=1`); PWM en la Pi 5 | | |
 | 13 | 33 | columna D2 | columna D2 | PWM en la Pi 5 | | |
-| 14 | 8 | | | | | TX del puerto serie (`logdev=ttyS1`) o salida MIDI (`midi=gpio14`) |
+| 14 | 8 | | **pulsador de reset** | | | TX del puerto serie (`logdev=ttyS1`) o salida MIDI (`midi=gpio14`) |
 | 15 | 10 | | | | **por defecto con el teclado +3** | RX del puerto serie (el registro no lo usa) |
 | 16 | 36 | pulsador de NMI | fila R10 | | | |
 | 17 | 11 | fila A14 | fila A14 | | | |
@@ -71,13 +72,21 @@ que esa opción no usa el pin.
 | 0, 1 | 27, 28 | | | | | (EEPROM de las placas HAT: no se usan) |
 
 Los pulsadores van de su GPIO a GND: el de modo extendido del GPIO21 (pin 40) al
-pin 39, y el de NMI del GPIO16 (pin 36) al pin 34.
+pin 39, el de NMI del GPIO16 (pin 36) al pin 34 y el de reset del GPIO10 (pin
+19) al pin 20, o, con el teclado del +2A/+3, del GPIO14 (pin 8) al pin 6.
+
+El de reset hace lo mismo que F12 (con antirrebote; no hace nada con el menú
+abierto o en pausa). Con el teclado del +2A/+3 usa el TX del puerto serie, así
+que el registro deja de salir por él; si el GPIO14 es de la salida MIDI
+(`midi=gpio14`) o pides el registro por el puerto serie (`logdev=ttyS1`), no
+hay pulsador de reset y al arrancar sale el aviso «Pulsador de reset: el GPIO14
+ya se usa». Si pones a mano el casete real en su GPIO (`earpin=10`), el casete no se pone («earpin=10: ese GPIO ya se usa»).
 
 Pines libres según el teclado:
 
-- **Sin teclado por GPIO**: todos menos el 14 (si usas `logdev=ttyS1`).
-- **Con el teclado 48K/128**: quedan libres el 2, 3, 7, 8, 9, 10, 11, 12, 15 y 20 (y el 14 sin registro serie).
-- **Con el teclado +2A/+3**: solo quedan el 14 y el 15 (el puerto serie).
+- **Sin teclado por GPIO**: todos menos el 10 (pulsador de reset, si no pones `resetbtn=0`) y el 14 (si usas `logdev=ttyS1`).
+- **Con el teclado 48K/128**: quedan libres el 2, 3, 7, 8, 9, 11, 12, 15 y 20 (y el 14 sin registro serie; el 10 con `resetbtn=0`).
+- **Con el teclado +2A/+3**: solo queda el 15 (el RX del puerto serie); el 14 es del pulsador de reset (o, con `resetbtn=0`, del puerto serie).
 
 ## Pines compartidos: qué se quita según la opción
 
@@ -85,6 +94,7 @@ Pines libres según el teclado:
 | --- | --- | --- |
 | `gpiokbd=plus3` | No hay pulsador de modo extendido (sirve CAPS SHIFT + SYMBOL SHIFT + ENTER) ni pulsador de NMI | El GPIO21 y el GPIO16 son filas del teclado del +3 |
 | `gpiokbd=plus3` | No hay copia del sonido por el GPIO12, aunque `gpioaudio=1` | El GPIO12 es la fila R11 |
+| `gpiokbd=plus3` | El pulsador de reset va en el GPIO14 (pin 8) y el registro ya no sale por el puerto serie; con `midi=gpio14` o `logdev=ttyS1` no hay pulsador de reset | El GPIO10 es la columna C7; el 14 es el TX del puerto serie |
 | `gpiokbd=plus3` y `ear=gpio` | El casete va al GPIO15 (pin 10) en vez del 20 | El GPIO20 es la fila R8; el 15 es la entrada RX del puerto serie, que el registro (`logdev=ttyS1`) no usa |
 | `gpiokbd=48` o `plus3` en la **Pi 5** con `sounddev=sndpwm` | El PWM no arranca y el sonido sale por HDMI | La Pi 5 saca el PWM por el GPIO12 y el GPIO13, y el 13 es una columna del teclado: con el PWM sonando parecían teclas pulsadas sin parar |
 | `gpioaudio=1` en la **Pi 4 / 400** | No hace nada | En la Pi 4 el audio del jack usa el PWM1, que no llega al conector |
