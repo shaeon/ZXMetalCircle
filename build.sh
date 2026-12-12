@@ -169,7 +169,7 @@ for T in $TARGETS; do
 		# sobrada) y de momento se compila sin él.
 		OPT="-o HEAP_BLOCK_BUCKET_SIZES=$HEAP_BUCKETS"
 		if [ "$R" -ge 2 ] && [ "$R" -le 4 ]; then
-			OPT="-o ARM_ALLOW_MULTI_CORE"
+			OPT="$OPT -o ARM_ALLOW_MULTI_CORE"
 		fi
 		if [ "$USBFIQ" = 1 ]; then
 			OPT="$OPT -o USE_USB_FIQ"
