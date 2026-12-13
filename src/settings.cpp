@@ -257,6 +257,7 @@ CSettings::CSettings (void)
 :	m_bMousePresent (FALSE),
 	m_bWiFiPresent (TRUE),
 	m_bGPIO26Pins (FALSE),
+	m_bTV (FALSE),
 	m_bDirty (FALSE)
 {
 	m_nPads = 0;
@@ -1023,10 +1024,15 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return n >= 0 && strcmp (GetValue (n), pValue) == 0;
 	};
 
-	// con scanlines, el escalado ya es entero
+	// en una tele cada píxel va en 2 x 2 (CVideo::IsTV): sin scanlines ni
+	// escalado entero; con scanlines, el escalado ya es entero
+	if (strcmp (pKey, "scanlines") == 0)
+	{
+		return !m_bTV;
+	}
 	if (strcmp (pKey, "intscale") == 0)
 	{
-		return !Is ("scanlines", "1");
+		return !m_bTV && !Is ("scanlines", "1");
 	}
 
 	// el General Sound, de momento solo en la versión de 64 bits

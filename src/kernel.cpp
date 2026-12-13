@@ -3357,6 +3357,7 @@ void CKernel::LoadSettings (void)
 		}
 	}
 	m_Settings.SetGPIO26Pins (HasGPIO26Pins ());
+	m_Settings.SetTV (m_Video.IsTV ());
 
 	// el escalado de la GPU, de config.txt (sin la línea, la GPU usa el 6;
 	// con otro valor, sale el parecido, pero solo se escribe si se cambia)
@@ -8116,7 +8117,8 @@ void CKernel::OpenModelOptionsScreen (void)
 
 void CKernel::OpenMenu (void)
 {
-	if (m_BorderSize == BorderNone || m_BorderSize == BorderStandard)
+	m_Video.SetMenuMode (TRUE);
+	if (m_BorderSize == BorderNone || m_BorderSize == BorderStandard || m_Video.IsTV ())
 	{
 		SetVideoMode (BorderFull, m_bScanlines);
 	}
@@ -8124,7 +8126,8 @@ void CKernel::OpenMenu (void)
 
 void CKernel::MenuClosed (void)
 {
-	if (m_Video.GetBorderSize () != m_BorderSize)
+	m_Video.SetMenuMode (FALSE);
+	if (m_Video.GetBorderSize () != m_BorderSize || m_Video.IsTV ())
 	{
 		SetVideoMode (m_BorderSize, m_bScanlines);
 	}

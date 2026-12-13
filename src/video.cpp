@@ -102,6 +102,7 @@ CVideo::CVideo (void)
 #endif
 	m_bSmooth (FALSE),
 	m_bIntegerScale (FALSE),
+	m_bMenuMode (FALSE),
 	m_pFont (0)
 {
 	m_nExtGlyphs = 0;
@@ -203,6 +204,10 @@ unsigned CVideo::MeasureRefreshMilli (unsigned nFrames)
 
 boolean CVideo::ScanlinesAvailable (void) const
 {
+	if (IsTV ())
+	{
+		return FALSE;		// la tele ya dibuja las suyas
+	}
 	TScanlineLayout Layout = {};
 	return ComputeScanlineLayout (m_nDisplayWidth, m_nDisplayHeight,
 				      m_Visible.nWidth, m_Visible.nHeight, &Layout, true, GPU_NO_SCALE);
@@ -240,7 +245,30 @@ boolean CVideo::CreateFrameBuffer (void)
 	unsigned nHeight = m_Visible.nHeight;
 
 	TScanlineLayout Layout = {};
-	if (   m_bScanlines
+	if (IsTV () && !(m_bMenuMode && m_nDisplayHeight < 2 * (unsigned) BorderRects[BorderFull].nHeight - 16))
+	{
+		// Una tele (ver IsTVFrame): framebuffer de su tamaño justo, cada píxel
+		// del Spectrum en 2 x 2. Lo que no cabe (360 x 288 en PAL, 360 x 240
+		// en NTSC) se recorta, con la pantalla del Spectrum centrada
+		m_bScanlines = FALSE;
+		m_nRepeat = 2;
+		m_nFBWidth = m_nDisplayWidth;
+		m_nFBHeight = m_nDisplayHeight;
+		int nMaxW = (int) m_nFBWidth / 2, nMaxH = (int) m_nFBHeight / 2;
+		if (m_Visible.nWidth > nMaxW)
+		{
+			m_Visible.x = BORDER_LEFT - (nMaxW - 256) / 2;
+			m_Visible.nWidth = nMaxW;
+		}
+		if (m_Visible.nHeight > nMaxH)
+		{
+			m_Visible.y = BORDER_TOP - (nMaxH - 192) / 2;
+			m_Visible.nHeight = nMaxH;
+		}
+		nWidth = m_Visible.nWidth;
+		nHeight = m_Visible.nHeight;
+	}
+	else if (   m_bScanlines
 	    && ComputeScanlineLayout (m_nDisplayWidth, m_nDisplayHeight, nWidth, nHeight, &Layout,
 				      RASPPI >= 2, GPU_NO_SCALE))
 	{

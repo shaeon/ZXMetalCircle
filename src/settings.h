@@ -111,6 +111,7 @@ public:
 	void SetMousePresent (boolean bPresent)		{ m_bMousePresent = bPresent; }	// para IsApplicable
 	void SetWiFiPresent (boolean bPresent)		{ m_bWiFiPresent = bPresent; }	// ídem
 	void SetGPIO26Pins (boolean b26)		{ m_bGPIO26Pins = b26; }	// ídem
+	void SetTV (boolean bTV)			{ m_bTV = bTV; }		// compuesto o 576p/480p
 	void ClearDirty (void)				{ m_bDirty = FALSE; }
 
 	// Línea nueva de cmdline.txt a partir de la que hay (pOld): cambia o
@@ -124,6 +125,7 @@ private:
 	boolean m_bMousePresent;
 	boolean m_bWiFiPresent;
 	boolean m_bGPIO26Pins;		// Pi 1 A/B: sin teclado por GPIO
+	boolean m_bTV;			// una tele (CVideo::IsTV): sin scanlines ni escalado entero
 	char m_Value[SETTINGS_MAX][SETTING_VALUE_LEN];
 	boolean m_bDirty;
 

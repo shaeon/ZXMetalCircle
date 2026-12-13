@@ -79,6 +79,25 @@ En el 16K, 48K, 128K y +2 gris, si un programa deja el registro I apuntando a me
 - **Frecuencia exacta** (configuración, página 2, `genlock=`; «no» de fábrica): con la pantalla a 50 o a 60 Hz, retoca el reloj de píxel para que la pantalla vaya a la frecuencia **exacta** de la máquina: 50,08 Hz el 48K, 50,02 el 128K, 48,83 el Pentagon, 60,11 el TS2068... Así cada cuadro del Spectrum es un cuadro de la pantalla, sin saltos ni cuadros repetidos (el scroll, totalmente suave). Se mide la pantalla y, si el retoque cabe (Pi 1 a 3: ±3 %; Pi 4: −3 % a +0,5 %), se va hasta él a pasos pequeños para que la pantalla no pierda la señal; si no cabe (por ejemplo, un 48K con la pantalla a 60 Hz), no se toca y el registro lo dice. El sonido HDMI sigue al reloj, así que suena a su ritmo justo. Va bien con «Frecuencia pantalla» en «según la máquina». F1 › Sistema enseña la frecuencia con centésimas. Algunas teles o capturadoras pueden no aguantar una frecuencia que no sea la normal: si la imagen se va, apágala. F1 › Sistema, **H**: pantalla de prueba con el modo, la frecuencia medida, la de la máquina y el EDID; 5 / 6 para 50 / 60 Hz, O / P para mover el reloj de píxel ±0,1 % (hasta ±5 %, sin los topes de la opción), 0 para dejarlo como estaba.
 - **¿No se ve nada? Recuperación al arrancar**: con la **R** pulsada (teclado USB o GPIO) dos segundos mientras arranca la Pi, se quitan `hdmi_group` y `hdmi_mode` de `config.txt` y se pone `hdmi_safe=1` (640×480, que casi todas las pantallas muestran); el fichero de antes queda en `config.rescate`. Con **mayúsculas + R** (CAPS SHIFT + R en el teclado GPIO), además `config.txt` y `cmdline.txt` vuelven a los de fábrica (copias en `config.rescate` y `cmdline.rescate`), también en modo seguro. El LED de actividad parpadea (3 o 6 veces) y la Pi se reinicia; después, una pantalla cuenta lo que se ha hecho y ENTER abre la configuración en «Modo HDMI». La R solo se mira en los primeros segundos tras arrancar.
 
+## Vídeo compuesto (televisor de tubo)
+
+Por la salida de vídeo compuesto (el jack de 3,5 mm de cuatro polos, TRRS, en las Pi que lo tienen) el firmware da siempre una pantalla de **720 × 576 en PAL** o **720 × 480 en NTSC**, también en los modos progresivos, que sacan una fila de cada dos (288 o 240 líneas). Con ese tamaño de pantalla (y también con HDMI a 576p o 480p) el emulador pasa solo a un **modo tele**:
+
+- Framebuffer del tamaño justo de la pantalla, que la GPU no escala, con cada píxel del Spectrum en 2 × 2. En progresivo sale una línea de tele por cada línea del Spectrum, sin perder ni repetir ninguna; en entrelazado salen las dos filas, una en cada campo.
+- Caben 360 × 288 en PAL y 360 × 240 en NTSC: del borde completo se recortan 4 líneas arriba y 4 abajo (PAL); en NTSC queda el borde estándar.
+- Sin scanlines ni «Píxeles iguales» (salen en gris): la tele ya dibuja las suyas.
+- En NTSC, los menús (que son de 296 líneas) no caben en 240: mientras hay uno abierto se amplían como antes.
+
+En `config.txt`, por ejemplo:
+
+```
+sdtv_mode=18         # PAL progresivo (288p); 16 NTSC progresivo (240p); 2 PAL y 0 NTSC entrelazados
+sdtv_aspect=1        # 4:3
+disable_overscan=1   # después de las líneas sdtv_
+```
+
+En la Pi 4 el compuesto necesita `enable_tvout=1`, que apaga el HDMI.
+
 ## Sonido
 
 - **AY en estéreo**: los tres canales se reparten entre los dos altavoces y el canal central se oye por ambos lados a mitad de volumen. Los repartos posibles son:

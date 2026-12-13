@@ -38,6 +38,8 @@ enum TBorderSize
 	BorderSizeCount
 };
 
+#include "videolayout.h"
+
 struct TVisibleRect
 {
 	int x, y;		// esquina dentro de la imagen generada
@@ -87,6 +89,12 @@ public:
 	// TRUE si cambia (se aplica con el SetMode siguiente)
 	boolean SetIntegerScale (boolean bInteger);
 	boolean GetIntegerScale (void) const	{ return m_bIntegerScale; }
+	// Tele (compuesto, 576p/480p): cada píxel en 2 x 2, sin scanlines ni
+	// escalado entero, y lo que no cabe del borde se recorta
+	boolean IsTV (void) const		{ return IsTVFrame (m_nDisplayWidth, m_nDisplayHeight); }
+	// Con un menú abierto en una tele NTSC (240 líneas) el menú, que es de
+	// 296, no cabe en 2 x 2: se amplía como antes (se aplica con SetMode)
+	void SetMenuMode (boolean bMenu)	{ m_bMenuMode = bMenu; }
 	// Para la medida (bench=1): el framebuffer y cada cuánto se repite un
 	// píxel (0 = aumento fraccionario)
 	unsigned GetFBWidth (void) const	{ return m_nFBWidth; }
@@ -147,6 +155,7 @@ private:
 #endif
 	boolean m_bSmooth;
 	boolean m_bIntegerScale;
+	boolean m_bMenuMode;
 
 	u16 m_Palette[256];
 	const u8 *m_pFont;

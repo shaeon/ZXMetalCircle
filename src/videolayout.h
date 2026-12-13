@@ -133,4 +133,15 @@ static inline bool ComputeFillLayout (unsigned nDisplayWidth, unsigned nDisplayH
 	return true;
 }
 
+// Una tele: compuesto (el firmware da 720 x 576 en PAL y 720 x 480 en NTSC,
+// también en los modos progresivos, que sacan una fila de cada dos) o HDMI
+// 576p/480p, con las mismas 720 muestras por línea. Ahí cada píxel del
+// Spectrum va en 2 x 2 de un framebuffer del tamaño de la pantalla (que la
+// GPU no escala): en progresivo, una línea de tele por línea del Spectrum
+// (análisis de David Crespo, de RaspMetal)
+static inline bool IsTVFrame (unsigned nDisplayWidth, unsigned nDisplayHeight)
+{
+	return nDisplayWidth == 720 && (nDisplayHeight == 576 || nDisplayHeight == 480);
+}
+
 #endif

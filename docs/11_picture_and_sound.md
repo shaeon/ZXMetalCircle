@@ -80,6 +80,25 @@ On the 16K, 48K, 128K and grey +2, if a program leaves the I register pointing a
 - **Exact refresh** (settings, page 2, `genlock=`; "no" by default): with the screen at 50 or 60 Hz, it adjusts the pixel clock so the screen runs at the machine's **exact** rate: 50.08 Hz for the 48K, 50.02 for the 128K, 48.83 for the Pentagon, 60.11 for the TS2068... So every Spectrum frame is one screen frame, with no skipped or repeated frames (perfectly smooth scrolling). The screen is measured and, if the adjustment fits (Pi 1 to 3: ±3 %; Pi 4: −3 % to +0.5 %), the clock moves there in small steps so the screen keeps the signal; if it does not fit (for example a 48K with the screen at 60 Hz), nothing is touched and the log says so. HDMI sound follows the clock, so it plays at its exact pace. It works well with "Screen refresh" set to "per machine". F1 › System shows the rate with hundredths. Some TVs or capture cards may not accept a non-standard rate: if the picture drops, turn it off. F1 › System, **H**: a test screen with the mode, the measured rate, the machine's rate and the EDID; 5 / 6 for 50 / 60 Hz, O / P to move the pixel clock ±0.1 % (up to ±5 %, without the option's limits), 0 to put it back.
 - **No picture? Recovery on boot**: holding **R** (USB or GPIO keyboard) for two seconds while the Pi starts removes `hdmi_group` and `hdmi_mode` from `config.txt` and adds `hdmi_safe=1` (640×480, which almost every screen shows); the previous file stays in `config.rescate`. With **Shift + R** (CAPS SHIFT + R on the GPIO keyboard), `config.txt` and `cmdline.txt` also go back to the factory ones (copies in `config.rescate` and `cmdline.rescate`), also in safe mode. The activity LED blinks (3 or 6 times) and the Pi restarts; then a screen tells what was done and ENTER opens the settings on "HDMI mode". The R is only looked at during the first seconds after boot.
 
+## Composite video (CRT TV)
+
+Through the composite video output (the 4-pole 3.5 mm jack, TRRS, on the Pis that have it) the firmware always gives a **720 × 576 display in PAL** or **720 × 480 in NTSC**, also in the progressive modes, which output one row out of each two (288 or 240 lines). With that display size (and also with HDMI at 576p or 480p) the emulator switches by itself to a **TV mode**:
+
+- A framebuffer of exactly the display size, which the GPU does not scale, with each Spectrum pixel as 2 × 2. In progressive, one TV line comes out for each Spectrum line, none lost or repeated; in interlaced both rows come out, one in each field.
+- 360 × 288 fits in PAL and 360 × 240 in NTSC: the full border loses 4 lines at the top and 4 at the bottom (PAL); in NTSC the standard border remains.
+- No scanlines or "Equal pixels" (they are greyed out): the TV already draws its own.
+- In NTSC, the menus (296 lines high) do not fit in 240: while one is open they are enlarged as before.
+
+In `config.txt`, for example:
+
+```
+sdtv_mode=18         # PAL progressive (288p); 16 NTSC progressive (240p); 2 PAL and 0 NTSC interlaced
+sdtv_aspect=1        # 4:3
+disable_overscan=1   # after the sdtv_ lines
+```
+
+On the Pi 4 composite needs `enable_tvout=1`, which turns HDMI off.
+
 ## Sound
 
 - **Stereo AY**: the three channels are spread between the two speakers, and the centre channel is heard on both sides at half volume. The possible layouts are:
