@@ -83,6 +83,10 @@ public:
 	// SetSmooth: TRUE si cambia (se aplica con el SetMode siguiente)
 	boolean IsHvsScaled (void) const;
 	boolean SetSmooth (boolean bSmooth);
+	// Escalado entero sin scanlines (todos los píxeles iguales, con marco):
+	// TRUE si cambia (se aplica con el SetMode siguiente)
+	boolean SetIntegerScale (boolean bInteger);
+	boolean GetIntegerScale (void) const	{ return m_bIntegerScale; }
 	// Para la medida (bench=1): el framebuffer y cada cuánto se repite un
 	// píxel (0 = aumento fraccionario)
 	unsigned GetFBWidth (void) const	{ return m_nFBWidth; }
@@ -142,6 +146,7 @@ private:
 	boolean m_bHvsScale;			// la amplía el HVS: se copia 1:1 arriba a la izquierda
 #endif
 	boolean m_bSmooth;
+	boolean m_bIntegerScale;
 
 	u16 m_Palette[256];
 	const u8 *m_pFont;

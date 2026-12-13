@@ -44,6 +44,7 @@ Todas las opciones van en una sola línea:
 | `volume=` | de `0` a `100`, de 10 en 10 (también Alt+ + / Alt+ -; Alt+0 silencia) | `100` |
 | `border=` | `none`, `standard`, `full`, `huge` | `full` |
 | `scanlines=` | `1` (activadas), `0` | `0` |
+| `intscale=` | `1` (píxeles iguales: aumento entero, con marco), `0` (llenar la pantalla) | `0` |
 | `pureblack=` | `1` (negro puro también en la paleta del 16K/48K), `0` | `0` |
 | `indicators=` | `1` (la D, la H, M1-M8 y el punto de grabación arriba de la imagen), `0` (sin ellos; el icono del modo extendido del teclado sigue saliendo) | `1` |
 | `multicore=` | `1` (ampliación de la imagen en el núcleo 1, Pi 2/3/4), `0` | `1` |
@@ -116,8 +117,8 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 | Página | Opciones |
 | --- | --- |
 | 1 Máquina | idioma, **marca**, modelo, **opciones del modelo** (ver abajo), velocidad, ULAplus |
-| 2 Imagen y sonido | borde, scanlines, escalado de la GPU* y modo HDMI* (en `config.txt`, ver [11_picture_and_sound_es.md](11_picture_and_sound_es.md)), frecuencia de la pantalla (50/60 Hz al vuelo), frecuencia exacta, indicadores de unidad, sonido AY, volumen, altavoz, quitar pitido 1 bit, salida de sonido*, sonido por GPIO12* |
-| 3 Cintas y grabación | modo de carga, oír la carga, SAVE a la SD, formato de SAVE, formato de F8 |
+| 2 Imagen y sonido | borde, scanlines, píxeles iguales, escalado de la GPU* y modo HDMI* (en `config.txt`, ver [11_picture_and_sound_es.md](11_picture_and_sound_es.md)), frecuencia de la pantalla (50/60 Hz al vuelo), frecuencia exacta, sonido AY, volumen, altavoz, quitar pitido 1 bit, salida de sonido*, sonido por GPIO12* |
+| 3 Cintas y grabación | modo de carga, oír la carga, SAVE a la SD, formato de SAVE, formato de F8, indicadores de unidad |
 | 4 Teclado | F5 / Alt+F5, Recreated ZX, teclado por GPIO*, teclado del ZX81, sensibilidad del ratón (en gris si no hay ratón o el Kempston es del joystick) |
 | 5 Joysticks y mandos | joystick de los jugadores 1 y 2, mando de cada jugador, mandos de más, cursores del PC, disparo con el teclado, botones del mando, probar mandos (ver [04_usb_gamepads_es.md](04_usb_gamepads_es.md)) |
 | 6 Periféricos | Spectranet, interfaz esxDOS (divMMC o divIDE), importar a esxDOS*, memoria LEC, Interface 1, Multiface, RS232*, ZX Net*, casete real*, invertir casete*, GPIO del casete* |

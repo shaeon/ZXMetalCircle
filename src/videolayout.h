@@ -37,10 +37,12 @@ struct TScanlineLayout
 // Pi 1/Zero se prefiere un framebuffer pequeño aunque la imagen quede algo menor.
 // bCPUOnly: la GPU no escala el framebuffer (Pi 5: lo muestra tal cual, arriba a
 // la izquierda), así que todo el aumento lo hace la CPU (s = 1)
+// bInteger: solo aumentos enteros, aunque la imagen quede pequeña (escalado
+// entero sin scanlines: todos los píxeles del mismo tamaño)
 static inline bool ComputeScanlineLayout (unsigned nDisplayWidth, unsigned nDisplayHeight,
 					  unsigned nImageWidth, unsigned nImageHeight,
 					  TScanlineLayout *pLayout, bool bFast = true,
-					  bool bCPUOnly = false)
+					  bool bCPUOnly = false, bool bInteger = false)
 {
 	// mayor aumento total entero que cabe en la pantalla
 	unsigned nTotalV = nDisplayHeight / nImageHeight;
@@ -93,7 +95,7 @@ static inline bool ComputeScanlineLayout (unsigned nDisplayWidth, unsigned nDisp
 	unsigned nFill1000V = nDisplayHeight * 1000 / nImageHeight;
 	unsigned nFill1000H = nDisplayWidth * 1000 / nImageWidth;
 	unsigned nFill1000 = nFill1000V < nFill1000H ? nFill1000V : nFill1000H;
-	if (bFast && nTotal * 1000 * 100 < nFill1000 * 90)
+	if (bFast && !bInteger && nTotal * 1000 * 100 < nFill1000 * 90)
 	{
 		pLayout->nRepeat = 0;
 		pLayout->nGPUScale = 1;

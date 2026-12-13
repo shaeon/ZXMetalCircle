@@ -601,6 +601,7 @@ boolean CKernel::Initialize (void)
 			}
 		}
 		m_bScanlines = m_Options.GetAppOptionDecimal ("scanlines", 0) != 0;
+		m_Video.SetIntegerScale (m_Options.GetAppOptionDecimal ("intscale", 0) != 0);
 		m_nRefreshMode = RefreshModeFromString (m_Options.GetAppOptionString ("refresh", "0"));
 		m_bGenlock = m_Options.GetAppOptionDecimal ("genlock", 0) == 1;
 
@@ -3504,6 +3505,7 @@ void CKernel::SyncSetting (const char *pKey)
 		pValue = Borders[m_BorderSize % 4];
 	}
 	else if (strcmp (pKey, "scanlines") == 0)	pValue = m_bScanlines ? "1" : "0";
+	else if (strcmp (pKey, "intscale") == 0)	pValue = m_Video.GetIntegerScale () ? "1" : "0";
 	else if (strcmp (pKey, "refresh") == 0)		pValue = RefreshModeString (m_nRefreshMode);
 	else if (strcmp (pKey, "genlock") == 0)		pValue = m_bGenlock ? "1" : "0";
 	else if (strcmp (pKey, "pureblack") == 0)	pValue = m_pSpectrum->IsPureBlack () ? "1" : "0";
@@ -3653,8 +3655,9 @@ void CKernel::ApplySetting (unsigned nIndex)
 		}
 	}
 	else if (strcmp (pKey, "indicators") == 0)	m_bIndicators = strcmp (pValue, "1") == 0;
-	else if (strcmp (pKey, "border") == 0 || strcmp (pKey, "scanlines") == 0)
+	else if (strcmp (pKey, "border") == 0 || strcmp (pKey, "scanlines") == 0 || strcmp (pKey, "intscale") == 0)
 	{
+		m_Video.SetIntegerScale (strcmp (m_Settings.GetValue (m_Settings.Find ("intscale")), "1") == 0);
 		static const char *Borders[] = {"none", "standard", "full", "huge"};
 		const char *pBorder = m_Settings.GetValue (m_Settings.Find ("border"));
 		for (unsigned i = 0; i < 4; i++)

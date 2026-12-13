@@ -102,6 +102,7 @@ static TSettingDef Settings[] =
 	// 1 Imagen y sonido
 	{"border",	N_("Borde"),		1, "none|standard|full|huge", N_("sin borde|estándar|completo|enorme"), "full", TRUE},
 	{"scanlines",	N_("Scanlines"),	1, "0|1", N_("no|sí"),					"0",	TRUE},
+	{"intscale",	N_("Píxeles iguales"),	1, "0|1", N_("no (llenar)|sí (entero)"),		"0",	TRUE},
 	// (en config.txt, no en cmdline.txt: ver IsConfigTxt)
 	{"scaling_kernel", N_("Escalado de la GPU"), 1, "8|6|3", N_("nítido (8)|suave (6)|muy suave (3)"), "8",	FALSE},
 	{"hdmi_mode",	N_("Modo HDMI"),	1, "auto|31|19|16|4", N_("automático|1080p 50 Hz|720p 50 Hz|1080p 60 Hz|720p 60 Hz"), "auto", FALSE},
@@ -109,7 +110,6 @@ static TSettingDef Settings[] =
 	{"genlock",	N_("Frecuencia exacta"), 1, "0|1", N_("no|sí"), "0", TRUE},
 	{"pureblack",	N_("Negro puro (48K)"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"invesbright",	N_("Error de brillo"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (aproximado)"),		"0",	TRUE},
-	{"indicators",	N_("Indicadores de unidad"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"aystereo",	N_("Sonido AY"),	1, "abc|acb|bac|mono", "ABC|ACB|BAC|mono",		"abc",	TRUE},
 	{"volume",	N_("Volumen"),		1, "100|90|80|70|60|50|40|30|20|10|0",
 					   "100 %|90 %|80 %|70 %|60 %|50 %|40 %|30 %|20 %|10 %|0 %",	"100",	TRUE},
@@ -125,6 +125,7 @@ static TSettingDef Settings[] =
 	{"savetrap",	N_("SAVE a la SD"),	2, "1|0", N_("sí|no"),					"1",	TRUE},
 	{"savefmt",	N_("Formato de SAVE"),	2, "tap|tzx", "TAP|TZX",				"tap",	TRUE},
 	{"snapformat",	N_("Formato de F8"),	2, "z80|sna|szx", "Z80|SNA|SZX",			"z80",	TRUE},
+	{"indicators",	N_("Indicadores de unidad"), 2, "1|0", N_("sí|no"),			"1",	TRUE},
 
 	// 3 Teclado y mandos
 	{"joystick",	N_("Joystick jugador 1"),	4, "none|kempston|fuller|sinclair1|sinclair2|cursor|qaop|timex",
@@ -1021,6 +1022,12 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		int n = Find (pOther);
 		return n >= 0 && strcmp (GetValue (n), pValue) == 0;
 	};
+
+	// con scanlines, el escalado ya es entero
+	if (strcmp (pKey, "intscale") == 0)
+	{
+		return !Is ("scanlines", "1");
+	}
 
 	// el General Sound, de momento solo en la versión de 64 bits
 	if (strcmp (pKey, "gs") == 0 || strcmp (pKey, "romgs") == 0)

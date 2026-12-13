@@ -83,6 +83,7 @@ static const TOptionDef Options[] =
 	{"speed",	"1|2|4|10"},
 	{"border",	"none|standard|full|huge"},
 	{"scanlines",	"0|1"},
+	{"intscale",	"0|1"},
 	{"refresh",	"0|auto|50|60"},
 	{"genlock",	"0|1"},
 	{"ntp",		0},

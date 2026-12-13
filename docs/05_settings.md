@@ -44,6 +44,7 @@ All the options go on a single line:
 | `volume=` | `0` to `100`, in steps of 10 (also Alt+ + / Alt+ -; Alt+0 mutes) | `100` |
 | `border=` | `none`, `standard`, `full`, `huge` | `full` |
 | `scanlines=` | `1` (on), `0` | `0` |
+| `intscale=` | `1` (equal pixels: integer scaling, with a frame), `0` (fill the screen) | `0` |
 | `pureblack=` | `1` (pure black also in the 16K/48K palette), `0` | `0` |
 | `indicators=` | `1` (the D, H, M1-M8 and recording dot at the top of the picture), `0` (none of them; the keyboard extended-mode icon is still shown) | `1` |
 | `multicore=` | `1` (image scaling on core 1, Pi 2/3/4), `0` | `1` |
@@ -116,8 +117,8 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | Page | Options |
 | --- | --- |
 | 1 Machine | language, **brand**, model, **model options** (see below), speed, ULAplus |
-| 2 Video and sound | border, scanlines, GPU scaling* and HDMI mode* (in `config.txt`, see [11_picture_and_sound.md](11_picture_and_sound.md)), screen refresh (50/60 Hz on the fly), exact refresh, drive indicators, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12* |
-| 3 Tapes and saving | loading mode, hear loading, SAVE to the SD card, SAVE format, F8 format |
+| 2 Video and sound | border, scanlines, equal pixels, GPU scaling* and HDMI mode* (in `config.txt`, see [11_picture_and_sound.md](11_picture_and_sound.md)), screen refresh (50/60 Hz on the fly), exact refresh, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12* |
+| 3 Tapes and saving | loading mode, hear loading, SAVE to the SD card, SAVE format, F8 format, drive indicators |
 | 4 Keyboard | F5 / Alt+F5, Recreated ZX, GPIO keyboard*, ZX81 keyboard, mouse sensitivity (greyed out with no mouse or when the Kempston is the joystick's) |
 | 5 Joysticks and pads | players 1 and 2 joysticks, each player's gamepad, extra gamepads, PC cursor keys, keyboard fire, gamepad buttons, test gamepads (see [04_usb_gamepads.md](04_usb_gamepads.md)) |
 | 6 Peripherals | Spectranet, esxDOS interface (divMMC or divIDE), import into esxDOS*, LEC memory, Interface 1, Multiface, RS232*, ZX Net*, real cassette*, invert cassette*, cassette GPIO* |

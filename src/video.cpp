@@ -101,6 +101,7 @@ CVideo::CVideo (void)
 	m_bHvsScale (FALSE),
 #endif
 	m_bSmooth (FALSE),
+	m_bIntegerScale (FALSE),
 	m_pFont (0)
 {
 	m_nExtGlyphs = 0;
@@ -245,6 +246,16 @@ boolean CVideo::CreateFrameBuffer (void)
 	{
 		// Framebuffer con la proporción de la pantalla; cada píxel del Spectrum
 		// ocupa r x r y la GPU aplica una escala entera (ver videolayout.h)
+		m_nRepeat = Layout.nRepeat;
+		m_nFBWidth = Layout.nFBWidth;
+		m_nFBHeight = Layout.nFBHeight;
+	}
+	else if (   m_bIntegerScale
+		 && ComputeScanlineLayout (m_nDisplayWidth, m_nDisplayHeight, nWidth, nHeight, &Layout,
+					   RASPPI >= 2, GPU_NO_SCALE, true))
+	{
+		// Escalado entero sin scanlines: como con ellas (r x r en la CPU y una
+		// escala entera en la GPU), sin oscurecer líneas; con marco negro
 		m_nRepeat = Layout.nRepeat;
 		m_nFBWidth = Layout.nFBWidth;
 		m_nFBHeight = Layout.nFBHeight;
@@ -480,6 +491,16 @@ boolean CVideo::IsHvsScaled (void) const
 #else
 	return FALSE;
 #endif
+}
+
+boolean CVideo::SetIntegerScale (boolean bInteger)
+{
+	if (bInteger == m_bIntegerScale)
+	{
+		return FALSE;
+	}
+	m_bIntegerScale = bInteger;
+	return TRUE;
 }
 
 boolean CVideo::SetSmooth (boolean bSmooth)

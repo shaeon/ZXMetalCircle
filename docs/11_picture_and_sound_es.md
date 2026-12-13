@@ -55,6 +55,7 @@ En el 16K, 48K, 128K y +2 gris, si un programa deja el registro I apuntando a me
 
 - El emulador genera siempre la imagen con el borde enorme y muestra la parte elegida. Cuanto menos borde, más grande se ve la pantalla del Spectrum.
 - Con un borde pequeño, los menús amplían la imagen al borde completo mientras están abiertos.
+- **Píxeles iguales** (página 2, `intscale=1`): sin scanlines, la imagen se amplía hasta llenar la pantalla y casi nunca es un aumento entero (el borde completo es ×2,43 a 720p y ×3,65 a 1080p), así que unos píxeles salen de 2 filas o columnas y otros de 3. Con «sí» se usa el mayor aumento entero que cabe (×2 a 720p y ×3 a 1080p con el borde completo; ×4 a 1080p con el estándar) y todos los píxeles salen iguales, con un marco negro alrededor. Con scanlines no hace falta: el aumento ya es entero.
 
 **Scanlines**:
 - La GPU de la Raspberry escala la imagen conservando su proporción. Por eso el framebuffer tiene siempre la misma proporción que la pantalla, y cada píxel del Spectrum ocupa r × r píxeles (r = 2 o 3).

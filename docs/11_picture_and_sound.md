@@ -55,6 +55,7 @@ On the 16K, 48K, 128K and grey +2, if a program leaves the I register pointing a
 
 - The emulator always generates the image with the huge border and shows the chosen part. The less border, the bigger the Spectrum screen looks.
 - With a small border, the menus enlarge the image to the full border while they are open.
+- **Equal pixels** (page 2, `intscale=1`): without scanlines, the image is enlarged to fill the screen and that is hardly ever an integer factor (the full border is ×2.43 at 720p and ×3.65 at 1080p), so some pixels take 2 rows or columns and others 3. With "yes" the largest integer factor that fits is used (×2 at 720p and ×3 at 1080p with the full border; ×4 at 1080p with the standard one) and all pixels come out equal, with a black frame around. With scanlines it is not needed: the factor is already an integer.
 
 **Scanlines**:
 - The Raspberry Pi GPU scales the image keeping its aspect ratio. So the framebuffer always has the same aspect ratio as the screen, and each Spectrum pixel takes r × r pixels (r = 2 or 3).
