@@ -595,6 +595,7 @@ private:
 	boolean			m_bGPIOKeyboard;
 	boolean			m_bExtendedMode;	// 1-0 = F1-F10, SYMBOL SHIFT = Alt
 	boolean			m_bWaitRelease;
+	boolean			m_bGPIOWasCaptured;	// había un menú (o pantalla) en el cuadro anterior
 	boolean			m_bPrevButton;
 	boolean			m_bPrevCombo;
 	unsigned		m_nNMIReleased;		// cuadros con el botón de NMI suelto

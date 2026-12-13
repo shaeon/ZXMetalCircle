@@ -510,6 +510,7 @@ CKernel::CKernel (void)
 	m_bGPIOKeyboard = FALSE;
 	m_bExtendedMode = FALSE;
 	m_bWaitRelease = FALSE;
+	m_bGPIOWasCaptured = FALSE;
 	m_bPrevButton = FALSE;
 	m_bPrevCombo = FALSE;
 	m_nNMIReleased = 0;
@@ -7884,6 +7885,19 @@ void CKernel::HandleGPIOKeyboard (void)
 			bAnyKey = TRUE;
 		}
 	}
+
+	// Al cerrarse un menú (o cualquier pantalla del emulador) con una tecla del
+	// teclado por GPIO, esa tecla (el ENTER que elige el fichero) sigue pulsada
+	// unos cuadros: no se pasa al Spectrum hasta que se suelten todas. Si no,
+	// con la carga instantánea el juego ya cargado la veía y se saltaba su
+	// «pulsa una tecla». Con USB no pasa: al cerrarse se sueltan todas y el
+	// teclado solo vuelve a informar cuando cambia algo
+	boolean bCapturedNow = m_Input.IsCaptured ();
+	if (m_bGPIOWasCaptured && !bCapturedNow && bAnyKey)
+	{
+		m_bWaitRelease = TRUE;
+	}
+	m_bGPIOWasCaptured = bCapturedNow;
 
 	if (m_bWaitRelease)
 	{
