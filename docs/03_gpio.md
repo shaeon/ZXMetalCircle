@@ -60,7 +60,7 @@ The keyboard wiring is pastbytes' design for ZXBaremulator (https://pastbytes.co
 
 The buttons go from their GPIO to GND: the extended mode one from GPIO21 (pin 40) to pin 39, the NMI one from GPIO16 (pin 36) to pin 34 and the reset one from GPIO10 (pin 19) to pin 20 or, with the +2A/+3 keyboard, from GPIO14 (pin 8) to pin 6.
 
-The reset button does the same as F12 (debounced; it does nothing with the menu open or while paused). With the +2A/+3 keyboard it uses the serial port's TX, so logging no longer goes out through it; if GPIO14 belongs to MIDI out (`midi=gpio14`) or you ask for logging on the serial port (`logdev=ttyS1`), there is no reset button and the warning "Reset button: GPIO14 is already in use" appears at boot. If you put the real cassette on its GPIO by hand (`earpin=10`), the cassette is not enabled ("earpin=10: that GPIO is already in use").
+The reset button does the same as F12 (debounced; it does nothing with the menu open or while paused). With the +2A/+3 keyboard it uses the serial port's TX, so logging no longer goes out through it even if `cmdline.txt` says `logdev=ttyS1` (the factory one does): to keep logging on the serial port, set `resetbtn=0`. If GPIO14 belongs to MIDI out (`midi=gpio14`), there is no reset button and the warning "Reset button: GPIO14 is already in use" appears at boot. If you put the real cassette on its GPIO by hand (`earpin=10`), the cassette is not enabled ("earpin=10: that GPIO is already in use").
 
 Free pins depending on the keyboard:
 
@@ -74,7 +74,7 @@ Free pins depending on the keyboard:
 | --- | --- | --- |
 | `gpiokbd=plus3` | No extended mode button (CAPS SHIFT + SYMBOL SHIFT + ENTER works instead) and no NMI button | GPIO21 and GPIO16 are rows of the +3 keyboard |
 | `gpiokbd=plus3` | No copy of the sound on GPIO12, even with `gpioaudio=1` | GPIO12 is row R11 |
-| `gpiokbd=plus3` | The reset button goes on GPIO14 (pin 8) and logging no longer goes out through the serial port; with `midi=gpio14` or `logdev=ttyS1` there is no reset button | GPIO10 is column C7; 14 is the serial port's TX |
+| `gpiokbd=plus3` | The reset button goes on GPIO14 (pin 8) and logging no longer goes out through the serial port; with `midi=gpio14` there is no reset button, and with `resetbtn=0` logging goes back to the serial port | GPIO10 is column C7; 14 is the serial port's TX |
 | `gpiokbd=plus3` and `ear=gpio` | The cassette goes to GPIO15 (pin 10) instead of 20 | GPIO20 is row R8; 15 is the serial port's RX input, which logging (`logdev=ttyS1`) does not use |
 | `gpiokbd=48` or `plus3` on the **Pi 5** with `sounddev=sndpwm` | The PWM does not start and the sound goes through HDMI | The Pi 5 outputs the PWM on GPIO12 and GPIO13, and 13 is a keyboard column: with the PWM playing, keys looked permanently pressed |
 | `gpioaudio=1` on the **Pi 4 / 400** | Does nothing | On the Pi 4 the jack audio uses PWM1, which does not reach the header |
@@ -262,7 +262,7 @@ LM393: pin 8 = 3.3V, pin 4 = GND
 - The LM393 output is open collector, with **R6** to 3.3 V: it never exceeds what the Pi accepts.
 - Cassette volume: medium-high; tone, flat.
 - With the 48 keyboard (`gpiokbd=48`), the input defaults to **GPIO20 (pin 38)**, which is free.
-- With the **+3 keyboard** (`gpiokbd=plus3`) all the other GPIOs are in use, so the input defaults to **GPIO15 (pin 10)**. It is the serial port's RX input; the diagnostic log (`logdev=ttyS1`) only uses the TX output (GPIO14, pin 8), so it keeps working.
+- With the **+3 keyboard** (`gpiokbd=plus3`) all the other GPIOs are in use, so the input defaults to **GPIO15 (pin 10)**. It is the serial port's RX input; the diagnostic log (`logdev=ttyS1`) only uses the TX output (GPIO14, pin 8), which with this keyboard belongs to the reset button (with `resetbtn=0`, logging keeps working).
 - If `earpin=` names a GPIO already in use (by the keyboard, its buttons, the GPIO12 audio or GPIO14), the emulator warns and does not enable the input.
 
 **How it is read accurately**: each edge on the pin raises an interrupt that records it with the time of the 1 MHz clock. Before emulating each frame, the emulator hands the Spectrum that frame's edges, converted to t-states, with a fixed delay of 40 ms (two frames). So even if the emulation runs in bursts, the Z80 sees the signal at the right moment.

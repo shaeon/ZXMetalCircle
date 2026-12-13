@@ -6951,8 +6951,7 @@ void CKernel::ResetMachine (void)
 // interna. En el GPIO10 (pin 19), libre sin teclado por GPIO o con el del
 // 48K/128; con el teclado del +2A/+3, que los ocupa todos, en el GPIO14 (pin
 // 8), el TX del puerto serie: entonces el registro no sale por él. Si el
-// GPIO14 es de la salida MIDI (midi=gpio14) o se pide el registro por el
-// puerto serie (logdev=ttyS1), no hay pulsador. 0 = sin pulsador
+// GPIO14 es de la salida MIDI (midi=gpio14), no hay pulsador. 0 = sin pulsador
 unsigned CKernel::ResetButtonPin (void)
 {
 	if (m_Options.GetAppOptionDecimal ("resetbtn", 1) == 0)
@@ -6966,8 +6965,9 @@ unsigned CKernel::ResetButtonPin (void)
 	{
 		return 10;
 	}
-	if (   GetMIDIOutOption (m_Options.GetAppOptionString ("midi", "0")) == MIDIOutGPIO14
-	    || strcasecmp (m_Options.GetLogDevice (), "ttyS1") == 0)
+	// (gana al registro por el puerto serie, que el cmdline.txt de fábrica
+	// pide con logdev=ttyS1: quien lo quiera, resetbtn=0)
+	if (GetMIDIOutOption (m_Options.GetAppOptionString ("midi", "0")) == MIDIOutGPIO14)
 	{
 		return 0;
 	}
@@ -6982,7 +6982,7 @@ void CKernel::StartResetButton (void)
 		if (   m_Options.GetAppOptionDecimal ("resetbtn", 1) != 0
 		    && m_bGPIOKeyboard && m_GPIOKeyboard.GetType () == GPIOKeyboardPlus3)
 		{
-			m_Logger.Write (FromKernel, LogWarning, "Reset button: GPIO14 is used by MIDI or the serial log");
+			m_Logger.Write (FromKernel, LogWarning, "Reset button: GPIO14 is used by MIDI");
 			ShowMessage (T ("Pulsador de reset: el GPIO14 ya se usa"));
 		}
 		return;

@@ -270,7 +270,7 @@ boolean CVideo::CreateFrameBuffer (void)
 	}
 	else if (   m_bScanlines
 	    && ComputeScanlineLayout (m_nDisplayWidth, m_nDisplayHeight, nWidth, nHeight, &Layout,
-				      RASPPI >= 2, GPU_NO_SCALE))
+				      RASPPI >= 2, GPU_NO_SCALE, m_bIntegerScale))
 	{
 		// Framebuffer con la proporción de la pantalla; cada píxel del Spectrum
 		// ocupa r x r y la GPU aplica una escala entera (ver videolayout.h)

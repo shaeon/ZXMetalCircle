@@ -77,10 +77,11 @@ pin 39, el de NMI del GPIO16 (pin 36) al pin 34 y el de reset del GPIO10 (pin
 
 El de reset hace lo mismo que F12 (con antirrebote; no hace nada con el menú
 abierto o en pausa). Con el teclado del +2A/+3 usa el TX del puerto serie, así
-que el registro deja de salir por él; si el GPIO14 es de la salida MIDI
-(`midi=gpio14`) o pides el registro por el puerto serie (`logdev=ttyS1`), no
-hay pulsador de reset y al arrancar sale el aviso «Pulsador de reset: el GPIO14
-ya se usa». Si pones a mano el casete real en su GPIO (`earpin=10`), el casete no se pone («earpin=10: ese GPIO ya se usa»).
+que el registro deja de salir por él aunque `cmdline.txt` diga `logdev=ttyS1`
+(lo lleva el de fábrica): quien quiera el registro por el puerto serie pone
+`resetbtn=0`. Si el GPIO14 es de la salida MIDI (`midi=gpio14`), no hay
+pulsador de reset y al arrancar sale el aviso «Pulsador de reset: el GPIO14 ya
+se usa». Si pones a mano el casete real en su GPIO (`earpin=10`), el casete no se pone («earpin=10: ese GPIO ya se usa»).
 
 Pines libres según el teclado:
 
@@ -94,7 +95,7 @@ Pines libres según el teclado:
 | --- | --- | --- |
 | `gpiokbd=plus3` | No hay pulsador de modo extendido (sirve CAPS SHIFT + SYMBOL SHIFT + ENTER) ni pulsador de NMI | El GPIO21 y el GPIO16 son filas del teclado del +3 |
 | `gpiokbd=plus3` | No hay copia del sonido por el GPIO12, aunque `gpioaudio=1` | El GPIO12 es la fila R11 |
-| `gpiokbd=plus3` | El pulsador de reset va en el GPIO14 (pin 8) y el registro ya no sale por el puerto serie; con `midi=gpio14` o `logdev=ttyS1` no hay pulsador de reset | El GPIO10 es la columna C7; el 14 es el TX del puerto serie |
+| `gpiokbd=plus3` | El pulsador de reset va en el GPIO14 (pin 8) y el registro ya no sale por el puerto serie; con `midi=gpio14` no hay pulsador de reset, y con `resetbtn=0` el registro vuelve al puerto serie | El GPIO10 es la columna C7; el 14 es el TX del puerto serie |
 | `gpiokbd=plus3` y `ear=gpio` | El casete va al GPIO15 (pin 10) en vez del 20 | El GPIO20 es la fila R8; el 15 es la entrada RX del puerto serie, que el registro (`logdev=ttyS1`) no usa |
 | `gpiokbd=48` o `plus3` en la **Pi 5** con `sounddev=sndpwm` | El PWM no arranca y el sonido sale por HDMI | La Pi 5 saca el PWM por el GPIO12 y el GPIO13, y el 13 es una columna del teclado: con el PWM sonando parecían teclas pulsadas sin parar |
 | `gpioaudio=1` en la **Pi 4 / 400** | No hace nada | En la Pi 4 el audio del jack usa el PWM1, que no llega al conector |
@@ -287,7 +288,7 @@ LM393: pin 8 = 3,3V, pin 4 = GND
 - La salida del LM393 es de colector abierto, con **R6** a 3,3 V: nunca supera lo que admite la Pi.
 - Volumen del casete: medio-alto; el tono, plano.
 - Con el teclado de 48 (`gpiokbd=48`), la entrada va por defecto en el **GPIO20 (pin 38)**, que está libre.
-- Con el **teclado del +3** (`gpiokbd=plus3`) todos los demás GPIO están ocupados, así que la entrada va por defecto en el **GPIO15 (pin 10)**. Es la entrada RX del puerto serie; el registro de diagnóstico (`logdev=ttyS1`) solo usa la salida TX (GPIO14, pin 8), así que sigue funcionando.
+- Con el **teclado del +3** (`gpiokbd=plus3`) todos los demás GPIO están ocupados, así que la entrada va por defecto en el **GPIO15 (pin 10)**. Es la entrada RX del puerto serie; el registro de diagnóstico (`logdev=ttyS1`) solo usa la salida TX (GPIO14, pin 8), que con este teclado es del pulsador de reset (con `resetbtn=0`, el registro sigue funcionando).
 - Si `earpin=` indica un GPIO que ya está en uso (por el teclado, sus pulsadores, el audio por GPIO12 o el GPIO14), el emulador avisa y no activa la entrada.
 
 **Cómo se lee con precisión**: cada flanco del pin produce una interrupción que lo anota con la hora del reloj de 1 MHz. Antes de emular cada cuadro, el emulador pasa al Spectrum los flancos de ese cuadro, convertidos a t-states, con un retraso fijo de 40 ms (dos cuadros). Así, aunque la emulación vaya a ráfagas, el Z80 ve la señal en el instante correcto.

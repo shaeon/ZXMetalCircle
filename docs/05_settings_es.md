@@ -44,7 +44,7 @@ Todas las opciones van en una sola línea:
 | `volume=` | de `0` a `100`, de 10 en 10 (también Alt+ + / Alt+ -; Alt+0 silencia) | `100` |
 | `border=` | `none`, `standard`, `full`, `huge` | `full` |
 | `scanlines=` | `1` (activadas), `0` | `0` |
-| `intscale=` | `1` (píxeles iguales: aumento entero, con marco), `0` (llenar la pantalla) | `0` |
+| `intscale=` | `1` (píxeles iguales: aumento entero, con marco; también con scanlines), `0` (llenar la pantalla) | `0` (el `cmdline.txt` de fábrica lleva `1`) |
 | `pureblack=` | `1` (negro puro también en la paleta del 16K/48K), `0` | `0` |
 | `indicators=` | `1` (la D, la H, M1-M8 y el punto de grabación arriba de la imagen), `0` (sin ellos; el icono del modo extendido del teclado sigue saliendo) | `1` |
 | `multicore=` | `1` (ampliación de la imagen en el núcleo 1, Pi 2/3/4), `0` | `1` |

@@ -44,7 +44,7 @@ All the options go on a single line:
 | `volume=` | `0` to `100`, in steps of 10 (also Alt+ + / Alt+ -; Alt+0 mutes) | `100` |
 | `border=` | `none`, `standard`, `full`, `huge` | `full` |
 | `scanlines=` | `1` (on), `0` | `0` |
-| `intscale=` | `1` (equal pixels: integer scaling, with a frame), `0` (fill the screen) | `0` |
+| `intscale=` | `1` (equal pixels: integer scaling, with a frame; also with scanlines), `0` (fill the screen) | `0` (the factory `cmdline.txt` has `1`) |
 | `pureblack=` | `1` (pure black also in the 16K/48K palette), `0` | `0` |
 | `indicators=` | `1` (the D, H, M1-M8 and recording dot at the top of the picture), `0` (none of them; the keyboard extended-mode icon is still shown) | `1` |
 | `multicore=` | `1` (image scaling on core 1, Pi 2/3/4), `0` | `1` |

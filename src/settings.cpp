@@ -1025,14 +1025,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	};
 
 	// en una tele cada píxel va en 2 x 2 (CVideo::IsTV): sin scanlines ni
-	// escalado entero; con scanlines, el escalado ya es entero
-	if (strcmp (pKey, "scanlines") == 0)
+	// escalado entero (con scanlines, «Píxeles iguales» quita el aumento
+	// fraccionario que usan cuando el entero se queda pequeño)
+	if (strcmp (pKey, "scanlines") == 0 || strcmp (pKey, "intscale") == 0)
 	{
 		return !m_bTV;
-	}
-	if (strcmp (pKey, "intscale") == 0)
-	{
-		return !m_bTV && !Is ("scanlines", "1");
 	}
 
 	// el General Sound, de momento solo en la versión de 64 bits

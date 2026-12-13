@@ -31,6 +31,24 @@ struct TScanlineLayout
 	unsigned nOutWidth, nOutHeight;
 };
 
+// Escala de la GPU para un aumento total n: la mayor potencia de 2 que lo
+// divide dejando r >= 2 para la CPU, y solo si la pantalla se divide exacto
+// por ella (con el ancho del framebuffer par); si no, 1 (la GPU no escala)
+static inline unsigned GPUScaleFor (unsigned nDisplayWidth, unsigned nDisplayHeight, unsigned nTotal)
+{
+	unsigned s = 1;
+	while (nTotal % (s * 2) == 0 && nTotal / (s * 2) >= 2)
+	{
+		s *= 2;
+	}
+	while (   s > 1
+	       && (nDisplayWidth % (2 * s) != 0 || nDisplayHeight % s != 0))
+	{
+		s /= 2;
+	}
+	return s;
+}
+
 // Devuelve false si la pantalla no es lo bastante grande (hace falta r * s >= 2)
 // bFast: la Pi puede escribir un framebuffer a resolución nativa en cada cuadro
 // (Pi 2, 3 y 4). Entonces se usa siempre el mayor aumento entero posible; en la
@@ -54,35 +72,40 @@ static inline bool ComputeScanlineLayout (unsigned nDisplayWidth, unsigned nDisp
 	}
 
 	// Se reparte entre la CPU (r) y la GPU (s). Interesa que la CPU haga poco
-	// (r = 2) para que el framebuffer sea pequeño; si el total es impar y mayor
-	// que 3, compensa perder un escalón para poder usar r = 2.
-	unsigned nRepeat, nScale;
-	if (bCPUOnly)
+	// (r = 2) para que el framebuffer sea pequeño. Pero la GPU solo amplía
+	// exacto x2 o x4 (potencias de 2): guarda el factor con un bit menos (1/3
+	// queda en 0x5554; el controlador de Linux también lo hace) y con x3 sale
+	// alguna columna de más (medido por David Crespo). Y estira cada eje por
+	// su cuenta, así que el framebuffer tiene que dividir la pantalla exacto,
+	// o la escala ya no es entera (1366 / 682 = 2,003)
+	unsigned nRepeat = nTotal, nScale = 1;
+	if (!bCPUOnly)
 	{
-		nRepeat = nTotal;
-		nScale = 1;
+		nScale = GPUScaleFor (nDisplayWidth, nDisplayHeight, nTotal);
+		if (nScale > 1)
+		{
+			nRepeat = nTotal / nScale;
+		}
+		else if (!bFast && nTotal > 3)
+		{
+			// Pi 1/Zero: el framebuffer a resolución nativa gasta mucho; se
+			// pierde algún escalón para poder usar r = 2 con la GPU (x5 -> x4)
+			for (unsigned t = nTotal - 1; t >= 4; t--)
+			{
+				unsigned s = GPUScaleFor (nDisplayWidth, nDisplayHeight, t);
+				if (s > 1 && t / s == 2)
+				{
+					nTotal = t;
+					nScale = s;
+					nRepeat = 2;
+					break;
+				}
+			}
+		}
 	}
-	else if (nTotal % 2 == 0)
-	{
-		nRepeat = 2;
-		nScale = nTotal / 2;
-	}
-	else if (nTotal == 3 || bFast)
-	{
-		// impar: framebuffer a resolución nativa, la CPU hace todo el aumento
-		// (por ejemplo 1080p con borde completo: x3; 1200p con borde estándar: x5)
-		nRepeat = nTotal;
-		nScale = 1;
-	}
-	else
-	{
-		nRepeat = 2;		// Pi 1/Zero: se pierde un escalón, pero gasta mucho menos
-		nScale = (nTotal - 1) / 2;
-	}
-
 	pLayout->nRepeat = nRepeat;
 	pLayout->nGPUScale = nScale;
-	pLayout->nFBWidth = (nDisplayWidth / nScale) & ~1U;	// misma proporción que la pantalla
+	pLayout->nFBWidth = (nDisplayWidth / nScale) & ~1U;
 	pLayout->nFBHeight = nDisplayHeight / nScale;
 	pLayout->nOutWidth = nImageWidth * nTotal;
 	pLayout->nOutHeight = nImageHeight * nTotal;
