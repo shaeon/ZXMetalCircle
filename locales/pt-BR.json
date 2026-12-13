@@ -278,7 +278,6 @@
 	"Seguir con el %s": "Continuar com o %s",
 	"Modelo: %s": "Modelo: %s",
 	"Pulsador de reset: el GPIO14 ya se usa": "Botão de reset: o GPIO14 já está em uso",
-	"Pulsador de reset: el GPIO10 ya se usa": "Botão de reset: o GPIO10 já está em uso",
 	"Cinta: polaridad invertida": "Fita: polaridade invertida",
 	"Cinta: polaridad normal": "Fita: polaridade normal",
 	"Cinta en el bloque %u": "Fita no bloco %u",

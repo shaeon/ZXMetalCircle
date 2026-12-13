@@ -278,7 +278,6 @@
 	"Seguir con el %s": "Keep the %s",
 	"Modelo: %s": "Model: %s",
 	"Pulsador de reset: el GPIO14 ya se usa": "Reset button: GPIO14 is already in use",
-	"Pulsador de reset: el GPIO10 ya se usa": "Reset button: GPIO10 is already in use",
 	"Cinta: polaridad invertida": "Tape: polarity inverted",
 	"Cinta: polaridad normal": "Tape: polarity normal",
 	"Cinta en el bloque %u": "Tape at block %u",
