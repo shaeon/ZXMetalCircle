@@ -2001,10 +2001,29 @@ void CKernel::UpdatePadPlayers (void)
 	m_Settings.SetPads (nPads, Ids, Names);
 }
 
+// Copia el aviso sin dejar a medias un carácter UTF-8 si no cabe entero
+static void CopyMessage (char *pOut, unsigned nSize, const char *pText)
+{
+	strncpy (pOut, pText, nSize - 1);
+	pOut[nSize - 1] = '\0';
+	if (strlen (pText) >= nSize)
+	{
+		unsigned n = nSize - 1;
+		while (n > 0 && ((u8) pOut[n - 1] & 0xC0) == 0x80)
+		{
+			n--;			// (los bytes de continuación)
+		}
+		if (n > 0 && ((u8) pOut[n - 1] & 0xC0) == 0xC0)
+		{
+			n--;			// (y el primero del carácter cortado)
+		}
+		pOut[n] = '\0';
+	}
+}
+
 void CKernel::ShowMessage (const char *pMessage)
 {
-	strncpy (m_Message, pMessage, sizeof m_Message - 1);
-	m_Message[sizeof m_Message - 1] = '\0';
+	CopyMessage (m_Message, sizeof m_Message, pMessage);
 	m_nMessageFrames = MESSAGE_FRAMES;
 }
 
@@ -5887,8 +5906,7 @@ void CKernel::BusyHandler (const char *pText, void *pParam)
 	{
 		pThis->MenuClosed ();		// ver NetBusyHandler
 	}
-	strncpy (pThis->m_Message, pText, sizeof pThis->m_Message - 1);
-	pThis->m_Message[sizeof pThis->m_Message - 1] = '\0';
+	CopyMessage (pThis->m_Message, sizeof pThis->m_Message, pText);
 	pThis->m_nMessageFrames = 1;
 	pThis->DrawMessage (Overlay);
 	// al momento: con ShowFrame, si el núcleo 1 estaba ocupado el cuadro se

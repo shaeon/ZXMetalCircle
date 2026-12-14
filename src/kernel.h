@@ -638,7 +638,7 @@ private:
 	u8			*m_pWork;		// ficheros: snapshots, microdrives
 #define WORK_BUFFER_SIZE	(2 * 1024 * 1024)
 	boolean			m_bPaused;
-	char			m_Message[44];
+	char			m_Message[160];	// (cabe en dos líneas: DrawMessageText)
 	unsigned		m_nMessageFrames;
 	char			m_TapePath[MENU_PATH_LEN];	// fichero de la cinta actual
 	boolean			m_bSaveTape;			// la cinta actual es de grabaciones
