@@ -736,6 +736,10 @@ boolean CWebDaemon::StreamFile (CSocket *pClient)
 			{
 				break;
 			}
+			if ((nSent >> 20) != ((nSent + nRead) >> 20))
+			{
+				SendProgress (m_StreamName, nSent + nRead, nSize);
+			}
 			nSent += nRead;
 		}
 	}

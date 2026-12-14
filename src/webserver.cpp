@@ -182,6 +182,7 @@ static bool s_bCutCopy = false;		// "copiar" en vez de "mover": se pega una copi
 
 static bool IsHardDisk (const char *pName);
 static void BusyFile (const char *pFormat, const char *pPath, unsigned nSize);
+static void BusyProgress (const char *pFormat, const char *pPath, u64 nDone, u64 nTotal);
 static const char *BaseOf (const char *pPath);
 
 static bool ValidCSRF (const char *pParams, const char *pFormData);
@@ -965,10 +966,14 @@ CString CZXWebServer::Copy (const char *pParams)
 		Message.Format (T (pError), Name);
 		return Message;
 	}
-	BusyFile (T ("Red: copiando %s (%u KB)"), Path, (unsigned) Copy.GetTotal ());
+	BusyProgress (T ("Red: copiando %s (%u de %u KB)"), Path, 0, Copy.GetTotal ());
 	int nResult;
 	while ((nResult = Copy.Step (256 * 1024)) == 0)
 	{
+		if ((Copy.GetDone () & 0xFFFFF) < 256 * 1024)	// cada MB
+		{
+			BusyProgress (T ("Red: copiando %s (%u de %u KB)"), Path, Copy.GetDone (), Copy.GetTotal ());
+		}
 		CScheduler::Get ()->Yield ();	// el emulador sigue mientras tanto
 	}
 	if (nResult < 0)
@@ -1007,6 +1012,24 @@ static void BusyFile (const char *pFormat, const char *pPath, unsigned nSize)
 	WebBusy (Text);
 }
 
+// El aviso con lo hecho y el total («Red: guardando x (512 de 5120 KB)»);
+// en pantalla, si no cabe, la parte de los KB pasa a una segunda línea
+static void BusyProgress (const char *pFormat, const char *pPath, u64 nDone, u64 nTotal)
+{
+	if (nTotal < BUSY_MIN_SIZE)
+	{
+		return;
+	}
+	CString Text;
+	Text.Format (pFormat, BaseOf (pPath), (unsigned) ((nDone + 1023) / 1024), (unsigned) ((nTotal + 1023) / 1024));
+	WebBusy (Text);
+}
+
+void CZXWebServer::SendProgress (const char *pName, u64 nSent, u64 nTotal)
+{
+	BusyProgress (T ("Red: enviando %s (%u de %u KB)"), pName, nSent, nTotal);
+}
+
 THTTPStatus CZXWebServer::SendFile (const char *pRelPath)
 {
 	CString SDPath;
@@ -1018,7 +1041,7 @@ THTTPStatus CZXWebServer::SendFile (const char *pRelPath)
 		return HTTPNotFound;
 	}
 
-	BusyFile (T ("Red: enviando %s (%u KB)"), pRelPath, (unsigned) Info.fsize);
+	BusyProgress (T ("Red: enviando %s (%u de %u KB)"), pRelPath, 0, Info.fsize);
 	SendFileLater (SDPath, BaseOf (pRelPath));	// a trozos, después de la cabecera
 
 	return HTTPOK;
@@ -1156,7 +1179,7 @@ boolean CZXWebServer::UploadBegin (const char *pPath, const char *pParams, const
 	}
 	m_bUploadOpen = TRUE;
 	m_nUploadBytes = 0;
-	BusyFile (T ("Red: guardando %s (%u KB)"), pBase, 0);
+	BusyProgress (T ("Red: guardando %s (%u de %u KB)"), pBase, 0, GetContentLength ());
 	return TRUE;
 }
 
@@ -1171,7 +1194,8 @@ boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
 	// (el aviso en pantalla, cada MB)
 	if ((m_nUploadBytes >> 20) != ((m_nUploadBytes + nLength) >> 20))
 	{
-		BusyFile (T ("Red: guardando %s (%u KB)"), m_UploadName, (unsigned) (m_nUploadBytes + nLength));
+		BusyProgress (T ("Red: guardando %s (%u de %u KB)"), m_UploadName, GetBodyReceived (),
+			      GetContentLength ());
 	}
 	m_nUploadBytes += nLength;
 	return TRUE;

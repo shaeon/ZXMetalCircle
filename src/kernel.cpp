@@ -1999,12 +1999,108 @@ void CKernel::ShowMessage (const char *pMessage)
 	m_nMessageFrames = MESSAGE_FRAMES;
 }
 
-// Las líneas de la imagen que ocupa el aviso de abajo: [*pFirst, *pEnd)
+// Bytes de los primeros nChars caracteres (UTF-8) de p
+static unsigned UTF8Bytes (const char *p, unsigned nChars)
+{
+	const char *pStart = p;
+	while (*p != '\0' && nChars > 0)
+	{
+		p++;
+		while ((*p & 0xC0) == 0x80)
+		{
+			p++;
+		}
+		nChars--;
+	}
+	return p - pStart;
+}
+
+// El aviso de abajo, en una o dos líneas de como mucho nMax caracteres: si
+// no cabe, lo que va entre paréntesis al final (los KB de «Red: guardando
+// fichero (512 de 5120 KB)») o lo que sigue al último espacio que cabe pasa
+// a la segunda; un nombre que sigue sin caber se corta por en medio (con
+// «...»), para que se vea el principio y la extensión. Cuenta caracteres, no
+// bytes (UTF-8). Devuelve las líneas
+static unsigned SplitMessage (const char *pText, unsigned nMax, CString *pLine1, CString *pLine2)
+{
+	*pLine2 = "";
+	if (UTF8Length (pText) <= nMax || nMax < 8)
+	{
+		*pLine1 = pText;
+		return 1;
+	}
+
+	// dónde se parte (en bytes): antes del último " (", o en el último
+	// espacio que cabe
+	unsigned nCut = 0;
+	const char *pParen = strrchr (pText, '(');
+	if (pParen != 0 && pParen > pText && pParen[-1] == ' ' && UTF8Length (pParen) <= nMax)
+	{
+		nCut = pParen - pText;
+	}
+	else
+	{
+		unsigned nMaxBytes = UTF8Bytes (pText, nMax);
+		for (unsigned i = nMaxBytes; i > 0; i--)
+		{
+			if (pText[i] == ' ')
+			{
+				nCut = i;
+				break;
+			}
+		}
+		if (nCut == 0)
+		{
+			nCut = nMaxBytes;
+		}
+	}
+
+	const char *pRest = pText + nCut;
+	while (nCut > 0 && pText[nCut - 1] == ' ')
+	{
+		nCut--;
+	}
+	CString First;
+	First.Format ("%.*s", (int) nCut, pText);
+	while (*pRest == ' ')
+	{
+		pRest++;
+	}
+
+	// primera línea: si no cabe, se corta por en medio
+	unsigned nFirst = UTF8Length (First);
+	if (nFirst > nMax)
+	{
+		unsigned nTail = (nMax - 3) / 2;
+		unsigned nHead = nMax - 3 - nTail;
+		const char *pFirst = First;
+		unsigned nTailStart = UTF8Bytes (pFirst, nFirst - nTail);
+		pLine1->Format ("%.*s...%s", (int) UTF8Bytes (pFirst, nHead), pFirst, pFirst + nTailStart);
+	}
+	else
+	{
+		*pLine1 = First;
+	}
+
+	// segunda: lo que quede, cortado al final si hace falta
+	pLine2->Format ("%.*s", (int) UTF8Bytes (pRest, nMax), pRest);
+	return pLine2->GetLength () > 0 ? 2 : 1;
+}
+
+// Las líneas de la imagen que ocupa el aviso de abajo: [*pFirst, *pEnd). Con
+// dos líneas de texto, la de arriba sube 12 y la de abajo sigue en su sitio
 void CKernel::MessageRows (int *pFirst, int *pEnd)
 {
 	const TVisibleRect &rVisible = m_Video.GetVisibleRect ();
 	*pFirst = rVisible.y + rVisible.nHeight - 20 - 3;
 	*pEnd = *pFirst + 14;
+
+	const char *pText = m_bPaused ? T ("PAUSA - Pausa o Alt+P para seguir") : m_Message;
+	CString Line1, Line2;
+	if (SplitMessage (pText, rVisible.nWidth / 8 - 1, &Line1, &Line2) == 2)
+	{
+		*pFirst -= 12;
+	}
 }
 
 // Las del panel de Alt+D (12 líneas de texto y una por mando)
@@ -2037,19 +2133,26 @@ void CKernel::DrawMessageText (TPixel *pScreen)
 	const char *pText = m_bPaused ? T ("PAUSA - Pausa o Alt+P para seguir") : m_Message;
 
 	const TVisibleRect &rVisible = m_Video.GetVisibleRect ();
-	int nLen = strlen (pText);
-	int nMaxLen = rVisible.nWidth / 8 - 1;
-	if (nLen > nMaxLen)
-	{
-		nLen = nMaxLen;
-	}
-	int x = rVisible.x + (rVisible.nWidth - nLen * 8) / 2;
+	CString Lines[2];
+	unsigned nLines = SplitMessage (pText, rVisible.nWidth / 8 - 1, &Lines[0], &Lines[1]);
 	int nFirst, nEnd;
 	MessageRows (&nFirst, &nEnd);
-	int y = nFirst + 3;
 
-	m_Video.FillRect (pScreen, x - 4, y - 3, nLen * 8 + 8, 14, COLOR_UI_PANEL);
-	m_Video.DrawText (pScreen, x, y, pText, COLOR_UI_TITLE, COLOR_UI_PANEL, nLen);
+	// un solo fondo del ancho de la más larga, con las líneas centradas
+	int nWidest = 0;
+	for (unsigned i = 0; i < nLines; i++)
+	{
+		int n = UTF8Length (Lines[i]);
+		nWidest = n > nWidest ? n : nWidest;
+	}
+	int x0 = rVisible.x + (rVisible.nWidth - nWidest * 8) / 2;
+	m_Video.FillRect (pScreen, x0 - 4, nFirst, nWidest * 8 + 8, nEnd - nFirst, COLOR_UI_PANEL);
+	for (unsigned i = 0; i < nLines; i++)
+	{
+		int nLen = UTF8Length (Lines[i]);
+		int x = rVisible.x + (rVisible.nWidth - nLen * 8) / 2;
+		m_Video.DrawText (pScreen, x, nFirst + 3 + 12 * i, Lines[i], COLOR_UI_TITLE, COLOR_UI_PANEL, nLen);
+	}
 }
 
 void CKernel::UpdateStatusLines (void)

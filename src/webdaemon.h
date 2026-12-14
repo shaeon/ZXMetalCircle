@@ -70,6 +70,12 @@ protected:
 	// Desde GetContent (que devuelve HTTPOK): la respuesta es este fichero de
 	// la tarjeta, que se manda a trozos. pName: el nombre para el navegador
 	void SendFileLater (const char *pSDPath, const char *pName);
+	// Lo que dice Content-Length de la petición en curso (0 si no lo dice)
+	u64 GetContentLength (void) const	{ return m_nContentLength; }
+	// Lo que ha llegado ya del cuerpo de la petición
+	u64 GetBodyReceived (void) const	{ return m_nContentLength - m_nBodyLeft; }
+	// Mientras se manda el fichero de SendFileLater, cada MB (para el aviso)
+	virtual void SendProgress (const char *pName, u64 nSent, u64 nTotal) {}
 
 	// Una petición nueva (antes de nada: para dejar a cero lo de la anterior)
 	virtual void RequestStart (void) {}

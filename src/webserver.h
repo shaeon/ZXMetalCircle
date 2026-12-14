@@ -33,6 +33,7 @@ void WebSetInUseCheck (TWebInUse pFunc, void *pParam);
 class CZXWebServer : public CWebDaemon
 {
 public:
+	void SendProgress (const char *pName, u64 nSent, u64 nTotal);
 	CZXWebServer (CNetSubSystem *pNetSubSystem, CZXWebServer *pListener = 0, unsigned nWorker = 0);
 
 	THTTPStatus GetContent (const char *pPath, const char *pParams, const char *pFormData,
