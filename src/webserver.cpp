@@ -1934,7 +1934,7 @@ static const char DebugStyle[] = R"(<style>
 .dbar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:#1c1f55;padding:8px;margin:8px 0}
 .dbar button{font:inherit;padding:4px 12px}.dbar button:disabled{opacity:.45}
 .dbar .stt{margin-left:auto;color:#eeeb46}.dbar .stt.run{color:#36efde}
-.dg{display:grid;grid-template-columns:minmax(0,16em) minmax(0,1fr) minmax(0,27em);gap:10px}
+.dg{display:grid;grid-template-columns:minmax(0,20em) minmax(0,1fr) minmax(0,27em);gap:10px}
 .pn{background:#0b0c28;border:1px solid #3a3d8a;padding:8px;font:13px/1.45 ui-monospace,Consolas,monospace;min-width:0}
 .pn h3{font:bold 13px sans-serif;color:#eeeb46;margin:0 0 6px;display:flex;gap:8px;align-items:center}
 .pn h3 input,.pn h3 select{font:12px ui-monospace,monospace;background:#10123a;color:#e8e8e8;border:1px solid #3a3d8a;padding:1px 4px;width:7em}
@@ -1948,7 +1948,7 @@ static const char DebugStyle[] = R"(<style>
 #dz .g{display:inline-block;width:1.2em;color:#e0453a;cursor:pointer;user-select:none}#dz .g:hover{background:#2a2c5a}
 #dz .bpl{background:#3a1820}#dz .pc.bpl{background:#6a2a4a}
 #bpl div{display:flex;gap:8px;align-items:center}#bpl .x{margin-left:auto;cursor:pointer;color:#e0453a;padding:0 6px}
-#bpa{display:flex;gap:6px;margin-top:4px}#bpa input{font:12px ui-monospace,monospace;background:#10123a;color:#e8e8e8;border:1px solid #3a3d8a;padding:1px 4px;width:7em}
+#bpa,#rsa{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#rsa input,#bpa input{font:12px ui-monospace,monospace;background:#10123a;color:#e8e8e8;border:1px solid #3a3d8a;padding:1px 4px;width:7em}
 #bpa button{font:12px sans-serif}.dot{color:#e0453a}
 kbd{font:11px ui-monospace,monospace;border:1px solid #3a3d8a;padding:0 3px;color:#c8c8d8}
 #dz .pc{background:#3a3d8a;color:#fff}.ad{color:#8a8ca0}.by{color:#6a6c80}.lb,.lbl{color:#36efde}
@@ -1958,7 +1958,10 @@ kbd{font:11px ui-monospace,monospace;border:1px solid #3a3d8a;padding:0 3px;colo
 .mempn{grid-column:1/-1}.as{color:#c8c8d8}
 #wpl div{display:flex;gap:8px;align-items:center}#wpl .x{margin-left:auto;cursor:pointer;color:#e0453a;padding:0 6px}
 #wpa{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}#wpa select,#wpa input,#blk input{font:12px ui-monospace,monospace;background:#10123a;color:#e8e8e8;border:1px solid #3a3d8a;padding:1px 4px}
-#wpa input{width:9em}#wpa button,#blk button,.pn h3 button{font:12px sans-serif}.eye{color:#ffd27f}
+#wpa input{width:9em}#bpa .cn,#wpa .cn{width:7.5em}#bpa .ev,#wpa .ev{width:3em}#rsa input{width:3.5em}#rsa{font:12px sans-serif;align-items:center}
+#trl div{white-space:pre}#rsl div{display:flex;gap:8px;flex-wrap:wrap}#rsl .x{margin-left:auto;cursor:pointer;color:#e0453a;padding:0 6px}.rs{color:#7fd6ff}
+.cnd{color:#ffd27f}.cnt{color:#8a8ca0}#trl{max-height:20em;overflow:auto;margin-top:4px}#trl .now{background:#3a3d8a;color:#fff}
+#trh{margin-top:12px;padding-top:6px;border-top:1px solid #2a2c5a}#trh label{font:12px sans-serif;color:#c8c8d8;margin-left:auto}#trh input{width:auto}#wpa button,#blk button,.pn h3 button{font:12px sans-serif}.eye{color:#ffd27f}
 #dz .hitl{outline:1px dashed #ffd27f}
 .ed #regs span[data-r],.ed #flags span,.ed #mem .mb{cursor:pointer}.ed #regs span[data-r]:hover,.ed #mem .mb:hover{background:#2a2c5a}
 #regs input,#mem input{font:inherit;width:4.2em;background:#fff;color:#000;border:0;padding:0}#mem input{width:2.4em}
@@ -2048,16 +2051,16 @@ function ops(t){return esc(t).replace(/\$([0-9A-F]{4})/g,function(m,v){return li
 // el estado
 function load(){if(busy)return;busy=true;get(urlS,function(t){busy=false;if(!t){$('stt').textContent=D.e;return}
  var s=JSON.parse(t);if(s.none){$('main').hidden=true;$('none').hidden=false;return}$('main').hidden=false;$('none').hidden=true;
- var key=s.p+':'+s.f+':'+s.r.PC+':'+s.t+':'+JSON.stringify(s.bp);if(key==lastKey&&s.p)return;
+ var key=s.p+':'+s.f+':'+s.r.PC+':'+s.t+':'+s.why+':'+JSON.stringify([s.bp,s.wp,s.rs,s.tron]);if(key==lastKey&&s.p)return;
  if(s.p&&(!S||!S.p||S.f!=s.f||S.r.PC!=s.r.PC))base=prev;
  if(s.p)prev=s;S=s;lastKey=key;show()})}
 function show(){var s=S,r=s.r;
- $('stt').textContent=!s.p?D.rn:s.why==1?D.sbp+' '+hx(r.PC,4):s.why==3?D.sto+' '+hx(r.PC,4):s.why==2?D.sst:s.why==4&&s.hit?hitText(s.hit):D.ps;
+ $('stt').textContent=!s.p?D.rn:s.why==1?D.sbp+' '+hx(r.PC,4):s.why==3?D.sto+' '+hx(r.PC,4):s.why==2?D.sst:s.why==4&&s.hit?hitText(s.hit):s.why==5?D.sln+' '+Math.floor(s.rh/s.lw)+', '+D.cl+' '+(s.rh%s.lw)+' (T '+s.rh+')':D.ps;
  document.body.classList.toggle('ed',!!s.p&&D.ro!='1');$('stt').className='stt'+(s.p?'':' run');
  ['run','pause'].forEach(function(i){$(i).hidden=(i=='run')!=!!s.p});
  ['frame','step','over','out'].forEach(function(i){$(i).disabled=!s.p||D.ro=='1'});
  var t=s.t;$('info').textContent=s.m+' · '+D.fr+' '+s.f+' · T '+t+' / '+s.ft+' ('+D.ln+' '+Math.floor(t/s.lw)+', '+D.cl+' '+(t%s.lw)+')'+(s.open?' '+D.mid:'')+' · IM '+s.im+' · '+D.ints+' '+(s.iff1?D.y:D.n)+(s.halt?' · HALT':'')+' · MEMPTR '+hx(s.wz,4);
- bps();wps();
+ bps();wps();rss();trace();
  var names=['AF',"AF'",'BC',"BC'",'DE',"DE'",'HL',"HL'",'IX','IY','SP','PC','I','R'],h='';
  names.forEach(function(n){var w=n=='I'||n=='R'?2:4,c=base&&base.r[n]!==r[n]&&s.p?' class="ch"':'';h+='<b>'+n+'</b><span'+c+' data-r="'+n+'">'+hx(r[n],w)+'</span>'});
  $('regs').innerHTML=h;var f=r.AF&255,fl='';
@@ -2098,17 +2101,31 @@ function mem(){get(q(urlS,'mem='+memAt+'&n=128'+(memBank>=0?'&bank='+memBank:'')
   h+='<div><span class="ad">'+hx((r.a+i*16)&65535,4)+'</span>  '+hb+' <span class="as">'+esc(as)+'</span></div>'}
  $('mem').innerHTML=h;$('mn').textContent=lab(memAt);
  if(editNext!==null){var e=document.querySelector('#mem .mb[data-m="'+editNext+'"]');editNext=null;if(e)editMem(e)}})}
-// las vigilancias: [qué (1 leer, 2 escribir, 4 entrada, 8 salida), desde, hasta, máscara]
+// la condición, cada cuántas veces y las que lleva (puntos y vigilancias)
+function extra(c,e,h){return (c?' <span class="cnd">'+esc(D.si)+' '+esc(c)+'</span>':'')+(e>1?' <span class="cnd">'+esc(D.cada)+' '+e+'</span>':'')+(h?' <span class="cnt">('+h+')</span>':'')}
+function extraCmd(c,n){c=$(c).value.trim();n=$(n).value.trim();return (c||n?'|'+c:'')+(n?'|'+(parseInt(n,10)||0):'')}
+function clearExtra(c,n){$(c).value='';$(n).value=''}
+// las líneas del cuadro (t-states)
+function rss(){var h='',lw=S.lw;S.rs.forEach(function(t,i){h+='<div><span class="rs">▤</span>'+esc(D.ln)+' '+Math.floor(t/lw)+', '+esc(D.cl)+' '+(t%lw)+' <span class="cnt">(T '+t+')</span>'+(D.ro=='1'?'':'<span class="x" data-rs="'+i+'" title="'+esc(D.del)+'">×</span>')+'</div>'});
+ $('rsl').innerHTML=h;$('rsp').textContent=D.pap+' '+Math.floor(S.fsb/lw)+', '+D.cl+' '+(S.fsb%lw)}
+function rsAdd(){var l=parseInt($('rl').value,10),c=parseInt($('rc').value||'0',10);if(isNaN(l)||isNaN(c)||!S||l<0||c<0||l*S.lw+c>=S.ft){$('rl').select();return}cmd('rs+:'+(l*S.lw+c));$('rl').value='';$('rc').value=''}
+// el historial: de dónde viene (la de ahora, la última)
+function trace(){$('trc').checked=!!S.tron;var b=$('trl');if(!S.tron){b.innerHTML='<span class="hint">'+esc(D.tro)+'</span>';return}
+ if(!S.tr){b.innerHTML='<span class="hint">'+esc(D.trp)+'</span>';return}
+ var h='',n=S.tr.length;S.tr.forEach(function(e,i){var a=e[0],bs=e[1],m=function(x){var o=(x-a)&65535;return o<4?parseInt(bs.substr(o*2,2),16):0},d=zdis(m,a),nm=lab(a);
+  h+='<div'+(i==n-1?' class="now"':'')+'><span class="ad">'+(i==n-1?'→':' ')+'</span><a href="#" data-a="'+a+'">'+hx(a,4)+'</a>  '+(nm?'<span class="lb">'+esc(nm)+'</span> ':'')+ops(d[1])+'</div>'});
+ b.innerHTML=h;b.scrollTop=b.scrollHeight}
+// las vigilancias: [qué (1 leer, 2 escribir, 4 entrada, 8 salida), desde, hasta, máscara, condición, cada, veces]
 function wpName(w){var k=w[0],a;if(k&3)a=hx(w[1],4)+(w[2]!=w[1]?'-'+hx(w[2],4):'');else a=(w[3]==255?hx(w[1]&255,2):hx(w[1],4)+(w[3]!=65535?'&'+hx(w[3],4):''));
- var n=k&3?lab(w[1]):'';return '<span class="eye">◉</span> '+esc(D['k'+k]||k)+' '+a+(n?' <span class="lb">'+esc(n)+'</span>':'')}
-function wps(){var h='';S.wp.forEach(function(w,i){h+='<div>'+wpName(w)+(D.ro=='1'?'':'<span class="x" data-w="'+i+'" title="'+esc(D.del)+'">×</span>')+'</div>'});
+ var n=k&3?lab(w[1]):'';return '<span class="eye">◉</span> '+esc(D['k'+k]||k)+' '+a+(n?' <span class="lb">'+esc(n)+'</span>':'')+extra(w[4],w[5],w[6])}
+function wps(){var h='';S.wp.forEach(function(w,i){h+='<div><span>'+wpName(w)+'</span>'+(D.ro=='1'?'':'<span class="x" data-w="'+i+'" title="'+esc(D.del)+'">×</span>')+'</div>'});
  $('wpl').innerHTML=h||'<span class="hint">'+esc(D.nwp)+'</span>'}
 function hitText(h){var k=h[0],t=k==1?D.hr:k==2?D.hw:k==4?D.hi:D.ho;return t+' '+hx(h[1],4)+' = '+hx(h[2],2)+' ('+D.hpc+' '+hx(h[3],4)+')'}
 function wpAdd(){var k=+$('wpk').value,v=$('wpi').value.trim(),m,s;
  if(k&3){m=v.match(/^(.+?)(?:\s*-\s*(.+))?$/);var a=m?addr(m[1]):null,b=m&&m[2]?addr(m[2]):a;if(a===null||b===null){$('wpi').select();return}s=hx(a,4)+(b!=a?'-'+hx(b,4):'')}
  else{m=v.replace(/^[$#]|^0x/i,'').match(/^([0-9a-f]{1,4})h?(?:&([0-9a-f]{1,4}))?$/i);if(!m){$('wpi').select();return}
   var p=parseInt(m[1],16),mk=m[2]!==undefined?parseInt(m[2],16):(m[1].length<=2?255:65535);s=hx(p,4)+'&'+hx(mk,4)}
- cmd('w+:'+k+':'+s);$('wpi').value=''}
+ cmd('w+:'+k+':'+s+extraCmd('wpc','wpn'));$('wpi').value='';clearExtra('wpc','wpn')}
 // cambiar registros y memoria (en pausa)
 function editor(el,val,size,done){var i=document.createElement('input');i.value=val;i.maxLength=size;var o=el.innerHTML;el.innerHTML='';el.appendChild(i);i.focus();i.select();var fin=false;
  i.onkeydown=function(e){e.stopPropagation();if(e.key=='Enter'){e.preventDefault();fin=true;done(i.value.trim())}else if(e.key=='Escape'){fin=true;el.innerHTML=o}};
@@ -2130,7 +2147,7 @@ function saveBlk(){var a=addr($('bka').value),l=num('$'+$('bkl').value.trim().re
 // los puntos de parada: [dirección, banco (-1 cualquiera)]
 function hasBp(a){return S&&S.bp.some(function(b){return b[0]==a})}
 function bpName(b){var n=lab(b[0]);return '$'+hx(b[0],4)+(b[1]>=0?':'+b[1]:'')+(n?' <span class="lb">'+esc(n)+'</span>':'')}
-function bps(){var h='';S.bp.forEach(function(b){h+='<div><span class="dot">●</span><a href="#" data-a="'+b[0]+'">'+bpName(b)+'</a>'+(D.ro=='1'?'':'<span class="x" data-b="'+bpKey(b)+'" title="'+esc(D.del)+'">×</span>')+'</div>'});
+function bps(){var h='';S.bp.forEach(function(b){h+='<div><span class="dot">●</span><span><a href="#" data-a="'+b[0]+'">'+bpName(b)+'</a>'+extra(b[2],b[3],b[4])+'</span>'+(D.ro=='1'?'':'<span class="x" data-b="'+bpKey(b)+'" title="'+esc(D.del)+'">×</span>')+'</div>'});
  $('bpl').innerHTML=h||'<span class="hint">'+esc(D.nbp)+'</span>'}
 function bpKey(b){return hx(b[0],4)+(b[1]>=0?':'+b[1]:'')}
 function toggle(a){if(!S)return;var o=S.bp.filter(function(b){return b[0]==a});
@@ -2144,6 +2161,7 @@ document.addEventListener('click',function(e){var g=e.target.closest('[data-g]')
  var ed=S&&S.p&&D.ro!='1';
  if(e.target.closest('#syx')){setSym('','');return}
  var wx=e.target.closest('[data-w]');if(wx){cmd('w-:'+wx.dataset.w);return}
+ var rx=e.target.closest('[data-rs]');if(rx){cmd('rs-:'+rx.dataset.rs);return}
  var rg=e.target.closest('#regs span[data-r]');if(rg&&ed&&!rg.querySelector('input')){editReg(rg);return}
  var fg=e.target.closest('#flags span[data-f]');if(fg&&ed){cmd('r:AF='+hx(S.r.AF^+fg.dataset.f,4));return}
  var mb=e.target.closest('#mem .mb');if(mb&&ed&&!mb.querySelector('input')&&!e.shiftKey){editMem(mb);return}
@@ -2156,8 +2174,12 @@ function go(c){if(c!='pause'){disAt=null;$('da').value='PC'}cmd(c)}
 $('dz').addEventListener('dblclick',function(e){var l=e.target.closest('[data-l]');if(!l||e.target.closest('[data-g],a')||!S||!S.p)return;
  window.getSelection&&window.getSelection().removeAllRanges();go('to:'+hx(+l.dataset.l,4))});
 function bpAdd(){var v=$('bpi').value.trim(),m=v.match(/^(.+?)(?::(\d+))?$/),a=m?addr(m[1]):null;
- if(a===null){$('bpi').select();return}cmd('bp+:'+hx(a,4)+(m[2]!==undefined?':'+m[2]:''));$('bpi').value=''}
-$('bpb').onclick=bpAdd;$('wpb').onclick=wpAdd;$('wpi').onkeydown=function(e){if(e.key=='Enter')wpAdd()};
+ if(a===null){$('bpi').select();return}cmd('bp+:'+hx(a,4)+(m[2]!==undefined?':'+m[2]:'')+extraCmd('bpc','bpn'));$('bpi').value='';clearExtra('bpc','bpn')}
+$('bpb').onclick=bpAdd;$('rb').onclick=rsAdd;
+['bpc','bpn'].forEach(function(i){$(i).onkeydown=function(e){if(e.key=='Enter')bpAdd()}});
+['wpc','wpn'].forEach(function(i){$(i).onkeydown=function(e){if(e.key=='Enter')wpAdd()}});
+['rl','rc'].forEach(function(i){$(i).onkeydown=function(e){if(e.key=='Enter')rsAdd()}});
+$('trc').onchange=function(){cmd('tr:'+(this.checked?1:0))};$('wpb').onclick=wpAdd;$('wpi').onkeydown=function(e){if(e.key=='Enter')wpAdd()};
 $('wpk').onchange=function(){$('wpi').placeholder=+this.value&3?'5C00 / 4000-5AFF':'FE / 7FFD&8002'};
 $('bkt').onclick=function(){var b=$('blk');b.hidden=!b.hidden;if(!b.hidden){$('bka').value=hx(memAt,4)}};$('bks').onclick=saveBlk;
 $('syb').onclick=function(){$('syf').click()};
@@ -2179,7 +2201,8 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 	{
 		"e", "ps", "rn", "fr", "ln", "cl", "ints", "y", "n", "ram", "scr", "ov", "cur", "bk", "rc", "rr", "ch",
 		"sbp", "sto", "sst", "mid", "dbl", "del", "nbp",
-		"k1", "k2", "k3", "k4", "k8", "k12", "nwp", "hr", "hw", "hi", "ho", "hpc"
+		"k1", "k2", "k3", "k4", "k8", "k12", "nwp", "hr", "hw", "hi", "ho", "hpc",
+		"si", "cada", "sln", "pap", "tro", "trp"
 	};
 	const char *Texts[] =
 	{
@@ -2190,7 +2213,9 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		T ("Doble clic: seguir hasta aquí"), T ("Quitar"), T ("Ninguno. Clic a la izquierda de una línea del desensamblado para poner uno."),
 		T ("lectura"), T ("escritura"), T ("lectura o escritura"), T ("entrada del puerto"), T ("salida al puerto"),
 		T ("entrada o salida del puerto"), T ("Ninguna."), T ("Lectura de"), T ("Escritura en"), T ("Entrada del puerto"),
-		T ("Salida al puerto"), T ("lo hizo")
+		T ("Salida al puerto"), T ("lo hizo"),
+		T ("si"), T ("cada"), T ("Parado en la línea"), T ("el papel empieza en la línea"),
+		T ("Apagado: márcalo para ir guardando por dónde pasa el programa."), T ("Se ve en pausa.")
 	};
 	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
 	Html.Append (PageStyle);
@@ -2227,24 +2252,39 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		     T ("Registros"), T ("En amarillo, lo que ha cambiado desde la última parada."), T ("Memoria y paginación"));
 	Html.Append (Line);
 	Line.Format ("<h3 style=\"margin-top:12px\">%s</h3><div id=\"bpl\"></div>"
-		     "<div id=\"bpa\"%s><input id=\"bpi\" placeholder=\"8E08 / C000:4\" title=\"%s\"><button id=\"bpb\">%s</button></div>",
+		     "<div id=\"bpa\"%s><input id=\"bpi\" placeholder=\"8E08 / C000:4\" title=\"%s\">",
 		     T ("Puntos de parada"), bReadOnly ? " hidden" : "",
-		     T ("Dirección (o registro, o nombre de la ROM) y, si quieres, :banco (de RAM, o de ROM en 0000-3FFF)"), T ("Poner"));
+		     T ("Dirección (o registro, o nombre de la ROM) y, si quieres, :banco (de RAM, o de ROM en 0000-3FFF)"));
+	Html.Append (Line);
+	Line.Format ("<input id=\"bpc\" class=\"cn\" placeholder=\"%s\" title=\"%s\"><input id=\"bpn\" class=\"ev\" placeholder=\"%s\" title=\"%s\">"
+		     "<button id=\"bpb\">%s</button></div>",
+		     T ("si… (A=05)"), T ("Condición (si quieres): un registro (A, HL, IX…) y, en las vigilancias, V (el valor leído o escrito), con &máscara si hace falta, =, !=, <, >, <= o >= y un número en hexadecimal. Por ejemplo A=05, HL>=4000, V&10=10"),
+		     T ("cada"), T ("Parar solo cada tantas veces que se cumpla (vacío: todas)"), T ("Poner"));
+	Html.Append (Line);
+	Line.Format ("<h3 style=\"margin-top:12px\">%s</h3><div id=\"rsl\"></div><div id=\"rsa\"%s>%s <input id=\"rl\" inputmode=\"numeric\"> %s "
+		     "<input id=\"rc\" inputmode=\"numeric\" placeholder=\"0\"><button id=\"rb\">%s</button></div><div class=\"hint\" id=\"rsp\"></div>",
+		     T ("Parar en una línea del cuadro"), bReadOnly ? " hidden" : "", T ("línea"), T ("columna"), T ("Poner"));
 	Html.Append (Line);
 	Line.Format ("<h3 style=\"margin-top:12px\">%s</h3><div id=\"wpl\"></div><div id=\"wpa\"%s><select id=\"wpk\">"
 		     "<option value=\"2\">%s</option><option value=\"1\">%s</option><option value=\"3\">%s</option>",
 		     T ("Vigilancias"), bReadOnly ? " hidden" : "", T ("escritura"), T ("lectura"), T ("lectura o escritura"));
 	Html.Append (Line);
 	Line.Format ("<option value=\"8\">%s</option><option value=\"4\">%s</option><option value=\"12\">%s</option></select>"
-		     "<input id=\"wpi\" placeholder=\"5C00 / 4000-5AFF\" title=\"%s\"><button id=\"wpb\">%s</button></div></div>",
+		     "<input id=\"wpi\" placeholder=\"5C00 / 4000-5AFF\" title=\"%s\">",
 		     T ("salida al puerto"), T ("entrada del puerto"), T ("entrada o salida del puerto"),
-		     T ("Memoria: una dirección o desde-hasta. Puerto: FE (solo la parte baja), 7FFD (entero) o 7FFD&8002 (con máscara)"),
-		     T ("Poner"));
+		     T ("Memoria: una dirección o desde-hasta. Puerto: FE (solo la parte baja), 7FFD (entero) o 7FFD&8002 (con máscara)"));
+	Html.Append (Line);
+	Line.Format ("<input id=\"wpc\" class=\"cn\" placeholder=\"%s\" title=\"%s\"><input id=\"wpn\" class=\"ev\" placeholder=\"%s\" title=\"%s\">"
+		     "<button id=\"wpb\">%s</button></div></div>",
+		     T ("si… (V&10=10)"), T ("Condición (si quieres): un registro (A, HL, IX…) y, en las vigilancias, V (el valor leído o escrito), con &máscara si hace falta, =, !=, <, >, <= o >= y un número en hexadecimal. Por ejemplo A=05, HL>=4000, V&10=10"),
+		     T ("cada"), T ("Parar solo cada tantas veces que se cumpla (vacío: todas)"), T ("Poner"));
 	Html.Append (Line);
 	Line.Format ("<div class=\"pn\"><h3>%s <span class=\"sp\"></span><input id=\"da\" value=\"PC\" title=\"%s\"></h3>"
 		     "<div id=\"dz\"></div></div>", T ("Desensamblado"), T ("Dirección, registro o nombre de la ROM"));
 	Html.Append (Line);
-	Line.Format ("<div class=\"pn\"><h3>%s</h3><div id=\"stk\"></div><div id=\"chain\"></div></div>", T ("Pila"));
+	Line.Format ("<div class=\"pn\"><h3>%s</h3><div id=\"stk\"></div><div id=\"chain\"></div>"
+		     "<h3 id=\"trh\">%s <label><input type=\"checkbox\" id=\"trc\"%s> %s</label></h3><div id=\"trl\"></div></div>",
+		     T ("Pila"), T ("Historial"), bReadOnly ? " disabled" : "", T ("Guardar"));
 	Html.Append (Line);
 	Line.Format ("<div class=\"pn mempn\"><h3>%s <input id=\"ma\" value=\"5C00\" title=\"%s\"> <select id=\"bank\"></select>"
 		     "<button id=\"bkt\">%s</button><span class=\"sp\" id=\"mn\"></span></h3>",

@@ -81,28 +81,59 @@ boolean CKernel::DebugState (CString *pJSON)
 		     pCPU->isHalted () ? 1 : 0, pCPU->getMemPtr (), IsROM48 (pMem) ? 1 : 0);
 	pJSON->Append (Part);
 
-	// por qué ha parado (1 punto de parada, 2 paso, 3 hasta aquí), si el
-	// cuadro está a medias, el banco del PC y los puntos de parada
-	Part.Format ("\"why\":%u,\"open\":%u,\"pcb\":%d,\"bp\":[", m_Debug.GetReason (),
-		     m_pSpectrum->IsFrameOpen () ? 1 : 0, CSpectrum::DebugBankOf (pCPU->getRegPC (), m_pSpectrum));
+	// por qué ha parado (1 punto de parada, 2 paso, 3 hasta aquí, 4
+	// vigilancia, 5 línea del cuadro), si el cuadro está a medias, el banco
+	// del PC, dónde empieza el papel y los puntos de parada ([dirección,
+	// banco, condición, cada, veces])
+	char Cond[32];
+	Part.Format ("\"why\":%u,\"open\":%u,\"pcb\":%d,\"fsb\":%d,\"bp\":[", m_Debug.GetReason (),
+		     m_pSpectrum->IsFrameOpen () ? 1 : 0, CSpectrum::DebugBankOf (pCPU->getRegPC (), m_pSpectrum),
+		     pTiming->nFirstScrByte);
 	pJSON->Append (Part);
 	for (unsigned i = 0; i < m_Debug.GetBreakCount (); i++)
 	{
-		Part.Format ("%s[%u,%d]", i > 0 ? "," : "", m_Debug.GetBreakAddress (i), m_Debug.GetBreakBank (i));
+		CDebugControl::FormatCondition (m_Debug.GetBreakCondition (i), Cond, sizeof Cond);
+		Part.Format ("%s[%u,%d,\"%s\",%u,%u]", i > 0 ? "," : "", m_Debug.GetBreakAddress (i), m_Debug.GetBreakBank (i),
+			     Cond, m_Debug.GetBreakEvery (i), m_Debug.GetBreakHits (i));
 		pJSON->Append (Part);
 	}
 	pJSON->Append ("],");
 
-	// las vigilancias ([qué, desde, hasta, máscara]) y la que ha hecho parar
-	// ([qué, dirección o puerto, valor, PC de la instrucción])
+	// las vigilancias ([qué, desde, hasta, máscara, condición, cada, veces])
+	// y la que ha hecho parar ([qué, dirección o puerto, valor, PC de la
+	// instrucción])
 	pJSON->Append ("\"wp\":[");
 	for (unsigned i = 0; i < m_Debug.GetWatchCount (); i++)
 	{
-		Part.Format ("%s[%u,%u,%u,%u]", i > 0 ? "," : "", m_Debug.GetWatchKind (i), m_Debug.GetWatchFrom (i),
-			     m_Debug.GetWatchTo (i), m_Debug.GetWatchMask (i));
+		CDebugControl::FormatCondition (m_Debug.GetWatchCondition (i), Cond, sizeof Cond);
+		Part.Format ("%s[%u,%u,%u,%u,\"%s\",%u,%u]", i > 0 ? "," : "", m_Debug.GetWatchKind (i), m_Debug.GetWatchFrom (i),
+			     m_Debug.GetWatchTo (i), m_Debug.GetWatchMask (i), Cond, m_Debug.GetWatchEvery (i), m_Debug.GetWatchHits (i));
 		pJSON->Append (Part);
 	}
 	pJSON->Append ("],");
+
+	// las líneas del cuadro (t-states), la que ha hecho parar y el historial
+	// (en pausa: [dirección, sus 4 bytes], de la más antigua a la de ahora)
+	pJSON->Append ("\"rs\":[");
+	for (unsigned i = 0; i < m_Debug.GetRasterCount (); i++)
+	{
+		Part.Format ("%s%u", i > 0 ? "," : "", m_Debug.GetRasterTstate (i));
+		pJSON->Append (Part);
+	}
+	Part.Format ("],\"rh\":%u,\"tron\":%u,", m_Debug.GetRasterHit (), m_Debug.IsTraceOn () ? 1 : 0);
+	pJSON->Append (Part);
+	if (m_Debug.IsTraceOn () && (m_bPaused || m_Menu.IsOpen ()))
+	{
+		pJSON->Append ("\"tr\":[");
+		for (unsigned i = 0; i < m_Debug.GetTraceCount (); i++)
+		{
+			u16 a = m_Debug.GetTrace (i);
+			Part.Format ("%s[%u,\"%02X%02X%02X%02X\"]", i > 0 ? "," : "", a, pMem->Read (a),
+				     pMem->Read ((u16) (a + 1)), pMem->Read ((u16) (a + 2)), pMem->Read ((u16) (a + 3)));
+			pJSON->Append (Part);
+		}
+		pJSON->Append ("],");
+	}
 	if (m_Debug.GetReason () == 4)
 	{
 		Part.Format ("\"hit\":[%u,%u,%u,%u],", m_Debug.GetHitKind (), m_Debug.GetHitAddress (),
@@ -365,8 +396,43 @@ boolean CKernel::DebugSetMemory (const char *p)
 	return nCount > 0;
 }
 
-// pause, run, frame, step, over, out, to:<dir>, bp+:<dir>[:banco], bp-:...,
-// bpclear, w+:..., w-:<n>, wclear, r:<registro>=<valor>, m:<dir>[:banco]=<bytes>
+// «...|<condición>|<cada>»: lo de antes de la primera «|» a pMain, y la
+// condición y cada cuántas veces (vacías: ninguna y todas)
+static boolean SplitExtras (const char *pCommand, char *pMain, unsigned nSize, TDebugCondition *pCond,
+			    unsigned *pEvery)
+{
+	unsigned n = 0;
+	while (pCommand[n] != '\0' && pCommand[n] != '|' && n + 1 < nSize)
+	{
+		pMain[n] = pCommand[n];
+		n++;
+	}
+	pMain[n] = '\0';
+	const char *p = pCommand + n;
+	char Cond[40];
+	unsigned c = 0;
+	if (*p == '|')
+	{
+		for (p++; *p != '\0' && *p != '|' && c + 1 < sizeof Cond; p++)
+		{
+			Cond[c++] = *p;
+		}
+	}
+	Cond[c] = '\0';
+	*pEvery = 0;
+	if (*p == '|')
+	{
+		for (p++; *p >= '0' && *p <= '9'; p++)
+		{
+			*pEvery = *pEvery * 10 + (*p - '0');
+		}
+	}
+	return CDebugControl::ParseCondition (Cond, pCond);
+}
+
+// pause, run, frame, step, over, out, to:<dir>, bp+:<dir>[:banco][|cond|cada],
+// bp-:..., bpclear, w+:...[|cond|cada], w-:<n>, wclear, rs+:<t-state>,
+// rs-:<n>, tr:0|1, r:<registro>=<valor>, m:<dir>[:banco]=<bytes>
 void CKernel::DebugCommand (const char *pCommand)
 {
 	if (IsZX81Active () || IsRealZX81Active ())
@@ -394,9 +460,36 @@ void CKernel::DebugCommand (const char *pCommand)
 		}
 		return;
 	}
-	if (strncmp (pCommand, "bp+:", 4) == 0 && ParseBreak (pCommand + 4, &nAddress, &nBank))
+	char Main[48];
+	TDebugCondition Cond;
+	unsigned nEvery;
+	if (   strncmp (pCommand, "bp+:", 4) == 0
+	    && SplitExtras (pCommand + 4, Main, sizeof Main, &Cond, &nEvery)
+	    && ParseBreak (Main, &nAddress, &nBank))
 	{
-		m_Debug.AddBreak (nAddress, nBank);
+		m_Debug.AddBreak (nAddress, nBank, &Cond, nEvery);
+		return;
+	}
+	if (strncmp (pCommand, "rs+:", 4) == 0 || strncmp (pCommand, "rs-:", 4) == 0)
+	{
+		unsigned n = 0;
+		for (const char *p = pCommand + 4; *p >= '0' && *p <= '9'; p++)
+		{
+			n = n * 10 + (*p - '0');
+		}
+		if (pCommand[2] == '+')
+		{
+			m_Debug.AddRaster (n);
+		}
+		else
+		{
+			m_Debug.RemoveRaster (n);
+		}
+		return;
+	}
+	if (strcmp (pCommand, "tr:1") == 0 || strcmp (pCommand, "tr:0") == 0)
+	{
+		m_Debug.SetTrace (pCommand[3] == '1');
 		return;
 	}
 	if (strncmp (pCommand, "bp-:", 4) == 0 && ParseBreak (pCommand + 4, &nAddress, &nBank))
@@ -413,9 +506,10 @@ void CKernel::DebugCommand (const char *pCommand)
 	{
 		unsigned nKind;
 		u16 nFrom, nTo, nMask;
-		if (pCommand[1] == '+' && ParseWatch (pCommand + 3, &nKind, &nFrom, &nTo, &nMask))
+		if (   pCommand[1] == '+' && SplitExtras (pCommand + 3, Main, sizeof Main, &Cond, &nEvery)
+		    && ParseWatch (Main, &nKind, &nFrom, &nTo, &nMask))
 		{
-			m_Debug.AddWatch (nKind, nFrom, nTo, nMask);
+			m_Debug.AddWatch (nKind, nFrom, nTo, nMask, &Cond, nEvery);
 		}
 		else if (pCommand[1] == '-')
 		{

@@ -98,10 +98,18 @@ public:
 	// Puntos de parada y paso a paso (los del kernel; 0: ninguno). Si paran,
 	// RunFrame vuelve con el cuadro a medias (IsFrameOpen) y la siguiente
 	// llamada sigue desde ahí
-	void SetDebug (CDebugControl *pDebug)	{ m_pDebug = pDebug; }
+	void SetDebug (CDebugControl *pDebug)
+	{
+		m_pDebug = pDebug;
+		if (pDebug != 0)
+		{
+			pDebug->SetRegReader (DebugReg, this);
+		}
+	}
 	boolean IsFrameOpen (void) const	{ return m_bFrameOpen; }
 	static int DebugBankOf (uint16_t nAddress, void *pParam);
 	static uint8_t DebugRead (uint16_t nAddress, void *pParam);
+	static uint16_t DebugReg (unsigned nReg, void *pParam);
 	void DebugWrite (uint16_t nAddress, int nBank, uint8_t nValue);
 	Z80 *GetCPUForDebug (void)		{ return &m_CPU; }
 	// Vigilancias del depurador: cada acceso a la memoria y a los puertos se

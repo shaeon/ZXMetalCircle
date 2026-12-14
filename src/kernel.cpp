@@ -3843,6 +3843,8 @@ void CKernel::ApplySetting (unsigned nIndex)
 		{
 			m_Debug.ClearBreaks ();		// (apagado: que no pare nada)
 			m_Debug.ClearWatches ();
+			m_Debug.ClearRasters ();
+			m_Debug.SetTrace (false);
 			m_pSpectrum->SetWatch (0);
 			m_Debug.Stop ();
 		}

@@ -25,14 +25,211 @@ CDebugControl::CDebugControl (void)
 	m_nHitAddress (0),
 	m_nHitValue (0),
 	m_nHitPC (0),
-	m_nLastPC (0)
+	m_nLastPC (0),
+	m_pReg (0),
+	m_pRegParam (0),
+	m_nRasters (0),
+	m_nLastTstate (-1),
+	m_nRasterHit (0),
+	m_bTrace (false),
+	m_nTraceNext (0),
+	m_nTraceCount (0)
 {
 }
 
-bool CDebugControl::AddWatch (unsigned nKind, uint16_t nFrom, uint16_t nTo, uint16_t nMask)
+////////////////////////////////////////////////////////////////////////////////
+// Condiciones
+
+static const char *const OperandNames[DebugRegCount] =
+{
+	"", "A", "F", "B", "C", "D", "E", "H", "L", "AF", "BC", "DE", "HL", "IX", "IY", "SP", "PC", "I", "R", "V"
+};
+static const char *const OpNames[] = {"", "=", "!=", "<", ">", "<=", ">="};
+
+static bool IsSpace (char c)	{ return c == ' ' || c == '\t'; }
+
+// hexadecimal (con $, #, 0x o h si se quiere)
+static bool ParseNumber (const char **pp, uint16_t *pValue)
+{
+	const char *p = *pp;
+	while (IsSpace (*p)) p++;
+	if (*p == '$' || *p == '#')
+	{
+		p++;
+	}
+	else if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X'))
+	{
+		p += 2;
+	}
+	unsigned nValue = 0, nDigits = 0;
+	for (;; p++)
+	{
+		char c = *p;
+		unsigned v = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10
+			   : c >= 'a' && c <= 'f' ? c - 'a' + 10 : 16;
+		if (v > 15)
+		{
+			break;
+		}
+		nValue = nValue * 16 + v;
+		if (++nDigits > 4)
+		{
+			return false;
+		}
+	}
+	if (*p == 'h' || *p == 'H')
+	{
+		p++;
+	}
+	*pp = p;
+	*pValue = (uint16_t) nValue;
+	return nDigits > 0;
+}
+
+bool CDebugControl::ParseCondition (const char *p, TDebugCondition *pCond)
+{
+	pCond->nOperand = DebugRegNone;
+	pCond->nOp = 0;
+	pCond->nMask = 0xFFFF;
+	pCond->nValue = 0;
+	while (IsSpace (*p)) p++;
+	if (*p == '\0')
+	{
+		return true;			// (ninguna)
+	}
+
+	// el operando: el nombre más largo que encaje (AF antes que A)
+	unsigned nBest = 0, nBestLen = 0;
+	for (unsigned i = 1; i < DebugRegCount; i++)
+	{
+		unsigned n = 0;
+		const char *q = OperandNames[i];
+		while (q[n] != '\0' && (p[n] == q[n] || p[n] == q[n] + ('a' - 'A')))
+		{
+			n++;
+		}
+		if (q[n] == '\0' && n > nBestLen)
+		{
+			nBest = i;
+			nBestLen = n;
+		}
+	}
+	if (nBest == 0)
+	{
+		return false;
+	}
+	p += nBestLen;
+	while (IsSpace (*p)) p++;
+	if (*p == '&')
+	{
+		p++;
+		if (!ParseNumber (&p, &pCond->nMask))
+		{
+			return false;
+		}
+		while (IsSpace (*p)) p++;
+	}
+
+	unsigned nOp = 0;
+	if (p[0] == '!' && p[1] == '=')		{ nOp = 2; p += 2; }
+	else if (p[0] == '<' && p[1] == '>')	{ nOp = 2; p += 2; }
+	else if (p[0] == '<' && p[1] == '=')	{ nOp = 5; p += 2; }
+	else if (p[0] == '>' && p[1] == '=')	{ nOp = 6; p += 2; }
+	else if (p[0] == '=' && p[1] == '=')	{ nOp = 1; p += 2; }
+	else if (*p == '=')			{ nOp = 1; p++; }
+	else if (*p == '<')			{ nOp = 3; p++; }
+	else if (*p == '>')			{ nOp = 4; p++; }
+	if (nOp == 0 || !ParseNumber (&p, &pCond->nValue))
+	{
+		return false;
+	}
+	while (IsSpace (*p)) p++;
+	if (*p != '\0')
+	{
+		return false;
+	}
+	pCond->nOperand = (uint8_t) nBest;
+	pCond->nOp = (uint8_t) nOp;
+	return true;
+}
+
+void CDebugControl::FormatCondition (const TDebugCondition &rCond, char *pOut, unsigned nSize)
+{
+	static const char Hex[] = "0123456789ABCDEF";
+	char Buf[32];
+	unsigned n = 0;
+	if (rCond.nOperand != DebugRegNone && rCond.nOperand < DebugRegCount && rCond.nOp >= 1 && rCond.nOp <= 6)
+	{
+		bool b8 = rCond.nOperand <= DebugRegL || rCond.nOperand == DebugRegI || rCond.nOperand == DebugRegR
+		       || rCond.nOperand == DebugRegValue;
+		unsigned nDigits = b8 ? 2 : 4;
+		for (const char *q = OperandNames[rCond.nOperand]; *q != '\0'; q++) Buf[n++] = *q;
+		if (rCond.nMask != 0xFFFF && !(b8 && rCond.nMask == 0xFF))
+		{
+			Buf[n++] = '&';
+			for (int d = nDigits - 1; d >= 0; d--) Buf[n++] = Hex[(rCond.nMask >> (4 * d)) & 15];
+		}
+		for (const char *q = OpNames[rCond.nOp]; *q != '\0'; q++) Buf[n++] = *q;
+		for (int d = nDigits - 1; d >= 0; d--) Buf[n++] = Hex[(rCond.nValue >> (4 * d)) & 15];
+	}
+	Buf[n] = '\0';
+	unsigned i = 0;
+	for (; i + 1 < nSize && Buf[i] != '\0'; i++)
+	{
+		pOut[i] = Buf[i];
+	}
+	if (nSize > 0)
+	{
+		pOut[i] = '\0';
+	}
+}
+
+bool CDebugControl::Matches (const TDebugCondition &rCond, unsigned nEvery, unsigned *pHits, uint8_t nValue)
+{
+	if (rCond.nOperand != DebugRegNone)
+	{
+		uint16_t v;
+		if (rCond.nOperand == DebugRegValue)
+		{
+			v = nValue;
+		}
+		else if (m_pReg != 0)
+		{
+			v = m_pReg (rCond.nOperand, m_pRegParam);
+		}
+		else
+		{
+			return false;
+		}
+		v &= rCond.nMask;
+		uint16_t w = rCond.nValue & rCond.nMask;
+		bool bTrue = false;
+		switch (rCond.nOp)
+		{
+		case 1:	bTrue = v == w;	break;
+		case 2:	bTrue = v != w;	break;
+		case 3:	bTrue = v < w;	break;
+		case 4:	bTrue = v > w;	break;
+		case 5:	bTrue = v <= w;	break;
+		case 6:	bTrue = v >= w;	break;
+		}
+		if (!bTrue)
+		{
+			return false;
+		}
+	}
+	++*pHits;
+	return nEvery <= 1 || *pHits % nEvery == 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Vigilancias
+
+bool CDebugControl::AddWatch (unsigned nKind, uint16_t nFrom, uint16_t nTo, uint16_t nMask,
+			      const TDebugCondition *pCond, unsigned nEvery)
 {
 	nKind &= WATCH_MEMORY | WATCH_PORT;
-	if (nKind == 0 || ((nKind & WATCH_MEMORY) && (nKind & WATCH_PORT)) || m_nWatches >= DEBUG_MAX_WATCHES)
+	if (nKind == 0 || ((nKind & WATCH_MEMORY) && (nKind & WATCH_PORT)))
 	{
 		return false;
 	}
@@ -48,19 +245,30 @@ bool CDebugControl::AddWatch (unsigned nKind, uint16_t nFrom, uint16_t nTo, uint
 	{
 		nTo = nFrom;
 	}
-	for (unsigned i = 0; i < m_nWatches; i++)
+	TDebugCondition None;
+	ParseCondition ("", &None);
+	unsigned i = 0;
+	while (   i < m_nWatches
+	       && !(   m_Watch[i].nKind == nKind && m_Watch[i].nFrom == nFrom
+		    && m_Watch[i].nTo == nTo && m_Watch[i].nMask == nMask))
 	{
-		if (   m_Watch[i].nKind == nKind && m_Watch[i].nFrom == nFrom
-		    && m_Watch[i].nTo == nTo && m_Watch[i].nMask == nMask)
-		{
-			return true;
-		}
+		i++;
 	}
-	m_Watch[m_nWatches].nKind = nKind;
-	m_Watch[m_nWatches].nFrom = nFrom;
-	m_Watch[m_nWatches].nTo = nTo;
-	m_Watch[m_nWatches].nMask = nMask;
-	m_nWatches++;
+	if (i == m_nWatches)
+	{
+		if (m_nWatches >= DEBUG_MAX_WATCHES)
+		{
+			return false;
+		}
+		m_nWatches++;
+	}
+	m_Watch[i].nKind = nKind;
+	m_Watch[i].nFrom = nFrom;
+	m_Watch[i].nTo = nTo;
+	m_Watch[i].nMask = nMask;
+	m_Watch[i].Cond = pCond != 0 ? *pCond : None;
+	m_Watch[i].nEvery = nEvery;
+	m_Watch[i].nHits = 0;
 	UpdateKinds ();
 	return true;
 }
@@ -97,14 +305,14 @@ void CDebugControl::AccessSlow (unsigned nKind, uint16_t nAddress, uint8_t nValu
 {
 	for (unsigned i = 0; i < m_nWatches; i++)
 	{
-		const TWatch &W = m_Watch[i];
+		TWatch &W = m_Watch[i];
 		if (!(W.nKind & nKind))
 		{
 			continue;
 		}
 		bool bMatch = (nKind & WATCH_MEMORY) ? nAddress >= W.nFrom && nAddress <= W.nTo
 						     : (nAddress & W.nMask) == (W.nFrom & W.nMask);
-		if (bMatch)
+		if (bMatch && Matches (W.Cond, W.nEvery, &W.nHits, nValue))
 		{
 			m_bHit = true;
 			m_nHitKind = nKind;
@@ -116,22 +324,31 @@ void CDebugControl::AccessSlow (unsigned nKind, uint16_t nAddress, uint8_t nValu
 	}
 }
 
-bool CDebugControl::AddBreak (uint16_t nAddress, int nBank)
+////////////////////////////////////////////////////////////////////////////////
+// Puntos de parada, líneas del cuadro e historial
+
+bool CDebugControl::AddBreak (uint16_t nAddress, int nBank, const TDebugCondition *pCond, unsigned nEvery)
 {
-	for (unsigned i = 0; i < m_nBreaks; i++)
+	TDebugCondition None;
+	ParseCondition ("", &None);
+	unsigned i = 0;
+	while (i < m_nBreaks && !(m_Break[i].nAddress == nAddress && m_Break[i].nBank == nBank))
 	{
-		if (m_Break[i].nAddress == nAddress && m_Break[i].nBank == nBank)
+		i++;
+	}
+	if (i == m_nBreaks)
+	{
+		if (m_nBreaks >= DEBUG_MAX_BREAKS)
 		{
-			return true;
+			return false;
 		}
+		m_nBreaks++;
 	}
-	if (m_nBreaks >= DEBUG_MAX_BREAKS)
-	{
-		return false;
-	}
-	m_Break[m_nBreaks].nAddress = nAddress;
-	m_Break[m_nBreaks].nBank = nBank;
-	m_nBreaks++;
+	m_Break[i].nAddress = nAddress;
+	m_Break[i].nBank = nBank;
+	m_Break[i].Cond = pCond != 0 ? *pCond : None;
+	m_Break[i].nEvery = nEvery;
+	m_Break[i].nHits = 0;
 	return true;
 }
 
@@ -141,11 +358,56 @@ bool CDebugControl::RemoveBreak (uint16_t nAddress, int nBank)
 	{
 		if (m_Break[i].nAddress == nAddress && m_Break[i].nBank == nBank)
 		{
-			m_Break[i] = m_Break[--m_nBreaks];
+			for (unsigned j = i; j + 1 < m_nBreaks; j++)
+			{
+				m_Break[j] = m_Break[j + 1];
+			}
+			m_nBreaks--;
 			return true;
 		}
 	}
 	return false;
+}
+
+bool CDebugControl::AddRaster (unsigned nTstate)
+{
+	for (unsigned i = 0; i < m_nRasters; i++)
+	{
+		if (m_Raster[i] == nTstate)
+		{
+			return true;
+		}
+	}
+	if (m_nRasters >= DEBUG_MAX_RASTERS)
+	{
+		return false;
+	}
+	m_Raster[m_nRasters++] = nTstate;
+	return true;
+}
+
+bool CDebugControl::RemoveRaster (unsigned nIndex)
+{
+	if (nIndex >= m_nRasters)
+	{
+		return false;
+	}
+	for (unsigned i = nIndex; i + 1 < m_nRasters; i++)
+	{
+		m_Raster[i] = m_Raster[i + 1];
+	}
+	m_nRasters--;
+	return true;
+}
+
+void CDebugControl::SetTrace (bool bOn)
+{
+	if (bOn && !m_bTrace)
+	{
+		m_nTraceNext = 0;
+		m_nTraceCount = 0;
+	}
+	m_bTrace = bOn;
 }
 
 void CDebugControl::Start (TMode Mode, uint16_t nPC, uint16_t nSP, uint16_t nTarget, TDebugRead *pRead, void *pParam)
@@ -172,8 +434,37 @@ void CDebugControl::Start (TMode Mode, uint16_t nPC, uint16_t nSP, uint16_t nTar
 	m_bSkip = true;
 }
 
-bool CDebugControl::Check (uint16_t nPC, uint16_t nSP, TDebugBankOf *pBankOf, void *pParam)
+bool CDebugControl::Check (uint16_t nPC, uint16_t nSP, int nTstate, TDebugBankOf *pBankOf, void *pParam)
 {
+	// el historial (la de ahora es la última; sin repetir la misma seguida:
+	// HALT, LDIR…, o al seguir desde donde paró)
+	if (m_bTrace && (m_nTraceCount == 0 || m_Trace[(m_nTraceNext + DEBUG_TRACE_SIZE - 1) % DEBUG_TRACE_SIZE] != nPC))
+	{
+		m_Trace[m_nTraceNext] = nPC;
+		m_nTraceNext = (m_nTraceNext + 1) % DEBUG_TRACE_SIZE;
+		if (m_nTraceCount < DEBUG_TRACE_SIZE)
+		{
+			m_nTraceCount++;
+		}
+	}
+
+	// una línea del cuadro: si se ha pasado desde la instrucción anterior (o
+	// en un cuadro nuevo, si ya se ha llegado)
+	int nLastTstate = m_nLastTstate;
+	m_nLastTstate = nTstate;
+	bool bRaster = false;
+	for (unsigned i = 0; i < m_nRasters && nLastTstate >= 0; i++)
+	{
+		int nTarget = (int) m_Raster[i];
+		if (  nTstate < nLastTstate ? nTstate >= nTarget
+					    : nLastTstate < nTarget && nTstate >= nTarget)
+		{
+			bRaster = true;
+			m_nRasterHit = m_Raster[i];
+			break;
+		}
+	}
+
 	// «salir de la rutina»: si la de antes era un RET (la que se va a hacer,
 	// para la siguiente vez)
 	bool bWasRet = m_bLastRet;
@@ -196,6 +487,13 @@ bool CDebugControl::Check (uint16_t nPC, uint16_t nSP, TDebugBankOf *pBankOf, vo
 	{
 		m_bSkip = false;		// (la instrucción de donde se sigue)
 		return false;
+	}
+
+	if (bRaster)
+	{
+		m_nReason = 5;
+		m_Mode = ModeNone;
+		return true;
 	}
 
 	bool bStop = false;
@@ -233,7 +531,9 @@ bool CDebugControl::Check (uint16_t nPC, uint16_t nSP, TDebugBankOf *pBankOf, vo
 
 	for (unsigned i = 0; i < m_nBreaks; i++)
 	{
-		if (m_Break[i].nAddress == nPC && (m_Break[i].nBank < 0 || m_Break[i].nBank == pBankOf (nPC, pParam)))
+		TBreak &B = m_Break[i];
+		if (   B.nAddress == nPC && (B.nBank < 0 || B.nBank == pBankOf (nPC, pParam))
+		    && Matches (B.Cond, B.nEvery, &B.nHits, 0))
 		{
 			m_nReason = 1;
 			m_Mode = ModeNone;

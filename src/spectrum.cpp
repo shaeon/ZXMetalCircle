@@ -2180,7 +2180,7 @@ void CSpectrum::RunFrame (void)
 	{
 		// el depurador: antes de cada instrucción, si hay que parar aquí
 		if (   m_pDebug != 0 && m_pDebug->IsArmed ()
-		    && m_pDebug->Check (m_CPU.getRegPC (), m_CPU.getRegSP (), DebugBankOf, this))
+		    && m_pDebug->Check (m_CPU.getRegPC (), m_CPU.getRegSP (), m_nTstates, DebugBankOf, this))
 		{
 			return;			// (el cuadro sigue abierto)
 		}
@@ -2241,6 +2241,34 @@ int CSpectrum::DebugBankOf (uint16_t nAddress, void *pParam)
 	}
 	int nBank = Mem.RAMBankOf (pPage);
 	return nBank >= 0 ? nBank : nSlot == 0 ? (int) Mem.GetROMNumber () : -1;
+}
+
+// Un registro para las condiciones del depurador (TDebugOperand)
+uint16_t CSpectrum::DebugReg (unsigned nReg, void *pParam)
+{
+	const Z80 &CPU = ((CSpectrum *) pParam)->m_CPU;
+	switch (nReg)
+	{
+	case DebugRegA:		return CPU.getRegA ();
+	case DebugRegF:		return CPU.getFlags ();
+	case DebugRegB:		return CPU.getRegB ();
+	case DebugRegC:		return CPU.getRegC ();
+	case DebugRegD:		return CPU.getRegD ();
+	case DebugRegE:		return CPU.getRegE ();
+	case DebugRegH:		return CPU.getRegH ();
+	case DebugRegL:		return CPU.getRegL ();
+	case DebugRegAF:	return CPU.getRegAF ();
+	case DebugRegBC:	return CPU.getRegBC ();
+	case DebugRegDE:	return CPU.getRegDE ();
+	case DebugRegHL:	return CPU.getRegHL ();
+	case DebugRegIX:	return CPU.getRegIX ();
+	case DebugRegIY:	return CPU.getRegIY ();
+	case DebugRegSP:	return CPU.getRegSP ();
+	case DebugRegPC:	return CPU.getRegPC ();
+	case DebugRegI:		return CPU.getRegI ();
+	case DebugRegR:		return CPU.getRegR ();
+	default:		return 0;
+	}
 }
 
 uint8_t CSpectrum::DebugRead (uint16_t nAddress, void *pParam)

@@ -131,6 +131,44 @@ int main (void)
 	D.ClearWatches ();
 	S->SetWatch (0);
 
+	// una línea del cuadro: para en la primera instrucción que empieza en
+	// el t-state 22400 (línea 100 del 48K) o justo después
+	S->m_CPU.setRegPC (0xA007);		// (JR $: 12 t-states)
+	D.AddRaster (22400);
+	Go (CDebugControl::ModeNone);
+	int t = S->m_nTstates;
+	chk ("línea 100: para entre 22400 y 22411", D.GetReason () == 5 && t >= 22400 && t < 22412 && S->IsFrameOpen ());
+	unsigned nFrame = 0;
+	Go (CDebugControl::ModeNone);		// (acaba el cuadro y para en el siguiente)
+	while (!S->IsFrameOpen () && nFrame++ < 3)
+	{
+		S->RunFrame ();
+	}
+	t = S->m_nTstates;
+	chk ("y en el cuadro siguiente, otra vez", D.GetReason () == 5 && t >= 22400 && t < 22412);
+	D.ClearRasters ();
+
+	// punto con condición: el bucle A007 con B contando
+	//  A010 06 05   LD B,5 / A012 10 FE  DJNZ $ / A014 18 FE  JR $
+	Poke (0xA010, "06 05 10 FE 18 FE");
+	S->m_CPU.setRegPC (0xA010);
+	TDebugCondition C;
+	CDebugControl::ParseCondition ("B=02", &C);
+	D.AddBreak (0xA012, -1, &C, 0);
+	Go (CDebugControl::ModeNone);
+	chk ("punto en el DJNZ con B=02: para con B=2", PC () == 0xA012 && S->m_CPU.getRegB () == 2 && D.GetReason () == 1);
+	D.ClearBreaks ();
+
+	// historial
+	D.SetTrace (true);
+	S->m_CPU.setRegPC (0xA000);
+	Go (CDebugControl::ModeStep);
+	Go (CDebugControl::ModeStep);
+	Go (CDebugControl::ModeStep);
+	chk ("historial: A000, A002, A005 y la de ahora (A007)", D.GetTraceCount () >= 4
+	     && D.GetTrace (D.GetTraceCount () - 4) == 0xA000 && D.GetTrace (D.GetTraceCount () - 1) == 0xA007);
+	D.SetTrace (false);
+
 	// cambiar la memoria desde el depurador: como el Z80 (no en la ROM)
 	S->DebugWrite (0x7100, -1, 0x55);
 	S->DebugWrite (0x0000, -1, 0x55);

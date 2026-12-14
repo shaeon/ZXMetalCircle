@@ -20,6 +20,8 @@
 
 #define DEBUG_MAX_BREAKS	16
 #define DEBUG_MAX_WATCHES	8
+#define DEBUG_MAX_RASTERS	4
+#define DEBUG_TRACE_SIZE	256	// el historial: las últimas instrucciones
 
 // Lo que vigila una vigilancia (se pueden juntar)
 #define WATCH_READ		1	// leer de la memoria (no el código que se ejecuta)
@@ -34,6 +36,30 @@
 typedef int TDebugBankOf (uint16_t nAddress, void *pParam);
 // Leer un byte como la CPU
 typedef uint8_t TDebugRead (uint16_t nAddress, void *pParam);
+// Un registro para las condiciones (DebugRegA..., TDebugOperand)
+typedef uint16_t TDebugReg (unsigned nReg, void *pParam);
+
+// Los operandos de una condición: los registros y, en las vigilancias, el
+// valor que se lee o se escribe (V)
+enum TDebugOperand
+{
+	DebugRegNone,
+	DebugRegA, DebugRegF, DebugRegB, DebugRegC, DebugRegD, DebugRegE, DebugRegH, DebugRegL,
+	DebugRegAF, DebugRegBC, DebugRegDE, DebugRegHL, DebugRegIX, DebugRegIY, DebugRegSP,
+	DebugRegPC, DebugRegI, DebugRegR,
+	DebugRegValue,
+	DebugRegCount
+};
+
+// «A=05», «HL>=4000», «V&10=10» (el bit 4 del valor), «BC!=0»: un operando,
+// una máscara si se quiere, una comparación y un número (hexadecimal)
+struct TDebugCondition
+{
+	uint8_t nOperand;		// TDebugOperand (DebugRegNone: siempre)
+	uint8_t nOp;			// 1 =, 2 !=, 3 <, 4 >, 5 <=, 6 >=
+	uint16_t nMask;
+	uint16_t nValue;
+};
 
 class CDebugControl
 {
@@ -50,17 +76,28 @@ public:
 
 	CDebugControl (void);
 
-	// Puntos de parada: dirección y banco (-1: cualquiera)
-	bool AddBreak (uint16_t nAddress, int nBank);
+	// Condiciones: «» = ninguna; false si no se entiende
+	static bool ParseCondition (const char *pText, TDebugCondition *pCond);
+	static void FormatCondition (const TDebugCondition &rCond, char *pOut, unsigned nSize);
+	// De dónde leer los registros (CSpectrum::SetDebug)
+	void SetRegReader (TDebugReg *pReg, void *pParam)	{ m_pReg = pReg; m_pRegParam = pParam; }
+
+	// Puntos de parada: dirección y banco (-1: cualquiera); con condición y
+	// «cada N veces» (0: todas) si se quiere. Si ya está, cambia las dos
+	bool AddBreak (uint16_t nAddress, int nBank, const TDebugCondition *pCond = 0, unsigned nEvery = 0);
 	bool RemoveBreak (uint16_t nAddress, int nBank);
 	void ClearBreaks (void)			{ m_nBreaks = 0; }
 	unsigned GetBreakCount (void) const	{ return m_nBreaks; }
 	uint16_t GetBreakAddress (unsigned i) const	{ return m_Break[i].nAddress; }
 	int GetBreakBank (unsigned i) const	{ return m_Break[i].nBank; }
+	const TDebugCondition &GetBreakCondition (unsigned i) const	{ return m_Break[i].Cond; }
+	unsigned GetBreakEvery (unsigned i) const	{ return m_Break[i].nEvery; }
+	unsigned GetBreakHits (unsigned i) const	{ return m_Break[i].nHits; }
 
 	// Vigilancias: en la memoria, de nFrom a nTo; en los puertos, los que
 	// cumplen (puerto & nMask) == (nFrom & nMask)
-	bool AddWatch (unsigned nKind, uint16_t nFrom, uint16_t nTo, uint16_t nMask);
+	bool AddWatch (unsigned nKind, uint16_t nFrom, uint16_t nTo, uint16_t nMask,
+		       const TDebugCondition *pCond = 0, unsigned nEvery = 0);
 	bool RemoveWatch (unsigned nIndex);
 	void ClearWatches (void)		{ m_nWatches = 0; m_bHit = false; }
 	unsigned GetWatchCount (void) const	{ return m_nWatches; }
@@ -68,6 +105,27 @@ public:
 	uint16_t GetWatchFrom (unsigned i) const	{ return m_Watch[i].nFrom; }
 	uint16_t GetWatchTo (unsigned i) const	{ return m_Watch[i].nTo; }
 	uint16_t GetWatchMask (unsigned i) const	{ return m_Watch[i].nMask; }
+	const TDebugCondition &GetWatchCondition (unsigned i) const	{ return m_Watch[i].Cond; }
+	unsigned GetWatchEvery (unsigned i) const	{ return m_Watch[i].nEvery; }
+	unsigned GetWatchHits (unsigned i) const	{ return m_Watch[i].nHits; }
+
+	// Parar en un t-state del cuadro (una línea y columna): antes de la
+	// primera instrucción que empieza en él o después, en cada cuadro
+	bool AddRaster (unsigned nTstate);
+	bool RemoveRaster (unsigned nIndex);
+	void ClearRasters (void)		{ m_nRasters = 0; }
+	unsigned GetRasterCount (void) const	{ return m_nRasters; }
+	unsigned GetRasterTstate (unsigned i) const	{ return m_Raster[i]; }
+
+	// El historial: las direcciones de las últimas instrucciones (mientras
+	// está puesto, el depurador mira cada instrucción)
+	void SetTrace (bool bOn);
+	bool IsTraceOn (void) const		{ return m_bTrace; }
+	unsigned GetTraceCount (void) const	{ return m_nTraceCount; }
+	uint16_t GetTrace (unsigned i) const	// 0: la más antigua
+	{
+		return m_Trace[(m_nTraceNext + DEBUG_TRACE_SIZE - m_nTraceCount + i) % DEBUG_TRACE_SIZE];
+	}
 
 	// Cada acceso a la memoria o a un puerto (lo llama CSpectrum solo si hay
 	// vigilancias): si cumple una, para antes de la instrucción siguiente
@@ -94,15 +152,20 @@ public:
 	// no vuelva a parar en la misma instrucción
 	void SkipNext (void)			{ m_bSkip = true; }
 
-	bool IsArmed (void) const		{ return m_Mode != ModeNone || m_nBreaks > 0 || m_nWatches > 0; }
+	bool IsArmed (void) const
+	{
+		return m_Mode != ModeNone || m_nBreaks > 0 || m_nWatches > 0 || m_nRasters > 0 || m_bTrace;
+	}
 
-	// Antes de cada instrucción: true = parar aquí (y GetReason dice por qué)
-	bool Check (uint16_t nPC, uint16_t nSP, TDebugBankOf *pBankOf, void *pParam);
+	// Antes de cada instrucción, con el t-state del cuadro: true = parar aquí
+	// (y GetReason dice por qué)
+	bool Check (uint16_t nPC, uint16_t nSP, int nTstate, TDebugBankOf *pBankOf, void *pParam);
 
 	// Por qué ha parado: 0 nada, 1 punto de parada, 2 paso, 3 seguir hasta
-	// aquí, 4 vigilancia
+	// aquí, 4 vigilancia, 5 línea del cuadro (GetRasterHit: cuál)
 	unsigned GetReason (void) const		{ return m_nReason; }
 	void ClearReason (void)			{ m_nReason = 0; }
+	unsigned GetRasterHit (void) const	{ return m_nRasterHit; }
 
 	// Bytes de la instrucción en nAddress, y si es una «llamada» (algo que
 	// vuelve a la siguiente: CALL, RST, DJNZ, LDIR y demás repetidas, HALT)
@@ -116,7 +179,12 @@ private:
 	{
 		uint16_t nAddress;
 		int nBank;
+		TDebugCondition Cond;
+		unsigned nEvery;
+		unsigned nHits;
 	};
+	// la condición se cumple y toca parar (cuenta las veces)
+	bool Matches (const TDebugCondition &rCond, unsigned nEvery, unsigned *pHits, uint8_t nValue);
 	TBreak m_Break[DEBUG_MAX_BREAKS];
 	unsigned m_nBreaks;
 
@@ -135,6 +203,9 @@ private:
 		uint16_t nFrom;
 		uint16_t nTo;
 		uint16_t nMask;
+		TDebugCondition Cond;
+		unsigned nEvery;
+		unsigned nHits;
 	};
 	TWatch m_Watch[DEBUG_MAX_WATCHES];
 	unsigned m_nWatches;
@@ -148,6 +219,19 @@ private:
 	uint8_t m_nHitValue;
 	uint16_t m_nHitPC;
 	uint16_t m_nLastPC;		// el de la instrucción que se está haciendo
+
+	TDebugReg *m_pReg;
+	void *m_pRegParam;
+
+	unsigned m_Raster[DEBUG_MAX_RASTERS];
+	unsigned m_nRasters;
+	int m_nLastTstate;		// el de la instrucción anterior (-1: ninguna)
+	unsigned m_nRasterHit;
+
+	bool m_bTrace;
+	uint16_t m_Trace[DEBUG_TRACE_SIZE];
+	unsigned m_nTraceNext;
+	unsigned m_nTraceCount;
 };
 
 #endif
