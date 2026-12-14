@@ -190,6 +190,11 @@ private:
 	void StartMIDI (void);
 	void SendMIDI (void);
 	void LoadAnyFile (const char *pPath);
+	void LoadAnyFileNow (const char *pPath);
+	// la máquina de ahora y el fichero que la ha puesto (CSettings::SetRunningModel)
+	const char *CurrentModelKey (void);
+	void NoteModelFrom (const char *pBefore, const char *pPath);
+	void UpdateRunningModel (void);
 	// Búsqueda en ZXDB desde el navegador (la línea de la raíz o F3)
 	void ZXDBAsk (void);				// pide el título
 	void ZXDBSearchTitle (const char *pQuery);	// busca y enseña los resultados
@@ -224,6 +229,9 @@ private:
 	static boolean FindCmdLineOption (const char *pCmdLine, const char *pKey, char *pValue, unsigned nSize);
 	void SetVolume (int nVolume);
 	void SyncSetting (const char *pKey);
+	CString			m_ModelFrom;		// el fichero que ha cambiado la máquina ("" ninguno)
+	unsigned		m_nLoadDepth;		// (un ZIP carga lo de dentro: cuenta el de dentro)
+	boolean			m_bModelNoted;
 	void SyncPeripheralSettings (void);
 	void ApplySpeaker (void);
 	char			m_Speaker[8];		// speaker=: auto, beeper, tv u off
@@ -258,6 +266,7 @@ private:
 	CString			m_HDDNames;
 	void UpdateUnitLines (void);
 	void MountUnit (unsigned nUnit, const char *pPath);
+	void MountUnitNow (unsigned nUnit, const char *pPath);
 	void EjectUnit (unsigned nUnit);
 	void ShowFrame (const TPixel *pScreen, const TWideLines *pWide = 0);
 	void SetVideoMode (TBorderSize Border, boolean bScanlines);

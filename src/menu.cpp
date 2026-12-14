@@ -3137,6 +3137,24 @@ void CMenu::Draw (TPixel *pScreen)
 			m_pVideo->DrawText (pScreen, tx, ROW_Y (1), Title, COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		}
 
+		// en «Máquina», la de ahora si no es la de «Modelo al arrancar» (al
+		// cargar un snapshot, un disco duro… cambia la máquina, no la opción)
+		const char *pRunning = m_nSettingsPage == 0 ? m_pSettings->GetRunningModelName () : 0;
+		if (pRunning != 0)
+		{
+			CString Now;
+			const char *pFrom = m_pSettings->GetRunningModelFrom ();
+			if (*pFrom != '\0')
+			{
+				Now.Format (T ("Ahora: %s (de %s)"), pRunning, pFrom);
+			}
+			else
+			{
+				Now.Format (T ("Ahora: %s"), pRunning);
+			}
+			m_pVideo->DrawText (pScreen, tx, ROW_Y (2) + 2, Now, COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+		}
+
 		unsigned Index[SETTINGS_MAX];
 		unsigned nRows = SettingsOnPage (Index, SETTINGS_MAX);
 		boolean bRestart = FALSE;
@@ -3220,7 +3238,9 @@ void CMenu::Draw (TPixel *pScreen)
 		{
 			{bRestart,				T ("* se aplica al reiniciar la Pi"),	COLOR_UI_TEXT},
 			{m_pSettings->IsDirty (),		T ("Hay cambios sin guardar (G)"),	COLOR_UI_HILITE},
-			{!bSelApplies && !m_bEditing,		T ("No se usa con lo elegido ahora"),	COLOR_UI_DIM}
+			{!bSelApplies && !m_bEditing,		T ("No se usa con lo elegido ahora"),	COLOR_UI_DIM},
+			{pRunning != 0 && !m_bEditing,		T ("Lo cargado cambia la máquina de ahora,"), COLOR_UI_DIM},
+			{pRunning != 0 && !m_bEditing,		T ("no «Modelo al arrancar» (cmdline.txt)."), COLOR_UI_DIM}
 		};
 		const unsigned nStatus = sizeof Status / sizeof Status[0];
 		unsigned nShown = 0;

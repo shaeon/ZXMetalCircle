@@ -62,6 +62,14 @@ public:
 	void StepModel (boolean bBrand, int nDirection);
 	// Nombre del modelo elegido (para el título de sus opciones)
 	const char *GetModelName (void) const;
+
+	// La máquina que va ahora (la pone el kernel): al cargar un snapshot, un
+	// disco duro… puede no ser la de «Modelo al arrancar», que no cambia sola.
+	// pFrom: el fichero que la ha puesto ("" si no se sabe)
+	void SetRunningModel (const char *pKey, const char *pFrom);
+	// Su nombre (el de F7) si no es la de «Modelo al arrancar»; 0 si lo es
+	const char *GetRunningModelName (void) const;
+	const char *GetRunningModelFrom (void) const	{ return m_RunningFrom; }
 	void SetValue (unsigned nIndex, const char *pValue);
 	void SetValue (const char *pKey, const char *pValue);
 	void Step (unsigned nIndex, int nDirection);		// siguiente o anterior valor
@@ -143,6 +151,8 @@ private:
 	boolean m_bGPIO26Pins;		// Pi 1 A/B: sin teclado por GPIO
 	boolean m_bTV;			// una tele (CVideo::IsTV): sin scanlines ni escalado entero
 	unsigned m_nModelAvailable;	// los modelos con su ROM (bit i: ModelList; luego OtherModelList)
+	char m_RunningModel[SETTING_VALUE_LEN];	// la máquina de ahora (SetRunningModel)
+	char m_RunningFrom[SETTING_VALUE_LEN];
 	char m_Value[SETTINGS_MAX][SETTING_VALUE_LEN];
 	boolean m_bDirty;
 

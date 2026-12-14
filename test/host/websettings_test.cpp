@@ -101,6 +101,16 @@ int main (void)
 	chk ("mando guardado sin conectar: una opción más, la elegida", S.GetChoiceCount (nPad) == 3 && strcmp (Selected (S, nPad), "054c:09cc@1-1.4") == 0);
 	chk ("mando que no está, no", !S.SetFromWeb (nPad, "1234:5678"));
 
+	// la máquina de ahora frente a «Modelo al arrancar»
+	S.SetValue (nModel, "128k");
+	S.SetRunningModel ("128k", "");
+	chk ("la misma: nada que avisar", S.GetRunningModelName () == 0);
+	S.SetRunningModel ("48k", "manic.z80");
+	chk ("otra: su nombre y el fichero", S.GetRunningModelName () != 0 && strstr (S.GetRunningModelName (), "48K") != 0
+	     && strcmp (S.GetRunningModelFrom (), "manic.z80") == 0);
+	S.SetRunningModel ("zx81", "juego.p");
+	chk ("un ZX81 también", S.GetRunningModelName () != 0 && strstr (S.GetRunningModelName (), "ZX81") != 0);
+
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails ? 1 : 0;
 }

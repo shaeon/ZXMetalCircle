@@ -2175,6 +2175,12 @@ CString CZXWebServer::SaveConfig (unsigned nPage, const char *pFormData)
 			Changes.Append (Line);
 		}
 	}
+	// «Aplicar y guardar» o «Guardar» (do=save); si no, solo aplicar
+	char Do[8];
+	if (GetParam (pFormData, "do", Do, sizeof Do) && strcmp (Do, "save") == 0)
+	{
+		Changes.Append ("!save\n");
+	}
 	if (Changes.GetLength () == 0)
 	{
 		return T ("Sin cambios.");
@@ -2203,6 +2209,9 @@ tr.g td.l{color:#6a6c80}tr.g select,tr.g input{color:#8a8ca0}.r{color:#eeeb46}.l
 h2{color:#eeeb46;font-size:1.05em;margin:16px 0 4px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.bar button{font:inherit;padding:6px 14px}
 .note{background:#1c1f55;color:#c8c8d8;padding:6px;margin:8px 0;font-size:.9em}
+form.pend{background:#5a3a10;color:#ffd27f;padding:8px;margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+form.pend span{flex:1;min-width:14em}form.pend button{font:inherit;padding:4px 12px}
+.now{background:#1c1f55;border-left:4px solid #36efde;padding:8px;margin:8px 0}.now b{color:#36efde}
 </style>)";
 
 THTTPStatus CZXWebServer::SendConfig (unsigned nPage, const char *pMessage, u8 *pBuffer, unsigned *pLength)
@@ -2240,6 +2249,35 @@ THTTPStatus CZXWebServer::SendConfig (unsigned nPage, const char *pMessage, u8 *
 	{
 		HTMLEscape (pMessage, &Esc);
 		Line.Format ("<div class=\"msg\">%s</div>", (const char *) Esc);
+		Html.Append (Line);
+	}
+
+	// cambios aplicados (aquí, en el menú o con las teclas) sin guardar
+	if (s_pSettings->IsDirty () && !bReadOnly)
+	{
+		Line.Format ("<form class=\"pend\" method=\"post\" action=\"/config?p=%u\"><span>%s</span>"
+			     "<button type=\"submit\" name=\"do\" value=\"save\">%s</button></form>",
+			     nPage, T ("Hay cambios aplicados sin guardar: se pierden al reiniciar la Pi."), T ("Guardar"));
+		Html.Append (Line);
+	}
+
+	// en «Máquina», la de ahora si no es la de «Modelo al arrancar»
+	const char *pRunning = nPage == 0 ? s_pSettings->GetRunningModelName () : 0;
+	if (pRunning != 0)
+	{
+		CString Name, From, Text;
+		HTMLEscape (pRunning, &Name);
+		HTMLEscape (s_pSettings->GetRunningModelFrom (), &From);
+		if (From.GetLength () > 0)
+		{
+			Text.Format (T ("Ahora va un <b>%s</b>, puesto al cargar <b>%s</b>."), (const char *) Name, (const char *) From);
+		}
+		else
+		{
+			Text.Format (T ("Ahora va un <b>%s</b>."), (const char *) Name);
+		}
+		Line.Format ("<div class=\"now\">%s %s</div>", (const char *) Text,
+			     T ("«Modelo al arrancar» es el de cmdline.txt: lo cargado cambia la máquina de ahora, no esta opción."));
 		Html.Append (Line);
 	}
 
@@ -2345,12 +2383,15 @@ THTTPStatus CZXWebServer::SendConfig (unsigned nPage, const char *pMessage, u8 *
 
 	if (bEditable)
 	{
-		Line.Format ("<div class=\"bar\"><button type=\"submit\">%s</button><button type=\"reset\">%s</button>"
+		Line.Format ("<div class=\"bar\"><button type=\"submit\" name=\"do\" value=\"apply\">%s</button>"
+			     "<button type=\"submit\" name=\"do\" value=\"save\">%s</button><button type=\"reset\">%s</button>"
 			     "<span class=\"st\">%s%s</span></div>",
-			     T ("Aplicar y guardar"), T ("Deshacer"),
+			     T ("Aplicar"), T ("Aplicar y guardar"), T ("Deshacer"),
 			     bRestart ? "<span class=\"r\">*</span> " : "", bRestart ? T ("se aplica al reiniciar la Pi") : "");
 		Html.Append (Line);
-		Line.Format ("<div class=\"st\">%s</div>", T ("En gris: no se usa con lo elegido ahora (se puede cambiar igual)."));
+		Line.Format ("<div class=\"st\">%s</div><div class=\"st\">%s</div>",
+			     T ("«Aplicar» lo cambia en la Pi ahora, como el menú (se pierde al reiniciar); «Aplicar y guardar», además, lo guarda en cmdline.txt, como G."),
+			     T ("En gris: no se usa con lo elegido ahora (se puede cambiar igual)."));
 		Html.Append (Line);
 	}
 	Html.Append ("</form>");

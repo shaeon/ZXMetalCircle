@@ -35,7 +35,7 @@ static TSettingDef Settings[] =
 	// 0 Máquina
 	{"lang",	N_("Idioma del emulador"),	0, "es", "Español",					"es",	TRUE},
 	{"_marca",	N_("Marca"),		0, "", "",					"",	TRUE},	// (la del modelo; ver Step y StepModel)
-	{"model",	N_("Modelo"),		0, "", "",	"128k",	TRUE},	// (del registro, ver CSettings)
+	{"model",	N_("Modelo al arrancar"),	0, "", "",	"128k",	TRUE},	// (del registro, ver CSettings)
 	{"_modelopts",	N_("Opciones del modelo"), 0, "*accion", "",				"",	TRUE},
 	// las opciones del modelo (SETTINGS_MODEL_PAGE) salen en el orden de esta
 	// tabla: primero su ROM
@@ -262,6 +262,8 @@ CSettings::CSettings (void)
 	m_bGPIO26Pins (FALSE),
 	m_bTV (FALSE),
 	m_nModelAvailable (~0U),
+	m_RunningModel {0},
+	m_RunningFrom {0},
 	m_bDirty (FALSE)
 {
 	m_nPads = 0;
@@ -1010,6 +1012,28 @@ const char *CSettings::GetModelName (void) const
 	const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
 	unsigned nOther = FindOtherModel (m_Value[Find ("model")]);
 	return pInfo != 0 ? MachineTiming[pInfo->Model].pName : nOther < OtherModelCount ? T (OtherModelList[nOther].pName) : "";
+}
+
+void CSettings::SetRunningModel (const char *pKey, const char *pFrom)
+{
+	snprintf (m_RunningModel, sizeof m_RunningModel, "%s", pKey);
+	snprintf (m_RunningFrom, sizeof m_RunningFrom, "%s", pFrom);
+}
+
+const char *CSettings::GetRunningModelName (void) const
+{
+	int nModel = Find ("model");
+	if (nModel < 0 || m_RunningModel[0] == '\0' || strcasecmp (m_RunningModel, m_Value[nModel]) == 0)
+	{
+		return 0;
+	}
+	const TModelInfo *pInfo = FindModel (m_RunningModel);
+	unsigned nOther = FindOtherModel (m_RunningModel);
+	if (pInfo != 0 && pInfo == FindModel (m_Value[nModel]))
+	{
+		return 0;			// (el mismo con otro nombre: alias)
+	}
+	return pInfo != 0 ? MachineTiming[pInfo->Model].pName : nOther < OtherModelCount ? T (OtherModelList[nOther].pName) : 0;
 }
 
 // Reglas de las opciones que solo se usan con un modelo o con otra opción.

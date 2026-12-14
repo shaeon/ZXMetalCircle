@@ -341,6 +341,8 @@ CKernel::CKernel (void)
 	m_nLogSDBytes = 0;
 	m_nLogSDNext = 0;
 	m_nKeyLogIn = 0;
+	m_nLoadDepth = 0;
+	m_bModelNoted = FALSE;
 	m_nKeyLogOut = 0;
 	m_nKeyLogLost = 0;
 	m_bTKROMv3 = TRUE;
@@ -2795,7 +2797,82 @@ bool CKernel::WebInUse (const char *pPath, void *pParam)
 	return static_cast<CKernel *> (pParam)->IsPathInUse (pPath);
 }
 
+// Cargar un fichero puede cambiar la máquina (un snapshot de otro modelo, un
+// disco duro, un cartucho…): se apunta cuál, para decirlo en la configuración
+// (ver CSettings::SetRunningModel)
 void CKernel::LoadAnyFile (const char *pPath)
+{
+	CString Before (CurrentModelKey ());
+	if (m_nLoadDepth == 0)
+	{
+		m_bModelNoted = FALSE;
+	}
+	m_nLoadDepth++;
+	LoadAnyFileNow (pPath);
+	m_nLoadDepth--;
+	NoteModelFrom (Before, pPath);
+}
+
+void CKernel::MountUnit (unsigned nUnit, const char *pPath)
+{
+	CString Before (CurrentModelKey ());
+	if (m_nLoadDepth == 0)
+	{
+		m_bModelNoted = FALSE;
+	}
+	m_nLoadDepth++;
+	MountUnitNow (nUnit, pPath);
+	m_nLoadDepth--;
+	NoteModelFrom (Before, pPath);
+}
+
+// El modelo que va ahora, como en cmdline.txt (model=)
+const char *CKernel::CurrentModelKey (void)
+{
+	if (IsRealZX81Active ())
+	{
+		return OtherModelList[m_pZX81Machine->GetBoard ()].pKey;	// (en el orden de TZX8xBoard)
+	}
+	if (IsZX81Active ())
+	{
+		return OtherModelList[OtherZX81Plus].pKey;
+	}
+	return GetModelInfo (m_pSpectrum->GetModel ()).pKey;
+}
+
+// Tras cargar: si la máquina ha cambiado, el nombre del fichero (sin carpetas;
+// el de dentro del ZIP, que es el que se carga el último)
+void CKernel::NoteModelFrom (const char *pBefore, const char *pPath)
+{
+	if (strcmp (pBefore, CurrentModelKey ()) == 0 || m_bModelNoted)
+	{
+		return;
+	}
+	m_bModelNoted = TRUE;
+	const char *pName = pPath;
+	for (const char *p = pPath; *p != '\0'; p++)
+	{
+		if (*p == '/' || *p == ':' || *p == '|')
+		{
+			pName = p + 1;
+		}
+	}
+	m_ModelFrom = pName;
+}
+
+// En cada vuelta: la máquina de ahora, para la configuración (menú y web)
+void CKernel::UpdateRunningModel (void)
+{
+	const char *pKey = CurrentModelKey ();
+	int nModel = m_Settings.Find ("model");
+	if (nModel >= 0 && strcasecmp (pKey, m_Settings.GetValue (nModel)) == 0)
+	{
+		m_ModelFrom = "";		// (vuelve a ser la de arrancar)
+	}
+	m_Settings.SetRunningModel (pKey, m_ModelFrom);
+}
+
+void CKernel::LoadAnyFileNow (const char *pPath)
 {
 	// "SD:/carpeta/pack.zip|dentro/juego.tap" (desde la web): ese fichero del ZIP
 	for (const char *p = pPath; *p != '\0'; p++)
@@ -4111,8 +4188,9 @@ void CKernel::WebConfigPoll (void)
 		return;
 	}
 
-	// "clave=valor" por línea
+	// "clave=valor" por línea; "!save": además, guardar (si no, solo aplicar)
 	unsigned nChanged = 0;
+	boolean bSave = FALSE;
 	CString Restart, Rejected;
 	const char *p = Changes;
 	while (*p != '\0')
@@ -4128,6 +4206,11 @@ void CKernel::WebConfigPoll (void)
 		Line[nLen] = '\0';
 		p = *pEnd != '\0' ? pEnd + 1 : pEnd;
 
+		if (strcmp (Line, "!save") == 0)
+		{
+			bSave = TRUE;
+			continue;
+		}
 		char *pValue = strchr (Line, '=');
 		if (pValue == 0)
 		{
@@ -4165,21 +4248,39 @@ void CKernel::WebConfigPoll (void)
 	}
 
 	CString Result, Part;
-	if (nChanged > 0)
+	if (bSave && (nChanged > 0 || m_Settings.IsDirty ()))
 	{
 		SaveSettings ();
+		m_bConfigTxtSaved = FALSE;		// (en la Pi no se pregunta si reiniciar)
 		if (m_Settings.IsDirty ())
 		{
 			Result = T ("No se ha podido guardar cmdline.txt.");
 		}
 		else
 		{
-			Result.Format (T ("Guardado: %u cambio(s)."), nChanged);
+			if (nChanged > 0)
+			{
+				Result.Format (T ("Guardado: %u cambio(s)."), nChanged);
+			}
+			else
+			{
+				Result = T ("Guardado.");
+			}
 			if (Restart.GetLength () > 0)
 			{
 				Part.Format (T (" Al reiniciar la Pi: %s."), (const char *) Restart);
 				Result.Append (Part);
 			}
+		}
+	}
+	else if (nChanged > 0)
+	{
+		// solo aplicado, como en el menú sin G: se pierde al reiniciar
+		Result.Format (T ("Aplicado: %u cambio(s), sin guardar."), nChanged);
+		if (Restart.GetLength () > 0)
+		{
+			Part.Format (T (" Al reiniciar la Pi, si se guarda: %s."), (const char *) Restart);
+			Result.Append (Part);
 		}
 	}
 	else
@@ -4191,7 +4292,6 @@ void CKernel::WebConfigPoll (void)
 		Part.Format (T (" No se ha podido poner: %s."), (const char *) Rejected);
 		Result.Append (Part);
 	}
-	m_bConfigTxtSaved = FALSE;		// (en la Pi no se pregunta si reiniciar)
 	WebConfigDone (Result);
 }
 
@@ -4860,7 +4960,7 @@ void CKernel::UpdateUnitLines (void)
 
 // Monta un fichero en una unidad concreta (el selector ya solo muestra los de
 // su tipo)
-void CKernel::MountUnit (unsigned nUnit, const char *pPath)
+void CKernel::MountUnitNow (unsigned nUnit, const char *pPath)
 {
 	if (nUnit == UNIT_TAPE)
 	{
@@ -8706,6 +8806,7 @@ TShutdownMode CKernel::Run (void)
 		RefreshPoll ();		// «Frecuencia de la pantalla»
 		GenlockPoll ();		// «Frecuencia exacta»
 		WebConfigPoll ();	// cambios de la configuración desde la web
+		UpdateRunningModel ();	// la máquina de ahora, para la configuración
 
 		TKeyEvent Event;
 		while (m_Input.GetKeyEvent (&Event))
