@@ -246,6 +246,7 @@ private:
 	static boolean WebDebugState (CString *pJSON, void *pParam);
 	static unsigned WebDebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount, void *pParam);
 	static void WebDebugCommand (const char *pCommand, void *pParam);
+	static unsigned WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam);
 	boolean			m_bDebugFrame;		// avanzar un cuadro y volver a la pausa
 	CDebugControl		m_Debug;		// puntos de parada y paso a paso (debugctl.h)
 	void SaveSettings (void);

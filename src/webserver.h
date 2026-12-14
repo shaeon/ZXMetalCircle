@@ -35,6 +35,7 @@ struct TWebDebug
 	boolean (*pState) (CString *pJSON, void *pParam);
 	unsigned (*pRead) (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount, void *pParam);
 	void (*pCommand) (const char *pCommand, void *pParam);
+	unsigned (*pHeat) (u8 *pBuffer, unsigned nSize, void *pParam);	// el mapa de memoria
 	void *pParam;
 };
 void WebSetDebug (const TWebDebug *pDebug);

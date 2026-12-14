@@ -470,6 +470,7 @@ public:
 	uint8_t inPort (uint16_t port) override;
 	void outPort (uint16_t port, uint8_t value) override;
 	// lo de verdad (los de arriba avisan a las vigilancias)
+	uint8_t FetchOpcode (uint16_t address);
 	uint8_t Peek8 (uint16_t address);
 	uint16_t Peek16 (uint16_t address);
 	uint8_t InPort (uint16_t port);

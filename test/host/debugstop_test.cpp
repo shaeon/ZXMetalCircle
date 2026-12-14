@@ -169,6 +169,42 @@ int main (void)
 	     && D.GetTrace (D.GetTraceCount () - 4) == 0xA000 && D.GetTrace (D.GetTraceCount () - 1) == 0xA007);
 	D.SetTrace (false);
 
+	// el mapa de memoria y los puertos usados: un cuadro con
+	//  A020 DB FE      IN A,($FE)
+	//  A022 32 00 71   LD ($7100),A
+	//  A025 3A 00 72   LD A,($7200)
+	//  A028 D3 FE      OUT ($FE),A
+	//  A02A 18 F4      JR $A020
+	Poke (0xA020, "DB FE 32 00 71 3A 00 72 D3 FE 18 F4");
+	S->m_CPU.setRegPC (0xA020);
+	S->m_CPU.setIFF1 (false);
+	D.SetHeat (true);
+	D.SetPortLog (true);
+	S->SetWatch (&D);
+	D.Stop ();
+	do
+	{
+		S->RunFrame ();
+	} while (S->IsFrameOpen ());
+	S->RunFrame ();			// (un cuadro entero)
+	static uint8_t Heat[0x10000];
+	D.GetHeat (Heat, sizeof Heat);
+	chk ("mapa: A020 ejecutado, 7100 escrito, 7200 leído, 7300 nada",
+	     (Heat[0xA020] & WATCH_EXEC) && (Heat[0x7100] == WATCH_WRITE) && (Heat[0x7200] == WATCH_READ) && Heat[0x7300] == 0);
+	bool bFE = false;
+	for (unsigned i = 0; i < D.GetPortCount (); i++)
+	{
+		const CDebugControl::TPortEntry &E = D.GetPort (i);
+		if ((E.nPort & 0xFF) == 0xFE && E.nIn > 0 && E.nOut > 0)
+		{
+			bFE = E.nPC == 0xA028 || E.nPC == 0xA020;
+		}
+	}
+	chk ("puertos: xxFE con entradas y salidas, y quién", bFE);
+	D.SetHeat (false);
+	D.SetPortLog (false);
+	S->SetWatch (0);
+
 	// cambiar la memoria desde el depurador: como el Z80 (no en la ROM)
 	S->DebugWrite (0x7100, -1, 0x55);
 	S->DebugWrite (0x0000, -1, 0x55);

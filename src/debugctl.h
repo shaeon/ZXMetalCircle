@@ -22,12 +22,15 @@
 #define DEBUG_MAX_WATCHES	8
 #define DEBUG_MAX_RASTERS	4
 #define DEBUG_TRACE_SIZE	256	// el historial: las últimas instrucciones
+#define DEBUG_MAX_PORTS		64	// los puertos usados (distintos)
+#define DEBUG_HEAT_SIZE		0x10000
 
 // Lo que vigila una vigilancia (se pueden juntar)
 #define WATCH_READ		1	// leer de la memoria (no el código que se ejecuta)
 #define WATCH_WRITE		2	// escribir en la memoria
 #define WATCH_IN		4	// leer de un puerto
 #define WATCH_OUT		8	// escribir en un puerto
+#define WATCH_EXEC		16	// (solo el mapa de memoria: código que se ejecuta)
 #define WATCH_MEMORY		(WATCH_READ | WATCH_WRITE)
 #define WATCH_PORT		(WATCH_IN | WATCH_OUT)
 
@@ -75,6 +78,7 @@ public:
 	};
 
 	CDebugControl (void);
+	~CDebugControl (void)			{ SetHeat (false); }
 
 	// Condiciones: «» = ninguna; false si no se entiende
 	static bool ParseCondition (const char *pText, TDebugCondition *pCond);
@@ -131,11 +135,50 @@ public:
 	// vigilancias): si cumple una, para antes de la instrucción siguiente
 	void Access (unsigned nKind, uint16_t nAddress, uint8_t nValue)
 	{
+		if (m_pHeatNow != 0 && (nKind & (WATCH_MEMORY | WATCH_EXEC)))
+		{
+			m_pHeatNow[nAddress] |= (uint8_t) nKind;
+		}
+		if (m_bPortLog && (nKind & WATCH_PORT))
+		{
+			LogPort (nKind, nAddress, nValue);
+		}
 		if (!m_bHit && (m_nWatchKinds & nKind))
 		{
 			AccessSlow (nKind, nAddress, nValue);
 		}
 	}
+	// CSpectrum tiene que avisar de cada acceso (vigilancias, mapa, puertos)
+	bool NeedsAccess (void) const		{ return m_nWatches > 0 || m_pHeatNow != 0 || m_bPortLog; }
+
+	// El mapa de memoria: qué bytes se han leído (WATCH_READ), escrito
+	// (WATCH_WRITE) o ejecutado (WATCH_EXEC) en el último cuadro (o desde
+	// que se empezó, si se acumula). Pide 128 KB mientras está puesto
+	bool SetHeat (bool bOn);
+	bool IsHeatOn (void) const		{ return m_pHeatNow != 0; }
+	void SetHeatAccumulate (bool bOn)	{ m_bHeatAccumulate = bOn; }
+	bool IsHeatAccumulate (void) const	{ return m_bHeatAccumulate; }
+	void ClearHeat (void);
+	void EndFrame (void);			// (CSpectrum, al acabar cada cuadro)
+	// el último cuadro y lo que va de este, juntos
+	unsigned GetHeat (uint8_t *pOut, unsigned nSize) const;
+
+	// Los puertos usados: cada uno distinto, con las entradas y salidas, el
+	// último valor y la instrucción que lo usó la última vez
+	struct TPortEntry
+	{
+		uint16_t nPort;
+		uint8_t nValue;			// el último
+		uint8_t nLastKind;		// WATCH_IN o WATCH_OUT (el último)
+		uint16_t nPC;			// la instrucción del último
+		unsigned nIn, nOut;
+	};
+	void SetPortLog (bool bOn)		{ m_bPortLog = bOn; }
+	bool IsPortLogOn (void) const		{ return m_bPortLog; }
+	void ClearPortLog (void)		{ m_nPorts = 0; m_bPortsFull = false; }
+	unsigned GetPortCount (void) const	{ return m_nPorts; }
+	const TPortEntry &GetPort (unsigned i) const	{ return m_Ports[i]; }
+	bool IsPortLogFull (void) const		{ return m_bPortsFull; }
 	// La última que ha hecho parar: qué, dónde, el valor y el PC de la
 	// instrucción que lo hizo
 	unsigned GetHitKind (void) const	{ return m_nHitKind; }
@@ -154,7 +197,7 @@ public:
 
 	bool IsArmed (void) const
 	{
-		return m_Mode != ModeNone || m_nBreaks > 0 || m_nWatches > 0 || m_nRasters > 0 || m_bTrace;
+		return m_Mode != ModeNone || m_nBreaks > 0 || m_nWatches > 0 || m_nRasters > 0 || m_bTrace || m_bPortLog;
 	}
 
 	// Antes de cada instrucción, con el t-state del cuadro: true = parar aquí
@@ -227,6 +270,16 @@ private:
 	unsigned m_nRasters;
 	int m_nLastTstate;		// el de la instrucción anterior (-1: ninguna)
 	unsigned m_nRasterHit;
+
+	uint8_t *m_pHeatNow;		// el cuadro de ahora
+	uint8_t *m_pHeatLast;		// el anterior (o lo acumulado)
+	bool m_bHeatAccumulate;
+
+	bool m_bPortLog;
+	TPortEntry m_Ports[DEBUG_MAX_PORTS];
+	unsigned m_nPorts;
+	bool m_bPortsFull;
+	void LogPort (unsigned nKind, uint16_t nPort, uint8_t nValue);
 
 	bool m_bTrace;
 	uint16_t m_Trace[DEBUG_TRACE_SIZE];

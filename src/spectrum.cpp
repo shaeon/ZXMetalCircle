@@ -966,6 +966,16 @@ void CSpectrum::TapeWriteByte (void *pParam, u16 nAddress, u8 nValue)
 
 uint8_t CSpectrum::fetchOpcode (uint16_t address)
 {
+	uint8_t nOpcode = FetchOpcode (address);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_EXEC, address, nOpcode);	// (el mapa de memoria)
+	}
+	return nOpcode;
+}
+
+uint8_t CSpectrum::FetchOpcode (uint16_t address)
+{
 	// Scorpion: la RAM es de la CPU un t-state de cada dos (H1, el otro es
 	// del vídeo) y el Z80 coge el código medio t-state antes que un dato, así
 	// que un M1 de la RAM que empieza en un t-state impar espera uno (WAIT_
@@ -2199,6 +2209,10 @@ void CSpectrum::RunFrame (void)
 	}
 
 	m_bFrameOpen = FALSE;
+	if (m_pDebug != 0)
+	{
+		m_pDebug->EndFrame ();		// (el mapa de memoria del cuadro)
+	}
 	m_ULA.EndFrame (m_nPortFE);
 
 	// grabación de la entrada EAR externa: sus cambios de este cuadro

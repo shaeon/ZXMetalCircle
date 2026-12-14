@@ -1967,6 +1967,14 @@ kbd{font:11px ui-monospace,monospace;border:1px solid #3a3d8a;padding:0 3px;colo
 #regs input,#mem input{font:inherit;width:4.2em;background:#fff;color:#000;border:0;padding:0}#mem input{width:2.4em}
 #blk{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 6px;font:12px sans-serif}#blk input{width:6em}
 #dbg~* [hidden],#blk[hidden]{display:none!important}
+.dg2{display:grid;grid-template-columns:minmax(0,22em) minmax(0,1fr) minmax(0,590px);gap:10px;margin-top:10px}
+#ayp table,#ptp table{border-collapse:collapse;width:auto}#ayp td,#ayp th,#ptp td,#ptp th{padding:0 6px 0 0;text-align:left;font-weight:normal;white-space:nowrap}
+#ayp th,#ptp th{color:#8a8ca0}#ayp .rg span{display:inline-block;width:2.2em}#ayp .rg .sel{background:#3a3d8a;color:#fff}.ay2{margin-top:8px}
+.pn h3 label{font:12px sans-serif;color:#c8c8d8}.pn h3 label input{width:auto}#ptw{max-height:24em;overflow:auto}#ptp .wb{cursor:pointer;color:#ffd27f}
+#hmc{width:512px;height:512px;image-rendering:pixelated;display:block;background:#000;cursor:crosshair}#hmw{position:relative;display:flex;gap:4px}
+#hma{display:flex;flex-direction:column;justify-content:space-between;color:#8a8ca0;font-size:11px;height:512px}#hmi{min-height:1.5em;margin-top:4px}
+.lgr{color:#4ce04c}.lgw{color:#ff5050}.lgx{color:#6a8cff}
+@media(max-width:899px){.dg2{grid-template-columns:1fr}#hmc{width:100%;height:auto;aspect-ratio:1}#hma{height:auto}}
 .syms{font:12px sans-serif;color:#c8c8d8}.syms .x{cursor:pointer;color:#e0453a;padding:0 4px}
 .note{background:#1c1f55;color:#c8c8d8;padding:6px;margin:8px 0;font-size:.9em}
 @media(max-width:899px){.dg{grid-template-columns:1fr}.mempn{grid-column:auto}.pn{overflow-x:auto}}
@@ -2051,7 +2059,7 @@ function ops(t){return esc(t).replace(/\$([0-9A-F]{4})/g,function(m,v){return li
 // el estado
 function load(){if(busy)return;busy=true;get(urlS,function(t){busy=false;if(!t){$('stt').textContent=D.e;return}
  var s=JSON.parse(t);if(s.none){$('main').hidden=true;$('none').hidden=false;return}$('main').hidden=false;$('none').hidden=true;
- var key=s.p+':'+s.f+':'+s.r.PC+':'+s.t+':'+s.why+':'+JSON.stringify([s.bp,s.wp,s.rs,s.tron]);if(key==lastKey&&s.p)return;
+ var key=s.p+':'+s.f+':'+s.r.PC+':'+s.t+':'+s.why+':'+JSON.stringify([s.bp,s.wp,s.rs,s.tron,s.heat,s.hacc,s.pl,s.ports,s.ay]);if(key==lastKey&&s.p)return;
  if(s.p&&(!S||!S.p||S.f!=s.f||S.r.PC!=s.r.PC))base=prev;
  if(s.p)prev=s;S=s;lastKey=key;show()})}
 function show(){var s=S,r=s.r;
@@ -2060,7 +2068,7 @@ function show(){var s=S,r=s.r;
  ['run','pause'].forEach(function(i){$(i).hidden=(i=='run')!=!!s.p});
  ['frame','step','over','out'].forEach(function(i){$(i).disabled=!s.p||D.ro=='1'});
  var t=s.t;$('info').textContent=s.m+' · '+D.fr+' '+s.f+' · T '+t+' / '+s.ft+' ('+D.ln+' '+Math.floor(t/s.lw)+', '+D.cl+' '+(t%s.lw)+')'+(s.open?' '+D.mid:'')+' · IM '+s.im+' · '+D.ints+' '+(s.iff1?D.y:D.n)+(s.halt?' · HALT':'')+' · MEMPTR '+hx(s.wz,4);
- bps();wps();rss();trace();
+ bps();wps();rss();trace();ayShow();ports();heatTick(!!s.p);
  var names=['AF',"AF'",'BC',"BC'",'DE',"DE'",'HL',"HL'",'IX','IY','SP','PC','I','R'],h='';
  names.forEach(function(n){var w=n=='I'||n=='R'?2:4,c=base&&base.r[n]!==r[n]&&s.p?' class="ch"':'';h+='<b>'+n+'</b><span'+c+' data-r="'+n+'">'+hx(r[n],w)+'</span>'});
  $('regs').innerHTML=h;var f=r.AF&255,fl='';
@@ -2101,6 +2109,38 @@ function mem(){get(q(urlS,'mem='+memAt+'&n=128'+(memBank>=0?'&bank='+memBank:'')
   h+='<div><span class="ad">'+hx((r.a+i*16)&65535,4)+'</span>  '+hb+' <span class="as">'+esc(as)+'</span></div>'}
  $('mem').innerHTML=h;$('mn').textContent=lab(memAt);
  if(editNext!==null){var e=document.querySelector('#mem .mb[data-m="'+editNext+'"]');editNext=null;if(e)editMem(e)}})}
+// el AY: los tres canales (periodo, nota, volumen, tono y ruido), el ruido,
+// la envolvente y los 16 registros (el elegido, marcado)
+var NOTES=['do','do#','re','re#','mi','fa','fa#','sol','sol#','la','la#','si'],
+ENV=['\\___','\\___','\\___','\\___','/___','/___','/___','/___','\\\\\\\\','\\___','\\/\\/','\\‾‾‾','////','/‾‾‾','/\\/\\','/___'];
+function note(f){if(!(f>16&&f<20000))return '';var m=Math.round(69+12*Math.log2(f/440));return NOTES[m%12]+(Math.floor(m/12)-1)}
+function ayShow(){var b=$('ayp');if(!S.ay){b.innerHTML='<span class="hint">'+esc(D.nay)+'</span>';return}var h='';
+ S.ay.forEach(function(c,k){var R=[];for(var i=0;i<16;i++)R.push(parseInt(c[0].substr(i*2,2),16));
+  if(S.ay.length>1)h+='<div class="'+(k?'ay2':'')+'"><b>AY '+(k+1)+'</b>'+(S.ayk==k?' <span class="cnt">('+esc(D.act)+')</span>':'')+'</div>';
+  h+='<table><tr><th></th><th>'+esc(D.per)+'</th><th>'+esc(D.nt)+'</th><th>'+esc(D.vol)+'</th><th>'+esc(D.ton)+'</th><th>'+esc(D.rui)+'</th></tr>';
+  ['A','B','C'].forEach(function(n,i){var p=(R[i*2]|(R[i*2+1]&15)<<8)||1,f=S.ayc/16/p,v=R[8+i];
+   h+='<tr><td>'+n+'</td><td>'+hx(p,3)+'</td><td>'+note(f)+' <span class="cnt">'+(f<100?f.toFixed(1):Math.round(f))+' Hz</span></td><td>'+(v&16?'env':v&15)+'</td><td>'+(R[7]>>i&1?'–':'✓')+'</td><td>'+(R[7]>>(i+3)&1?'–':'✓')+'</td></tr>'});
+  var ep=R[11]|R[12]<<8;h+='</table><div>'+esc(D.rui)+': '+hx(R[6]&31,2)+' · '+esc(D.env)+': '+hx(ep,4)+' '+esc(ENV[R[13]&15])+(ep?' <span class="cnt">'+(S.ayc/256/ep).toFixed(2)+' Hz</span>':'')+'</div>';
+  h+='<div class="rg">';for(var i=0;i<16;i++)h+='<span'+(c[1]==i?' class="sel" title="'+esc(D.sel)+'"':'')+'>'+hx(R[i],2)+'</span>'+(i==7?'<br>':'');h+='</div>'});
+ b.innerHTML=h}
+// los puertos usados: [puerto, entradas, salidas, último valor, PC, último (4 E / 8 S)]
+var DEVS={0x00FE:'ULA',0x001F:'Kempston',0xFFFD:'AY (registro)',0xBFFD:'AY (dato)',0x7FFD:'128K (páginas)',0x1FFD:'+3 (páginas)',0x00FF:'Timex SCLD',0x00F4:'Timex MMU',0x00FB:'ZX Printer',0x00E3:'divMMC',0x00E7:'divMMC (SD)',0x00EB:'divMMC (SD)',0xFADF:'ratón Kempston',0xFBDF:'ratón Kempston',0xFFDF:'ratón Kempston',0xBF3B:'ULAplus',0xFF3B:'ULAplus',0x00DF:'SpecDrum'};
+function dev(p){if(DEVS[p])return DEVS[p];if(!(p&1))return 'ULA';var l=p&255;if(l==0x1F)return 'Kempston';if(DEVS[l]&&l>=0xE0)return DEVS[l];
+ if((p&0xC002)==0xC000)return 'AY (registro)';if((p&0xC002)==0x8000)return 'AY (dato)';if((p&0xF002)==0x1000)return '+3 (páginas)';if((p&0x8002)==0)return '128K (páginas)';return ''}
+function ports(){$('ptc').checked=!!S.pl;var b=$('ptw');if(!S.pl&&!S.ports.length){b.innerHTML='<span class="hint">'+esc(D.npl)+'</span>';return}
+ var l=S.ports.slice().sort(function(a,b){return a[0]-b[0]}),h='<table><tr><th>'+esc(D.pto)+'</th><th>'+esc(D.ent)+'</th><th>'+esc(D.sal)+'</th><th>'+esc(D.val)+'</th><th>'+esc(D.hpc)+'</th><th>'+esc(D.nor)+'</th><th></th></tr>';
+ l.forEach(function(e){var n=lab(e[4]);h+='<tr><td>'+hx(e[0],4)+'</td><td>'+(e[1]||'')+'</td><td>'+(e[2]||'')+'</td><td>'+(e[5]==4?'←':'→')+' '+hx(e[3],2)+'</td><td><a href="#" data-a="'+e[4]+'">'+hx(e[4],4)+'</a>'+(n?' <span class="lb">'+esc(n)+'</span>':'')+'</td><td>'+esc(dev(e[0]))+'</td><td>'+(D.ro=='1'?'':'<span class="wb" data-pw="'+e[0]+'" title="'+esc(D.wat)+'">◉</span>')+'</td></tr>'});
+ b.innerHTML=h+'</table>'+(S.plf?'<div class="hint">'+esc(D.plf)+'</div>':'')}
+// el mapa de memoria: cada punto, un byte (256 por fila): verde leído, rojo escrito, azul ejecutado
+var heatData=null,heatAt=0;
+function heatTick(force){$('hmc').hidden=!S.heat;$('hmo').hidden=!!S.heat;$('hmk').checked=!!S.heat;$('hmq').checked=!!S.hacc;
+ if(!S.heat){heatData=null;return}var now=Date.now();if(!force&&now-heatAt<1000)return;if(!force&&S.p&&heatData)return;heatAt=now;
+ var x=new XMLHttpRequest();x.open('GET',q(urlS,'heat=1'));x.responseType='arraybuffer';x.onload=function(){if(x.status!=200)return;heatData=new Uint8Array(x.response);heatDraw()};x.send()}
+function heatDraw(){var c=$('hmc'),g=c.getContext('2d'),im=g.createImageData(256,256),d=im.data,n=heatData?heatData.length:0;
+ for(var i=0;i<65536;i++){var v=i<n?heatData[i]:0,o=i*4;d[o]=v&2?255:(i>>14)&1?18:10;d[o+1]=v&1?220:(i>>14)&1?18:10;d[o+2]=v&16?255:(i>>14)&1?40:30;d[o+3]=255}
+ g.putImageData(im,0,0)}
+function heatAddr(e){var c=$('hmc'),r=c.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*256/r.width),y=Math.floor((e.clientY-r.top)*256/r.height);
+ return x<0||y<0||x>255||y>255?null:y*256+x}
 // la condición, cada cuántas veces y las que lleva (puntos y vigilancias)
 function extra(c,e,h){return (c?' <span class="cnd">'+esc(D.si)+' '+esc(c)+'</span>':'')+(e>1?' <span class="cnd">'+esc(D.cada)+' '+e+'</span>':'')+(h?' <span class="cnt">('+h+')</span>':'')}
 function extraCmd(c,n){c=$(c).value.trim();n=$(n).value.trim();return (c||n?'|'+c:'')+(n?'|'+(parseInt(n,10)||0):'')}
@@ -2162,6 +2202,7 @@ document.addEventListener('click',function(e){var g=e.target.closest('[data-g]')
  if(e.target.closest('#syx')){setSym('','');return}
  var wx=e.target.closest('[data-w]');if(wx){cmd('w-:'+wx.dataset.w);return}
  var rx=e.target.closest('[data-rs]');if(rx){cmd('rs-:'+rx.dataset.rs);return}
+ var pw=e.target.closest('[data-pw]');if(pw){cmd('w+:12:'+hx(+pw.dataset.pw,4)+'&FFFF');return}
  var rg=e.target.closest('#regs span[data-r]');if(rg&&ed&&!rg.querySelector('input')){editReg(rg);return}
  var fg=e.target.closest('#flags span[data-f]');if(fg&&ed){cmd('r:AF='+hx(S.r.AF^+fg.dataset.f,4));return}
  var mb=e.target.closest('#mem .mb');if(mb&&ed&&!mb.querySelector('input')&&!e.shiftKey){editMem(mb);return}
@@ -2179,7 +2220,14 @@ $('bpb').onclick=bpAdd;$('rb').onclick=rsAdd;
 ['bpc','bpn'].forEach(function(i){$(i).onkeydown=function(e){if(e.key=='Enter')bpAdd()}});
 ['wpc','wpn'].forEach(function(i){$(i).onkeydown=function(e){if(e.key=='Enter')wpAdd()}});
 ['rl','rc'].forEach(function(i){$(i).onkeydown=function(e){if(e.key=='Enter')rsAdd()}});
-$('trc').onchange=function(){cmd('tr:'+(this.checked?1:0))};$('wpb').onclick=wpAdd;$('wpi').onkeydown=function(e){if(e.key=='Enter')wpAdd()};
+$('trc').onchange=function(){cmd('tr:'+(this.checked?1:0))};
+$('ptc').onchange=function(){cmd('ports:'+(this.checked?1:0))};$('ptx').onclick=function(){cmd('portsclr')};
+$('hmk').onchange=function(){cmd('heat:'+(this.checked?1:0))};$('hmq').onchange=function(){cmd('hacc:'+(this.checked?1:0))};$('hmx').onclick=function(){cmd('heatclr')};
+$('hmc').onmousemove=function(e){var a=heatAddr(e);if(a===null||!heatData)return;var v=heatData[a],t=[],n=lab(a);
+ if(v&1)t.push('<span class="lgr">'+esc(D.k1)+'</span>');if(v&2)t.push('<span class="lgw">'+esc(D.k2)+'</span>');if(v&16)t.push('<span class="lgx">'+esc(D.exe)+'</span>');
+ $('hmi').innerHTML=hx(a,4)+(n?' <span class="lb">'+esc(n)+'</span>':'')+': '+(t.length?t.join(', '):esc(D.nada))};
+$('hmc').onclick=function(e){var a=heatAddr(e);if(a===null)return;memAt=a;$('ma').value=hx(a,4);mem();if(heatData&&heatData[a]&16){disAt=a;$('da').value=hx(a,4);dis()}};
+setInterval(function(){if(S&&S.heat&&!S.p)heatTick(false)},1000);$('wpb').onclick=wpAdd;$('wpi').onkeydown=function(e){if(e.key=='Enter')wpAdd()};
 $('wpk').onchange=function(){$('wpi').placeholder=+this.value&3?'5C00 / 4000-5AFF':'FE / 7FFD&8002'};
 $('bkt').onclick=function(){var b=$('blk');b.hidden=!b.hidden;if(!b.hidden){$('bka').value=hx(memAt,4)}};$('bks').onclick=saveBlk;
 $('syb').onclick=function(){$('syf').click()};
@@ -2202,7 +2250,9 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		"e", "ps", "rn", "fr", "ln", "cl", "ints", "y", "n", "ram", "scr", "ov", "cur", "bk", "rc", "rr", "ch",
 		"sbp", "sto", "sst", "mid", "dbl", "del", "nbp",
 		"k1", "k2", "k3", "k4", "k8", "k12", "nwp", "hr", "hw", "hi", "ho", "hpc",
-		"si", "cada", "sln", "pap", "tro", "trp"
+		"si", "cada", "sln", "pap", "tro", "trp",
+		"nay", "act", "per", "nt", "vol", "ton", "rui", "env", "sel",
+		"npl", "pto", "ent", "sal", "val", "nor", "wat", "plf", "exe", "nada"
 	};
 	const char *Texts[] =
 	{
@@ -2215,7 +2265,12 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		T ("entrada o salida del puerto"), T ("Ninguna."), T ("Lectura de"), T ("Escritura en"), T ("Entrada del puerto"),
 		T ("Salida al puerto"), T ("lo hizo"),
 		T ("si"), T ("cada"), T ("Parado en la línea"), T ("el papel empieza en la línea"),
-		T ("Apagado: márcalo para ir guardando por dónde pasa el programa."), T ("Se ve en pausa.")
+		T ("Apagado: márcalo para ir guardando por dónde pasa el programa."), T ("Se ve en pausa."),
+		T ("Este modelo no tiene AY (o no está puesto)."), T ("el activo"), T ("periodo"), T ("nota"), T ("vol."),
+		T ("tono"), T ("ruido"), T ("envolvente"), T ("el registro elegido"),
+		T ("Márcalo para ir apuntando los puertos que usa el programa."), T ("puerto"), T ("entradas"), T ("salidas"),
+		T ("último"), T ("normalmente"), T ("Vigilar este puerto"), T ("Hay más de 64 puertos distintos: los demás no se apuntan."),
+		T ("ejecutado"), T ("nada")
 	};
 	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
 	Html.Append (PageStyle);
@@ -2295,6 +2350,22 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		     "<div id=\"mem\"></div></div></div>",
 		     T ("desde"), T ("bytes (hex.)"), T ("fichero"), T ("Guardar"));
 	Html.Append (Line);
+	Line.Format ("<div class=\"dg2\"><div class=\"pn\"><h3>%s</h3><div id=\"ayp\"></div></div>"
+		     "<div class=\"pn\"><h3>%s <label><input type=\"checkbox\" id=\"ptc\"%s> %s</label><button id=\"ptx\"%s>%s</button></h3><div id=\"ptw\"></div></div>",
+		     T ("Registros del AY"), T ("Puertos usados"), bReadOnly ? " disabled" : "", T ("Apuntar"), bReadOnly ? " disabled" : "", T ("Vaciar"));
+	Html.Append (Line);
+	Line.Format ("<div class=\"pn\"><h3>%s <label><input type=\"checkbox\" id=\"hmk\"%s> %s</label><label><input type=\"checkbox\" id=\"hmq\"%s> %s</label>"
+		     "<button id=\"hmx\"%s>%s</button></h3><div class=\"hint\" id=\"hmo\">%s</div>",
+		     T ("Mapa de memoria"), bReadOnly ? " disabled" : "", T ("Recoger"), bReadOnly ? " disabled" : "", T ("Acumular"),
+		     bReadOnly ? " disabled" : "", T ("Vaciar"),
+		     T ("Márcalo para ver qué bytes lee, escribe o ejecuta el programa en cada cuadro (o, con «Acumular», desde que empiezas)."));
+	Html.Append (Line);
+	Line.Format ("<div id=\"hmw\"><div id=\"hma\"><span>0000</span><span>4000</span><span>8000</span><span>C000</span><span>FFFF</span></div>"
+		     "<canvas id=\"hmc\" width=\"256\" height=\"256\" hidden></canvas></div>"
+		     "<div class=\"hint\"><span class=\"lgr\">■</span> %s <span class=\"lgw\">■</span> %s <span class=\"lgx\">■</span> %s · %s</div>"
+		     "<div id=\"hmi\"></div></div></div>",
+		     T ("lectura"), T ("escritura"), T ("ejecutado"), T ("se mezclan (amarillo: leído y escrito; cian: ejecutado y leído); 256 bytes por fila; clic: a la memoria"));
+	Html.Append (Line);
 	Line.Format ("<div class=\"note\">%s</div></div>",
 		     T ("Clic en una dirección: la enseña en el desensamblado y en la memoria (con Mayúsculas, solo en la memoria). Clic a la izquierda de una línea: punto de parada; doble clic en ella: seguir hasta ahí. En pausa, clic en un registro, una bandera o un byte de la memoria para cambiarlo (en la memoria se pueden escribir varios bytes seguidos). Teclas: G seguir, P pausa, S paso, N saltar llamada, U salir de la rutina, F avanzar un cuadro, B punto de parada en el PC (también F5, F10, F11 y Mayúsculas+F11). Los nombres de la ROM del 48K son los de «The Complete Spectrum ROM Disassembly» (Ian Logan y Frank O'Hara)."));
 	Html.Append (Line);
@@ -2321,6 +2392,14 @@ THTTPStatus CZXWebServer::SendDebugData (const char *pParams, u8 *pBuffer, unsig
 	*ppContentType = "application/json; charset=utf-8";
 	CString Out;
 	char Arg[16];
+	if (GetParam (pParams, "heat", Arg, sizeof Arg))
+	{
+		// el mapa de memoria: un byte por dirección (1 leído, 2 escrito, 16
+		// ejecutado); vacío si no está puesto
+		*ppContentType = "application/octet-stream";
+		*pLength = s_pDebug->pHeat != 0 ? s_pDebug->pHeat (pBuffer, *pLength, s_pDebug->pParam) : 0;
+		return HTTPOK;
+	}
 	if (GetParam (pParams, "mem", Arg, sizeof Arg))
 	{
 		unsigned nAddress = 0, nCount = 128;

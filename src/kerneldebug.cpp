@@ -120,8 +120,43 @@ boolean CKernel::DebugState (CString *pJSON)
 		Part.Format ("%s%u", i > 0 ? "," : "", m_Debug.GetRasterTstate (i));
 		pJSON->Append (Part);
 	}
-	Part.Format ("],\"rh\":%u,\"tron\":%u,", m_Debug.GetRasterHit (), m_Debug.IsTraceOn () ? 1 : 0);
+	Part.Format ("],\"rh\":%u,\"tron\":%u,\"heat\":%u,\"hacc\":%u,\"pl\":%u,\"plf\":%u,", m_Debug.GetRasterHit (),
+		     m_Debug.IsTraceOn () ? 1 : 0, m_Debug.IsHeatOn () ? 1 : 0, m_Debug.IsHeatAccumulate () ? 1 : 0,
+		     m_Debug.IsPortLogOn () ? 1 : 0, m_Debug.IsPortLogFull () ? 1 : 0);
 	pJSON->Append (Part);
+
+	// los puertos usados: [puerto, entradas, salidas, último valor, PC, último (4 E / 8 S)]
+	pJSON->Append ("\"ports\":[");
+	for (unsigned i = 0; i < m_Debug.GetPortCount (); i++)
+	{
+		const CDebugControl::TPortEntry &E = m_Debug.GetPort (i);
+		Part.Format ("%s[%u,%u,%u,%u,%u,%u]", i > 0 ? "," : "", E.nPort, E.nIn, E.nOut, E.nValue, E.nPC, E.nLastKind);
+		pJSON->Append (Part);
+	}
+	pJSON->Append ("],");
+
+	// el AY (y el segundo de la TurboSound): sus 16 registros, el elegido, el
+	// reloj y cuál es el activo
+	if (m_pSpectrum->HasAY ())
+	{
+		pJSON->Append ("\"ay\":[");
+		for (unsigned nChip = 0; nChip < (m_pSpectrum->HasTurboSound () ? 2U : 1U); nChip++)
+		{
+			const CAY8912 *pAY = nChip == 0 ? m_pSpectrum->GetAY () : m_pSpectrum->GetAY2 ();
+			Part.Format ("%s[\"", nChip > 0 ? "," : "");
+			pJSON->Append (Part);
+			for (unsigned r = 0; r < 16; r++)
+			{
+				Part.Format ("%02X", pAY->GetRegister (r));
+				pJSON->Append (Part);
+			}
+			Part.Format ("\",%u]", pAY->GetAddressLatch ());
+			pJSON->Append (Part);
+		}
+		Part.Format ("],\"ayc\":%u,\"ayk\":%u,", pTiming->nClockFreq / 2,
+			     m_pSpectrum->HasTurboSound () ? m_pSpectrum->GetTurboSoundChip () : 0);
+		pJSON->Append (Part);
+	}
 	if (m_Debug.IsTraceOn () && (m_bPaused || m_Menu.IsOpen ()))
 	{
 		pJSON->Append ("\"tr\":[");
@@ -487,6 +522,33 @@ void CKernel::DebugCommand (const char *pCommand)
 		}
 		return;
 	}
+	// el mapa de memoria y los puertos usados
+	if (   strncmp (pCommand, "heat", 4) == 0 || strncmp (pCommand, "hacc:", 5) == 0
+	    || strncmp (pCommand, "ports", 5) == 0)
+	{
+		if (strcmp (pCommand, "heat:1") == 0 || strcmp (pCommand, "heat:0") == 0)
+		{
+			m_Debug.SetHeat (pCommand[5] == '1');
+		}
+		else if (strcmp (pCommand, "heatclr") == 0)
+		{
+			m_Debug.ClearHeat ();
+		}
+		else if (strcmp (pCommand, "hacc:1") == 0 || strcmp (pCommand, "hacc:0") == 0)
+		{
+			m_Debug.SetHeatAccumulate (pCommand[5] == '1');
+		}
+		else if (strcmp (pCommand, "ports:1") == 0 || strcmp (pCommand, "ports:0") == 0)
+		{
+			m_Debug.SetPortLog (pCommand[6] == '1');
+		}
+		else if (strcmp (pCommand, "portsclr") == 0)
+		{
+			m_Debug.ClearPortLog ();
+		}
+		m_pSpectrum->SetWatch (m_Debug.NeedsAccess () ? &m_Debug : 0);
+		return;
+	}
 	if (strcmp (pCommand, "tr:1") == 0 || strcmp (pCommand, "tr:0") == 0)
 	{
 		m_Debug.SetTrace (pCommand[3] == '1');
@@ -524,7 +586,7 @@ void CKernel::DebugCommand (const char *pCommand)
 		{
 			m_Debug.ClearWatches ();
 		}
-		m_pSpectrum->SetWatch (m_Debug.GetWatchCount () > 0 ? &m_Debug : 0);
+		m_pSpectrum->SetWatch (m_Debug.NeedsAccess () ? &m_Debug : 0);
 		return;
 	}
 	if (strncmp (pCommand, "r:", 2) == 0 || strncmp (pCommand, "m:", 2) == 0)
@@ -586,6 +648,11 @@ boolean CKernel::WebDebugState (CString *pJSON, void *pParam)
 unsigned CKernel::WebDebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount, void *pParam)
 {
 	return ((CKernel *) pParam)->DebugRead (nAddress, nBank, pBuffer, nCount);
+}
+
+unsigned CKernel::WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam)
+{
+	return ((CKernel *) pParam)->m_Debug.GetHeat (pBuffer, nSize);
 }
 
 void CKernel::WebDebugCommand (const char *pCommand, void *pParam)

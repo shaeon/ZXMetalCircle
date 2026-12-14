@@ -7,6 +7,7 @@
 // (at your option) any later version.
 //
 #include "debugctl.h"
+#include <string.h>
 
 CDebugControl::CDebugControl (void)
 :	m_nBreaks (0),
@@ -31,6 +32,12 @@ CDebugControl::CDebugControl (void)
 	m_nRasters (0),
 	m_nLastTstate (-1),
 	m_nRasterHit (0),
+	m_pHeatNow (0),
+	m_pHeatLast (0),
+	m_bHeatAccumulate (false),
+	m_bPortLog (false),
+	m_nPorts (0),
+	m_bPortsFull (false),
 	m_bTrace (false),
 	m_nTraceNext (0),
 	m_nTraceCount (0)
@@ -398,6 +405,104 @@ bool CDebugControl::RemoveRaster (unsigned nIndex)
 	}
 	m_nRasters--;
 	return true;
+}
+
+bool CDebugControl::SetHeat (bool bOn)
+{
+	if (bOn && m_pHeatNow == 0)
+	{
+		uint8_t *pBoth = new uint8_t[2 * DEBUG_HEAT_SIZE];
+		if (pBoth == 0)
+		{
+			return false;
+		}
+		memset (pBoth, 0, 2 * DEBUG_HEAT_SIZE);
+		m_pHeatLast = pBoth + DEBUG_HEAT_SIZE;
+		m_pHeatNow = pBoth;
+	}
+	else if (!bOn && m_pHeatNow != 0)
+	{
+		uint8_t *pBoth = m_pHeatNow;
+		m_pHeatNow = 0;
+		m_pHeatLast = 0;
+		delete [] pBoth;
+	}
+	return true;
+}
+
+void CDebugControl::ClearHeat (void)
+{
+	if (m_pHeatNow != 0)
+	{
+		memset (m_pHeatNow, 0, 2 * DEBUG_HEAT_SIZE);
+	}
+}
+
+void CDebugControl::EndFrame (void)
+{
+	if (m_pHeatNow == 0)
+	{
+		return;
+	}
+	if (m_bHeatAccumulate)
+	{
+		for (unsigned i = 0; i < DEBUG_HEAT_SIZE; i++)
+		{
+			m_pHeatLast[i] |= m_pHeatNow[i];
+		}
+	}
+	else
+	{
+		memcpy (m_pHeatLast, m_pHeatNow, DEBUG_HEAT_SIZE);
+	}
+	memset (m_pHeatNow, 0, DEBUG_HEAT_SIZE);
+}
+
+unsigned CDebugControl::GetHeat (uint8_t *pOut, unsigned nSize) const
+{
+	if (m_pHeatNow == 0)
+	{
+		return 0;
+	}
+	unsigned n = nSize < DEBUG_HEAT_SIZE ? nSize : DEBUG_HEAT_SIZE;
+	for (unsigned i = 0; i < n; i++)
+	{
+		pOut[i] = m_pHeatLast[i] | m_pHeatNow[i];
+	}
+	return n;
+}
+
+void CDebugControl::LogPort (unsigned nKind, uint16_t nPort, uint8_t nValue)
+{
+	unsigned i = 0;
+	while (i < m_nPorts && m_Ports[i].nPort != nPort)
+	{
+		i++;
+	}
+	if (i == m_nPorts)
+	{
+		if (m_nPorts >= DEBUG_MAX_PORTS)
+		{
+			m_bPortsFull = true;
+			return;
+		}
+		m_Ports[i].nPort = nPort;
+		m_Ports[i].nIn = 0;
+		m_Ports[i].nOut = 0;
+		m_nPorts++;
+	}
+	TPortEntry &E = m_Ports[i];
+	if (nKind & WATCH_IN)
+	{
+		E.nIn++;
+	}
+	else
+	{
+		E.nOut++;
+	}
+	E.nValue = nValue;
+	E.nLastKind = (uint8_t) nKind;
+	E.nPC = m_nLastPC;
 }
 
 void CDebugControl::SetTrace (bool bOn)
