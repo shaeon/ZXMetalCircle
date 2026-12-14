@@ -1975,7 +1975,7 @@ kbd{font:11px ui-monospace,monospace;border:1px solid #3a3d8a;padding:0 3px;colo
 #hma{display:flex;flex-direction:column;justify-content:space-between;color:#8a8ca0;font-size:11px;height:512px}#hmi{min-height:1.5em;margin-top:4px}
 .lgr{color:#4ce04c}.lgw{color:#ff5050}.lgx{color:#6a8cff}
 @media(max-width:899px){.dg2{grid-template-columns:1fr}#hmc{width:100%;height:auto;aspect-ratio:1}#hma{height:auto}}
-.syms{font:12px sans-serif;color:#c8c8d8}.syms .x{cursor:pointer;color:#e0453a;padding:0 4px}
+.syms{font:12px sans-serif;color:#c8c8d8}.sik{font:12px sans-serif;color:#c8c8d8;align-self:center}.sik input{width:auto}.syms .x{cursor:pointer;color:#e0453a;padding:0 4px}
 .note{background:#1c1f55;color:#c8c8d8;padding:6px;margin:8px 0;font-size:.9em}
 @media(max-width:899px){.dg{grid-template-columns:1fr}.mempn{grid-column:auto}.pn{overflow-x:auto}}
 </style>)";
@@ -2052,14 +2052,14 @@ function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function q(u,p){return u+(u.indexOf('?')<0?'?':'&')+p}
 function get(u,f){var x=new XMLHttpRequest();x.open('GET',u);x.onload=function(){f(x.status==200?x.responseText:null)};x.onerror=function(){f(null)};x.send()}
 function rom(){return S&&S.rom48}
-function lab(a){if(SY.a[a]!==undefined)return SY.a[a];var n=L[a];if(n===undefined)return '';if(a<0x4000&&!rom())return '';return n}
+function lab(a){if(SY.a[a]!==undefined)return SY.a[a];if(S&&S.zrom8&&Z81V[a])return Z81V[a];var n=L[a];if(n===undefined)return '';if(a<0x4000&&!rom())return '';return n}
 function near(a){for(var i=a;i>=0&&i>a-0x800;i--){if(SY.a[i]!==undefined)return SY.a[i];if(a<0x4000&&rom()&&L[i]!==undefined)return L[i]}return ''}
 function link(a){var n=lab(a);return '<a href="#" data-a="'+a+'">$'+hx(a,4)+'</a>'+(n?' <span class="lb">'+esc(n)+'</span>':'')}
 function ops(t){return esc(t).replace(/\$([0-9A-F]{4})/g,function(m,v){return link(parseInt(v,16))})}
 // el estado
 function load(){if(busy)return;busy=true;get(urlS,function(t){busy=false;if(!t){$('stt').textContent=D.e;return}
  var s=JSON.parse(t);if(s.none){$('main').hidden=true;$('none').hidden=false;return}$('main').hidden=false;$('none').hidden=true;
- var key=s.p+':'+s.f+':'+s.r.PC+':'+s.t+':'+s.why+':'+JSON.stringify([s.bp,s.wp,s.rs,s.tron,s.heat,s.hacc,s.pl,s.ports,s.ay,s.pg]);if(key==lastKey&&s.p)return;
+ var key=s.p+':'+s.f+':'+s.r.PC+':'+s.t+':'+s.why+':'+JSON.stringify([s.bp,s.wp,s.rs,s.tron,s.heat,s.hacc,s.pl,s.ports,s.ay,s.pg,s.si2,s.slow]);if(key==lastKey&&s.p)return;
  if(s.p&&(!S||!S.p||S.f!=s.f||S.r.PC!=s.r.PC))base=prev;
  if(s.p)prev=s;S=s;lastKey=key;show()})}
 function show(){var s=S,r=s.r;
@@ -2067,14 +2067,15 @@ function show(){var s=S,r=s.r;
  document.body.classList.toggle('ed',!!s.p&&D.ro!='1');$('stt').className='stt'+(s.p?'':' run');
  ['run','pause'].forEach(function(i){$(i).hidden=(i=='run')!=!!s.p});
  ['frame','step','over','out'].forEach(function(i){$(i).disabled=!s.p||D.ro=='1'});
- var t=s.t;$('info').textContent=s.m+' · '+D.fr+' '+s.f+' · T '+t+' / '+s.ft+' ('+D.ln+' '+Math.floor(t/s.lw)+', '+D.cl+' '+(t%s.lw)+')'+(s.open?' '+D.mid:'')+' · IM '+s.im+' · '+D.ints+' '+(s.iff1?D.y:D.n)+(s.halt?' · HALT':'')+' · MEMPTR '+hx(s.wz,4);
+ var t=s.t;$('info').textContent=s.m+' · '+D.fr+' '+s.f+' · T '+t+' / '+s.ft+' ('+D.ln+' '+Math.floor(t/s.lw)+', '+D.cl+' '+(t%s.lw)+')'+(s.open?' '+D.mid:'')+' · IM '+s.im+' · '+D.ints+' '+(s.iff1?D.y:D.n)+(s.halt?' · HALT':'')+' · MEMPTR '+hx(s.wz,4)+(s.zrom8?' · '+(s.slow?D.slow:D.fast):'')+(s.tb?' · '+D.tb:'')+(dfx(s)?' · '+D.dfx:'');
+ $('sik').checked=!!s.si2;
  bps();wps();rss();trace();ayShow();ports();heatTick(!!s.p);
  var names=['AF',"AF'",'BC',"BC'",'DE',"DE'",'HL',"HL'",'IX','IY','SP','PC','I','R'],h='';
  names.forEach(function(n){var w=n=='I'||n=='R'?2:4,c=base&&base.r[n]!==r[n]&&s.p?' class="ch"':'';h+='<b>'+n+'</b><span'+c+' data-r="'+n+'">'+hx(r[n],w)+'</span>'});
  $('regs').innerHTML=h;var f=r.AF&255,fl='';
  ['S','Z','5','H','3','P','N','C'].forEach(function(n,i){fl+='<span data-f="'+(128>>i)+'"'+(f&(128>>i)?' class="on"':'')+'>'+n+'</span>'});$('flags').innerHTML=fl;
  var pg='';s.pg.forEach(function(p){pg+=esc(pgLine(p,s))+'<br>'});
- if(s.p7!==undefined)pg+='7FFD = '+hx(s.p7,2)+(s.p1!==undefined?' · 1FFD = '+hx(s.p1,2):'')+'<br>';
+ if(s.p7!==undefined)pg+='7FFD = '+hx(s.p7,2)+(s.p1!==undefined?' · 1FFD = '+hx(s.p1,2):'')+(s.pe!==undefined?' · EFF7 = '+hx(s.pe,2):'')+'<br>';
  $('pg').innerHTML=pg;
  var bs=$('bank');if(bs.options.length!=s.nb+1){var o='<option value="-1">'+esc(D.cur)+'</option>';for(var i=0;i<s.nb;i++)o+='<option value="'+i+'">'+D.bk+' '+i+'</option>';bs.innerHTML=o;bs.value=memBank;bs.hidden=!s.nb}
  dis();stack();mem()}
@@ -2125,11 +2126,11 @@ function ayShow(){var b=$('ayp');if(!S.ay){b.innerHTML='<span class="hint">'+esc
  b.innerHTML=h}
 // los puertos usados: [puerto, entradas, salidas, último valor, PC, último (4 E / 8 S)]
 var DEVS={0x00FE:'ULA',0x001F:'Kempston',0xFFFD:'AY (registro)',0xBFFD:'AY (dato)',0x7FFD:'128K (páginas)',0x1FFD:'+3 (páginas)',0x00FF:'Timex SCLD',0x00F4:'Timex MMU',0x00FB:'ZX Printer',0x00E3:'divMMC',0x00E7:'divMMC (SD)',0x00EB:'divMMC (SD)',0xFADF:'ratón Kempston',0xFBDF:'ratón Kempston',0xFFDF:'ratón Kempston',0xBF3B:'ULAplus',0xFF3B:'ULAplus',0x00DF:'SpecDrum'};
-function dev(p){if(DEVS[p])return DEVS[p];if(!(p&1))return 'ULA';var l=p&255;if(l==0x1F)return 'Kempston';if(DEVS[l]&&l>=0xE0)return DEVS[l];
+function dev(p,c){if(c)return D['dv'+c]||c;if(DEVS[p])return DEVS[p];if(!(p&1))return 'ULA';var l=p&255;if(l==0x1F)return 'Kempston';if(DEVS[l]&&l>=0xE0)return DEVS[l];
  if((p&0xC002)==0xC000)return 'AY (registro)';if((p&0xC002)==0x8000)return 'AY (dato)';if((p&0xF002)==0x1000)return '+3 (páginas)';if((p&0x8002)==0)return '128K (páginas)';return ''}
 function ports(){$('ptc').checked=!!S.pl;var b=$('ptw');if(!S.pl&&!S.ports.length){b.innerHTML='<span class="hint">'+esc(D.npl)+'</span>';return}
  var l=S.ports.slice().sort(function(a,b){return a[0]-b[0]}),h='<table><tr><th>'+esc(D.pto)+'</th><th>'+esc(D.ent)+'</th><th>'+esc(D.sal)+'</th><th>'+esc(D.val)+'</th><th>'+esc(D.hpc)+'</th><th>'+esc(D.nor)+'</th><th></th></tr>';
- l.forEach(function(e){var n=lab(e[4]);h+='<tr><td>'+hx(e[0],4)+'</td><td>'+(e[1]||'')+'</td><td>'+(e[2]||'')+'</td><td>'+(e[5]==4?'←':'→')+' '+hx(e[3],2)+'</td><td><a href="#" data-a="'+e[4]+'">'+hx(e[4],4)+'</a>'+(n?' <span class="lb">'+esc(n)+'</span>':'')+'</td><td>'+esc(dev(e[0]))+'</td><td>'+(D.ro=='1'?'':'<span class="wb" data-pw="'+e[0]+'" title="'+esc(D.wat)+'">◉</span>')+'</td></tr>'});
+ l.forEach(function(e){var n=lab(e[4]);h+='<tr><td>'+hx(e[0],4)+'</td><td>'+(e[1]||'')+'</td><td>'+(e[2]||'')+'</td><td>'+(e[5]==4?'←':'→')+' '+hx(e[3],2)+'</td><td><a href="#" data-a="'+e[4]+'">'+hx(e[4],4)+'</a>'+(n?' <span class="lb">'+esc(n)+'</span>':'')+'</td><td>'+esc(dev(e[0],e[6]))+'</td><td>'+(D.ro=='1'?'':'<span class="wb" data-pw="'+e[0]+'" title="'+esc(D.wat)+'">◉</span>')+'</td></tr>'});
  b.innerHTML=h+'</table>'+(S.plf?'<div class="hint">'+esc(D.plf)+'</div>':'')}
 // el mapa de memoria: cada punto, un byte (256 por fila): verde leído, rojo escrito, azul ejecutado
 var heatData=null,heatAt=0;
@@ -2145,9 +2146,17 @@ function heatAddr(e){var c=$('hmc'),r=c.getBoundingClientRect(),x=Math.floor((e.
 function extra(c,e,h){return (c?' <span class="cnd">'+esc(D.si)+' '+esc(c)+'</span>':'')+(e>1?' <span class="cnd">'+esc(D.cada)+' '+e+'</span>':'')+(h?' <span class="cnt">('+h+')</span>':'')}
 function extraCmd(c,n){c=$(c).value.trim();n=$(n).value.trim();return (c||n?'|'+c:'')+(n?'|'+(parseInt(n,10)||0):'')}
 function clearExtra(c,n){$(c).value='';$(n).value=''}
+// el ZX80/ZX81: el PC en la pantalla (por encima de 8000, sin el bit 6: la ULA da NOP; con M1NOT, solo de C000)
+function dfx(s){var pc=s.r.PC,b=parseInt(s.cb.substr(48*2,2),16);return s.zx&&pc>=0x8000&&!(b&0x40)&&!(s.m1n&&pc<0xC000)}
+// las variables del sistema del ZX81 (las de su manual; con la ROM de 8K)
+var Z81V={16384:'ERR_NR',16385:'FLAGS',16386:'ERR_SP',16388:'RAMTOP',16390:'MODE',16391:'PPC',16393:'VERSN',16394:'E_PPC',16396:'D_FILE',
+ 16398:'DF_CC',16400:'VARS',16402:'DEST',16404:'E_LINE',16406:'CH_ADD',16408:'X_PTR',16410:'STKBOT',16412:'STKEND',16414:'BREG',16415:'MEM',
+ 16418:'DF_SZ',16419:'S_TOP',16421:'LAST_K',16424:'MARGIN',16425:'NXTLIN',16427:'OLDPPC',16429:'FLAGX',16430:'STRLEN',16432:'T_ADDR',
+ 16434:'SEED',16436:'FRAMES',16438:'COORDS',16440:'PR_CC',16441:'S_POSN',16443:'CDFLAG',16444:'PRBUFF',16477:'MEMBOT'};
 // lo que ve la CPU en cada zona: [desde, bytes, qué, número, solo lectura, pantalla]
 function pgLine(p,s){var k=p[2],n=p[3],t,K={none:D.pnone,mfrom:D.pmfr,mfram:D.pmfw,divrom:D.pdvr,divram:D.pdvw,trdos:D.ptr,if1:D.pi1,if2:D.pi2,
- lec:D.plec,dock:D.pdock,exrom:'EXROM',prof:D.pprof,snflash:D.psnf,snram:D.psnr,snw5100:D.psnw,other:D.ov};
+ lec:D.plec,dock:D.pdock,exrom:'EXROM',prof:D.pprof,snflash:D.psnf,snram:D.psnr,snw5100:D.psnw,other:D.ov,
+ zrom:D.zrom,zromm:D.zromm,zram:D.zram,zramm:D.zramm,zlow:D.zlow,qsudg:D.qsudg};
  if(k=='ram')t=D.ram+' '+n+(p[5]?' ('+D.scr+')':'');else if(k=='rom')t='ROM'+(s.p7!==undefined||s.p1!==undefined?' '+n:'');
  else{t=K[k]||D.ov;if(k=='divram')t+=', '+D.bk+' '+n+(p[4]?' ('+D.pro+')':'');else if(n>=0&&k!='divrom')t+=' '+(k.slice(0,2)=='sn'?hx(n,2):n)}
  return hx(p[0],4)+' '+t}
@@ -2230,6 +2239,7 @@ $('bpb').onclick=bpAdd;$('rb').onclick=rsAdd;
 ['wpc','wpn'].forEach(function(i){$(i).onkeydown=function(e){if(e.key=='Enter')wpAdd()}});
 ['rl','rc'].forEach(function(i){$(i).onkeydown=function(e){if(e.key=='Enter')rsAdd()}});
 $('trc').onchange=function(){cmd('tr:'+(this.checked?1:0))};
+$('sik').onchange=function(){cmd('si:'+(this.checked?1:0))};
 $('ptc').onchange=function(){cmd('ports:'+(this.checked?1:0))};$('ptx').onclick=function(){cmd('portsclr')};
 $('hmk').onchange=function(){cmd('heat:'+(this.checked?1:0))};$('hmq').onchange=function(){cmd('hacc:'+(this.checked?1:0))};$('hmx').onclick=function(){cmd('heatclr')};
 $('hmc').onmousemove=function(e){var a=heatAddr(e);if(a===null||!heatData)return;var v=heatData[a],t=[],n=lab(a);
@@ -2262,7 +2272,13 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		"si", "cada", "sln", "pap", "tro", "trp",
 		"pnone", "pmfr", "pmfw", "pdvr", "pdvw", "ptr", "pi1", "pi2", "plec", "pdock", "pprof", "psnf", "psnr", "psnw", "pro",
 		"nay", "act", "per", "nt", "vol", "ton", "rui", "env", "sel",
-		"npl", "pto", "ent", "sal", "val", "nor", "wat", "plf", "exe", "nada"
+		"npl", "pto", "ent", "sal", "val", "nor", "wat", "plf", "exe", "nada",
+		"dvula", "dvkemp", "dvkempscorp", "dvmouse", "dvfuller", "dvayr", "dvayd", "dvtay", "dvp7ffd", "dvp1ffd",
+		"dvpeff7", "dvcmos", "dvfdc", "dvbetasys", "dvsmuc", "dvgs", "dvlec", "dvmf", "dvrtc", "dvsnet", "dvdivmmc",
+		"dvdivide", "dvzxmmc", "dvfdc3", "dvif1", "dvscld", "dvhsr", "dvulaplus", "dvcovox", "dvspecdrum",
+		"dvsdrive", "dvattr", "dvturbo", "dvfloat", "dvnone", "dvzxula", "dvnmion", "dvnmioff", "dvvsyncend",
+		"dvzxprn", "dvchroma", "dvzonxd", "dvzonxr", "zrom", "zromm", "zram", "zramm", "zlow", "qsudg", "dfx",
+		"slow", "fast", "tb"
 	};
 	const char *Texts[] =
 	{
@@ -2283,8 +2299,22 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		T ("Este modelo no tiene AY (o no está puesto)."), T ("el activo"), T ("periodo"), T ("nota"), T ("vol."),
 		T ("tono"), T ("ruido"), T ("envolvente"), T ("el registro elegido"),
 		T ("Márcalo para ir apuntando los puertos que usa el programa."), T ("puerto"), T ("entradas"), T ("salidas"),
-		T ("último"), T ("normalmente"), T ("Vigilar este puerto"), T ("Hay más de 64 puertos distintos: los demás no se apuntan."),
-		T ("ejecutado"), T ("nada")
+		T ("último"), T ("qué es"), T ("Vigilar este puerto"), T ("Hay más de 64 puertos distintos: los demás no se apuntan."),
+		T ("ejecutado"), T ("nada"),
+		T ("ULA (teclado, EAR, borde)"), T ("Kempston"), T ("Kempston del Scorpion (y estado del Beta 128)"),
+		T ("ratón Kempston"), T ("Fuller"), T ("AY (registro)"), T ("AY (dato)"), T ("AY del Timex"),
+		T ("paginación (7FFD)"), T ("paginación (1FFD)"), T ("Pentagon 1024 (EFF7)"), T ("reloj CMOS (Gluk)"),
+		T ("Beta 128 (WD1793)"), T ("Beta 128 (sistema)"), T ("SMUC"), T ("General Sound"), T ("LEC"),
+		T ("Multiface"), T ("reloj de esxDOS"), T ("Spectranet"), T ("divMMC"), T ("divIDE"), T ("ZXMMC"),
+		T ("disquetera del +3"), T ("Interface 1"), T ("Timex SCLD"), T ("Timex (paginación F4)"), T ("ULAplus"),
+		T ("Covox"), T ("SpecDrum"), T ("Soundrive"), T ("atributo que lee la ULA (puerto FF)"),
+		T ("turbo del Scorpion"), T ("nada (bus flotante)"), T ("nada"),
+		T ("ULA del ZX81 (teclado; empieza la VSYNC)"), T ("ULA del ZX81: NMI encendida (SLOW)"),
+		T ("ULA del ZX81: NMI apagada (FAST)"), T ("ULA del ZX81: acaba la VSYNC"), T ("ZX Printer"),
+		T ("Chroma 81"), T ("ZON X (AY, dato)"), T ("ZON X (AY, registro)"), T ("ROM"), T ("eco de la ROM"),
+		T ("RAM"), T ("eco de la RAM"), T ("RAM baja"), T ("RAM del QS UDG"),
+		T ("ejecutando la pantalla (la ULA le da NOP)"), T ("SLOW (NMI en cada línea)"),
+		T ("FAST"), T ("CPU a 7 MHz (los T, a 3,5 MHz)")
 	};
 	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
 	Html.Append (PageStyle);
@@ -2308,13 +2338,16 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		     pDis, T ("Seguir"), pDis, T ("Pausa"), T ("Paso"), T ("Saltar llamada"));
 	Html.Append (Line);
 	Line.Format ("<button id=\"out\" title=\"U\">%s</button><button id=\"frame\" title=\"F\">%s</button>"
+		     "<label class=\"sik\" title=\"%s\"><input type=\"checkbox\" id=\"sik\"%s> %s</label>"
 		     "<button id=\"syb\" title=\"%s\">%s</button><span class=\"syms\" id=\"syn\"></span>"
 		     "<input type=\"file\" id=\"syf\" accept=\".sym,.map,.lbl,.txt,.def,.equ\" hidden>"
 		     "<span class=\"stt\" id=\"stt\"></span></div>", T ("Salir de la rutina"), T ("Avanzar un cuadro"),
+		     T ("Si en un paso llega una interrupción (INT o NMI), sigue hasta que vuelve en vez de parar en ella (en el ZX81 en modo SLOW hay una NMI en cada línea)"),
+		     pDis, T ("Paso sin interrupciones"),
 		     T ("Fichero de símbolos (.sym, .map…) con los nombres de tu programa; se queda en este navegador"), T ("Símbolos…"));
 	Html.Append (Line);
 	Line.Format ("<div class=\"note\" id=\"none\" hidden>%s</div><div id=\"main\"><div class=\"st\" id=\"info\"></div>"
-		     "<div class=\"dg\">", T ("El depurador solo funciona con los Spectrum (no con el ZX80/ZX81)."));
+		     "<div class=\"dg\">", T ("El depurador no funciona con la ZX81+ del cartucho (sí con el ZX80/ZX81 de la página 1)."));
 	Html.Append (Line);
 	Line.Format ("<div class=\"pn\"><h3>%s</h3><div id=\"regs\"></div><div id=\"flags\"></div>"
 		     "<div class=\"hint\">%s</div><h3 style=\"margin-top:12px\">%s</h3><div id=\"pg\"></div>",

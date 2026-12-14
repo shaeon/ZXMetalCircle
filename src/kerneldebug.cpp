@@ -18,20 +18,20 @@
 // La ROM del 48K (o la de BASIC del 128K/+3, que lleva lo mismo): los nombres
 // de romlabels.cpp valen solo con ella (vista como la CPU: con la divMMC o el
 // Multiface encima, no)
-static boolean IsROM48 (CSpectrum *pSpectrum)
+static boolean IsROM48 (const CDebugTarget *pTarget)
 {
 	static const u8 Start[] = {0xF3, 0xAF, 0x11, 0xFF, 0xFF, 0xC3, 0xCB, 0x11};
 	static const u8 KeyInput[] = {0xFD, 0xCB, 0x02, 0x5E};	// 10A8 KEY-INPUT
 	for (unsigned i = 0; i < sizeof Start; i++)
 	{
-		if (CSpectrum::DebugRead ((u16) i, pSpectrum) != Start[i])
+		if (pTarget->DebugPeek ((u16) i) != Start[i])
 		{
 			return FALSE;
 		}
 	}
 	for (unsigned i = 0; i < sizeof KeyInput; i++)
 	{
-		if (CSpectrum::DebugRead ((u16) (0x10A8 + i), pSpectrum) != KeyInput[i])
+		if (pTarget->DebugPeek ((u16) (0x10A8 + i)) != KeyInput[i])
 		{
 			return FALSE;
 		}
@@ -39,14 +39,14 @@ static boolean IsROM48 (CSpectrum *pSpectrum)
 	return TRUE;
 }
 
-static void AppendHex (CString *pOut, CSpectrum *pSpectrum, u16 nAddress, unsigned nCount)	// (como la CPU)
+static void AppendHex (CString *pOut, const CDebugTarget *pTarget, u16 nAddress, unsigned nCount)	// (como la CPU)
 {
 	static const char Digits[] = "0123456789ABCDEF";
 	char Buf[2 * 256 + 1];
 	unsigned n = 0;
 	for (unsigned i = 0; i < nCount && n + 2 < sizeof Buf; i++)
 	{
-		u8 b = CSpectrum::DebugRead ((u16) (nAddress + i), pSpectrum);
+		u8 b = pTarget->DebugPeek ((u16) (nAddress + i));
 		Buf[n++] = Digits[b >> 4];
 		Buf[n++] = Digits[b & 15];
 	}
@@ -56,19 +56,19 @@ static void AppendHex (CString *pOut, CSpectrum *pSpectrum, u16 nAddress, unsign
 
 boolean CKernel::DebugState (CString *pJSON)
 {
-	if (IsZX81Active () || IsRealZX81Active ())
+	CDebugTarget *pTarget = DebugTarget ();
+	if (pTarget == 0)
 	{
 		return FALSE;
 	}
-	const Z80 *pCPU = m_pSpectrum->GetCPU ();
-	const CMemory *pMem = m_pSpectrum->GetMemory ();
-	const TMachineTiming *pTiming = m_pSpectrum->GetTiming ();
+	const Z80 *pCPU = pTarget->DebugCPU ();
 	CString Part;
 
 	*pJSON = "{";
-	Part.Format ("\"m\":\"%s\",\"p\":%u,\"f\":%u,\"t\":%d,\"ft\":%d,\"lw\":%d,",
-		     pTiming->pName, m_bPaused || m_Menu.IsOpen () ? 1 : 0, m_pSpectrum->GetFrameCount (),
-		     m_pSpectrum->GetFrameTstate (), pTiming->nTstatesFrame, pTiming->nTstatesLine);
+	Part.Format ("\"m\":\"%s\",\"p\":%u,\"f\":%u,\"t\":%d,\"ft\":%u,\"lw\":%u,\"si2\":%u,",
+		     pTarget->DebugModelName (), m_bPaused || m_Menu.IsOpen () ? 1 : 0, pTarget->DebugFrameCount (),
+		     pTarget->DebugTstate (), pTarget->DebugFrameTstates (), pTarget->DebugLineTstates (),
+		     m_Debug.IsSkipInterrupts () ? 1 : 0);
 	pJSON->Append (Part);
 	Part.Format ("\"r\":{\"AF\":%u,\"BC\":%u,\"DE\":%u,\"HL\":%u,\"AF'\":%u,\"BC'\":%u,\"DE'\":%u,\"HL'\":%u,"
 		     "\"IX\":%u,\"IY\":%u,\"SP\":%u,\"PC\":%u,\"I\":%u,\"R\":%u},",
@@ -79,7 +79,7 @@ boolean CKernel::DebugState (CString *pJSON)
 	pJSON->Append (Part);
 	Part.Format ("\"im\":%u,\"iff1\":%u,\"iff2\":%u,\"halt\":%u,\"wz\":%u,\"rom48\":%u,",
 		     (unsigned) pCPU->getIM (), pCPU->isIFF1 () ? 1 : 0, pCPU->isIFF2 () ? 1 : 0,
-		     pCPU->isHalted () ? 1 : 0, pCPU->getMemPtr (), IsROM48 (m_pSpectrum) ? 1 : 0);
+		     pCPU->isHalted () ? 1 : 0, pCPU->getMemPtr (), IsROM48 (pTarget) ? 1 : 0);
 	pJSON->Append (Part);
 
 	// por qué ha parado (1 punto de parada, 2 paso, 3 hasta aquí, 4
@@ -88,8 +88,8 @@ boolean CKernel::DebugState (CString *pJSON)
 	// banco, condición, cada, veces])
 	char Cond[32];
 	Part.Format ("\"why\":%u,\"open\":%u,\"pcb\":%d,\"fsb\":%d,\"bp\":[", m_Debug.GetReason (),
-		     m_pSpectrum->IsFrameOpen () ? 1 : 0, CSpectrum::DebugBankOf (pCPU->getRegPC (), m_pSpectrum),
-		     pTiming->nFirstScrByte);
+		     pTarget->DebugIsFrameOpen () ? 1 : 0, pTarget->DebugBank (pCPU->getRegPC ()),
+		     pTarget->DebugFirstPaperTstate ());
 	pJSON->Append (Part);
 	for (unsigned i = 0; i < m_Debug.GetBreakCount (); i++)
 	{
@@ -131,32 +131,17 @@ boolean CKernel::DebugState (CString *pJSON)
 	for (unsigned i = 0; i < m_Debug.GetPortCount (); i++)
 	{
 		const CDebugControl::TPortEntry &E = m_Debug.GetPort (i);
-		Part.Format ("%s[%u,%u,%u,%u,%u,%u]", i > 0 ? "," : "", E.nPort, E.nIn, E.nOut, E.nValue, E.nPC, E.nLastKind);
+		Part.Format ("%s[%u,%u,%u,%u,%u,%u,\"%s\"]", i > 0 ? "," : "", E.nPort, E.nIn, E.nOut, E.nValue, E.nPC,
+			     E.nLastKind, E.pName != 0 ? E.pName : "");
 		pJSON->Append (Part);
 	}
 	pJSON->Append ("],");
 
-	// el AY (y el segundo de la TurboSound): sus 16 registros, el elegido, el
-	// reloj y cuál es el activo
-	if (m_pSpectrum->HasAY ())
+	// lo propio de la máquina: paginación, AY, ZX81... (CDebugTarget::DebugJSON)
 	{
-		pJSON->Append ("\"ay\":[");
-		for (unsigned nChip = 0; nChip < (m_pSpectrum->HasTurboSound () ? 2U : 1U); nChip++)
-		{
-			const CAY8912 *pAY = nChip == 0 ? m_pSpectrum->GetAY () : m_pSpectrum->GetAY2 ();
-			Part.Format ("%s[\"", nChip > 0 ? "," : "");
-			pJSON->Append (Part);
-			for (unsigned r = 0; r < 16; r++)
-			{
-				Part.Format ("%02X", pAY->GetRegister (r));
-				pJSON->Append (Part);
-			}
-			Part.Format ("\",%u]", pAY->GetAddressLatch ());
-			pJSON->Append (Part);
-		}
-		Part.Format ("],\"ayc\":%u,\"ayk\":%u,", pTiming->nClockFreq / 2,
-			     m_pSpectrum->HasTurboSound () ? m_pSpectrum->GetTurboSoundChip () : 0);
-		pJSON->Append (Part);
+		char Buf[256];
+		pTarget->DebugJSON (Buf, sizeof Buf);
+		pJSON->Append (Buf);
 	}
 	if (m_Debug.IsTraceOn () && (m_bPaused || m_Menu.IsOpen ()))
 	{
@@ -164,9 +149,9 @@ boolean CKernel::DebugState (CString *pJSON)
 		for (unsigned i = 0; i < m_Debug.GetTraceCount (); i++)
 		{
 			u16 a = m_Debug.GetTrace (i);
-			Part.Format ("%s[%u,\"%02X%02X%02X%02X\"]", i > 0 ? "," : "", a, CSpectrum::DebugRead (a, m_pSpectrum),
-				     CSpectrum::DebugRead ((u16) (a + 1), m_pSpectrum), CSpectrum::DebugRead ((u16) (a + 2), m_pSpectrum),
-				     CSpectrum::DebugRead ((u16) (a + 3), m_pSpectrum));
+			Part.Format ("%s[%u,\"%02X%02X%02X%02X\"]", i > 0 ? "," : "", a, pTarget->DebugPeek (a),
+				     pTarget->DebugPeek ((u16) (a + 1)), pTarget->DebugPeek ((u16) (a + 2)),
+				     pTarget->DebugPeek ((u16) (a + 3)));
 			pJSON->Append (Part);
 		}
 		pJSON->Append ("],");
@@ -179,38 +164,25 @@ boolean CKernel::DebugState (CString *pJSON)
 	}
 
 	// qué ve la CPU en cada zona: [desde, bytes, qué, número, solo lectura,
-	// pantalla] (CSpectrum::DebugRegions), y los puertos de paginación
+	// pantalla] (CDebugTarget::DebugRegions)
 	pJSON->Append ("\"pg\":[");
-	CSpectrum::TDebugRegion Regions[16];
-	unsigned nRegions = m_pSpectrum->DebugRegions (Regions, 16);
+	TDebugRegion Regions[64];
+	unsigned nRegions = pTarget->DebugRegions (Regions, 64);
 	for (unsigned i = 0; i < nRegions; i++)
 	{
-		const CSpectrum::TDebugRegion &R = Regions[i];
+		const TDebugRegion &R = Regions[i];
 		Part.Format ("%s[%u,%u,\"%s\",%d,%u,%u]", i > 0 ? "," : "", R.nFrom, R.nSize, R.pKind, R.n,
 			     R.bReadOnly ? 1 : 0, R.bScreen ? 1 : 0);
 		pJSON->Append (Part);
 	}
 	pJSON->Append ("],");
-	TCodeModel Code = pMem->GetCodeModel ();
-	Part.Format ("\"nb\":%u,", Code == CodeModel128K || Code == CodeModelPlus3 ? pMem->GetRAMBanks () : 0);
-	pJSON->Append (Part);
-	if (Code == CodeModel128K || Code == CodeModelPlus3)
-	{
-		Part.Format ("\"p7\":%u,", pMem->GetPort7FFD ());
-		pJSON->Append (Part);
-		if (Code == CodeModelPlus3 || ModelHas (m_pSpectrum->GetModel (), MODEL_SCORPION))
-		{
-			Part.Format ("\"p1\":%u,", pMem->GetPort1FFD ());
-			pJSON->Append (Part);
-		}
-	}
 
 	// el código alrededor del PC (el desensamblado lo hace la página)
 	u16 nPC = pCPU->getRegPC ();
 	u16 nCode = (u16) (nPC - 48);
 	Part.Format ("\"ca\":%u,\"cb\":\"", nCode);
 	pJSON->Append (Part);
-	AppendHex (pJSON, m_pSpectrum, nCode, 208);
+	AppendHex (pJSON, pTarget, nCode, 208);
 
 	// la pila: 16 valores, cada uno con los 3 bytes de antes de esa dirección
 	// (para ver si es la vuelta de un CALL o de un RST)
@@ -219,10 +191,10 @@ boolean CKernel::DebugState (CString *pJSON)
 	for (unsigned i = 0; i < 16; i++)
 	{
 		u16 nAddr = (u16) (nSP + 2 * i);
-		u16 nValue = CSpectrum::DebugRead (nAddr, m_pSpectrum) | (CSpectrum::DebugRead ((u16) (nAddr + 1), m_pSpectrum) << 8);
+		u16 nValue = pTarget->DebugPeek (nAddr) | (pTarget->DebugPeek ((u16) (nAddr + 1)) << 8);
 		Part.Format ("%s[%u,%u,\"", i > 0 ? "," : "", nAddr, nValue);
 		pJSON->Append (Part);
-		AppendHex (pJSON, m_pSpectrum, (u16) (nValue - 3), 3);
+		AppendHex (pJSON, pTarget, (u16) (nValue - 3), 3);
 		pJSON->Append ("\"]");
 	}
 	pJSON->Append ("]}");
@@ -233,29 +205,65 @@ boolean CKernel::DebugState (CString *pJSON)
 // de RAM (nAddress dentro de él). Devuelve los leídos
 unsigned CKernel::DebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount)
 {
-	if (IsZX81Active () || IsRealZX81Active ())
+	const CDebugTarget *pTarget = DebugTarget ();
+	if (pTarget == 0)
 	{
 		return 0;
 	}
-	const CMemory *pMem = m_pSpectrum->GetMemory ();
 	if (nBank >= 0)
 	{
-		if ((unsigned) nBank >= pMem->GetRAMBanks ())
+		if ((unsigned) nBank >= pTarget->DebugBankCount ())
 		{
 			return 0;
 		}
-		const u8 *pBank = pMem->Bank ((unsigned) nBank);
 		for (unsigned i = 0; i < nCount; i++)
 		{
-			pBuffer[i] = pBank[(nAddress + i) & 0x3FFF];
+			pBuffer[i] = pTarget->DebugBankPeek ((unsigned) nBank, (u16) ((nAddress + i) & 0x3FFF));
 		}
 		return nCount;
 	}
 	for (unsigned i = 0; i < nCount; i++)
 	{
-		pBuffer[i] = CSpectrum::DebugRead ((u16) (nAddress + i), m_pSpectrum);
+		pBuffer[i] = pTarget->DebugPeek ((u16) (nAddress + i));
 	}
 	return nCount;
+}
+
+// El objetivo del depurador: la máquina que corre (0: ninguna; el ZX81+ del
+// cartucho es un 128K que emula un ZX81: no se depura)
+CDebugTarget *CKernel::DebugTarget (void)
+{
+	if (IsRealZX81Active ())
+	{
+		return m_pZX81Machine;
+	}
+	if (IsZX81Active ())
+	{
+		return 0;
+	}
+	return m_pSpectrum;
+}
+
+// Cada acceso, al depurador solo si quiere verlos (vigilancias, mapa,
+// puertos); en las dos máquinas (la que no corre, no hace nada)
+void CKernel::UpdateDebugHooks (void)
+{
+	CDebugControl *pWatch = m_Debug.NeedsAccess () ? &m_Debug : 0;
+	m_pSpectrum->DebugWatch (pWatch);
+	if (m_pZX81Machine != 0)
+	{
+		m_pZX81Machine->DebugWatch (pWatch);
+	}
+}
+
+// ¿El depurador ha dejado el cuadro a medias en la máquina que corre?
+boolean CKernel::DebugFrameOpen (void) const
+{
+	if (m_pMachine == m_pSpectrum)
+	{
+		return m_pSpectrum->IsFrameOpen ();
+	}
+	return m_pZX81Machine != 0 && m_pMachine == m_pZX81Machine && m_pZX81Machine->DebugIsFrameOpen ();
 }
 
 // "dirección[:banco]" en hexadecimal (banco en decimal; sin él, -1)
@@ -379,7 +387,12 @@ boolean CKernel::DebugSetRegister (const char *p)
 	{
 		return FALSE;
 	}
-	Z80 *pCPU = m_pSpectrum->GetCPUForDebug ();
+	CDebugTarget *pTarget = DebugTarget ();
+	if (pTarget == 0)
+	{
+		return FALSE;
+	}
+	Z80 *pCPU = pTarget->DebugCPUWrite ();
 	static const char *Names[] = {"AF", "BC", "DE", "HL", "AF'", "BC'", "DE'", "HL'", "IX", "IY", "SP", "PC", "I", "R"};
 	unsigned i = 0;
 	while (i < sizeof Names / sizeof Names[0] && strcmp (Name, Names[i]) != 0)
@@ -411,6 +424,11 @@ boolean CKernel::DebugSetRegister (const char *p)
 // m:<dirección>[:<banco>]=<bytes en hexadecimal>: escribir en la memoria
 boolean CKernel::DebugSetMemory (const char *p)
 {
+	CDebugTarget *pTarget = DebugTarget ();
+	if (pTarget == 0)
+	{
+		return FALSE;
+	}
 	unsigned nAddress, nBank = 0;
 	if (!ParseHex (&p, 4, &nAddress))
 	{
@@ -444,7 +462,7 @@ boolean CKernel::DebugSetMemory (const char *p)
 	}
 	for (unsigned i = 0; i < nCount; i++)
 	{
-		m_pSpectrum->DebugWrite ((u16) (nAddress + i), nBankArg, Data[i]);
+		pTarget->DebugPoke ((u16) (nAddress + i), nBankArg, Data[i]);
 	}
 	return nCount > 0;
 }
@@ -488,11 +506,12 @@ static boolean SplitExtras (const char *pCommand, char *pMain, unsigned nSize, T
 // rs-:<n>, tr:0|1, r:<registro>=<valor>, m:<dir>[:banco]=<bytes>
 void CKernel::DebugCommand (const char *pCommand)
 {
-	if (IsZX81Active () || IsRealZX81Active ())
+	CDebugTarget *pTarget = DebugTarget ();
+	if (pTarget == 0)
 	{
 		return;
 	}
-	const Z80 *pCPU = m_pSpectrum->GetCPU ();
+	const Z80 *pCPU = pTarget->DebugCPU ();
 	u16 nAddress;
 	int nBank;
 	boolean bStopped = m_bPaused && !m_Menu.IsOpen ();
@@ -564,7 +583,12 @@ void CKernel::DebugCommand (const char *pCommand)
 		{
 			m_Debug.ClearPortLog ();
 		}
-		m_pSpectrum->SetWatch (m_Debug.NeedsAccess () ? &m_Debug : 0);
+		UpdateDebugHooks ();
+		return;
+	}
+	if (strcmp (pCommand, "si:1") == 0 || strcmp (pCommand, "si:0") == 0)
+	{
+		m_Debug.SetSkipInterrupts (pCommand[3] == '1');	// paso sin entrar en las interrupciones
 		return;
 	}
 	if (strcmp (pCommand, "tr:1") == 0 || strcmp (pCommand, "tr:0") == 0)
@@ -604,7 +628,7 @@ void CKernel::DebugCommand (const char *pCommand)
 		{
 			m_Debug.ClearWatches ();
 		}
-		m_pSpectrum->SetWatch (m_Debug.NeedsAccess () ? &m_Debug : 0);
+		UpdateDebugHooks ();
 		return;
 	}
 	if (strncmp (pCommand, "r:", 2) == 0 || strncmp (pCommand, "m:", 2) == 0)
@@ -652,7 +676,7 @@ void CKernel::DebugCommand (const char *pCommand)
 	{
 		return;				// (paso a paso, solo en pausa)
 	}
-	m_Debug.Start (Mode, pCPU->getRegPC (), pCPU->getRegSP (), nTarget, CSpectrum::DebugRead, m_pSpectrum);
+	m_Debug.Start (Mode, pCPU->getRegPC (), pCPU->getRegSP (), nTarget, CDebugTarget::Peek, pTarget);
 	m_bPaused = FALSE;
 	m_nNextFrameTime = 0;
 }

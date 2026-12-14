@@ -14,7 +14,7 @@
 #define _zx_spectrum_h
 
 #include "machine.h"
-#include "debugctl.h"
+#include "debugtarget.h"
 #include "machinebase.h"
 #include "ula.h"
 #include "zxmemory.h"
@@ -45,7 +45,7 @@ class CSnapshot;
 
 // final: nadie hereda de CSpectrum, así que sus propias llamadas a lo de
 // CMachine (RunFrame, WriteMemory...) siguen siendo directas, sin tabla virtual
-class CSpectrum final : public Z80operations, public CMachine
+class CSpectrum final : public Z80operations, public CMachine, public CDebugTarget
 {
 	friend class CSnapshot;		// carga y grabación de snapshots
 
@@ -104,27 +104,41 @@ public:
 		if (pDebug != 0)
 		{
 			pDebug->SetRegReader (DebugReg, this);
+			pDebug->SetPortNamer (DebugPortName, this);
 		}
 	}
 	boolean IsFrameOpen (void) const	{ return m_bFrameOpen; }
 	// Cuadros desde el último reset (o cambio de modelo): el del depurador
 	unsigned GetFrameCount (void) const	{ return m_nFrameCount; }
 	static int DebugBankOf (uint16_t nAddress, void *pParam);
-	// Qué ve la CPU en la memoria, por zonas: de nFrom, nSize bytes, pKind
-	// ("ram", "rom", "none", "mfrom", "mfram", "divrom", "divram", "trdos",
-	// "if1", "if2", "lec", "dock", "exrom", "prof", "snflash", "snram",
-	// "snw5100", "other") con su número (banco, ROM, página) o -1, si es de
-	// solo lectura y si es la pantalla. Dentro de cada trozo de 16 KB
-	struct TDebugRegion
-	{
-		uint16_t nFrom;
-		uint16_t nSize;
-		const char *pKind;
-		int n;
-		boolean bReadOnly;
-		boolean bScreen;
-	};
-	unsigned DebugRegions (TDebugRegion *pRegions, unsigned nMax) const;
+	// Qué ve la CPU en la memoria, por zonas (debugtarget.h): pKind "ram",
+	// "rom", "none", "mfrom", "mfram", "divrom", "divram", "trdos", "if1",
+	// "if2", "lec", "dock", "exrom", "prof", "snflash", "snram", "snw5100" u
+	// "other". Dentro de cada trozo de 16 KB
+	typedef ::TDebugRegion TDebugRegion;
+	unsigned DebugRegions (TDebugRegion *pRegions, unsigned nMax) const override;
+
+	// CDebugTarget (el depurador de la web)
+	const Z80 *DebugCPU (void) const override	{ return &m_CPU; }
+	Z80 *DebugCPUWrite (void) override		{ return &m_CPU; }
+	const char *DebugModelName (void) const override	{ return m_pTiming->pName; }
+	int DebugTstate (void) const override		{ return GetFrameTstate (); }
+	unsigned DebugFrameTstates (void) const override	{ return m_pTiming->nTstatesFrame; }
+	unsigned DebugLineTstates (void) const override	{ return m_pTiming->nTstatesLine; }
+	int DebugFirstPaperTstate (void) const override	{ return m_pTiming->nFirstScrByte; }
+	unsigned DebugFrameCount (void) const override	{ return m_nFrameCount; }
+	boolean DebugIsFrameOpen (void) const override	{ return m_bFrameOpen; }
+	uint8_t DebugPeek (uint16_t nAddress) const override	{ return DebugRead (nAddress, (void *) this); }
+	void DebugPoke (uint16_t nAddress, int nBank, uint8_t nValue) override	{ DebugWrite (nAddress, nBank, nValue); }
+	int DebugBank (uint16_t nAddress) const override	{ return DebugBankOf (nAddress, (void *) this); }
+	unsigned DebugBankCount (void) const override;
+	uint8_t DebugBankPeek (unsigned nBank, uint16_t nOffset) const override;
+	void DebugAttach (CDebugControl *pDebug) override	{ SetDebug (pDebug); }
+	void DebugWatch (CDebugControl *pWatch) override	{ SetWatch (pWatch); }
+	unsigned DebugJSON (char *pBuffer, unsigned nSize) const override;
+	// Qué contesta en un puerto ahora (código para la página; ver PortDevice)
+	static const char *DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam);
+	const char *PortDevice (uint16_t nPort, boolean bIn, uint8_t nValue) const;
 private:
 	void DebugPart (unsigned nPart, TDebugRegion *pR) const;
 public:

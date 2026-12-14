@@ -103,6 +103,10 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 	m_bRealLoad (FALSE),
 	m_bTapePlaying (FALSE),
 	m_CPU (this),
+	m_pDebug (0),
+	m_pWatch (0),
+	m_bFrameOpen (FALSE),
+	m_nDebugFrames (0),
 	m_bPrinter (FALSE),
 	m_bChroma (FALSE),
 	m_nChromaMode (0),
@@ -319,6 +323,136 @@ const TFileType *CZX81Machine::GetFileTypes (void) const
 }
 
 
+////////////////////////////////////////////////////////////////////////////////
+// El depurador de la web (CDebugTarget)
+
+void CZX81Machine::DebugPoke (uint16_t nAddress, int nBank, uint8_t nValue)
+{
+	WriteMemory (nAddress, nValue);		// (como el Z80: la ROM no se escribe)
+}
+
+// La memoria por KB, como la ve la CPU al leer datos: la ROM (8K; 4K en el
+// ZX80) y sus ecos, la RAM y sus ecos (con 1K a 4K se repite hasta 0x7FFF, y
+// todo se repite arriba sin 32K o 48K), la RAM baja (0x2000-0x3FFF) y la del
+// QS UDG. Seguido lo mismo, junto, dentro de cada trozo de 16 KB
+unsigned CZX81Machine::DebugRegions (TDebugRegion *pRegions, unsigned nMax) const
+{
+	unsigned n = 0;
+	unsigned nROM = IsZX80 () && m_Board == BoardZX80 ? 4 : 8;	// KB
+	for (unsigned f = 0; f < 64 && n < nMax; f++)
+	{
+		const u8 *p = m_pPage[f];
+		TDebugRegion R;
+		R.nFrom = (uint16_t) (f * 1024);
+		R.nSize = 1024;
+		R.n = -1;
+		R.bReadOnly = !m_bWritable[f];
+		R.bScreen = FALSE;
+		if (p >= m_QSRAM && p < m_QSRAM + sizeof m_QSRAM)
+		{
+			R.pKind = "qsudg";
+		}
+		else
+		{
+			unsigned nOffset = (unsigned) (p - m_Memory);
+			if (nOffset < 0x2000)
+			{
+				R.pKind = nOffset == f * 1024 && f < nROM ? "zrom" : "zromm";
+			}
+			else if (nOffset < 0x4000)
+			{
+				R.pKind = "zlow";
+			}
+			else
+			{
+				R.pKind = nOffset == f * 1024 ? "zram" : "zramm";
+			}
+		}
+		TDebugRegion *pLast = n > 0 ? &pRegions[n - 1] : 0;
+		if (   pLast != 0 && (pLast->nFrom >> 14) == (R.nFrom >> 14) && pLast->pKind == R.pKind
+		    && pLast->bReadOnly == R.bReadOnly)
+		{
+			pLast->nSize += R.nSize;
+		}
+		else
+		{
+			pRegions[n++] = R;
+		}
+	}
+	return n;
+}
+
+// Lo propio del ZX80/ZX81 en el estado: qué es (para las variables del
+// sistema: con la ROM de 8K son las del ZX81), el modo SLOW (el bit 7 de
+// CDFLAG: el generador de NMI se apaga y enciende en cada cuadro), M1NOT (para saber si se ejecuta la pantalla) y el AY de la tarjeta
+unsigned CZX81Machine::DebugJSON (char *pBuffer, unsigned nSize) const
+{
+	unsigned n = 0;
+#define DBG_ADD(...)	do { if (n < nSize) { int r_ = snprintf (pBuffer + n, nSize - n, __VA_ARGS__); \
+				if (r_ > 0) n += (unsigned) r_; if (n >= nSize) n = nSize - 1; } } while (0)
+	if (nSize > 0) pBuffer[0] = 0;
+	DBG_ADD ("\"nb\":0,\"zx\":%u,\"zrom8\":%u,\"slow\":%u,\"m1n\":%u,", IsZX80 () ? 80 : 81,
+		 m_Board != BoardZX80 ? 1 : 0, m_Board != BoardZX80 && (ReadMemory (0x403B) & 0x80) ? 1 : 0, m_bM1NOT ? 1 : 0);
+	if (m_SoundBoard != SoundNone)
+	{
+		DBG_ADD ("\"ay\":[[\"");
+		for (unsigned r = 0; r < 16; r++)
+		{
+			DBG_ADD ("%02X", m_AY.GetRegister (r));
+		}
+		DBG_ADD ("\",%u]],\"ayc\":%u,\"ayk\":0,", m_AY.GetAddressLatch (),
+			 m_SoundBoard == SoundZONX ? 1625000U : 812500U);
+	}
+#undef DBG_ADD
+	return n;
+}
+
+uint16_t CZX81Machine::DebugReg (unsigned nReg, void *pParam)
+{
+	const Z80 &CPU = ((CZX81Machine *) pParam)->m_CPU;
+	switch (nReg)
+	{
+	case DebugRegA:		return CPU.getRegA ();
+	case DebugRegF:		return CPU.getFlags ();
+	case DebugRegB:		return CPU.getRegB ();
+	case DebugRegC:		return CPU.getRegC ();
+	case DebugRegD:		return CPU.getRegD ();
+	case DebugRegE:		return CPU.getRegE ();
+	case DebugRegH:		return CPU.getRegH ();
+	case DebugRegL:		return CPU.getRegL ();
+	case DebugRegAF:	return CPU.getRegAF ();
+	case DebugRegBC:	return CPU.getRegBC ();
+	case DebugRegDE:	return CPU.getRegDE ();
+	case DebugRegHL:	return CPU.getRegHL ();
+	case DebugRegIX:	return CPU.getRegIX ();
+	case DebugRegIY:	return CPU.getRegIY ();
+	case DebugRegSP:	return CPU.getRegSP ();
+	case DebugRegPC:	return CPU.getRegPC ();
+	case DebugRegI:		return CPU.getRegI ();
+	case DebugRegR:		return CPU.getRegR ();
+	default:		return 0;
+	}
+}
+
+// Qué contesta en un puerto (como inPort y outPort)
+const char *CZX81Machine::DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam)
+{
+	const CZX81Machine *pThis = (const CZX81Machine *) pParam;
+	u8 nLow = nPort & 0xFF;
+	if (pThis->m_bPrinter && !(nPort & 4))		return "zxprn";
+	if (pThis->m_bChroma && nPort == 0x7FEF)		return "chroma";
+	if (nKind & WATCH_IN)
+	{
+		return nPort & 1 ? "float" : "zxula";
+	}
+	if (pThis->m_SoundBoard == SoundZONX)
+	{
+		if (nLow == 0x0F || nLow == 0x1F)	return "zonxd";
+		if (nLow == 0xBF || nLow == 0xCF || nLow == 0xDF)	return "zonxr";
+	}
+	return nLow == 0xFE ? "nmion" : nLow == 0xFD ? "nmioff" : "vsyncend";
+}
+
 void CZX81Machine::WriteMemory (u16 nAddress, u8 nValue)
 {
 	if (m_CharBoard == CharQSUDG && (nAddress & 0xFC00) == 0x8400)
@@ -333,6 +467,8 @@ void CZX81Machine::WriteMemory (u16 nAddress, u8 nValue)
 
 void CZX81Machine::Reset (void)
 {
+	m_bFrameOpen = FALSE;			// (un cuadro a medias del depurador: de nuevo)
+	m_nDebugFrames = 0;
 	m_CPU.reset ();
 	m_nTstates = 0;
 	m_nDone = 0;
@@ -387,10 +523,38 @@ void CZX81Machine::ResetULA (void)
 void CZX81Machine::RunFrame (void)
 {
 	const int nFrame = (int) GetFrameTstates ();
-	m_Audio.SetFrameStart (m_nFrames * nFrame);
+	if (m_pDebug != 0)			// (el depurador, de quien corre)
+	{
+		m_pDebug->SetRegReader (DebugReg, this);
+		m_pDebug->SetPortNamer (DebugPortName, this);
+	}
+	if (m_bFrameOpen)			// (paró a medias: sigue donde iba)
+	{
+		if (m_pDebug != 0)
+		{
+			m_pDebug->SkipNext ();
+		}
+	}
+	else
+	{
+		m_Audio.SetFrameStart (m_nFrames * nFrame);
+	}
+	m_bFrameOpen = TRUE;
 	while (m_nTstates < nFrame)
 	{
+		// el depurador: antes de cada instrucción, si hay que parar aquí
+		if (   m_pDebug != 0 && m_pDebug->IsArmed ()
+		    && m_pDebug->Check (m_CPU.getRegPC (), m_CPU.getRegSP (), m_nTstates, DebugBankOf, this))
+		{
+			return;			// (el cuadro sigue abierto)
+		}
 		m_CPU.execute ();
+	}
+	m_bFrameOpen = FALSE;
+	m_nDebugFrames++;
+	if (m_pDebug != 0)
+	{
+		m_pDebug->EndFrame ();		// (el mapa de memoria del cuadro)
 	}
 	m_Audio.EndFrame (nFrame);
 
@@ -403,6 +567,16 @@ void CZX81Machine::RunFrame (void)
 // El Z80
 
 uint8_t CZX81Machine::fetchOpcode (uint16_t address)
+{
+	uint8_t nOpcode = FetchOpcode (address);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_EXEC, address, nOpcode);	// (el mapa de memoria)
+	}
+	return nOpcode;
+}
+
+uint8_t CZX81Machine::FetchOpcode (uint16_t address)
 {
 	if (m_bNMITaking)			// la lectura que hace la NMI al entrar
 	{
@@ -505,12 +679,21 @@ void CZX81Machine::DrawChar (u8 nOpcode, u16 nAddress)
 uint8_t CZX81Machine::peek8 (uint16_t address)
 {
 	m_nTstates += 3;
-	return m_pPage[address >> 10][address & 0x3FF];
+	uint8_t nValue = m_pPage[address >> 10][address & 0x3FF];
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_READ, address, nValue);
+	}
+	return nValue;
 }
 
 void CZX81Machine::poke8 (uint16_t address, uint8_t value)
 {
 	m_nTstates += 3;
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_WRITE, address, value);
+	}
 	if (m_CharBoard == CharQSUDG && (address & 0xFC00) == 0x8400)
 	{
 		m_bQSEnabled = TRUE;
@@ -549,6 +732,16 @@ void CZX81Machine::poke16 (uint16_t address, RegisterPair word)
 // la VSYNC
 uint8_t CZX81Machine::inPort (uint16_t port)
 {
+	uint8_t nValue = InPort (port);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_IN, port, nValue);
+	}
+	return nValue;
+}
+
+uint8_t CZX81Machine::InPort (uint16_t port)
+{
 	m_nTstates += 4;
 	if (m_bPrinter && !(port & 4))		// la ZX Printer (FB: solo mira A2)
 	{
@@ -577,6 +770,10 @@ uint8_t CZX81Machine::inPort (uint16_t port)
 // la VSYNC
 void CZX81Machine::outPort (uint16_t port, uint8_t value)
 {
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_OUT, port, value);
+	}
 	m_nTstates += 4;
 	TVSound (1);				// (acaba la VSYNC)
 	if (m_bPrinter && !(port & 4))

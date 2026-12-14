@@ -3847,7 +3847,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 			m_Debug.SetTrace (false);
 			m_Debug.SetHeat (false);
 			m_Debug.SetPortLog (false);
-			m_pSpectrum->SetWatch (0);
+			UpdateDebugHooks ();
 			m_Debug.Stop ();
 		}
 	}
@@ -8933,7 +8933,7 @@ TShutdownMode CKernel::Run (void)
 			}
 
 			m_pMachine->RunFrame ();
-			if (m_pMachine == m_pSpectrum && m_pSpectrum->IsFrameOpen ())
+			if (DebugFrameOpen ())
 			{
 				m_bPaused = TRUE;		// el depurador ha parado a mitad del cuadro
 				break;

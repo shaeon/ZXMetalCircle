@@ -54,6 +54,10 @@ enum TDebugBankCode
 	DebugBankEXROM			// Timex: EXROM
 };
 
+// Qué hay en un puerto en el momento de usarlo (para los puertos usados): un
+// código corto que la página traduce (PDEV en webserver.cpp); 0 si nada
+typedef const char *TDebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam);
+
 // Un registro para las condiciones (DebugRegA..., TDebugOperand)
 typedef uint16_t TDebugReg (unsigned nReg, void *pParam);
 
@@ -89,7 +93,8 @@ public:
 		ModeOver,	// hasta la siguiente (saltando CALL, RST, DJNZ, LDIR…)
 		ModeOut,	// hasta salir de la rutina (tras un RET que deja SP por
 				// encima del de ahora)
-		ModeTo		// hasta una dirección («seguir hasta aquí»)
+		ModeTo,		// hasta una dirección («seguir hasta aquí»)
+		ModeIntReturn	// (un paso al que le llegó una interrupción: hasta que vuelve)
 	};
 
 	CDebugControl (void);
@@ -187,7 +192,9 @@ public:
 		uint8_t nLastKind;		// WATCH_IN o WATCH_OUT (el último)
 		uint16_t nPC;			// la instrucción del último
 		unsigned nIn, nOut;
+		const char *pName;		// lo que contestó la última vez (TDebugPortName)
 	};
+	void SetPortNamer (TDebugPortName *pNamer, void *pParam)	{ m_pPortNamer = pNamer; m_pNamerParam = pParam; }
 	void SetPortLog (bool bOn)		{ m_bPortLog = bOn; }
 	bool IsPortLogOn (void) const		{ return m_bPortLog; }
 	void ClearPortLog (void)		{ m_nPorts = 0; m_bPortsFull = false; }
@@ -209,6 +216,12 @@ public:
 	// Al seguir desde donde paró (por la pausa, «Avanzar un cuadro»…): que
 	// no vuelva a parar en la misma instrucción
 	void SkipNext (void)			{ m_bSkip = true; }
+
+	// «Paso» sin entrar en las interrupciones: si en el paso llega una (INT o
+	// NMI), sigue hasta que vuelve (en el ZX81 en modo SLOW hay una NMI en
+	// cada línea). De fábrica, sí
+	void SetSkipInterrupts (bool bOn)	{ m_bSkipInts = bOn; }
+	bool IsSkipInterrupts (void) const	{ return m_bSkipInts; }
 
 	bool IsArmed (void) const
 	{
@@ -280,6 +293,12 @@ private:
 
 	TDebugReg *m_pReg;
 	void *m_pRegParam;
+
+	TDebugPortName *m_pPortNamer;
+	void *m_pNamerParam;
+
+	bool m_bSkipInts;
+	bool m_bStepPushes;		// y toca el SP (CALL, RST, PUSH, POP, RET, LD SP...)
 
 	unsigned m_Raster[DEBUG_MAX_RASTERS];
 	unsigned m_nRasters;

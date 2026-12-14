@@ -242,6 +242,9 @@ private:
 	unsigned DebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount);
 	void DebugCommand (const char *pCommand);
 	boolean DebugSetRegister (const char *p);
+	CDebugTarget *DebugTarget (void);		// la máquina que se depura (0: ninguna)
+	void UpdateDebugHooks (void);
+	boolean DebugFrameOpen (void) const;
 	boolean DebugSetMemory (const char *p);
 	static boolean WebDebugState (CString *pJSON, void *pParam);
 	static unsigned WebDebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount, void *pParam);

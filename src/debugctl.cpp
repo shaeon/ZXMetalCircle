@@ -29,6 +29,10 @@ CDebugControl::CDebugControl (void)
 	m_nLastPC (0),
 	m_pReg (0),
 	m_pRegParam (0),
+	m_pPortNamer (0),
+	m_pNamerParam (0),
+	m_bSkipInts (true),
+	m_bStepPushes (false),
 	m_nRasters (0),
 	m_nLastTstate (-1),
 	m_nRasterHit (0),
@@ -503,6 +507,7 @@ void CDebugControl::LogPort (unsigned nKind, uint16_t nPort, uint8_t nValue)
 	E.nValue = nValue;
 	E.nLastKind = (uint8_t) nKind;
 	E.nPC = m_nLastPC;
+	E.pName = m_pPortNamer != 0 ? m_pPortNamer (nPort, nKind, nValue, m_pNamerParam) : 0;
 }
 
 void CDebugControl::SetTrace (bool bOn)
@@ -525,6 +530,18 @@ void CDebugControl::Start (TMode Mode, uint16_t nPC, uint16_t nSP, uint16_t nTar
 	m_nSP0 = nSP;
 	m_nTarget = nTarget;
 	m_Mode = Mode;
+	if (Mode == ModeStep)
+	{
+		// (para ver si al paso le llega una interrupción: ver Check)
+		uint8_t nOp = pRead (nPC, pParam);
+		uint8_t nOp2 = pRead ((uint16_t) (nPC + 1), pParam);
+		m_bStepPushes =    nOp == 0xCD || (nOp & 0xC7) == 0xC4 || (nOp & 0xC7) == 0xC7	// CALL, RST
+				|| (nOp & 0xCB) == 0xC1						// PUSH, POP
+				|| nOp == 0xC9 || (nOp & 0xC7) == 0xC0				// RET
+				|| nOp == 0x31 || nOp == 0x33 || nOp == 0x3B || nOp == 0xF9	// LD SP, INC/DEC SP
+				|| ((nOp == 0xDD || nOp == 0xFD) && (nOp2 == 0xE5 || nOp2 == 0xE1 || nOp2 == 0xF9))
+				|| (nOp == 0xED && (nOp2 == 0x7B || (nOp2 & 0xC7) == 0x45));	// LD SP,(nn), RETN/RETI
+	}
 	if (Mode == ModeOver)
 	{
 		if (IsCallLike (nPC, pRead, pParam))
@@ -606,6 +623,19 @@ bool CDebugControl::Check (uint16_t nPC, uint16_t nSP, int nTstate, TDebugBankOf
 	{
 	case ModeStep:
 		bStop = true;
+		// ¿le ha llegado una interrupción? La pila, dos más abajo, y la
+		// instrucción no la tocaba: lo de arriba es la vuelta (la de
+		// después, o adonde saltó un JR/JP/DJNZ)
+		if (m_bSkipInts && m_pRead != 0 && !m_bStepPushes && nSP == (uint16_t) (m_nSP0 - 2))
+		{
+			m_Mode = ModeIntReturn;		// hasta que vuelva
+			m_nTarget = m_pRead (nSP, m_pReadParam) | (m_pRead ((uint16_t) (nSP + 1), m_pReadParam) << 8);
+			bStop = false;
+		}
+		break;
+
+	case ModeIntReturn:
+		bStop = nPC == m_nTarget && nSP == m_nSP0;
 		break;
 
 	case ModeOver:
@@ -629,7 +659,7 @@ bool CDebugControl::Check (uint16_t nPC, uint16_t nSP, int nTstate, TDebugBankOf
 	}
 	if (bStop)
 	{
-		m_nReason = m_Mode == ModeTo ? 3 : 2;
+		m_nReason = m_Mode == ModeTo ? 3 : 2;	// (ModeIntReturn: un paso)
 		m_Mode = ModeNone;
 		return true;
 	}

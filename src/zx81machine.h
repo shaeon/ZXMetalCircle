@@ -33,6 +33,7 @@
 #include "z80.h"
 #include "z80operations.h"
 #include "zxprinter.h"
+#include "debugtarget.h"
 
 // El gris del televisor sin sincronía (BlankScreen)
 #define ZX81_NOSYNC_RGB		0xA0A0A0
@@ -74,7 +75,7 @@ enum TZX8xBoard		// (en el orden de OtherModelList, machine.h)
 	BoardZX81
 };
 
-class CZX81Machine final : public Z80operations, public CMachine
+class CZX81Machine final : public Z80operations, public CMachine, public CDebugTarget
 {
 public:
 	CZX81Machine (CZXKeyboard *pKeyboard);
@@ -216,6 +217,28 @@ public:
 	void execDone (void) override;
 	boolean IntActive (int nRAdd);		// la INT, con R + nRAdd
 
+	// CDebugTarget (el depurador de la web): como el Spectrum. La memoria,
+	// por KB (ROM, sus ecos, RAM, sus ecos, RAM baja, QS UDG); sin bancos
+	const Z80 *DebugCPU (void) const override	{ return &m_CPU; }
+	Z80 *DebugCPUWrite (void) override		{ return &m_CPU; }
+	const char *DebugModelName (void) const override	{ return GetName (); }
+	int DebugTstate (void) const override		{ return m_nTstates; }
+	unsigned DebugFrameTstates (void) const override	{ return GetFrameTstates (); }
+	unsigned DebugLineTstates (void) const override	{ return ZX81_LINE_TSTATES; }
+	int DebugFirstPaperTstate (void) const override	{ return -1; }
+	unsigned DebugFrameCount (void) const override	{ return m_nDebugFrames; }
+	boolean DebugIsFrameOpen (void) const override	{ return m_bFrameOpen; }
+	uint8_t DebugPeek (uint16_t nAddress) const override	{ return ReadMemory (nAddress); }
+	void DebugPoke (uint16_t nAddress, int nBank, uint8_t nValue) override;
+	int DebugBank (uint16_t nAddress) const override	{ return -1; }
+	unsigned DebugRegions (TDebugRegion *pRegions, unsigned nMax) const override;
+	void DebugAttach (CDebugControl *pDebug) override	{ m_pDebug = pDebug; }
+	void DebugWatch (CDebugControl *pWatch) override	{ m_pWatch = pWatch; }
+	unsigned DebugJSON (char *pBuffer, unsigned nSize) const override;
+	static uint16_t DebugReg (unsigned nReg, void *pParam);
+	static const char *DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam);
+	static int DebugBankOf (uint16_t nAddress, void *pParam)	{ return -1; }
+
 	// Para las pruebas
 	Z80 *GetCPU (void)			{ return &m_CPU; }
 	u64 GetFrameCount (void) const		{ return m_nFrames; }
@@ -272,6 +295,12 @@ private:
 	u8 m_nTapeByte;
 	u8 m_TapeData[0x10000];
 	Z80 m_CPU;
+	CDebugControl *m_pDebug;	// el depurador (DebugAttach)
+	CDebugControl *m_pWatch;	// el mismo, si quiere ver cada acceso (DebugWatch)
+	boolean m_bFrameOpen;		// RunFrame paró a medias (el depurador)
+	unsigned m_nDebugFrames;	// cuadros desde el reset (el del depurador)
+	uint8_t FetchOpcode (uint16_t address);	// (fetchOpcode avisa al depurador)
+	uint8_t InPort (uint16_t port);
 	CAudioMixer m_Audio;
 	CAY8912 m_AY;
 	CZXPrinter m_Printer;

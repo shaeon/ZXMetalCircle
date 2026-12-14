@@ -209,6 +209,28 @@ int main (void)
 	Tr.SetTrace (false);
 	chk ("apagado, desarmado", !Tr.IsArmed ());
 
+	// paso sin entrar en las interrupciones
+	{
+		CDebugControl P;
+		Mem[0x8000] = 0x00;				// NOP
+		Mem[0xFEFE] = 0x01; Mem[0xFEFF] = 0x80;		// (la vuelta que mete la INT: 8001)
+		P.Start (CDebugControl::ModeStep, 0x8000, 0xFF00, 0, Read, 0);
+		P.Check (0x8000, 0xFF00, 0, Bank, 0);
+		chk ("paso con una INT: no para en 0038", !P.Check (0x0038, 0xFEFE, 0, Bank, 0) && !P.Check (0x0039, 0xFEFC, 0, Bank, 0)
+		     && !P.Check (0x0052, 0xFEFE, 0, Bank, 0));
+		chk ("para al volver, en 8001", P.Check (0x8001, 0xFF00, 0, Bank, 0) && P.GetReason () == 2);
+		P.SetSkipInterrupts (false);
+		P.Start (CDebugControl::ModeStep, 0x8000, 0xFF00, 0, Read, 0);
+		P.Check (0x8000, 0xFF00, 0, Bank, 0);
+		chk ("sin la casilla: para en 0038", P.Check (0x0038, 0xFEFE, 0, Bank, 0));
+		P.SetSkipInterrupts (true);
+		Mem[0x8000] = 0xCD; Mem[0x8001] = 0x38; Mem[0x8002] = 0x00;	// CALL 0038 (de verdad)
+		Mem[0xFEFE] = 0x03; Mem[0xFEFF] = 0x80;
+		P.Start (CDebugControl::ModeStep, 0x8000, 0xFF00, 0, Read, 0);
+		P.Check (0x8000, 0xFF00, 0, Bank, 0);
+		chk ("un CALL 0038 no es una interrupción: para dentro", P.Check (0x0038, 0xFEFE, 0, Bank, 0));
+	}
+
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails ? 1 : 0;
 }

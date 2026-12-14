@@ -240,6 +240,8 @@ boolean CKernel::StartRealZX81 (TOtherModel Model)
 	if (m_pZX81Machine == 0)
 	{
 		m_pZX81Machine = new CZX81Machine (&m_Keyboard);
+		m_pZX81Machine->DebugAttach (&m_Debug);	// (el depurador de la web)
+		UpdateDebugHooks ();
 		m_pZX81Machine->SetFiles (&m_ZX8xSD);	// LOAD y SAVE, a la SD
 	}
 	m_pZX81Machine->SetBoard ((TZX8xBoard) Model);

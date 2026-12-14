@@ -13,6 +13,7 @@
 #include "spectrum.h"
 #include "i18n.h"
 #include <circle/util.h>
+#include <stdio.h>
 
 // ROMs embebidas (roms.S)
 extern "C" const u8 rom_48[];
@@ -2169,6 +2170,11 @@ void CSpectrum::RunFrame (void)
 {
 	const int nTstatesFrame = m_pTiming->nTstatesFrame;
 
+	if (m_pDebug != 0)		// (el depurador es de quien corre: el ZX81 tiene otro)
+	{
+		m_pDebug->SetRegReader (DebugReg, this);
+		m_pDebug->SetPortNamer (DebugPortName, this);
+	}
 	if (m_bFrameOpen)		// (si paró a medias, sigue donde iba,
 	{				//  sin volver a parar en la misma)
 		if (m_pDebug != 0)
@@ -2358,6 +2364,144 @@ unsigned CSpectrum::DebugRegions (TDebugRegion *pRegions, unsigned nMax) const
 		}
 	}
 	return n;
+}
+
+unsigned CSpectrum::DebugBankCount (void) const
+{
+	TCodeModel Code = m_Mem.GetCodeModel ();
+	return Code == CodeModel128K || Code == CodeModelPlus3 ? m_Mem.GetRAMBanks () : 0;
+}
+
+uint8_t CSpectrum::DebugBankPeek (unsigned nBank, uint16_t nOffset) const
+{
+	return nBank < m_Mem.GetRAMBanks () ? m_Mem.Bank (nBank)[nOffset & 0x3FFF] : 0xFF;
+}
+
+// Lo propio del Spectrum en el estado del depurador: los bancos, los
+// puertos de paginación (7FFD, 1FFD, EFF7), la ROM del 48K (para los
+// nombres) y el AY (y el segundo de la TurboSound: 16 registros, el elegido)
+unsigned CSpectrum::DebugJSON (char *pBuffer, unsigned nSize) const
+{
+	unsigned n = 0;
+#define DBG_ADD(...)	do { if (n < nSize) { int r_ = snprintf (pBuffer + n, nSize - n, __VA_ARGS__); \
+				if (r_ > 0) n += (unsigned) r_; if (n >= nSize) n = nSize - 1; } } while (0)
+	if (nSize > 0) pBuffer[0] = 0;
+	TCodeModel Code = m_Mem.GetCodeModel ();
+	// (con el turbo, la CPU va a 7 MHz pero los t-states son los de la ULA,
+	// a 3,5 MHz: la línea y la columna siguen valiendo)
+	DBG_ADD ("\"nb\":%u,\"tb\":%u,", DebugBankCount (), m_bCPUTurbo ? 1 : 0);
+	if (Code == CodeModel128K || Code == CodeModelPlus3)
+	{
+		DBG_ADD ("\"p7\":%u,", m_Mem.GetPort7FFD ());
+		if (Code == CodeModelPlus3 || ModelHas (m_Model, MODEL_SCORPION))
+		{
+			DBG_ADD ("\"p1\":%u,", m_Mem.GetPort1FFD ());
+		}
+		if (ModelHas (m_Model, MODEL_P1024))
+		{
+			DBG_ADD ("\"pe\":%u,", m_Mem.GetPortEFF7 ());
+		}
+	}
+	if (HasAY ())
+	{
+		DBG_ADD ("\"ay\":[");
+		for (unsigned nChip = 0; nChip < (HasTurboSound () ? 2U : 1U); nChip++)
+		{
+			const CAY8912 *pAY = nChip == 0 ? &m_AY : m_pAY2;
+			DBG_ADD ("%s[\"", nChip > 0 ? "," : "");
+			for (unsigned r = 0; r < 16; r++)
+			{
+				DBG_ADD ("%02X", pAY->GetRegister (r));
+			}
+			DBG_ADD ("\",%u]", pAY->GetAddressLatch ());
+		}
+		DBG_ADD ("],\"ayc\":%u,\"ayk\":%u,", m_pTiming->nClockFreq / 2, HasTurboSound () ? m_nAYChip : 0);
+	}
+#undef DBG_ADD
+	return n;
+}
+
+const char *CSpectrum::DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam)
+{
+	return ((const CSpectrum *) pParam)->PortDevice (nPort, (nKind & WATCH_IN) != 0, nValue);
+}
+
+// Qué contesta en un puerto ahora mismo (para los puertos usados del
+// depurador): lo mismo que InPort y OutPort, en el mismo orden, sin hacer
+// nada. Un código corto que la página traduce (PDEV); el primero que lo
+// atiende, aunque a veces lo vean varios (un OUT llega a todos)
+const char *CSpectrum::PortDevice (uint16_t port, boolean bIn, uint8_t value) const
+{
+	u8 nLow = port & 0xFF;
+	boolean bScorpion = ModelHas (m_Model, MODEL_SCORPION);
+	if (m_Beta.IsPaged () && CSMUC::IsPort (port) && IsSMUCActive ())		return "smuc";
+	if ((CGeneralSound::IsPort (port) || (!bIn && nLow == 0x33)) && IsGeneralSoundActive ())	return "gs";
+	if (m_Beta.IsPort (port))							return nLow == 0xFF ? "betasys" : "fdc";
+	if (!bIn && m_bPeripherals && m_LEC.IsActive () && m_LEC.IsPort (port, value))	return "lec";
+	if (IsMultifaceAvailable () && (nLow == 0x9F || nLow == 0xBF || nLow == 0x3F || nLow == 0x1F)
+	    && (bIn || nLow != 0x1F))							return "mf";
+	if (port == 0x7C3B && m_Div.IsActive ())					return "rtc";
+	if (m_Snet.IsEnabled () && m_Snet.IsPort (port))				return "snet";
+	if (HasDivMMCPorts ())
+	{
+		if (m_Div.IsIDE ())
+		{
+			if (CDivMMC::IsIDEPort (nLow) || (!bIn && nLow == 0xE3))	return "divide";
+		}
+		else if (nLow == 0xEB || (!bIn && (nLow == 0xE3 || nLow == 0xE7)))	return "divmmc";
+	}
+	if (HasZXMMC () && (nLow == 0x3F || (!bIn && nLow == 0x1F)))		return "zxmmc";
+	if (HasDiskDrive () && ((port & 0xF002) == 0x3000 || (bIn && (port & 0xF002) == 0x2000)))	return "fdc3";
+	if (IF1Active () && (nLow == 0xE7 || nLow == 0xEF || nLow == 0xF7))	return "if1";
+	if (m_bTimex)
+	{
+		if (nLow == 0xFF)						return "scld";
+		if (nLow == 0xF4)						return "hsr";
+		if (m_bTimexDock && (nLow == 0xF5 || nLow == 0xF6))		return "tay";
+	}
+	if (bIn)
+	{
+		if (m_bTimex && !m_bTimexDock && (port & 0x0021) == 0x0001)	return "kemp";
+		if (bScorpion && (port & 0x00E1) == 0x0001)			return "kempscorp";
+		if (m_pKeyboard->GetJoystickMode () == JoystickKempston && (port & 0x0021) == 0x0001)	return "kemp";
+		if (m_pKeyboard->IsMouseActive () && ((port & 0x0121) == 0x0001 || (port & 0x0521) == 0x0101
+						      || (port & 0x0521) == 0x0501))	return "mouse";
+		if (m_pKeyboard->GetJoystickMode () == JoystickFuller && nLow == 0x7F)	return "fuller";
+	}
+	if ((port & 0x0001) == 0 && (!m_bTimex || nLow == 0xFE))		return "ula";
+	if (m_ULA.IsULAplusPort (port) && (!bIn || (port & 0x4000)))		return "ulaplus";
+	if (m_bAY && !m_bTimexDock)
+	{
+		if ((port & 0xC002) == 0xC000)					return "ayr";
+		if (!bIn && (port & 0xC002) == 0x8000)				return "ayd";
+		if (bIn && m_pTiming->CodeModel == CodeModelPlus3 && (port & 0xC002) == 0x8000)	return "ayr";
+	}
+	if (bIn)
+	{
+		if (HasCMOS () && (m_Mem.GetPortEFF7 () & 0x80) && (port & 0xF008) == 0xB000)	return "cmos";
+		if (ModelHas (m_Model, MODEL_PENTAGON) && m_bPentagonPortFF && nLow == 0xFF)	return "attr";
+		if (IsScorpionTurbo () && ((port & 0xD027) == 0x5025 || (port & 0xD027) == 0x1025))	return "turbo";
+		if (bScorpion)							return "attr";
+		return "float";
+	}
+	if (ModelHas (m_Model, MODEL_P1024) && (port & 0xF008) == 0xE000)	return "peff7";
+	if (   m_bCovox
+	    && (   (ModelHas (m_Model, MODEL_PENTAGON) && nLow == 0xFB)
+		|| (bScorpion && nLow == 0xDD)))				return "covox";
+	if (IsSpecDrumOn () && nLow == 0xDF)					return "specdrum";
+	if (IsSoundriveOn () && ((m_nSoundriveMode == 1 && (port & 0x21) == 0x01) || (m_nSoundriveMode == 2 && (port & 0x05) == 0x01)))
+										return "sdrive";
+	if (HasCMOS () && (m_Mem.GetPortEFF7 () & 0x80) && ((port & 0xF008) == 0xD000 || (port & 0xF008) == 0xB000))	return "cmos";
+	if (bScorpion && (port & 0xD027) == 0x1025)				return "p1ffd";
+	if (m_Mem.IsTKMEM ())							return (port & 0x8003) == 0x0001 ? "p7ffd" : "none";
+	if (bScorpion)								return (port & 0xD027) == 0x5025 ? "p7ffd" : "none";
+	if (m_pTiming->CodeModel == CodeModel128K && (port & 0x8002) == 0)	return "p7ffd";
+	if (m_pTiming->CodeModel == CodeModelPlus3)
+	{
+		if ((port & 0xC002) == 0x4000)					return "p7ffd";
+		if ((port & 0xF002) == 0x1000)					return "p1ffd";
+	}
+	return "none";
 }
 
 // Para los puntos de parada: el banco de una dirección: de RAM, el número de
