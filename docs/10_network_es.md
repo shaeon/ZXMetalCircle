@@ -30,13 +30,20 @@ Al arrancar, la conexión se hace en segundo plano y la ayuda (F1, línea "Red:"
 - **renombrar** ficheros y carpetas;
 - **mover** ficheros y carpetas: «mover» lo marca, vas a la carpeta de destino y pulsas «Pegar aquí» (o «Cancelar»). Es inmediato, porque no se copia: solo cambia de carpeta;
 - **sustituir** un fichero por otro que eliges en tu ordenador (pide confirmación);
-- **borrar** ficheros y carpetas vacías (pide confirmación) y **crear carpetas**.
+- **borrar** ficheros y carpetas vacías (pide confirmación) y **crear carpetas**;
+- **editar** los ficheros de texto (`.txt`, `.pok`, `.cfg`, `.ini`, `.md`…, de hasta 256 KB) en la propia página: ver más abajo.
 
 En el móvil, las acciones de cada fila salen al pulsar **⋮** (un toque fuera cierra el menú); en el ordenador, directamente en la fila.
 
 **Lo que no se puede tocar desde la web** (no se puede renombrar, mover, sustituir ni borrar):
 - **Lo que está usando el emulador**: un disco del +3 o un microdrive puesto, el disco duro montado (por defecto, `hdd/esxdos.img`) y la cinta puesta si los SAVE van a la SD. Sale como «en uso»: sácalo primero.
 - **Lo del sistema**, que sale como «protegido»: los ficheros del arranque de la raíz (kernels, firmware, `config.txt`, `cmdline.txt`…), las carpetas que usa el emulador (`roms`, `saves`, `snaps`, `descargas`, `joysticks`, `hdd`…, aunque su contenido sí se puede tocar, por ejemplo para añadir tus ROMs o borrar partidas) y todo lo de `overlays`, `firmware`, `certs`, `locales` y `update`. Si necesitas cambiar algo de eso desde la web (por ejemplo, subir un kernel), pon **«Ficheros del sistema» en «sin proteger»** en la página 9 de la configuración (o `webprotect=0`): entonces se puede, pero cada operación sobre algo del sistema pide confirmación. Esa opción solo se cambia en la propia Pi, no desde la web. Lo que está en uso sigue protegido siempre.
+
+**El editor de textos.** «editar», en las acciones de un fichero de texto, lo abre en la página. «Guardar» (o Ctrl+S) lo escribe como estaba: en la misma codificación (UTF-8, o Latin-1 en los `.pok` antiguos; lo que no cabe en Latin-1 queda como `?`) y con los mismos finales de línea (los de Windows, CRLF, se mantienen). «Ajuste de línea» parte en la pantalla las líneas largas (al guardar no cambia nada) y «Ver saltos de línea» marca cada salto con un ↵ y el final del fichero con un ▪, para saber si has metido un ENTER; el navegador recuerda cómo las dejas. Si sales con cambios sin guardar, el navegador avisa.
+- `cmdline.txt` es una sola línea: se ve partida para que quepa, y si escribes un salto de línea se avisa y al guardar pasa a espacio. Al guardarlo se comprueban sus opciones, como al arrancar, y se avisa de las que no conoce (por ejemplo, «scanline=1»). Se aplica al reiniciar la Pi.
+- Lo del sistema (`cmdline.txt`, `config.txt`…) solo se puede editar con «Ficheros del sistema» en «sin proteger»; si no, se abre para verlo. Al guardarlo, el de antes queda como `.bak` (`cmdline.bak`, `config.bak`): si la Pi no arranca, se puede volver a él desde un ordenador.
+- **«Editar textos por web»** (página 9 de la configuración, `webedit=`): «sí» (de fábrica), «solo ver» (sale «ver» en vez de «editar», y el texto no se puede cambiar) o «no» (ni lo uno ni lo otro). Se cambia al momento, solo en la propia Pi. Con `web=ro` solo se ve.
+- Para guardar no hace falta JavaScript; los ↵, el ajuste de línea y Ctrl+S sí lo usan.
 
 Las subidas se escriben primero en un fichero temporal, y solo al terminar sustituyen al que había: si algo falla a mitad, no se pierde el original. Y todo lo que cambia algo lleva un código de seguridad que solo conoce la propia página, para que una página de fuera no pueda hacerlo con un enlace escondido: si alguna vez sale «Petición caducada», vuelve a cargar la página (pasa, por ejemplo, tras reiniciar la Pi).
 

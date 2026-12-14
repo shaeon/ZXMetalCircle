@@ -18,6 +18,7 @@
 #include "download/zxinfo.h"
 #include "download/circleglue.h"
 #include "filecopy.h"
+#include "optcheck.h"
 #include <circle/sched/scheduler.h>
 #include <circle/sched/task.h>
 #include <circle/logger.h>
@@ -28,6 +29,7 @@
 #define MAX_PAGE_SIZE		(2 * 1024 * 1024)	// las páginas (el búfer se reserva una vez); los
 							// ficheros van a trozos, sin límite de tamaño
 #define REQUEST_TIMEOUT		60			// segundos sin recibir nada
+#define EDIT_MAX_SIZE		(256 * 1024)		// lo más grande que abre el editor de textos
 
 ////////////////////////////////////////////////////////////////////////////////
 // Utilidades para la web
@@ -274,7 +276,11 @@ CZXWebServer::CZXWebServer (CNetSubSystem *pNetSubSystem, CZXWebServer *pListene
 	m_bUploadExists (FALSE),
 	m_nUploadBytes (0),
 	m_nUploadSaved (0),
-	m_nUploadParts (0)
+	m_nUploadParts (0),
+	m_pEdit (0),
+	m_nEdit (0),
+	m_bEditing (FALSE),
+	m_bEditSaved (FALSE)
 {
 	m_Token[0] = '\0';
 	if (s_CSRF[0] == '\0')
@@ -568,7 +574,7 @@ THTTPStatus CZXWebServer::GetContent (const char *pPath, const char *pParams, co
 	boolean bChanges =    strcmp (pPath, "/up") == 0 || strcmp (pPath, "/del") == 0
 			   || strcmp (pPath, "/mkdir") == 0 || strcmp (pPath, "/bajar") == 0
 			   || strcmp (pPath, "/ren") == 0 || strcmp (pPath, "/mv") == 0
-			   || strcmp (pPath, "/cp") == 0;
+			   || strcmp (pPath, "/cp") == 0 || strcmp (pPath, "/edsave") == 0;
 	if ((bChanges || strcmp (pPath, "/load") == 0) && !ValidCSRF (pParams, pFormData))
 	{
 		Message = T ("Petición caducada: vuelve a cargar la página");
@@ -588,6 +594,19 @@ THTTPStatus CZXWebServer::GetContent (const char *pPath, const char *pParams, co
 	else if (strcmp (pPath, "/cp") == 0)
 	{
 		Message = Copy (pParams);
+	}
+	else if (strcmp (pPath, "/edit") == 0 || strcmp (pPath, "/edsave") == 0)
+	{
+		if (pPath[3] == 's')
+		{
+			Message = EditResult ();
+		}
+		char File[HTTP_MAX_PATH + 1], CleanFile[HTTP_MAX_PATH + 1];
+		if (   GetParam (pParams, "f", File, sizeof File) && CleanPath (File, CleanFile, sizeof CleanFile)
+		    && CleanFile[0] != '\0')
+		{
+			return SendEditor (CleanFile, Message, pBuffer, pLength);
+		}
 	}
 	else if (strcmp (pPath, "/zip") == 0)
 	{
@@ -1064,30 +1083,31 @@ void CZXWebServer::RequestStart (void)
 	m_nUploadSaved = 0;
 	m_nUploadParts = 0;
 	m_UploadError = "";
+	delete [] m_pEdit;
+	m_pEdit = 0;
+	m_nEdit = 0;
+	m_bEditing = FALSE;
+	m_bEditSaved = FALSE;
+	m_EditCheck = "";
 }
 
 boolean CZXWebServer::UploadBegin (const char *pPath, const char *pParams, const char *pFormData,
 				   const char *pFileName)
 {
 	m_nUploadParts++;
+	if (strcmp (pPath, "/edsave") == 0)
+	{
+		return m_nUploadParts == 1 && EditBegin (pParams, pFormData);
+	}
 	if (strcmp (pPath, "/up") != 0 || m_UploadError.GetLength () > 0)
 	{
 		return FALSE;			// (tras un error, no se guarda nada más)
 	}
 
 	// lo mismo que mira GetContent antes de nada, pero antes de escribir
-	const char *pPassword = WebPassword ();
-	if (*pPassword != '\0')
+	if (!SessionOK (pParams, pFormData))
 	{
-		char Token[24];
-		if (!GetParam (pParams, "k", Token, sizeof Token) && !GetParam (pFormData, "k", Token, sizeof Token))
-		{
-			Token[0] = '\0';
-		}
-		if (!ValidSession (Token))
-		{
-			return FALSE;		// (GetContent dará la página de entrada)
-		}
+		return FALSE;			// (GetContent dará la página de entrada)
 	}
 	if (!ValidCSRF (pParams, pFormData))
 	{
@@ -1185,6 +1205,17 @@ boolean CZXWebServer::UploadBegin (const char *pPath, const char *pParams, const
 
 boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
 {
+	if (m_bEditing)
+	{
+		if (m_nEdit + nLength > EDIT_MAX_SIZE)
+		{
+			m_UploadError.Format (T ("Demasiado grande para el editor (más de %u KB)"), EDIT_MAX_SIZE / 1024);
+			return FALSE;
+		}
+		memcpy (m_pEdit + m_nEdit, pData, nLength);
+		m_nEdit += nLength;
+		return TRUE;
+	}
 	UINT nWritten = 0;
 	if (   !m_bUploadOpen
 	    || f_write (&m_UploadFile, pData, nLength, &nWritten) != FR_OK || nWritten != nLength)
@@ -1203,6 +1234,12 @@ boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
 
 void CZXWebServer::UploadEnd (boolean bComplete)
 {
+	if (m_bEditing)
+	{
+		m_bEditing = FALSE;
+		EditEnd (bComplete);
+		return;
+	}
 	if (!m_bUploadOpen)
 	{
 		return;
@@ -1251,6 +1288,494 @@ CString CZXWebServer::UploadResult (void)
 		Message.Format (T ("Subidos %u fichero(s)"), m_nUploadSaved);
 	}
 	return Message;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// El editor de textos: /edit?f=<fichero> lo enseña (para editar o solo para
+// verlo) y el formulario lo manda a /edsave?f=<fichero> como multipart, con el
+// texto en el campo «x», que llega a trozos como un fichero (IsTextUpload):
+// así no tiene el límite de los demás campos y vale sin JavaScript. Se guarda
+// como estaba el original (codificación y finales de línea: webfiles.cpp), en
+// un fichero aparte que luego toma su nombre; lo del sistema deja el de antes
+// en <nombre>.bak.
+
+// Lo que se puede hacer con un fichero en el editor: 0 nada, 1 verlo, 2 editarlo
+static unsigned EditModeFor (const char *pRel)
+{
+	if (!WebIsTextName (pRel) || WebEdit () == 0 || WebMode () == 0)
+	{
+		return 0;
+	}
+	if (WebMode () == 2 || WebEdit () == 1 || Protected (pRel) || InUse (pRel))
+	{
+		return 1;
+	}
+	return 2;
+}
+
+// cmdline.txt: una sola línea (la de la raíz)
+static bool IsOneLine (const char *pRel)
+{
+	return strcasecmp (pRel, "cmdline.txt") == 0;
+}
+
+// <ruta sin extensión>.bak
+static void BackupPathOf (const char *pSDPath, CString *pOut)
+{
+	const char *pSlash = FindLast (pSDPath, '/');
+	const char *pDot = FindLast (pSDPath, '.');
+	if (pDot == 0 || (pSlash != 0 && pDot < pSlash))
+	{
+		pOut->Format ("%s.bak", pSDPath);
+	}
+	else
+	{
+		pOut->Format ("%.*s.bak", (int) (pDot - pSDPath), pSDPath);
+	}
+}
+
+// Lee un fichero de texto entero (como mucho EDIT_MAX_SIZE). Devuelve el error
+// ("" si va bien); *ppData con new[] (lo libera quien llama)
+static const char *ReadTextFile (const char *pSDPath, u8 **ppData, unsigned *pLength)
+{
+	*ppData = 0;
+	*pLength = 0;
+	FILINFO Info;
+	if (f_stat (pSDPath, &Info) != FR_OK || (Info.fattrib & AM_DIR))
+	{
+		return T ("No existe: %s");
+	}
+	if (Info.fsize > EDIT_MAX_SIZE)
+	{
+		return T ("Demasiado grande para el editor: %s");
+	}
+	FIL File;
+	if (f_open (&File, pSDPath, FA_READ | FA_OPEN_EXISTING) != FR_OK)
+	{
+		return T ("No se pudo leer %s");
+	}
+	unsigned nSize = (unsigned) Info.fsize;
+	u8 *pData = new u8[nSize + 1];
+	UINT nRead = 0;
+	boolean bOK = pData != 0 && f_read (&File, pData, nSize, &nRead) == FR_OK && nRead == nSize;
+	f_close (&File);
+	if (!bOK)
+	{
+		delete [] pData;
+		return T ("No se pudo leer %s");
+	}
+	if (WebTextIsBinary (pData, nSize))
+	{
+		delete [] pData;
+		return T ("No parece un fichero de texto: %s");
+	}
+	*ppData = pData;
+	*pLength = nSize;
+	return "";
+}
+
+boolean CZXWebServer::SessionOK (const char *pParams, const char *pFormData)
+{
+	if (*WebPassword () == '\0')
+	{
+		return TRUE;
+	}
+	char Token[24];
+	if (!GetParam (pParams, "k", Token, sizeof Token) && !GetParam (pFormData, "k", Token, sizeof Token))
+	{
+		Token[0] = '\0';
+	}
+	return ValidSession (Token);
+}
+
+boolean CZXWebServer::IsTextUpload (const char *pPath, const char *pName)
+{
+	return strcmp (pPath, "/edsave") == 0 && strcmp (pName, "x") == 0;
+}
+
+boolean CZXWebServer::EditBegin (const char *pParams, const char *pFormData)
+{
+	if (!SessionOK (pParams, pFormData))
+	{
+		return FALSE;			// (GetContent dará la página de entrada)
+	}
+	if (!ValidCSRF (pParams, pFormData))
+	{
+		m_UploadError = T ("Petición caducada: vuelve a cargar la página");
+		return FALSE;
+	}
+	char Arg[HTTP_MAX_PATH + 1], Rel[HTTP_MAX_PATH + 1];
+	if (!GetParam (pParams, "f", Arg, sizeof Arg) || !CleanPath (Arg, Rel, sizeof Rel) || Rel[0] == '\0')
+	{
+		return FALSE;
+	}
+	m_EditRel = Rel;
+	if (EditModeFor (Rel) != 2)
+	{
+		m_UploadError.Format (T ("No se puede guardar %s desde la web"), Rel);
+		return FALSE;
+	}
+
+	// cómo está escrito el de ahora (así se guarda igual)
+	CString SDPath;
+	SDPath.Format ("SD:/%s", Rel);
+	u8 *pOld;
+	unsigned nOld;
+	const char *pError = ReadTextFile (SDPath, &pOld, &nOld);
+	if (*pError != '\0')
+	{
+		m_UploadError.Format (pError, Rel);
+		return FALSE;
+	}
+	WebTextDetect (pOld, nOld, &m_EditFormat);
+	delete [] pOld;
+
+	m_pEdit = new char[EDIT_MAX_SIZE + 1];
+	if (m_pEdit == 0)
+	{
+		m_UploadError.Format (T ("No se pudo guardar %s"), Rel);
+		return FALSE;
+	}
+	m_nEdit = 0;
+	m_bEditing = TRUE;
+	return TRUE;
+}
+
+void CZXWebServer::EditEnd (boolean bComplete)
+{
+	const char *pRel = m_EditRel;
+	if (!bComplete || m_UploadError.GetLength () > 0)
+	{
+		if (m_UploadError.GetLength () == 0)
+		{
+			m_UploadError.Format (T ("No se pudo guardar %s"), pRel);
+		}
+		return;
+	}
+
+	// como estaba el original
+	boolean bOneLine = IsOneLine (pRel);
+	unsigned nMax = 2 * m_nEdit + 2;
+	u8 *pOut = new u8[nMax];
+	if (pOut == 0)
+	{
+		m_UploadError.Format (T ("No se pudo guardar %s"), pRel);
+		return;
+	}
+	unsigned nOut = WebTextFromEditor (m_pEdit, m_nEdit, m_EditFormat, bOneLine, pOut, nMax);
+
+	// a un fichero aparte y luego en su sitio (un corte no deja el fichero a
+	// medias); lo del sistema deja el de antes en .bak
+	CString SDPath, Temp, Backup;
+	SDPath.Format ("SD:/%s", pRel);
+	Temp.Format ("%s.~edit%u", (const char *) SDPath, GetWorker ());
+	BackupPathOf (SDPath, &Backup);
+	boolean bBackup = WebIsSystem (pRel);
+	FIL File;
+	UINT nWritten = 0;
+	boolean bOK = f_open (&File, Temp, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK;
+	if (bOK)
+	{
+		bOK = (nOut == 0 || f_write (&File, pOut, nOut, &nWritten) == FR_OK) && nWritten == nOut;
+		bOK = f_close (&File) == FR_OK && bOK;
+	}
+	if (bOK && bBackup)
+	{
+		f_unlink (Backup);
+		bOK = f_rename (SDPath, Backup) == FR_OK;
+	}
+	else if (bOK)
+	{
+		bOK = f_unlink (SDPath) == FR_OK;
+	}
+	if (bOK)
+	{
+		if (f_rename (Temp, SDPath) != FR_OK)
+		{
+			if (bBackup)
+			{
+				f_rename (Backup, SDPath);	// el de antes, otra vez en su sitio
+			}
+			bOK = FALSE;
+		}
+	}
+	if (!bOK)
+	{
+		f_unlink (Temp);
+		m_UploadError.Format (T ("No se pudo guardar %s"), pRel);
+	}
+	else
+	{
+		m_bEditSaved = TRUE;
+		if (bOneLine)
+		{
+			// las opciones, como al arrancar (un valor mal escrito no da error)
+			char *pLine = new char[nOut + 1];
+			if (pLine != 0)
+			{
+				memcpy (pLine, pOut, nOut);
+				pLine[nOut] = '\0';
+				char Check[160];
+				if (CheckOptions (pLine, Check, sizeof Check) > 0)
+				{
+					m_EditCheck = Check;
+				}
+				delete [] pLine;
+			}
+		}
+	}
+	delete [] pOut;
+}
+
+CString CZXWebServer::EditResult (void)
+{
+	CString Message;
+	if (m_UploadError.GetLength () > 0)
+	{
+		Message = m_UploadError;
+	}
+	else if (!m_bEditSaved)
+	{
+		Message = T ("No ha llegado el texto: vuelve a cargar la página");
+	}
+	else
+	{
+		Message.Format (T ("Guardado: %s"), (const char *) m_EditRel);
+		if (WebIsSystem (m_EditRel))
+		{
+			Message.Append (". ");
+			Message.Append (T ("Se aplica al reiniciar la Pi."));
+		}
+	}
+	return Message;
+}
+
+// Escapa para HTML (también las comillas: AddToken no debe ver «href="/» en
+// el texto) de una vez, sin copiar la página entera por cada carácter
+static void AppendHTMLText (CString *pHtml, const char *pText, unsigned nLength)
+{
+	char *pOut = new char[6 * nLength + 1];
+	if (pOut == 0)
+	{
+		return;
+	}
+	unsigned n = 0;
+	for (unsigned i = 0; i < nLength; i++)
+	{
+		const char *pRep = 0;
+		switch (pText[i])
+		{
+		case '<':	pRep = "&lt;";		break;
+		case '>':	pRep = "&gt;";		break;
+		case '&':	pRep = "&amp;";		break;
+		case '"':	pRep = "&quot;";	break;
+		default:	pOut[n++] = pText[i];	continue;
+		}
+		size_t nRep = strlen (pRep);
+		memcpy (pOut + n, pRep, nRep);
+		n += nRep;
+	}
+	pOut[n] = '\0';
+	pHtml->Append (pOut);
+	delete [] pOut;
+}
+
+// Lo del editor que no va en las demás páginas
+static const char EditStyle[] = R"(<style>
+.ed{display:block;background:none;padding:0;margin:0}
+.opts{display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0;font-size:.9em;color:#c8c8d8}
+.opts label{cursor:pointer;white-space:nowrap}.opts input{vertical-align:middle}
+.edw{position:relative;background:#0b0c28}
+.edw textarea,.edw .bk{display:block;margin:0;box-sizing:border-box;width:100%;padding:8px;border:1px solid #3a3d8a;
+font:14px/1.35 ui-monospace,Consolas,monospace;tab-size:8;white-space:pre;overflow-wrap:normal;word-break:normal}
+.edw textarea{position:relative;height:60vh;background:transparent;color:#e8e8e8;caret-color:#eeeb46;overflow:auto;resize:vertical}
+.edw .bk{position:absolute;left:0;top:0;overflow:hidden;color:transparent;border-color:transparent;pointer-events:none}
+.edw.wr textarea,.edw.wr .bk{white-space:pre-wrap;overflow-wrap:anywhere}
+.edw.one textarea{height:8em}
+.edw .nl,.edw .eof{position:relative}
+.edw .nl::after{content:"\21B5";position:absolute;color:#5c6fd0}
+.edw .eof::after{content:"\25AA";position:absolute;color:#5c6fd0}
+.edw.nom .nl::after,.edw.nom .eof::after{content:none}
+.edw.ro{background:#14163f}.edw.ro textarea{border-style:dashed;color:#c8c8d8;caret-color:transparent}
+.tag{display:inline-block;background:#3a3d8a;color:#eeeb46;font-size:.6em;padding:1px 7px;margin-left:8px;vertical-align:middle;border-radius:3px}
+.warn{background:#5a3a10;color:#ffd27f;padding:6px;margin:8px 0}
+.note{background:#1c1f55;color:#c8c8d8;padding:6px;margin:8px 0;font-size:.9em}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.bar button,.bar a.btn{font:inherit;padding:6px 14px}
+.bar a.btn{display:inline-block;background:#efefef;color:#000;text-decoration:none;border:1px solid #767676;border-radius:3px}
+@media(max-width:719px){.edw textarea,.edw .bk{font-size:13px}.edw textarea{height:55vh}
+.bar.sk{position:sticky;bottom:0;background:#10123a;padding:8px 0;margin:0;border-top:1px solid #3a3d8a}
+.bar.sk button,.bar.sk a.btn{flex:1;text-align:center}.bar.sk .st{flex-basis:100%;text-align:center}}
+</style>)";
+
+// Los saltos de línea con un ↵ en una capa debajo del texto (no cambia dónde
+// se parten las líneas), el ajuste de línea, Ctrl+S y el aviso de cambios sin
+// guardar. Sin JavaScript, el editor funciona igual, sin eso
+static const char EditScript[] = R"(<script>(function(){
+var w=document.querySelector('.edw');if(!w)return;
+var ta=w.querySelector('textarea'),bk=w.querySelector('.bk'),f=ta.form,
+owr=document.getElementById('owr'),onl=document.getElementById('onl'),nlw=document.getElementById('nlw'),
+one=w.classList.contains('one'),ro=ta.readOnly,orig=ta.value,K='zxed';
+function get(k,d){try{var v=localStorage.getItem(K+k);return v==null?d:v=='1'}catch(e){return d}}
+function put(k,v){try{localStorage.setItem(K+k,v?'1':'0')}catch(e){}}
+function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function sync(){bk.style.width=(ta.clientWidth+2)+'px';bk.style.height=(ta.clientHeight+2)+'px';
+bk.scrollTop=ta.scrollTop;bk.scrollLeft=ta.scrollLeft}
+function draw(){bk.innerHTML=esc(ta.value).replace(/\n/g,'<span class="nl"></span>\n')+'<span class="eof"></span>\n';
+sync();if(nlw)nlw.style.display=ta.value.indexOf('\n')>=0?'':'none'}
+owr.checked=get(one?'wr1':'wr0',one);onl.checked=get('nl',true);
+w.classList.toggle('wr',owr.checked);w.classList.toggle('nom',!onl.checked);
+owr.onchange=function(){w.classList.toggle('wr',owr.checked);put(one?'wr1':'wr0',owr.checked);draw()};
+onl.onchange=function(){w.classList.toggle('nom',!onl.checked);put('nl',onl.checked)};
+ta.addEventListener('input',draw);ta.addEventListener('scroll',sync);window.addEventListener('resize',draw);
+if(window.ResizeObserver)new ResizeObserver(sync).observe(ta);
+var saving=false;f.addEventListener('submit',function(){saving=true});
+window.addEventListener('beforeunload',function(e){if(!saving&&!ro&&ta.value!=orig){e.preventDefault();e.returnValue=''}});
+document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&(e.key=='s'||e.key=='S')){
+e.preventDefault();if(!ro){saving=true;f.submit()}}});
+draw();})();</script>)";
+
+THTTPStatus CZXWebServer::SendEditor (const char *pRel, const char *pMessage, u8 *pBuffer, unsigned *pLength)
+{
+	char Dir[HTTP_MAX_PATH + 1];
+	ParentOf (pRel, Dir, sizeof Dir);
+
+	unsigned nMode = EditModeFor (pRel);
+	if (nMode == 0)
+	{
+		CString Message;
+		Message.Format (T ("No se puede abrir %s en el editor"), pRel);
+		return SendDirectory (Dir, Message, pBuffer, pLength);
+	}
+	CString SDPath;
+	SDPath.Format ("SD:/%s", pRel);
+	u8 *pData;
+	unsigned nSize;
+	const char *pError = ReadTextFile (SDPath, &pData, &nSize);
+	if (*pError != '\0')
+	{
+		CString Message;
+		Message.Format (pError, pRel);
+		return SendDirectory (Dir, Message, pBuffer, pLength);
+	}
+	TWebTextFormat Format;
+	WebTextDetect (pData, nSize, &Format);
+	char *pText = new char[2 * nSize + 1];
+	if (pText == 0)
+	{
+		delete [] pData;
+		return HTTPInternalServerError;
+	}
+	unsigned nText = WebTextToEditor (pData, nSize, Format, pText, 2 * nSize + 1);
+	delete [] pData;
+	boolean bOneLine = IsOneLine (pRel);
+	while (bOneLine && nText > 0 && pText[nText - 1] == '\n')
+	{
+		pText[--nText] = '\0';		// (el salto del final, como estaba, al guardar)
+	}
+	boolean bEdit = nMode == 2;
+	boolean bSystem = WebIsSystem (pRel);
+
+	CString Html, Line, Esc, Enc, DirEnc;
+	HTMLEscape (pRel, &Esc);
+	URLEncode (pRel, &Enc);
+	URLEncode (Dir, &DirEnc);
+	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
+	Html.Append (PageStyle);
+	Html.Append (EditStyle);
+	Line.Format ("<div class=\"st\"><a href=\"/?d=%s\">&larr; %s</a></div>", (const char *) DirEnc, T ("Ficheros"));
+	Html.Append (Line);
+	Line.Format ("<h1>%s SD:/%s%s%s%s</h1>", bEdit ? T ("Editar:") : T ("Ver:"), (const char *) Esc,
+		     bEdit ? "" : "<span class=\"tag\">", bEdit ? "" : T ("solo ver"), bEdit ? "" : "</span>");
+	Html.Append (Line);
+	Line.Format ("<div class=\"st\">%u KB &middot; %s &middot; %s</div>", (nSize + 1023) / 1024,
+		     Format.bLatin1 ? "Latin-1" : "UTF-8",
+		     Format.bCRLF ? T ("finales de línea CRLF (se mantienen)") : T ("finales de línea LF"));
+	Html.Append (Line);
+
+	if (pMessage != 0 && *pMessage != '\0')
+	{
+		HTMLEscape (pMessage, &Esc);
+		Line.Format ("<div class=\"msg\">%s</div>", (const char *) Esc);
+		Html.Append (Line);
+	}
+	if (m_EditCheck.GetLength () > 0)
+	{
+		HTMLEscape (m_EditCheck, &Esc);
+		Line.Format ("<div class=\"warn\">%s %s</div>", T ("Comprobación:"), (const char *) Esc);
+		Html.Append (Line);
+	}
+	if (bEdit && bSystem)
+	{
+		CString Backup;
+		BackupPathOf (pRel, &Backup);
+		HTMLEscape (Backup, &Esc);
+		Line.Format ("<div class=\"warn\">%s ", T ("Es del sistema: si lo cambias mal, la Pi puede no arrancar."));
+		Html.Append (Line);
+		Line.Format (T ("Al guardar, el de antes queda en %s."), (const char *) Esc);
+		Html.Append (Line);
+		if (bOneLine)
+		{
+			Html.Append (" ");
+			Html.Append (T ("cmdline.txt tiene que ser una sola línea."));
+		}
+		Html.Append ("</div>");
+	}
+
+	Line.Format ("<div class=\"opts\"><label><input type=\"checkbox\" id=\"owr\"%s> %s</label>"
+		     "<label><input type=\"checkbox\" id=\"onl\" checked> %s</label></div>",
+		     bOneLine ? " checked" : "", T ("Ajuste de línea"), T ("Ver saltos de línea (↵)"));
+	Html.Append (Line);
+	Line.Format ("<form class=\"ed\" method=\"post\" enctype=\"multipart/form-data\" action=\"/edsave?f=%s\">"
+		     "<div class=\"edw%s%s%s\"><div class=\"bk\"></div>"
+		     "<textarea name=\"x\" spellcheck=\"false\" autocapitalize=\"off\" autocomplete=\"off\"%s>\n",
+		     (const char *) Enc, bOneLine ? " one" : "", bOneLine ? " wr" : "", bEdit ? "" : " ro",
+		     bEdit ? "" : " readonly");
+	Html.Append (Line);
+	AppendHTMLText (&Html, pText, nText);
+	delete [] pText;
+	Html.Append ("</textarea></div>");
+	if (bEdit)
+	{
+		if (bOneLine)
+		{
+			Line.Format ("<div class=\"warn\" id=\"nlw\" style=\"display:none\">%s</div>",
+				     T ("Hay saltos de línea (↵): cmdline.txt tiene que ser una sola línea; al guardar pasan a espacios."));
+			Html.Append (Line);
+		}
+		Line.Format ("<div class=\"bar sk\"><button type=\"submit\">%s</button>"
+			     "<a class=\"btn\" href=\"/?d=%s\">%s</a><span class=\"st\">%s%s%s</span></div></form>",
+			     T ("Guardar"), (const char *) DirEnc, T ("Cancelar"), T ("Ctrl+S guarda"),
+			     bSystem ? " &middot; " : "", bSystem ? T ("Se aplica al reiniciar la Pi") : "");
+		Html.Append (Line);
+	}
+	else
+	{
+		Line.Format ("</form><div class=\"bar sk\"><a class=\"btn\" href=\"/sd/%s\" download>%s</a>"
+			     "<a class=\"btn\" href=\"/?d=%s\">%s</a></div>",
+			     (const char *) Enc, T ("Descargar"), (const char *) DirEnc, T ("Volver"));
+		Html.Append (Line);
+		const char *pWhy =   WebMode () == 2 ? T ("Solo se puede ver: la web está en modo solo lectura.")
+				   : WebEdit () == 1 ? T ("Solo se puede ver: «Editar textos por web» está en «solo ver» (configuración, página 9 «Servidor web»).")
+				   : Protected (pRel) ? T ("Solo se puede ver: es un fichero del sistema y están protegidos («Ficheros del sistema», página 9 de la configuración).")
+				   : T ("Solo se puede ver: lo está usando el emulador.");
+		Line.Format ("<div class=\"note\">%s</div>", pWhy);
+		Html.Append (Line);
+	}
+	Html.Append (EditScript);
+	Html.Append ("</body></html>");
+	AddToken (&Html);
+
+	unsigned nLen = Html.GetLength ();
+	if (nLen > *pLength)
+	{
+		CString Message;
+		Message.Format (T ("Demasiado grande para el editor: %s"), pRel);
+		return SendDirectory (Dir, Message, pBuffer, pLength);
+	}
+	memcpy (pBuffer, (const char *) Html, nLen);
+	*pLength = nLen;
+	return HTTPOK;
 }
 
 struct TDirEntry
@@ -1576,6 +2101,16 @@ THTTPStatus CZXWebServer::SendDirectory (const char *pDir, const char *pMessage,
 		{
 			Line.Format ("<a href=\"/sd/%s\" download>%s</a>", (const char *) Enc, T ("descargar"));
 			Actions.Append (Line);
+
+			// los textos: editarlos, o solo verlos (webedit=ro, solo lectura,
+			// protegidos o en uso)
+			unsigned nEditMode = EditModeFor (Rel);
+			if (nEditMode != 0)
+			{
+				Line.Format ("<a href=\"/edit?f=%s\">%s</a>", (const char *) Enc,
+					     nEditMode == 2 ? T ("editar") : T ("ver"));
+				Actions.Append (Line);
+			}
 		}
 		if (bReadOnly)
 		{

@@ -83,6 +83,7 @@ CNetworkManager::CNetworkManager (void)
 	m_WiFiFirst[0] = '\0';
 	m_WebPassword[0] = '\0';
 	m_bWebProtect = true;
+	m_nWebEdit = 2;
 	s_pThis = this;
 	m_IPAddress[0] = '\0';
 }
@@ -731,6 +732,12 @@ unsigned WebMode (void)
 {
 	CNetworkManager *p = CNetworkManager::Get ();
 	return p != 0 ? p->GetWebMode () : 1;
+}
+
+unsigned WebEdit (void)
+{
+	CNetworkManager *p = CNetworkManager::Get ();
+	return p != 0 ? p->GetWebEdit () : 0;
 }
 
 bool WebProtect (void)

@@ -124,7 +124,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | 6 Peripherals | Spectranet, esxDOS interface (divMMC or divIDE), import into esxDOS*, LEC memory, Interface 1, Multiface, RS232*, ZX Net*, real cassette*, invert cassette*, cassette GPIO* |
 | 7 Network and time | network*, WiFi network and WiFi country (saved in `wpa_supplicant.conf` and used after a restart, see [10_network.md](10_network.md)), time zone*, summer time*, fixed IP*, mask*, gateway*, DNS*, time server*, check HTTPS*, WiFi log* |
 | 8 Peripheral ROMs | Interface 1 ROM*, TR-DOS ROM* (Beta 128), Gluk ROM* (Pentagon 512 and 1024), esxDOS ROM* and Spectranet flash* (those in the `roms` folder with the right size), changes from the Pi (F2 in the file browser) |
-| 9 Web server | web page* (yes, read-only or no) and its password* |
+| 9 Web server | web page* (yes, read-only or no) and its password*, system files (protected or not) and edit text via web (yes, view only or no) |
 | 10 Update | check and install, saved package, check at boot, saved packages, settings on update |
 
 - **Brand and model** (page 1): "Brand" is that of the chosen model (Sinclair, Amstrad, Microdigital, Investrónica, Timex, Pentagon, ZX80/ZX81). With left and right, "Brand" moves to the next brand with its first model, and "Model" moves between the models of the same brand. ENTER on "Brand" opens the same chooser as F7, with the brands and their models; ENTER on "Model" goes straight to the models of its brand, where 0 takes you to the brands (ESC goes back to the settings).

@@ -124,7 +124,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 | 6 Periféricos | Spectranet, interfaz esxDOS (divMMC o divIDE), importar a esxDOS*, memoria LEC, Interface 1, Multiface, RS232*, ZX Net*, casete real*, invertir casete*, GPIO del casete* |
 | 7 Red y hora | red*, red WiFi y país WiFi (se guardan en `wpa_supplicant.conf` y se usan al reiniciar, ver [10_network_es.md](10_network_es.md)), zona horaria*, horario de verano*, IP fija*, máscara*, puerta de enlace*, DNS*, servidor de hora*, comprobar HTTPS*, registro WiFi* |
 | 8 ROMs de periféricos | ROM del Interface 1*, de TR-DOS* (Beta 128), Gluk* (Pentagon 512 y 1024), de esxDOS* y flash de la Spectranet* (las de la carpeta `roms` con el tamaño correcto), cambios desde la Pi (F2 en el navegador de ficheros) |
-| 9 Servidor web | página web* (sí, solo lectura o no) y su contraseña* |
+| 9 Servidor web | página web* (sí, solo lectura o no) y su contraseña*, ficheros del sistema (protegidos o no) y editar textos por web (sí, solo ver o no) |
 | 10 Actualización | buscar e instalar, paquete guardado, buscar al arrancar, paquetes guardados, configuración al actualizar |
 
 - **Marca y modelo** (página 1): «Marca» es la del modelo elegido (Sinclair, Amstrad, Microdigital, Investrónica, Timex, Pentagon, ZX80/ZX81). Con izquierda y derecha, en «Marca» se pasa a la siguiente marca con su primer modelo, y en «Modelo» se pasa de un modelo a otro de la misma marca. ENTER en «Marca» abre el mismo selector que F7, con las marcas y sus modelos; ENTER en «Modelo» va directamente a los modelos de su marca, y ahí el 0 lleva a las marcas (ESC vuelve a la configuración).

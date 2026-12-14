@@ -606,6 +606,13 @@ boolean CWebDaemon::ReadMultipart (CSocket *pClient, const char *pBoundary)
 				bTaking =    FileName[0] != '\0'
 					  && UploadBegin (m_Path, m_Params, m_Form, FileName);
 			}
+			else if (Name[0] != '\0' && IsTextUpload (m_Path, Name))
+			{
+				// un campo de texto que va como un fichero (el del editor):
+				// a UploadData a trozos, sin el límite de los demás campos
+				bFile = TRUE;
+				bTaking = UploadBegin (m_Path, m_Params, m_Form, "");
+			}
 		}
 
 		for (;;)

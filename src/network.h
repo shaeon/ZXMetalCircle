@@ -139,6 +139,9 @@ public:
 	void SetWebOptions (unsigned nMode, const char *pPassword);
 	void SetWebProtect (bool bProtect)	{ m_bWebProtect = bProtect; }
 	bool GetWebProtect (void) const		{ return m_bWebProtect; }
+	// Editar textos por la web (webedit=): 0 = no, 1 = solo ver, 2 = sí
+	void SetWebEdit (unsigned nEdit)	{ m_nWebEdit = nEdit; }
+	unsigned GetWebEdit (void) const	{ return m_nWebEdit; }
 	unsigned GetWebMode (void) const	{ return m_nWebMode; }
 	const char *GetWebPassword (void) const	{ return m_WebPassword; }
 	boolean GetTLSVerify (void) const	{ return m_bTLSVerify; }
@@ -175,6 +178,7 @@ private:
 	unsigned m_nWebMode;
 	char m_WebPassword[33];
 	bool m_bWebProtect;			// lo del sistema, protegido en la web
+	unsigned m_nWebEdit;			// editar textos: 0 no, 1 solo ver, 2 sí
 	TBusyHandler *m_pBusyHandler;
 	void *m_pBusyParam;
 	CString m_LoadPath;

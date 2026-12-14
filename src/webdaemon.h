@@ -76,6 +76,9 @@ protected:
 	u64 GetBodyReceived (void) const	{ return m_nContentLength - m_nBodyLeft; }
 	// Mientras se manda el fichero de SendFileLater, cada MB (para el aviso)
 	virtual void SendProgress (const char *pName, u64 nSent, u64 nTotal) {}
+	// En un POST multipart, si este campo sin fichero (un <textarea>) llega
+	// como uno: UploadBegin con el nombre vacío y luego UploadData
+	virtual boolean IsTextUpload (const char *pPath, const char *pName) { return FALSE; }
 
 	// Una petición nueva (antes de nada: para dejar a cero lo de la anterior)
 	virtual void RequestStart (void) {}

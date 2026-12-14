@@ -10,6 +10,7 @@
 #define _zx_webserver_h
 
 #include "webdaemon.h"
+#include "webfiles.h"
 #include <fatfs/ff.h>
 #include <circle/string.h>
 #include <circle/types.h>
@@ -21,6 +22,7 @@ boolean WebTLSVerify (void);			// comprobar certificados (tlsverify=1)
 unsigned WebMode (void);			// 1 = completo, 2 = solo lectura
 const char *WebPassword (void);		// "" = sin contraseña
 bool WebProtect (void);			// lo del sistema, protegido (webprotect=1)
+unsigned WebEdit (void);			// editar textos: 0 = no, 1 = solo ver, 2 = sí (webedit=)
 void WebBusy (const char *pText);		// aviso en pantalla: red en uso (operación larga)
 
 // Lo registra el kernel: si el emulador usa esa ruta (un disco, un microdrive,
@@ -49,6 +51,7 @@ protected:
 			     const char *pFileName) override;
 	boolean UploadData (const u8 *pData, unsigned nLength) override;
 	void UploadEnd (boolean bComplete) override;
+	boolean IsTextUpload (const char *pPath, const char *pName) override;
 
 private:
 	THTTPStatus SendFile (const char *pSDPath);
@@ -62,6 +65,12 @@ private:
 	THTTPStatus SendZip (const char *pDir, const char *pZip, u8 *pBuffer, unsigned *pLength);
 	CString Download (const char *pPath);
 	THTTPStatus SendLogin (const char *pMessage, u8 *pBuffer, unsigned *pLength);
+	boolean SessionOK (const char *pParams, const char *pFormData);
+	// el editor de textos (/edit para verlo, /edsave para guardarlo)
+	THTTPStatus SendEditor (const char *pRel, const char *pMessage, u8 *pBuffer, unsigned *pLength);
+	boolean EditBegin (const char *pParams, const char *pFormData);
+	void EditEnd (boolean bComplete);
+	CString EditResult (void);
 	void AddToken (CString *pHtml);		// la clave de sesión en enlaces y formularios
 	CNetSubSystem *m_pNet;
 	char m_Token[24];			// clave de esta petición ("" = sin contraseña)
@@ -75,6 +84,15 @@ private:
 	unsigned m_nUploadSaved;
 	unsigned m_nUploadParts;		// partes con fichero (para «sustituir»: solo la primera)
 	CString m_UploadError;			// el primer error ("" = ninguno)
+
+	// lo que llega del editor (todo en memoria: los textos son pequeños)
+	char *m_pEdit;
+	unsigned m_nEdit;
+	boolean m_bEditing;			// llegando
+	boolean m_bEditSaved;			// guardado bien
+	CString m_EditRel;			// el fichero (relativo a la SD)
+	CString m_EditCheck;			// el aviso de la comprobación de cmdline.txt
+	TWebTextFormat m_EditFormat;		// cómo estaba escrito (así se guarda)
 };
 
 // ZXDB desde el menú de la Pi (ver webserver.cpp): esperan a que termine

@@ -30,6 +30,7 @@ At boot, the connection is made in the background and the help (F1, "Network:" l
 - **rename** files and folders;
 - **move** files and folders: "move" marks it, you go to the destination folder and click "Paste here" (or "Cancel"). It is instant, because nothing is copied: it just changes folder;
 - **replace** a file with another one you choose on your computer (it asks for confirmation);
+- **edit** text files (`.txt`, `.pok`, `.cfg`, `.ini`, `.md`…, up to 256 KB) right in the page: see below;
 - **delete** files and empty folders (it asks for confirmation) and **create folders**.
 
 On a phone, each row's actions appear when you tap **⋮** (tapping elsewhere closes the menu); on a computer, they are shown in the row.
@@ -37,6 +38,13 @@ On a phone, each row's actions appear when you tap **⋮** (tapping elsewhere cl
 **What cannot be touched from the web page** (it cannot be renamed, moved, replaced or deleted):
 - **What the emulator is using**: a +3 disk or a microdrive cartridge that is inserted, the mounted hard disk (by default, `hdd/esxdos.img`) and the inserted tape if SAVEs go to the SD card. It is shown as "in use": eject it first.
 - **System files**, shown as "protected": the boot files in the root (kernels, firmware, `config.txt`, `cmdline.txt`...), the folders the emulator uses (`roms`, `saves`, `snaps`, `descargas`, `joysticks`, `hdd`..., although their contents can be changed, for example to add your ROMs or delete saved games) and everything in `overlays`, `firmware`, `certs`, `locales` and `update`. If you need to change any of that from the web page (for example, to upload a kernel), set **"System files" to "unprotected"** on page 9 of the settings (or `webprotect=0`): then you can, but every operation on a system file asks for confirmation. That option can only be changed on the Pi itself, not from the web page. What is in use stays protected anyway.
+
+
+**The text editor.** «edit», in a text file's actions, opens it in the page. «Save» (or Ctrl+S) writes it as it was: in the same encoding (UTF-8, or Latin-1 in old `.pok` files; what does not fit in Latin-1 becomes `?`) and with the same line endings (Windows CRLF ones are kept). «Word wrap» breaks long lines on screen (nothing changes when saving) and «Show line breaks» marks each break with ↵ and the end of the file with ▪, so you can tell whether you pressed ENTER; the browser remembers how you leave them. If you leave with unsaved changes, the browser warns you.
+- `cmdline.txt` is a single line: it is shown wrapped so it fits, and if you type a line break you are warned and it becomes a space when saving. When saved, its options are checked as at boot, and unknown ones are reported (for example «scanline=1»). It applies when the Pi restarts.
+- System files (`cmdline.txt`, `config.txt`…) can only be edited with «System files» set to «unprotected»; otherwise they open to be viewed. When saved, the previous one is kept as `.bak` (`cmdline.bak`, `config.bak`): if the Pi does not boot, you can go back to it from a computer.
+- **«Edit text via web»** (settings page 9, `webedit=`): «yes» (default), «view only» («view» instead of «edit», and the text cannot be changed) or «no» (neither). It changes at once, only on the Pi itself. With `web=ro` files can only be viewed.
+- Saving does not need JavaScript; the ↵ marks, word wrap and Ctrl+S do.
 
 Uploads are first written to a temporary file, and only replace the existing one when they finish: if something fails halfway, the original is not lost. And everything that changes something carries a security code that only the page itself knows, so that another web page cannot do it through a hidden link: if you ever see "Request expired", reload the page (it happens, for example, after restarting the Pi).
 

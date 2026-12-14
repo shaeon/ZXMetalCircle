@@ -787,6 +787,12 @@ int CUSBDiskAdapter::IOCtl (unsigned long ulCmd, void *pData)
 // SD:. FatFs busca la unidad SD: con el nombre "emmc1", así que el pincho se
 // apunta también con ese nombre, y todo lo que usa SD:/... (ajustes, ROMs,
 // WiFi, juegos) va al pincho sin cambiar nada más.
+// webedit=: 1 (sí), ro (solo ver) o 0 (no), como lo quiere CNetworkManager
+static unsigned WebEditValue (const char *pValue)
+{
+	return strcmp (pValue, "0") == 0 ? 0 : (strcasecmp (pValue, "ro") == 0 ? 1 : 2);
+}
+
 static void USBDiskRemoved (CDevice *pDevice, void *pContext)
 {
 	CDeviceNameService::Get ()->RemoveDevice ("emmc1", TRUE);	// no dejarlo apuntando a nada
@@ -2706,6 +2712,7 @@ void CKernel::StartNetwork (void)
 	m_Network.SetWebOptions (strcmp (pWeb, "0") == 0 ? 0 : (strcasecmp (pWeb, "ro") == 0 ? 2 : 1),
 				 m_Options.GetAppOptionString ("webpass", ""));
 	m_Network.SetWebProtect (strcmp (m_Options.GetAppOptionString ("webprotect", "1"), "0") != 0);
+	m_Network.SetWebEdit (WebEditValue (m_Options.GetAppOptionString ("webedit", "1")));
 	// ntp=: el servidor de hora (un nombre o una IP; si no, pool.ntp.org)
 	const char *pNTP = m_Options.GetAppOptionString ("ntp", "");
 	if (!CSettings::IsValidHost (pNTP))
@@ -3694,6 +3701,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	if (strcmp (pKey, "webprotect") == 0)
 	{
 		m_Network.SetWebProtect (strcmp (pValue, "0") != 0);
+	}
+	else if (strcmp (pKey, "webedit") == 0)
+	{
+		m_Network.SetWebEdit (WebEditValue (pValue));
 	}
 	else if (strcmp (pKey, "lang") == 0)
 	{

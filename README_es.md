@@ -138,7 +138,7 @@ Hecho:
 - divMMC con esxDOS 0.9.0: su tarjeta es una imagen (`hdd/esxdos.img`) y lo que se deja en la carpeta `esxdos_i` se copia a ella; puertos divMMC en el +3e; en el TC2068 con su ROM, la versión de esxDOS para el TC2068. O una divIDE (`divmmc=divide`) con el mismo disco como maestro IDE.
 - Tarjeta de red Spectranet, con el firmware oficial.
 - ROMs propias para cualquier máquina (carpeta `roms` de la SD). Se incluye OpenSE BASIC 3.2.1, una ROM libre, como ROM alternativa del 16K y el 48K.
-- Red por WiFi o cable: servidor web para gestionar la SD desde el navegador (se puede apagar, dejar en solo lectura o proteger con contraseña), hora por NTP y búsqueda y descarga de programas de ZXDB por HTTPS, desde la web o desde el navegador de ficheros del propio emulador (F3).
+- Red por WiFi o cable: servidor web para gestionar la SD desde el navegador, con un editor de textos (`cmdline.txt`, `.pok`…) (se puede apagar, dejar en solo lectura o proteger con contraseña), hora por NTP y búsqueda y descarga de programas de ZXDB por HTTPS, desde la web o desde el navegador de ficheros del propio emulador (F3).
 - Configuración desde el emulador (F1, C), con guardado en `cmdline.txt` y reinicio de la Pi. F7 elige el modelo por marcas (Sinclair, Amstrad, Investrónica, Timex, Microdigital...) y cada modelo tiene sus opciones (entre ellas, su ROM).
 - Red WiFi elegida desde la propia Pi (configuración, página 7), con la lista de las redes de alrededor por intensidad de la señal y el paso de la conexión en pantalla.
 - Pantalla Sistema (F1, S): modelo de Pi y RAM, CPU y temperatura (con los avisos de bajo voltaje y CPU frenada), pantalla, sonido, versión y tarjeta. La hora lleva ahora los segundos en todas partes.
@@ -291,7 +291,7 @@ src/spectranet.*     Spectranet (flash, W5100); snetcircle.*: sus sockets con Ci
 src/network.*        red: WiFi/cable, NTP, horario de verano, mDNS
 src/wificonfig.*     redes WiFi guardadas (fichero de wpa_supplicant)
 src/webdaemon.*      servidor HTTP propio, a trozos y con 4 trabajadores
-src/webserver.*      la página web para gestionar la SD; webfiles.*: sus reglas con los ficheros
+src/webserver.*      la página web para gestionar la SD y el editor de textos; webfiles.*: sus reglas con los ficheros y los textos
 src/tnfs.*           cliente TNFS (lectura); tnfsbrowser.*: servidores TNFS en el navegador
 src/download/        cliente HTTPS y búsqueda en ZXDB; circleglue.* une Mbed TLS con Circle
 src/updater.*        actualización desde una release de GitHub; updatefs.*: sus ficheros en la SD

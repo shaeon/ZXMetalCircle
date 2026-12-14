@@ -203,6 +203,7 @@ static TSettingDef Settings[] =
 	{"web",		N_("Página web"),	8, "1|ro|0", N_("sí|solo lectura|no"),			"1",	FALSE},
 	{"webpass",	N_("Contraseña de la web"),	8, "*pass", N_("sin contraseña"),			"",	FALSE},
 	{"webprotect",	N_("Ficheros del sistema"),	8, "1|0", N_("protegidos|sin proteger"),		"1",	TRUE},
+	{"webedit",	N_("Editar textos por web"),	8, "1|ro|0", N_("sí|solo ver|no"),			"1",	TRUE},
 	// Actualización (página 10): filas de acción y opciones
 	{"_updversion",	N_("Versión instalada"),	9, "*accion", "",				"",	TRUE},
 	{"_updcheck",	N_("Buscar actualización"),	9, "*accion", N_("ENTER: buscar"),		"",	TRUE},
@@ -1324,6 +1325,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "web") == 0)
 	{
 		return !Is ("net", "0");
+	}
+	// editar por la web: con la web completa (en solo lectura, solo se ve)
+	if (strcmp (pKey, "webedit") == 0)
+	{
+		return !Is ("web", "0") && !Is ("web", "ro") && !Is ("net", "0");
 	}
 	// carpeta de esxDOS: solo con la divMMC
 	if (strcmp (pKey, "esxdir") == 0)
