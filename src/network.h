@@ -148,6 +148,9 @@ public:
 	// El registro en la web (weblog=)
 	void SetWebLog (bool bOn)		{ m_bWebLog = bOn; }
 	bool GetWebLog (void) const		{ return m_bWebLog; }
+	// El depurador en la web (debugweb=)
+	void SetWebDebug (bool bOn)		{ m_bWebDebug = bOn; }
+	bool GetWebDebug (void) const		{ return m_bWebDebug; }
 	unsigned GetWebMode (void) const	{ return m_nWebMode; }
 	const char *GetWebPassword (void) const	{ return m_WebPassword; }
 	boolean GetTLSVerify (void) const	{ return m_bTLSVerify; }
@@ -187,6 +190,7 @@ private:
 	unsigned m_nWebEdit;			// editar textos: 0 no, 1 solo ver, 2 sí
 	bool m_bWebConfig;			// configuración desde la web
 	bool m_bWebLog;				// el registro en la web
+	bool m_bWebDebug;			// el depurador en la web
 	TBusyHandler *m_pBusyHandler;
 	void *m_pBusyParam;
 	CString m_LoadPath;

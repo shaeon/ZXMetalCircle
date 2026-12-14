@@ -191,6 +191,12 @@ public:
 	// La ROM que se ve abajo (0-1 en el 128K, 0-3 en el +2A/+3; 0 en el 48K)
 	unsigned GetROMNumber (void) const;
 
+	// Para el depurador: el banco de RAM de esa página de 16 KB (-1: no es RAM)
+	int RAMBankOf (const u8 *pPage) const
+	{
+		return pPage >= m_RAM[0] && pPage < m_RAM[RAM_BANKS] ? (int) ((pPage - m_RAM[0]) / 0x4000) : -1;
+	}
+
 private:
 	// Los dos trozos de 8 KB de la página de 16 KB nSlot
 	void SyncChunks (unsigned nSlot)

@@ -206,6 +206,7 @@ static TSettingDef Settings[] =
 	{"webconfig",	N_("Configuración por web"),	8, "1|0", N_("sí|no"),				"1",	TRUE},
 	{"webedit",	N_("Editar textos por web"),	8, "1|ro|0", N_("sí|solo ver|no"),			"1",	TRUE},
 	{"weblog",	N_("Registro por web"),		8, "0|1", N_("no|sí"),				"0",	TRUE},
+	{"debugweb",	N_("Depurador por web"),	8, "0|1", N_("no|sí"),				"0",	TRUE},
 	// Actualización (página 10): filas de acción y opciones
 	{"_updversion",	N_("Versión instalada"),	9, "*accion", "",				"",	TRUE},
 	{"_updcheck",	N_("Buscar actualización"),	9, "*accion", N_("ENTER: buscar"),		"",	TRUE},
@@ -1355,7 +1356,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	}
 	// editar por la web: con la web completa (en solo lectura, solo se ve)
 	// el registro solo se mira: también con la web en solo lectura
-	if (strcmp (pKey, "weblog") == 0)
+	if (strcmp (pKey, "weblog") == 0 || strcmp (pKey, "debugweb") == 0)
 	{
 		return !Is ("web", "0") && !Is ("net", "0");
 	}
@@ -1385,7 +1386,7 @@ boolean CSettings::IsWebRow (unsigned nIndex)
 // protección ni dejarla abierta, solo en la Pi
 boolean CSettings::IsWebLocked (unsigned nIndex)
 {
-	static const char *Keys[] = {"web", "webpass", "webprotect", "webedit", "webconfig", "weblog"};
+	static const char *Keys[] = {"web", "webpass", "webprotect", "webedit", "webconfig", "weblog", "debugweb"};
 	for (unsigned i = 0; nIndex < NUM_SETTINGS && i < sizeof Keys / sizeof Keys[0]; i++)
 	{
 		if (strcmp (Settings[nIndex].pKey, Keys[i]) == 0)

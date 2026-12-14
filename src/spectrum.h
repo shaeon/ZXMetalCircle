@@ -89,6 +89,12 @@ public:
 	// Ejecuta un cuadro completo (50 Hz) y genera imagen y sonido
 	void RunFrame (void) override;
 
+	// Para el depurador de la web (kerneldebug.cpp): la CPU, el t-state del
+	// cuadro y la memoria, solo para mirar
+	const Z80 *GetCPU (void) const		{ return &m_CPU; }
+	int GetFrameTstate (void) const		{ return m_nTstates; }
+	const CMemory *GetMemory (void) const	{ return &m_Mem; }
+
 	// Imagen: SCREEN_WIDTH x SCREEN_HEIGHT píxeles RGB565
 	TPixel *GetScreenBuffer (void) override	{ return m_ULA.GetScreen (); }
 	// Timex: las líneas de 512 (la imagen se prepara para ellas con el modelo)

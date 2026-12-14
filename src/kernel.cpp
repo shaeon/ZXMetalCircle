@@ -343,6 +343,7 @@ CKernel::CKernel (void)
 	m_nKeyLogIn = 0;
 	m_nLoadDepth = 0;
 	m_bModelNoted = FALSE;
+	m_bDebugFrame = FALSE;
 	m_nKeyLogOut = 0;
 	m_nKeyLogLost = 0;
 	m_bTKROMv3 = TRUE;
@@ -2733,6 +2734,12 @@ void CKernel::StartNetwork (void)
 	m_Network.SetWebConfig (strcmp (m_Options.GetAppOptionString ("webconfig", "1"), "0") != 0);
 	m_Network.SetWebLog (strcmp (m_Options.GetAppOptionString ("weblog", "0"), "1") == 0);
 	WebSetSettings (&m_Settings);
+	m_Network.SetWebDebug (strcmp (m_Options.GetAppOptionString ("debugweb", "0"), "1") == 0);
+	static const TWebDebug Debug = {WebDebugState, WebDebugRead, WebDebugCommand, 0};
+	static TWebDebug DebugHere;
+	DebugHere = Debug;
+	DebugHere.pParam = this;
+	WebSetDebug (&DebugHere);
 	// ntp=: el servidor de hora (un nombre o una IP; si no, pool.ntp.org)
 	const char *pNTP = m_Options.GetAppOptionString ("ntp", "");
 	if (!CSettings::IsValidHost (pNTP))
@@ -3808,6 +3815,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "weblog") == 0)
 	{
 		m_Network.SetWebLog (strcmp (pValue, "1") == 0);
+	}
+	else if (strcmp (pKey, "debugweb") == 0)
+	{
+		m_Network.SetWebDebug (strcmp (pValue, "1") == 0);
 	}
 	else if (strcmp (pKey, "lang") == 0)
 	{
@@ -8815,8 +8826,11 @@ TShutdownMode CKernel::Run (void)
 		}
 		UpdateKeyRepeat ();
 
-		// Menú abierto o pausa: la emulación se detiene
-		if (m_Menu.IsOpen () || m_bPaused)
+		// Menú abierto o pausa: la emulación se detiene (salvo un cuadro que
+		// pida el depurador de la web, que luego vuelve a la pausa)
+		boolean bDebugFrame = m_bDebugFrame && m_bPaused && !m_Menu.IsOpen ();
+		m_bDebugFrame = FALSE;
+		if ((m_Menu.IsOpen () || m_bPaused) && !bDebugFrame)
 		{
 			TPixel *Overlay = m_pOverlay;
 			const unsigned nOverlayBytes = SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel);
@@ -8868,7 +8882,7 @@ TShutdownMode CKernel::Run (void)
 		}
 
 		// A velocidad xN se emulan N cuadros por cada cuadro real, sin sonido
-		unsigned nSpeed = GetEffectiveSpeed ();
+		unsigned nSpeed = bDebugFrame ? 1 : GetEffectiveSpeed ();
 		for (unsigned nFrame = 0; nFrame < nSpeed; nFrame++)
 		{
 			// Casete real: los cambios de su señal que caen en este cuadro (solo a

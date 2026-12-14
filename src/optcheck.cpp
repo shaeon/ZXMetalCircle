@@ -126,6 +126,7 @@ static const TOptionDef Options[] =
 	{"webedit",	"1|ro|0"},
 	{"webconfig",	"0|1"},
 	{"weblog",	"0|1"},
+	{"debugweb",	"0|1"},
 	{"romsnet",	0},
 	{"ear",		"0|gpio|usb"},
 	{"earpin",	0},

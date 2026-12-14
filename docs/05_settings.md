@@ -124,7 +124,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | 6 Peripherals | Spectranet, esxDOS interface (divMMC or divIDE), import into esxDOS*, LEC memory, Interface 1, Multiface, RS232*, ZX Net*, real cassette*, invert cassette*, cassette GPIO* |
 | 7 Network and time | network*, WiFi network and WiFi country (saved in `wpa_supplicant.conf` and used after a restart, see [10_network.md](10_network.md)), time zone*, summer time*, fixed IP*, mask*, gateway*, DNS*, time server*, check HTTPS*, WiFi log* |
 | 8 Peripheral ROMs | Interface 1 ROM*, TR-DOS ROM* (Beta 128), Gluk ROM* (Pentagon 512 and 1024), esxDOS ROM* and Spectranet flash* (those in the `roms` folder with the right size), changes from the Pi (F2 in the file browser) |
-| 9 Web server | web page* (yes, read-only or no) and its password*, system files (protected or not), settings via web (yes or no), edit text via web (yes, view only or no) and log via web (no or yes) |
+| 9 Web server | web page* (yes, read-only or no) and its password*, system files (protected or not), settings via web (yes or no), edit text via web (yes, view only or no), log via web (no or yes) and debugger via web (no or yes) |
 | 10 Update | check and install, saved package, check at boot, saved packages, settings on update |
 
 - **The machine running now and «Model at boot»** (page 1): «Model at boot» is the one in `cmdline.txt` (`model=`); changing it also changes the machine now. Loading a snapshot, hard disk or cartridge of another model changes the machine running now but not that option (so it is not saved by accident): then «Now: 48K (from manic.z80)» appears under the title, with two lines explaining it at the bottom. F7 changes both.

@@ -237,6 +237,14 @@ private:
 	char			m_Speaker[8];		// speaker=: auto, beeper, tv u off
 	void ApplySetting (unsigned nIndex);
 	void WebConfigPoll (void);		// la configuración desde la web (ver webserver.h)
+	// el depurador de la web (kerneldebug.cpp)
+	boolean DebugState (CString *pJSON);
+	unsigned DebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount);
+	void DebugCommand (const char *pCommand);
+	static boolean WebDebugState (CString *pJSON, void *pParam);
+	static unsigned WebDebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount, void *pParam);
+	static void WebDebugCommand (const char *pCommand, void *pParam);
+	boolean			m_bDebugFrame;		// avanzar un cuadro y volver a la pausa
 	void SaveSettings (void);
 	boolean WriteConfigTxt (const char *pKey, const char *pValue);
 	boolean WriteConfigTxtText (const char *pNew);

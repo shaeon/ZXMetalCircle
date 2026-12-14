@@ -387,6 +387,10 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                   yes, 0 = no. The web page's own options can only be
                   changed on the Pi
 
+ debugweb=0       The debugger on the web page («Debugger» page:
+                  registers, disassembly, stack, memory; pause and advance
+                  one frame): 0 = no, 1 = yes
+
  weblog=0         The log on the web page, live («Log» page): 0 = no,
                   1 = yes
 

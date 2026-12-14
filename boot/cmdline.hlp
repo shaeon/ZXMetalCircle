@@ -441,6 +441,10 @@ zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
                   1 = si, 0 = no. Lo de la propia web solo se cambia en la
                   Pi
 
+ debugweb=0       El depurador en la web (pagina «Depurador»: registros,
+                  desensamblado, pila, memoria; pausa y avanzar un cuadro):
+                  0 = no, 1 = si
+
  weblog=0         El registro en la web, en directo (pagina «Registro»):
                   0 = no, 1 = si
 
