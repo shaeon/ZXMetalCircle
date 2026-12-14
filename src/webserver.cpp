@@ -2227,7 +2227,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		     T ("Registros"), T ("En amarillo, lo que ha cambiado desde la última parada."), T ("Memoria y paginación"));
 	Html.Append (Line);
 	Line.Format ("<h3 style=\"margin-top:12px\">%s</h3><div id=\"bpl\"></div>"
-		     "<div id=\"bpa\"%s><input id=\"bpi\" placeholder=\"8E08 / C000:4\" title=\"%s\"><button id=\"bpb\">%s</button></div></div>",
+		     "<div id=\"bpa\"%s><input id=\"bpi\" placeholder=\"8E08 / C000:4\" title=\"%s\"><button id=\"bpb\">%s</button></div>",
 		     T ("Puntos de parada"), bReadOnly ? " hidden" : "",
 		     T ("Dirección (o registro, o nombre de la ROM) y, si quieres, :banco (de RAM, o de ROM en 0000-3FFF)"), T ("Poner"));
 	Html.Append (Line);
@@ -2236,7 +2236,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		     T ("Vigilancias"), bReadOnly ? " hidden" : "", T ("escritura"), T ("lectura"), T ("lectura o escritura"));
 	Html.Append (Line);
 	Line.Format ("<option value=\"8\">%s</option><option value=\"4\">%s</option><option value=\"12\">%s</option></select>"
-		     "<input id=\"wpi\" placeholder=\"5C00 / 4000-5AFF\" title=\"%s\"><button id=\"wpb\">%s</button></div>",
+		     "<input id=\"wpi\" placeholder=\"5C00 / 4000-5AFF\" title=\"%s\"><button id=\"wpb\">%s</button></div></div>",
 		     T ("salida al puerto"), T ("entrada del puerto"), T ("entrada o salida del puerto"),
 		     T ("Memoria: una dirección o desde-hasta. Puerto: FE (solo la parte baja), 7FFD (entero) o 7FFD&8002 (con máscara)"),
 		     T ("Poner"));
