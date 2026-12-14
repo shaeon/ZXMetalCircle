@@ -1918,7 +1918,7 @@ static void AppendNav (CString *pHtml, unsigned nCurrent)	// 0 ficheros, 1 confi
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// El depurador (/debug, debugweb=; fase 1: mirar). La página pide el estado a
+// El depurador (/debug, debugweb=): mirar, puntos de parada y paso a paso. La página pide el estado a
 // /dbgdata (JSON de kerneldebug.cpp, con el código alrededor del PC y la pila)
 // y trozos de memoria a /dbgdata?mem=<dirección>&n=<bytes>[&bank=<banco>]; lo
 // desensambla ella (zdis, en JavaScript). Las órdenes, a /dbgcmd (POST, como
@@ -1945,6 +1945,12 @@ static const char DebugStyle[] = R"(<style>
 #flags span.on{background:#3a3d8a;color:#fff}
 .hint{font:12px sans-serif;color:#8a8ca0}
 #dz div,#stk div,#mem div{white-space:pre}#dz div{padding:0 4px}
+#dz .g{display:inline-block;width:1.2em;color:#e0453a;cursor:pointer;user-select:none}#dz .g:hover{background:#2a2c5a}
+#dz .bpl{background:#3a1820}#dz .pc.bpl{background:#6a2a4a}
+#bpl div{display:flex;gap:8px;align-items:center}#bpl .x{margin-left:auto;cursor:pointer;color:#e0453a;padding:0 6px}
+#bpa{display:flex;gap:6px;margin-top:4px}#bpa input{font:12px ui-monospace,monospace;background:#10123a;color:#e8e8e8;border:1px solid #3a3d8a;padding:1px 4px;width:7em}
+#bpa button{font:12px sans-serif}.dot{color:#e0453a}
+kbd{font:11px ui-monospace,monospace;border:1px solid #3a3d8a;padding:0 3px;color:#c8c8d8}
 #dz .pc{background:#3a3d8a;color:#fff}.ad{color:#8a8ca0}.by{color:#6a6c80}.lb,.lbl{color:#36efde}
 #stk div{padding:0 4px;overflow:hidden;text-overflow:ellipsis}#stk .top{background:#1c1f55}.why{color:#36efde}.q{color:#8a8ca0}
 #dz a,#stk a{color:#7fd6ff;text-decoration:none}
@@ -2033,13 +2039,15 @@ function ops(t){return esc(t).replace(/\$([0-9A-F]{4})/g,function(m,v){return li
 // el estado
 function load(){if(busy)return;busy=true;get(urlS,function(t){busy=false;if(!t){$('stt').textContent=D.e;return}
  var s=JSON.parse(t);if(s.none){$('main').hidden=true;$('none').hidden=false;return}$('main').hidden=false;$('none').hidden=true;
- var key=s.p+':'+s.f+':'+s.r.PC;if(key==lastKey&&s.p)return;
+ var key=s.p+':'+s.f+':'+s.r.PC+':'+s.t+':'+JSON.stringify(s.bp);if(key==lastKey&&s.p)return;
  if(s.p&&(!S||!S.p||S.f!=s.f||S.r.PC!=s.r.PC))base=prev;
  if(s.p)prev=s;S=s;lastKey=key;show()})}
 function show(){var s=S,r=s.r;
- $('stt').textContent=s.p?D.ps:D.rn;$('stt').className='stt'+(s.p?'':' run');
- ['run','pause'].forEach(function(i){$(i).hidden=(i=='run')!=!!s.p});$('frame').disabled=!s.p||D.ro=='1';
- var t=s.t;$('info').textContent=s.m+' · '+D.fr+' '+s.f+' · T '+t+' / '+s.ft+' ('+D.ln+' '+Math.floor(t/s.lw)+', '+D.cl+' '+(t%s.lw)+') · IM '+s.im+' · '+D.ints+' '+(s.iff1?D.y:D.n)+(s.halt?' · HALT':'')+' · MEMPTR '+hx(s.wz,4);
+ $('stt').textContent=!s.p?D.rn:s.why==1?D.sbp+' '+hx(r.PC,4):s.why==3?D.sto+' '+hx(r.PC,4):s.why==2?D.sst:D.ps;$('stt').className='stt'+(s.p?'':' run');
+ ['run','pause'].forEach(function(i){$(i).hidden=(i=='run')!=!!s.p});
+ ['frame','step','over','out'].forEach(function(i){$(i).disabled=!s.p||D.ro=='1'});
+ var t=s.t;$('info').textContent=s.m+' · '+D.fr+' '+s.f+' · T '+t+' / '+s.ft+' ('+D.ln+' '+Math.floor(t/s.lw)+', '+D.cl+' '+(t%s.lw)+')'+(s.open?' '+D.mid:'')+' · IM '+s.im+' · '+D.ints+' '+(s.iff1?D.y:D.n)+(s.halt?' · HALT':'')+' · MEMPTR '+hx(s.wz,4);
+ bps();
  var names=['AF',"AF'",'BC',"BC'",'DE',"DE'",'HL',"HL'",'IX','IY','SP','PC','I','R'],h='';
  names.forEach(function(n){var w=n=='I'||n=='R'?2:4,c=base&&base.r[n]!==r[n]&&s.p?' class="ch"':'';h+='<b>'+n+'</b><span'+c+'>'+hx(r[n],w)+'</span>'});
  $('regs').innerHTML=h;var f=r.AF&255,fl='';
@@ -2061,8 +2069,8 @@ function dis(){var a0,bytes,pc=S.r.PC,at=disAt===null?pc:disAt;
  if(!list){list=[];var a=at;for(var k=0;k<30;k++){var d=zdis(m,a);list.push([a,d]);a=(a+d[0])&65535}}
  var i=0;while(i<list.length&&list[i][0]!=at)i++;list=list.slice(Math.max(0,i-12),i+22);
  var h='';list.forEach(function(e){var a=e[0],d=e[1],by='';for(var j=0;j<d[0];j++)by+=hx(m(a+j),2)+' ';
-  var n=lab(a);if(n)h+='<div class="lbl">'+esc(n)+':</div>';
-  h+='<div'+(a==pc?' class="pc"':'')+'><span class="ad">'+hx(a,4)+'</span>  <span class="by">'+(by+'            ').slice(0,12)+'</span> '+ops(d[1])+'</div>'});
+  var n=lab(a),bp=hasBp(a),cl=(a==pc?'pc':'')+(bp?' bpl':'');if(n)h+='<div class="lbl">  '+esc(n)+':</div>';
+  h+='<div data-l="'+a+'"'+(cl?' class="'+cl.trim()+'"':'')+' title="'+esc(D.dbl)+'"><span class="g" data-g="'+a+'">'+(bp?'●':' ')+'</span><span class="ad">'+hx(a,4)+'</span>  <span class="by">'+(by+'            ').slice(0,12)+'</span> '+ops(d[1])+'</div>'});
  $('dz').innerHTML=h}
 // la pila: cada valor y, si lo parece, de qué es la vuelta
 function stack(){var h='',chain=[];
@@ -2079,15 +2087,36 @@ function mem(){get(q(urlS,'mem='+memAt+'&n=128'+(memBank>=0?'&bank='+memBank:'')
  for(var i=0;i<8;i++){var hb='',as='';for(var j=0;j<16;j++){var v=parseInt(r.b.substr((i*16+j)*2,2),16);hb+=hx(v,2)+' ';as+=v>=32&&v<127?String.fromCharCode(v):'·'}
   h+='<div><span class="ad">'+hx((r.a+i*16)&65535,4)+'</span>  '+hb+' <span class="as">'+esc(as)+'</span></div>'}
  $('mem').innerHTML=h;var n=L[memAt];$('mn').textContent=n&&(memAt>=0x4000||rom())?n:''})}
+// los puntos de parada: [dirección, banco (-1 cualquiera)]
+function hasBp(a){return S&&S.bp.some(function(b){return b[0]==a})}
+function bpName(b){var n=lab(b[0]);return '$'+hx(b[0],4)+(b[1]>=0?':'+b[1]:'')+(n?' <span class="lb">'+esc(n)+'</span>':'')}
+function bps(){var h='';S.bp.forEach(function(b){h+='<div><span class="dot">●</span><a href="#" data-a="'+b[0]+'">'+bpName(b)+'</a>'+(D.ro=='1'?'':'<span class="x" data-b="'+bpKey(b)+'" title="'+esc(D.del)+'">×</span>')+'</div>'});
+ $('bpl').innerHTML=h||'<span class="hint">'+esc(D.nbp)+'</span>'}
+function bpKey(b){return hx(b[0],4)+(b[1]>=0?':'+b[1]:'')}
+function toggle(a){if(!S)return;var o=S.bp.filter(function(b){return b[0]==a});
+ if(o.length)o.forEach(function(b){cmd('bp-:'+bpKey(b))});else cmd('bp+:'+hx(a,4))}
 function addr(v){v=v.trim().toUpperCase();if(S&&S.r[v]!==undefined)return S.r[v];if(v=='PC'&&S)return S.r.PC;
  for(var k in L)if(L[k]==v)return +k;var n=parseInt(v.replace(/^[$#]|^0X|H$/g,''),16);return isNaN(n)?null:n&65535}
 $('ma').onchange=function(){var a=addr(this.value);if(a!==null){memAt=a;this.value=hx(a,4);mem()}};
 $('bank').onchange=function(){memBank=+this.value;mem()};
 $('da').onchange=function(){var v=this.value.trim().toUpperCase();if(v==''||v=='PC'){disAt=null;this.value='PC'}else{var a=addr(v);if(a!==null){disAt=a;this.value=hx(a,4)}}dis()};
-document.addEventListener('click',function(e){var t=e.target.closest('a[data-a]');if(!t)return;e.preventDefault();var a=+t.dataset.a;
+document.addEventListener('click',function(e){var g=e.target.closest('[data-g]');if(g){toggle(+g.dataset.g);return}
+ var x=e.target.closest('[data-b]');if(x){cmd('bp-:'+x.dataset.b);return}
+ var t=e.target.closest('a[data-a]');if(!t)return;e.preventDefault();var a=+t.dataset.a;
  if(t.closest('#mem')||e.shiftKey){memAt=a;$('ma').value=hx(a,4);mem()}else{disAt=a;$('da').value=hx(a,4);dis();memAt=a;$('ma').value=hx(a,4);mem()}});
 function cmd(c){if(D.ro=='1')return;var f=new FormData(fc);f.append('c',c);var x=new XMLHttpRequest();x.open('POST',fc.action);x.onload=function(){lastKey='';setTimeout(load,c=='frame'?120:30)};x.send(f)}
-$('pause').onclick=function(){cmd('pause')};$('run').onclick=function(){disAt=null;$('da').value='PC';cmd('run')};$('frame').onclick=function(){disAt=null;$('da').value='PC';cmd('frame')};
+function go(c){if(c!='pause'){disAt=null;$('da').value='PC'}cmd(c)}
+['pause','run','frame','step','over','out'].forEach(function(i){$(i).onclick=function(){go(i)}});
+$('dz').addEventListener('dblclick',function(e){var l=e.target.closest('[data-l]');if(!l||e.target.closest('[data-g],a')||!S||!S.p)return;
+ window.getSelection&&window.getSelection().removeAllRanges();go('to:'+hx(+l.dataset.l,4))});
+function bpAdd(){var v=$('bpi').value.trim(),m=v.match(/^(.+?)(?::(\d+))?$/),a=m?addr(m[1]):null;
+ if(a===null){$('bpi').select();return}cmd('bp+:'+hx(a,4)+(m[2]!==undefined?':'+m[2]:''));$('bpi').value=''}
+$('bpb').onclick=bpAdd;$('bpi').onkeydown=function(e){if(e.key=='Enter')bpAdd()};
+// teclas: G seguir, P pausa, S paso, N saltar llamada, U salir, F cuadro, B punto en el PC
+document.addEventListener('keydown',function(e){if(e.ctrlKey||e.altKey||e.metaKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)||!S||D.ro=='1')return;
+ var k={g:'run',p:'pause',s:'step',n:'over',u:'out',f:'frame',F5:'run',F10:'over',F11:e.shiftKey?'out':'step'}[e.key.length==1?e.key.toLowerCase():e.key];
+ if(e.key.toLowerCase()=='b'){e.preventDefault();toggle(S.r.PC);return}
+ if(!k)return;e.preventDefault();if(k=='run'||k=='pause'||S.p)go(k)});
 var s=document.createElement('script');s.src=urlL;s.onload=function(){L=window.ZXL||{};if(S)show()};document.head.appendChild(s);
 load();setInterval(load,700);})();
 </script>)";
@@ -2097,13 +2126,16 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 	CString Html, Line, T1, T2;
 	static const char *Keys[] =
 	{
-		"e", "ps", "rn", "fr", "ln", "cl", "ints", "y", "n", "ram", "scr", "ov", "cur", "bk", "rc", "rr", "ch"
+		"e", "ps", "rn", "fr", "ln", "cl", "ints", "y", "n", "ram", "scr", "ov", "cur", "bk", "rc", "rr", "ch",
+		"sbp", "sto", "sst", "mid", "dbl", "del", "nbp"
 	};
 	const char *Texts[] =
 	{
 		T ("Sin respuesta de la Pi"), T ("En pausa"), T ("En marcha"), T ("cuadro"), T ("línea"), T ("columna"),
 		T ("interrupciones:"), T ("sí"), T ("no"), T ("RAM"), T ("pantalla"), T ("otra cosa encima (divMMC, Multiface…)"),
-		T ("como la ve la CPU"), T ("banco"), T ("vuelta de"), T ("vuelta de"), T ("Llamadas")
+		T ("como la ve la CPU"), T ("banco"), T ("vuelta de"), T ("vuelta de"), T ("Llamadas"),
+		T ("Parado en el punto"), T ("Parado en"), T ("Un paso"), T ("(cuadro a medias)"),
+		T ("Doble clic: seguir hasta aquí"), T ("Quitar"), T ("Ninguno. Clic a la izquierda de una línea del desensamblado para poner uno.")
 	};
 	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
 	Html.Append (PageStyle);
@@ -2121,17 +2153,25 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 	Line.Format (" data-ro=\"%s\"></div>", WebMode () == 2 ? "1" : "0");
 	Html.Append (Line);
 	boolean bReadOnly = WebMode () == 2;
-	Line.Format ("<div class=\"dbar\"><button id=\"run\"%s>%s</button><button id=\"pause\"%s>%s</button>"
-		     "<button id=\"frame\">%s</button><span class=\"stt\" id=\"stt\"></span></div>",
-		     bReadOnly ? " disabled" : "", T ("Seguir"), bReadOnly ? " disabled" : "", T ("Pausa"),
-		     T ("Avanzar un cuadro"));
+	const char *pDis = bReadOnly ? " disabled" : "";
+	Line.Format ("<div class=\"dbar\"><button id=\"run\"%s title=\"G\">%s</button><button id=\"pause\"%s title=\"P\">%s</button>"
+		     "<button id=\"step\" title=\"S\">%s</button><button id=\"over\" title=\"N\">%s</button>",
+		     pDis, T ("Seguir"), pDis, T ("Pausa"), T ("Paso"), T ("Saltar llamada"));
+	Html.Append (Line);
+	Line.Format ("<button id=\"out\" title=\"U\">%s</button><button id=\"frame\" title=\"F\">%s</button>"
+		     "<span class=\"stt\" id=\"stt\"></span></div>", T ("Salir de la rutina"), T ("Avanzar un cuadro"));
 	Html.Append (Line);
 	Line.Format ("<div class=\"note\" id=\"none\" hidden>%s</div><div id=\"main\"><div class=\"st\" id=\"info\"></div>"
 		     "<div class=\"dg\">", T ("El depurador solo funciona con los Spectrum (no con el ZX80/ZX81)."));
 	Html.Append (Line);
 	Line.Format ("<div class=\"pn\"><h3>%s</h3><div id=\"regs\"></div><div id=\"flags\"></div>"
-		     "<div class=\"hint\">%s</div><h3 style=\"margin-top:12px\">%s</h3><div id=\"pg\"></div></div>",
+		     "<div class=\"hint\">%s</div><h3 style=\"margin-top:12px\">%s</h3><div id=\"pg\"></div>",
 		     T ("Registros"), T ("En amarillo, lo que ha cambiado desde la última parada."), T ("Memoria y paginación"));
+	Html.Append (Line);
+	Line.Format ("<h3 style=\"margin-top:12px\">%s</h3><div id=\"bpl\"></div>"
+		     "<div id=\"bpa\"%s><input id=\"bpi\" placeholder=\"8E08 / C000:4\" title=\"%s\"><button id=\"bpb\">%s</button></div></div>",
+		     T ("Puntos de parada"), bReadOnly ? " hidden" : "",
+		     T ("Dirección (o registro, o nombre de la ROM) y, si quieres, :banco (de RAM, o de ROM en 0000-3FFF)"), T ("Poner"));
 	Html.Append (Line);
 	Line.Format ("<div class=\"pn\"><h3>%s <span class=\"sp\"></span><input id=\"da\" value=\"PC\" title=\"%s\"></h3>"
 		     "<div id=\"dz\"></div></div>", T ("Desensamblado"), T ("Dirección, registro o nombre de la ROM"));
@@ -2143,7 +2183,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		     T ("Memoria"), T ("Dirección, registro o nombre de la ROM"));
 	Html.Append (Line);
 	Line.Format ("<div class=\"note\">%s</div></div>",
-		     T ("Clic en una dirección: la enseña en el desensamblado y en la memoria (con Mayúsculas, solo en la memoria). Los nombres de la ROM del 48K son los de «The Complete Spectrum ROM Disassembly» (Ian Logan y Frank O'Hara)."));
+		     T ("Clic en una dirección: la enseña en el desensamblado y en la memoria (con Mayúsculas, solo en la memoria). Clic a la izquierda de una línea: punto de parada; doble clic en ella: seguir hasta ahí. Teclas: G seguir, P pausa, S paso, N saltar llamada, U salir de la rutina, F avanzar un cuadro, B punto de parada en el PC (también F5, F10, F11 y Mayúsculas+F11). Los nombres de la ROM del 48K son los de «The Complete Spectrum ROM Disassembly» (Ian Logan y Frank O'Hara)."));
 	Html.Append (Line);
 	Html.Append ("<a id=\"ds\" href=\"/dbgdata\" hidden></a><a id=\"dlab\" href=\"/dbglabels.js\" hidden></a>"
 		     "<form id=\"dc\" method=\"post\" action=\"/dbgcmd\" style=\"display:none\"></form>");

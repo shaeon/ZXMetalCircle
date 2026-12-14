@@ -1,0 +1,108 @@
+// debugctl_test.cpp - Puntos de parada y paso a paso del depurador (debugctl.cpp)
+#include "debugctl.h"
+#include <stdio.h>
+#include <string.h>
+
+static int fails = 0;
+static void chk (const char *pWhat, bool bOK)
+{
+	printf ("%s  %s\n", bOK ? "ok   " : "FALLO", pWhat);
+	if (!bOK) fails++;
+}
+
+static uint8_t Mem[65536];
+static uint8_t Read (uint16_t a, void *) { return Mem[a]; }
+static int Bank (uint16_t a, void *) { return a >= 0xC000 ? 4 : 0; }
+static unsigned Len (const char *pBytes)
+{
+	unsigned n = 0, v;
+	while (sscanf (pBytes, "%2x", &v) == 1)
+	{
+		Mem[0x8000 + n++] = (uint8_t) v;
+		pBytes += 2;
+		while (*pBytes == ' ') pBytes++;
+	}
+	return CDebugControl::InstructionLength (0x8000, Read, 0);
+}
+
+int main (void)
+{
+	// longitudes
+	chk ("NOP 1", Len ("00") == 1);
+	chk ("LD BC,nn 3", Len ("01 34 12") == 3);
+	chk ("DJNZ 2", Len ("10 FE") == 2);
+	chk ("LD (nn),HL 3", Len ("22 00 40") == 3);
+	chk ("LD A,(nn) 3", Len ("3A 00 40") == 3);
+	chk ("LD B,n 2", Len ("06 05") == 2);
+	chk ("JP nn 3", Len ("C3 00 00") == 3);
+	chk ("OUT (n),A 2", Len ("D3 FE") == 2);
+	chk ("CALL nn 3", Len ("CD 00 00") == 3);
+	chk ("CP n 2", Len ("FE 20") == 2);
+	chk ("BIT 5,(IY+1) 4", Len ("FD CB 01 6E") == 4);
+	chk ("LD (IX+d),n 4", Len ("DD 36 05 AA") == 4);
+	chk ("LD A,(IX+d) 3", Len ("DD 7E 05") == 3);
+	chk ("INC (IY+d) 3", Len ("FD 34 05") == 3);
+	chk ("LD IX,nn 4", Len ("DD 21 00 40") == 4);
+	chk ("ADD A,(IX+d) 3", Len ("DD 86 02") == 3);
+	chk ("LD IXh,n 3", Len ("DD 26 07") == 3);
+	chk ("JP (IX) 2", Len ("DD E9") == 2);
+	chk ("LD (nn),DE 4", Len ("ED 53 00 40") == 4);
+	chk ("LDIR 2", Len ("ED B0") == 2);
+	chk ("RLC B 2", Len ("CB 00") == 2);
+	chk ("HALT 1", Len ("76") == 1);
+
+	// llamadas
+	auto Call = [] (const char *p) { Len (p); return CDebugControl::IsCallLike (0x8000, Read, 0); };
+	chk ("CALL, RST, DJNZ, LDIR, HALT son llamadas",
+	     Call ("CD 00 00") && Call ("C4 00 00") && Call ("FF") && Call ("10 FE") && Call ("ED B0") && Call ("76"));
+	chk ("JP, LD, NOP no", !Call ("C3 00 00") && !Call ("3E 05") && !Call ("00") && !Call ("ED 44"));
+
+	// puntos de parada
+	CDebugControl D;
+	chk ("sin nada, desarmado", !D.IsArmed ());
+	D.AddBreak (0x8E08, -1);
+	D.AddBreak (0xC000, 4);
+	D.AddBreak (0xC010, 6);
+	chk ("con puntos, armado", D.IsArmed () && D.GetBreakCount () == 3);
+	chk ("para en 8E08", D.Check (0x8E08, 0xFF00, Bank, 0) && D.GetReason () == 1);
+	chk ("C000 con su banco", D.Check (0xC000, 0xFF00, Bank, 0));
+	chk ("C010 con otro banco, no", !D.Check (0xC010, 0xFF00, Bank, 0));
+	chk ("otra dirección, no", !D.Check (0x8E09, 0xFF00, Bank, 0));
+	// seguir desde un punto de parada: la primera no para
+	D.Start (CDebugControl::ModeNone, 0x8E08, 0xFF00, 0, Read, 0);
+	chk ("seguir desde el punto: no para en él", !D.Check (0x8E08, 0xFF00, Bank, 0));
+	chk ("la siguiente vez que pasa, sí", D.Check (0x8E08, 0xFF00, Bank, 0));
+	D.RemoveBreak (0x8E08, -1);
+	D.RemoveBreak (0xC000, 4);
+	D.RemoveBreak (0xC010, 6);
+	chk ("sin puntos, desarmado", !D.IsArmed ());
+
+	// paso
+	D.Start (CDebugControl::ModeStep, 0x8000, 0xFF00, 0, Read, 0);
+	chk ("paso: la primera sigue", !D.Check (0x8000, 0xFF00, Bank, 0));
+	chk ("paso: para en la siguiente", D.Check (0x8001, 0xFF00, Bank, 0) && D.GetReason () == 2 && !D.IsArmed ());
+
+	// saltar una llamada
+	Len ("CD 00 90");
+	D.Start (CDebugControl::ModeOver, 0x8000, 0xFF00, 0, Read, 0);
+	chk ("saltar: dentro de la rutina, no", !D.Check (0x8000, 0xFF00, Bank, 0) && !D.Check (0x9000, 0xFEFE, Bank, 0));
+	chk ("saltar: recursiva en la de después con la pila más abajo, no", !D.Check (0x8003, 0xFEF0, Bank, 0));
+	chk ("saltar: a la vuelta, sí", D.Check (0x8003, 0xFF00, Bank, 0));
+	Len ("3E 05");
+	D.Start (CDebugControl::ModeOver, 0x8000, 0xFF00, 0, Read, 0);
+	chk ("saltar sin llamada = paso", !D.Check (0x8000, 0xFF00, Bank, 0) && D.Check (0x8002, 0xFF00, Bank, 0));
+
+	// salir de la rutina
+	D.Start (CDebugControl::ModeOut, 0x9000, 0xFEFE, 0, Read, 0);
+	chk ("salir: dentro, con la pila más abajo, no", !D.Check (0x9000, 0xFEFE, Bank, 0) && !D.Check (0x9001, 0xFEFC, Bank, 0)
+	     && !D.Check (0x9002, 0xFEFE, Bank, 0));
+	chk ("salir: tras el RET (SP + 2), sí", D.Check (0x8003, 0xFF00, Bank, 0));
+
+	// seguir hasta aquí
+	D.Start (CDebugControl::ModeTo, 0x8000, 0xFF00, 0x8010, Read, 0);
+	chk ("hasta aquí: antes no", !D.Check (0x8000, 0xFF00, Bank, 0) && !D.Check (0x8005, 0xFF00, Bank, 0));
+	chk ("hasta aquí: al llegar, sí", D.Check (0x8010, 0xFF00, Bank, 0) && D.GetReason () == 3);
+
+	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
+	return fails ? 1 : 0;
+}

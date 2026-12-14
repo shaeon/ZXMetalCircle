@@ -136,6 +136,8 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_Mem.SetTimexDock (&m_Dock);
 	m_bNMIPending = FALSE;
 	m_bMagicPending = FALSE;
+	m_pDebug = 0;
+	m_bFrameOpen = FALSE;
 	m_FallbackFrom = ModelCount;
 	for (unsigned i = 0; i < ModelCount; i++)
 	{
@@ -377,6 +379,7 @@ void CSpectrum::SetModel (TModel Model)
 
 void CSpectrum::Reset (void)
 {
+	m_bFrameOpen = FALSE;			// (un cuadro a medias del depurador: de nuevo)
 	m_Mem.Reset ();
 	m_MIDI.SetClock (m_pTiming->nClockFreq);
 	m_MIDI.Reset ();			// (el AY se queda con el puerto A de entrada: la línea, a 1)
@@ -2103,16 +2106,34 @@ void CSpectrum::RunFrame (void)
 {
 	const int nTstatesFrame = m_pTiming->nTstatesFrame;
 
-	m_ULA.StartFrame ();
-	m_Audio.SetFrameStart (m_nFrameStart);
-	if (IsGeneralSoundActive ())
-	{
-		m_GS.SetHostClock (m_pTiming->nClockFreq);
-		m_GS.StartFrame (m_nFrameStart, nTstatesFrame);
+	if (m_bFrameOpen)		// (si paró a medias, sigue donde iba,
+	{				//  sin volver a parar en la misma)
+		if (m_pDebug != 0)
+		{
+			m_pDebug->SkipNext ();
+		}
 	}
+	else
+	{
+		m_ULA.StartFrame ();
+		m_Audio.SetFrameStart (m_nFrameStart);
+		if (IsGeneralSoundActive ())
+		{
+			m_GS.SetHostClock (m_pTiming->nClockFreq);
+			m_GS.StartFrame (m_nFrameStart, nTstatesFrame);
+		}
+	}
+	m_bFrameOpen = TRUE;
 
 	while (m_nTstates < nTstatesFrame)
 	{
+		// el depurador: antes de cada instrucción, si hay que parar aquí
+		if (   m_pDebug != 0 && m_pDebug->IsArmed ()
+		    && m_pDebug->Check (m_CPU.getRegPC (), m_CPU.getRegSP (), DebugBankOf, this))
+		{
+			return;			// (el cuadro sigue abierto)
+		}
+
 		m_CPU.execute ();
 
 		if (m_bNMIPending && m_nTstates >= nTstatesFrame / 2)
@@ -2126,6 +2147,7 @@ void CSpectrum::RunFrame (void)
 		}
 	}
 
+	m_bFrameOpen = FALSE;
 	m_ULA.EndFrame (m_nPortFE);
 
 	// grabación de la entrada EAR externa: sus cambios de este cuadro
@@ -2153,6 +2175,26 @@ void CSpectrum::RunFrame (void)
 	{
 		m_MIDI.Flush (m_nFrameStart + m_nTstates);
 	}
+}
+
+// Para el depurador: el banco de una dirección (en 0000-3FFF, el número de
+// ROM; -1 si hay algo encima, como la divMMC o el Multiface)
+int CSpectrum::DebugBankOf (uint16_t nAddress, void *pParam)
+{
+	const CMemory &Mem = ((CSpectrum *) pParam)->m_Mem;
+	unsigned nSlot = nAddress >> 14;
+	const u8 *pPage = Mem.ReadPage (nSlot);
+	if (Mem.ReadChunk (nAddress >> 13) != pPage + (nAddress & 0x2000))
+	{
+		return -1;
+	}
+	int nBank = Mem.RAMBankOf (pPage);
+	return nBank >= 0 ? nBank : nSlot == 0 ? (int) Mem.GetROMNumber () : -1;
+}
+
+uint8_t CSpectrum::DebugRead (uint16_t nAddress, void *pParam)
+{
+	return ((CSpectrum *) pParam)->m_Mem.Read (nAddress);
 }
 
 uint8_t CSpectrum::breakpoint (uint16_t address, uint8_t opcode)

@@ -81,6 +81,18 @@ boolean CKernel::DebugState (CString *pJSON)
 		     pCPU->isHalted () ? 1 : 0, pCPU->getMemPtr (), IsROM48 (pMem) ? 1 : 0);
 	pJSON->Append (Part);
 
+	// por qué ha parado (1 punto de parada, 2 paso, 3 hasta aquí), si el
+	// cuadro está a medias, el banco del PC y los puntos de parada
+	Part.Format ("\"why\":%u,\"open\":%u,\"pcb\":%d,\"bp\":[", m_Debug.GetReason (),
+		     m_pSpectrum->IsFrameOpen () ? 1 : 0, CSpectrum::DebugBankOf (pCPU->getRegPC (), m_pSpectrum));
+	pJSON->Append (Part);
+	for (unsigned i = 0; i < m_Debug.GetBreakCount (); i++)
+	{
+		Part.Format ("%s[%u,%d]", i > 0 ? "," : "", m_Debug.GetBreakAddress (i), m_Debug.GetBreakBank (i));
+		pJSON->Append (Part);
+	}
+	pJSON->Append ("],");
+
 	// qué hay en cada trozo de 16 KB, y los puertos de paginación
 	pJSON->Append ("\"pg\":[");
 	for (unsigned nSlot = 0; nSlot < 4; nSlot++)
@@ -169,21 +181,112 @@ unsigned CKernel::DebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned
 	return nCount;
 }
 
+// "dirección[:banco]" en hexadecimal (banco en decimal; sin él, -1)
+static boolean ParseBreak (const char *p, u16 *pAddress, int *pBank)
+{
+	unsigned nAddress = 0, nDigits = 0;
+	for (; *p != '\0' && *p != ':'; p++, nDigits++)
+	{
+		char c = *p;
+		unsigned v = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10
+			   : c >= 'a' && c <= 'f' ? c - 'a' + 10 : 16;
+		if (v > 15 || nDigits >= 4)
+		{
+			return FALSE;
+		}
+		nAddress = nAddress * 16 + v;
+	}
+	*pBank = -1;
+	if (*p == ':')
+	{
+		int nBank = 0;
+		for (p++; *p >= '0' && *p <= '9'; p++)
+		{
+			nBank = nBank * 10 + (*p - '0');
+		}
+		*pBank = nBank;
+	}
+	*pAddress = (u16) nAddress;
+	return nDigits > 0;
+}
+
+// pause, run, frame, step, over, out, to:<dir>, bp+:<dir>[:banco], bp-:...,
+// bpclear
 void CKernel::DebugCommand (const char *pCommand)
 {
+	if (IsZX81Active () || IsRealZX81Active ())
+	{
+		return;
+	}
+	const Z80 *pCPU = m_pSpectrum->GetCPU ();
+	u16 nAddress;
+	int nBank;
+	boolean bStopped = m_bPaused && !m_Menu.IsOpen ();
+	CDebugControl::TMode Mode = CDebugControl::ModeNone;
+	u16 nTarget = 0;
+
 	if (strcmp (pCommand, "pause") == 0)
 	{
 		m_bPaused = TRUE;
+		return;
 	}
-	else if (strcmp (pCommand, "run") == 0)
+	if (strcmp (pCommand, "frame") == 0)
 	{
-		m_bPaused = FALSE;
-		m_nNextFrameTime = 0;
+		if (bStopped)
+		{
+			m_Debug.ClearReason ();
+			m_bDebugFrame = TRUE;		// (el bucle hace un cuadro y vuelve a la pausa)
+		}
+		return;
 	}
-	else if (strcmp (pCommand, "frame") == 0 && m_bPaused && !m_Menu.IsOpen ())
+	if (strncmp (pCommand, "bp+:", 4) == 0 && ParseBreak (pCommand + 4, &nAddress, &nBank))
 	{
-		m_bDebugFrame = TRUE;		// (el bucle hace un cuadro y vuelve a la pausa)
+		m_Debug.AddBreak (nAddress, nBank);
+		return;
 	}
+	if (strncmp (pCommand, "bp-:", 4) == 0 && ParseBreak (pCommand + 4, &nAddress, &nBank))
+	{
+		m_Debug.RemoveBreak (nAddress, nBank);
+		return;
+	}
+	if (strcmp (pCommand, "bpclear") == 0)
+	{
+		m_Debug.ClearBreaks ();
+		return;
+	}
+
+	if (strcmp (pCommand, "run") == 0)
+	{
+		Mode = CDebugControl::ModeNone;
+	}
+	else if (strcmp (pCommand, "step") == 0)
+	{
+		Mode = CDebugControl::ModeStep;
+	}
+	else if (strcmp (pCommand, "over") == 0)
+	{
+		Mode = CDebugControl::ModeOver;
+	}
+	else if (strcmp (pCommand, "out") == 0)
+	{
+		Mode = CDebugControl::ModeOut;
+	}
+	else if (strncmp (pCommand, "to:", 3) == 0 && ParseBreak (pCommand + 3, &nAddress, &nBank))
+	{
+		Mode = CDebugControl::ModeTo;
+		nTarget = nAddress;
+	}
+	else
+	{
+		return;
+	}
+	if (Mode != CDebugControl::ModeNone && !bStopped)
+	{
+		return;				// (paso a paso, solo en pausa)
+	}
+	m_Debug.Start (Mode, pCPU->getRegPC (), pCPU->getRegSP (), nTarget, CSpectrum::DebugRead, m_pSpectrum);
+	m_bPaused = FALSE;
+	m_nNextFrameTime = 0;
 }
 
 // Para la web (webserver.h)

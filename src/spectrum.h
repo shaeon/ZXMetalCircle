@@ -14,6 +14,7 @@
 #define _zx_spectrum_h
 
 #include "machine.h"
+#include "debugctl.h"
 #include "machinebase.h"
 #include "ula.h"
 #include "zxmemory.h"
@@ -94,6 +95,13 @@ public:
 	const Z80 *GetCPU (void) const		{ return &m_CPU; }
 	int GetFrameTstate (void) const		{ return m_nTstates; }
 	const CMemory *GetMemory (void) const	{ return &m_Mem; }
+	// Puntos de parada y paso a paso (los del kernel; 0: ninguno). Si paran,
+	// RunFrame vuelve con el cuadro a medias (IsFrameOpen) y la siguiente
+	// llamada sigue desde ahí
+	void SetDebug (CDebugControl *pDebug)	{ m_pDebug = pDebug; }
+	boolean IsFrameOpen (void) const	{ return m_bFrameOpen; }
+	static int DebugBankOf (uint16_t nAddress, void *pParam);
+	static uint8_t DebugRead (uint16_t nAddress, void *pParam);
 
 	// Imagen: SCREEN_WIDTH x SCREEN_HEIGHT píxeles RGB565
 	TPixel *GetScreenBuffer (void) override	{ return m_ULA.GetScreen (); }
@@ -507,6 +515,8 @@ private:
 	CZXKeyboard *m_pKeyboard;
 	CTape *m_pTape;
 	Z80 m_CPU;
+	CDebugControl *m_pDebug;	// el depurador (SetDebug)
+	boolean m_bFrameOpen;		// RunFrame paró a medias (el depurador)
 	CAY8912 m_AY;
 	CAudioMixer m_Audio;
 	CULA m_ULA;			// imagen, borde, colores y contención

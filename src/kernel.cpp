@@ -2740,6 +2740,7 @@ void CKernel::StartNetwork (void)
 	DebugHere = Debug;
 	DebugHere.pParam = this;
 	WebSetDebug (&DebugHere);
+	m_pSpectrum->SetDebug (&m_Debug);
 	// ntp=: el servidor de hora (un nombre o una IP; si no, pool.ntp.org)
 	const char *pNTP = m_Options.GetAppOptionString ("ntp", "");
 	if (!CSettings::IsValidHost (pNTP))
@@ -3819,6 +3820,11 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "debugweb") == 0)
 	{
 		m_Network.SetWebDebug (strcmp (pValue, "1") == 0);
+		if (strcmp (pValue, "1") != 0)
+		{
+			m_Debug.ClearBreaks ();		// (apagado: que no pare nada)
+			m_Debug.Stop ();
+		}
 	}
 	else if (strcmp (pKey, "lang") == 0)
 	{
@@ -8903,6 +8909,11 @@ TShutdownMode CKernel::Run (void)
 			}
 
 			m_pMachine->RunFrame ();
+			if (m_pMachine == m_pSpectrum && m_pSpectrum->IsFrameOpen ())
+			{
+				m_bPaused = TRUE;		// el depurador ha parado a mitad del cuadro
+				break;
+			}
 			m_Keyboard.TickHeld ();			// Alt+V: teclas mantenidas
 			MachineFrame ();			// lo propio de la máquina (kernelspectrum.cpp)
 
