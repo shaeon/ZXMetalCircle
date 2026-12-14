@@ -75,6 +75,20 @@ public:
 	// Su memoria en 0x0000-0x3FFF
 	boolean IsPaged (void) const
 		{ return m_bActive && (m_bAutomap || (m_nControl & 0x80)); }
+	// Para el depurador: qué hay en 0x0000-0x1FFF y 0x2000-0x3FFF (banco de
+	// RAM, -1: la ROM) y si se puede escribir
+	int DebugBank (unsigned nHalf) const
+	{
+		if (nHalf == 0)
+		{
+			return !(m_nControl & 0x80) && (m_nControl & 0x40) ? 3 : -1;
+		}
+		return m_nControl & m_nBankMask;
+	}
+	boolean DebugReadOnly (unsigned nHalf) const
+	{
+		return nHalf == 0 || (!(m_nControl & 0x80) && (m_nControl & 0x40) && (m_nControl & m_nBankMask) == 3);
+	}
 
 	//   CONMEM:              0x0000 ROM (esxDOS)       0x2000 banco elegido
 	//   MAPRAM (sin CONMEM): 0x0000 banco 3 (lectura)  0x2000 banco elegido

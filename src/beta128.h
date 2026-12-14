@@ -66,6 +66,12 @@ public:
 
 	void Reset (void);			// despagina y reinicia el controlador
 	boolean IsPaged (void) const		{ return m_bPaged; }
+	// Para el depurador: el puntero es de su ROM (la del TR-DOS o la de servicio)
+	boolean OwnsROM (const u8 *p) const
+	{
+		const u8 *pROM = GetROM ();
+		return (p >= pROM && p < pROM + 0x4000) || (p >= m_ServiceROM && p < m_ServiceROM + sizeof m_ServiceROM);
+	}
 	void Page (void)			{ m_bPaged = m_bConnected; }	// falta UpdatePaging
 	void Unpage (void)			{ m_bPaged = FALSE; }		// ídem
 	u8 Read (u16 nAddress) const		{ return GetROM ()[nAddress & 0x3FFF]; }

@@ -39,6 +39,21 @@
 typedef int TDebugBankOf (uint16_t nAddress, void *pParam);
 // Leer un byte como la CPU
 typedef uint8_t TDebugRead (uint16_t nAddress, void *pParam);
+// Lo que tapa la memoria de abajo, para los puntos de parada con «banco»
+// (además de los números de RAM y de ROM): 0066:mf, 0000:div...
+enum TDebugBankCode
+{
+	DebugBankMF = 1001,		// Multiface
+	DebugBankDiv,			// divMMC / divIDE
+	DebugBankTRDOS,			// Beta 128
+	DebugBankIF1,			// ROM del Interface 1
+	DebugBankIF2,			// cartucho del Interface 2
+	DebugBankSnet,			// Spectranet
+	DebugBankLEC,
+	DebugBankDock,			// Timex: cartucho
+	DebugBankEXROM			// Timex: EXROM
+};
+
 // Un registro para las condiciones (DebugRegA..., TDebugOperand)
 typedef uint16_t TDebugReg (unsigned nReg, void *pParam);
 

@@ -73,6 +73,8 @@ jobs:
           ./beta128_test
           g++ $FLAGS -o debugstop_test debugstop_test.cpp $CORE roms_host.S
           ./debugstop_test
+          g++ $FLAGS -o debugmem_test debugmem_test.cpp $CORE roms_host.S
+          ./debugmem_test
           g++ $FLAGS -o ay48_test ay48_test.cpp $CORE roms_host.S
           ./ay48_test
           g++ $FLAGS -o turbosound_test turbosound_test.cpp $CORE roms_host.S

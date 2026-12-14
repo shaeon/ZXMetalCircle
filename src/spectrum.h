@@ -110,6 +110,24 @@ public:
 	// Cuadros desde el último reset (o cambio de modelo): el del depurador
 	unsigned GetFrameCount (void) const	{ return m_nFrameCount; }
 	static int DebugBankOf (uint16_t nAddress, void *pParam);
+	// Qué ve la CPU en la memoria, por zonas: de nFrom, nSize bytes, pKind
+	// ("ram", "rom", "none", "mfrom", "mfram", "divrom", "divram", "trdos",
+	// "if1", "if2", "lec", "dock", "exrom", "prof", "snflash", "snram",
+	// "snw5100", "other") con su número (banco, ROM, página) o -1, si es de
+	// solo lectura y si es la pantalla. Dentro de cada trozo de 16 KB
+	struct TDebugRegion
+	{
+		uint16_t nFrom;
+		uint16_t nSize;
+		const char *pKind;
+		int n;
+		boolean bReadOnly;
+		boolean bScreen;
+	};
+	unsigned DebugRegions (TDebugRegion *pRegions, unsigned nMax) const;
+private:
+	void DebugPart (unsigned nPart, TDebugRegion *pR) const;
+public:
 	static uint8_t DebugRead (uint16_t nAddress, void *pParam);
 	static uint16_t DebugReg (unsigned nReg, void *pParam);
 	void DebugWrite (uint16_t nAddress, int nBank, uint8_t nValue);

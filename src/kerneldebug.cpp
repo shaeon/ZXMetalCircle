@@ -16,21 +16,22 @@
 #include <circle/util.h>
 
 // La ROM del 48K (o la de BASIC del 128K/+3, que lleva lo mismo): los nombres
-// de romlabels.cpp valen solo con ella
-static boolean IsROM48 (const CMemory *pMem)
+// de romlabels.cpp valen solo con ella (vista como la CPU: con la divMMC o el
+// Multiface encima, no)
+static boolean IsROM48 (CSpectrum *pSpectrum)
 {
 	static const u8 Start[] = {0xF3, 0xAF, 0x11, 0xFF, 0xFF, 0xC3, 0xCB, 0x11};
 	static const u8 KeyInput[] = {0xFD, 0xCB, 0x02, 0x5E};	// 10A8 KEY-INPUT
 	for (unsigned i = 0; i < sizeof Start; i++)
 	{
-		if (pMem->Read (i) != Start[i])
+		if (CSpectrum::DebugRead ((u16) i, pSpectrum) != Start[i])
 		{
 			return FALSE;
 		}
 	}
 	for (unsigned i = 0; i < sizeof KeyInput; i++)
 	{
-		if (pMem->Read (0x10A8 + i) != KeyInput[i])
+		if (CSpectrum::DebugRead ((u16) (0x10A8 + i), pSpectrum) != KeyInput[i])
 		{
 			return FALSE;
 		}
@@ -38,14 +39,14 @@ static boolean IsROM48 (const CMemory *pMem)
 	return TRUE;
 }
 
-static void AppendHex (CString *pOut, const CMemory *pMem, u16 nAddress, unsigned nCount)
+static void AppendHex (CString *pOut, CSpectrum *pSpectrum, u16 nAddress, unsigned nCount)	// (como la CPU)
 {
 	static const char Digits[] = "0123456789ABCDEF";
 	char Buf[2 * 256 + 1];
 	unsigned n = 0;
 	for (unsigned i = 0; i < nCount && n + 2 < sizeof Buf; i++)
 	{
-		u8 b = pMem->Read ((u16) (nAddress + i));
+		u8 b = CSpectrum::DebugRead ((u16) (nAddress + i), pSpectrum);
 		Buf[n++] = Digits[b >> 4];
 		Buf[n++] = Digits[b & 15];
 	}
@@ -78,7 +79,7 @@ boolean CKernel::DebugState (CString *pJSON)
 	pJSON->Append (Part);
 	Part.Format ("\"im\":%u,\"iff1\":%u,\"iff2\":%u,\"halt\":%u,\"wz\":%u,\"rom48\":%u,",
 		     (unsigned) pCPU->getIM (), pCPU->isIFF1 () ? 1 : 0, pCPU->isIFF2 () ? 1 : 0,
-		     pCPU->isHalted () ? 1 : 0, pCPU->getMemPtr (), IsROM48 (pMem) ? 1 : 0);
+		     pCPU->isHalted () ? 1 : 0, pCPU->getMemPtr (), IsROM48 (m_pSpectrum) ? 1 : 0);
 	pJSON->Append (Part);
 
 	// por qué ha parado (1 punto de parada, 2 paso, 3 hasta aquí, 4
@@ -163,8 +164,9 @@ boolean CKernel::DebugState (CString *pJSON)
 		for (unsigned i = 0; i < m_Debug.GetTraceCount (); i++)
 		{
 			u16 a = m_Debug.GetTrace (i);
-			Part.Format ("%s[%u,\"%02X%02X%02X%02X\"]", i > 0 ? "," : "", a, pMem->Read (a),
-				     pMem->Read ((u16) (a + 1)), pMem->Read ((u16) (a + 2)), pMem->Read ((u16) (a + 3)));
+			Part.Format ("%s[%u,\"%02X%02X%02X%02X\"]", i > 0 ? "," : "", a, CSpectrum::DebugRead (a, m_pSpectrum),
+				     CSpectrum::DebugRead ((u16) (a + 1), m_pSpectrum), CSpectrum::DebugRead ((u16) (a + 2), m_pSpectrum),
+				     CSpectrum::DebugRead ((u16) (a + 3), m_pSpectrum));
 			pJSON->Append (Part);
 		}
 		pJSON->Append ("],");
@@ -176,24 +178,16 @@ boolean CKernel::DebugState (CString *pJSON)
 		pJSON->Append (Part);
 	}
 
-	// qué hay en cada trozo de 16 KB, y los puertos de paginación
+	// qué ve la CPU en cada zona: [desde, bytes, qué, número, solo lectura,
+	// pantalla] (CSpectrum::DebugRegions), y los puertos de paginación
 	pJSON->Append ("\"pg\":[");
-	for (unsigned nSlot = 0; nSlot < 4; nSlot++)
+	CSpectrum::TDebugRegion Regions[16];
+	unsigned nRegions = m_pSpectrum->DebugRegions (Regions, 16);
+	for (unsigned i = 0; i < nRegions; i++)
 	{
-		const u8 *pPage = pMem->ReadPage (nSlot);
-		int nBank = pMem->RAMBankOf (pPage);
-		if (nBank >= 0)
-		{
-			Part.Format ("%s\"r%d%s\"", nSlot > 0 ? "," : "", nBank, pPage == pMem->GetScreenPage () ? "s" : "");
-		}
-		else if (nSlot == 0 && pMem->ReadChunk (0) != pPage)
-		{
-			Part.Format ("\"x\"");			// (otra cosa encima: divMMC, Multiface...)
-		}
-		else
-		{
-			Part.Format ("%s\"o%u\"", nSlot > 0 ? "," : "", nSlot == 0 ? pMem->GetROMNumber () : 0);
-		}
+		const CSpectrum::TDebugRegion &R = Regions[i];
+		Part.Format ("%s[%u,%u,\"%s\",%d,%u,%u]", i > 0 ? "," : "", R.nFrom, R.nSize, R.pKind, R.n,
+			     R.bReadOnly ? 1 : 0, R.bScreen ? 1 : 0);
 		pJSON->Append (Part);
 	}
 	pJSON->Append ("],");
@@ -216,7 +210,7 @@ boolean CKernel::DebugState (CString *pJSON)
 	u16 nCode = (u16) (nPC - 48);
 	Part.Format ("\"ca\":%u,\"cb\":\"", nCode);
 	pJSON->Append (Part);
-	AppendHex (pJSON, pMem, nCode, 208);
+	AppendHex (pJSON, m_pSpectrum, nCode, 208);
 
 	// la pila: 16 valores, cada uno con los 3 bytes de antes de esa dirección
 	// (para ver si es la vuelta de un CALL o de un RST)
@@ -225,10 +219,10 @@ boolean CKernel::DebugState (CString *pJSON)
 	for (unsigned i = 0; i < 16; i++)
 	{
 		u16 nAddr = (u16) (nSP + 2 * i);
-		u16 nValue = pMem->Read (nAddr) | (pMem->Read ((u16) (nAddr + 1)) << 8);
+		u16 nValue = CSpectrum::DebugRead (nAddr, m_pSpectrum) | (CSpectrum::DebugRead ((u16) (nAddr + 1), m_pSpectrum) << 8);
 		Part.Format ("%s[%u,%u,\"", i > 0 ? "," : "", nAddr, nValue);
 		pJSON->Append (Part);
-		AppendHex (pJSON, pMem, (u16) (nValue - 3), 3);
+		AppendHex (pJSON, m_pSpectrum, (u16) (nValue - 3), 3);
 		pJSON->Append ("\"]");
 	}
 	pJSON->Append ("]}");
@@ -259,7 +253,7 @@ unsigned CKernel::DebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned
 	}
 	for (unsigned i = 0; i < nCount; i++)
 	{
-		pBuffer[i] = pMem->Read ((u16) (nAddress + i));
+		pBuffer[i] = CSpectrum::DebugRead ((u16) (nAddress + i), m_pSpectrum);
 	}
 	return nCount;
 }
@@ -282,12 +276,36 @@ static boolean ParseBreak (const char *p, u16 *pAddress, int *pBank)
 	*pBank = -1;
 	if (*p == ':')
 	{
-		int nBank = 0;
-		for (p++; *p >= '0' && *p <= '9'; p++)
+		p++;
+		if (*p >= '0' && *p <= '9')
 		{
-			nBank = nBank * 10 + (*p - '0');
+			int nBank = 0;
+			for (; *p >= '0' && *p <= '9'; p++)
+			{
+				nBank = nBank * 10 + (*p - '0');
+			}
+			*pBank = nBank;
 		}
-		*pBank = nBank;
+		else
+		{
+			// lo que tapa la memoria (TDebugBankCode): 0066:mf, 0000:div...
+			static const struct { const char *pName; int nCode; } Names[] =
+			{
+				{"mf", DebugBankMF}, {"div", DebugBankDiv}, {"trdos", DebugBankTRDOS}, {"if1", DebugBankIF1},
+				{"if2", DebugBankIF2}, {"snet", DebugBankSnet}, {"lec", DebugBankLEC}, {"dock", DebugBankDock},
+				{"exrom", DebugBankEXROM}
+			};
+			unsigned i = 0;
+			while (i < sizeof Names / sizeof Names[0] && strcasecmp (p, Names[i].pName) != 0)
+			{
+				i++;
+			}
+			if (i == sizeof Names / sizeof Names[0])
+			{
+				return FALSE;
+			}
+			*pBank = Names[i].nCode;
+		}
 	}
 	*pAddress = (u16) nAddress;
 	return nDigits > 0;

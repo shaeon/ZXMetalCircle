@@ -108,6 +108,13 @@ public:
 	u8 GetPage (unsigned nSlot) const	{ return m_Page[nSlot & 3]; }
 	u8 Read (u16 nAddress);
 	void Write (u16 nAddress, u8 nValue);
+	// Para el depurador, sin efectos: la flash tal cual, el W5100 como FF; y
+	// escribir solo en su RAM
+	u8 Peek (u16 nAddress) const;
+	// qué hay en el trozo de 4 KB nSlot (0-3): "snflash", "snram" o
+	// "snw5100", y su página dentro de cada una
+	const char *DebugKind (unsigned nSlot, int *pPage) const;
+	void Poke (u16 nAddress, u8 nValue);
 
 	// Ciclo M1: antes de leer (puede paginar o pedir una NMI) y después
 	boolean M1Early (u16 nAddress);		// TRUE = lanzar NMI

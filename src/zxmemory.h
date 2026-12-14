@@ -196,6 +196,20 @@ public:
 	{
 		return pPage >= m_RAM[0] && pPage < m_RAM[RAM_BANKS] ? (int) ((pPage - m_RAM[0]) / 0x4000) : -1;
 	}
+	// Para el depurador: un trozo sin memoria detrás (16K) y de qué ROM es
+	// un puntero (0-3; -1: de ninguna)
+	boolean IsNoRAM (const u8 *p) const	{ return p >= m_NoRAM && p < m_NoRAM + sizeof m_NoRAM; }
+	int ROMIndexOf (const u8 *p) const
+	{
+		for (unsigned i = 0; i < 4; i++)
+		{
+			if (m_ROM[i] != 0 && p >= m_ROM[i] && p < m_ROM[i] + 0x4000)
+			{
+				return (int) i;
+			}
+		}
+		return -1;
+	}
 
 private:
 	// Los dos trozos de 8 KB de la página de 16 KB nSlot

@@ -52,6 +52,9 @@ public:
 private:
 	boolean m_bInserted;
 	u8 m_ROM[0x4000];
+public:
+	boolean Owns (const u8 *p) const	{ return p >= m_ROM && p < m_ROM + sizeof m_ROM; }	// (el depurador)
+private:
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -92,6 +95,7 @@ public:
 	void Page (void)			{ m_bPaged = TRUE; }	// falta UpdatePaging
 	void Unpage (void)			{ m_bPaged = FALSE; }	// ídem
 	u8 Read (u16 nAddress) const		{ return m_Page[nAddress & 0x3FFF]; }
+	boolean Owns (const u8 *p) const	{ return p >= m_Page && p < m_Page + sizeof m_Page; }	// (el depurador)
 
 	void Map (CMemory &rMem) const
 	{
@@ -125,6 +129,11 @@ public:
 	void Reset (void)			{ m_bPaged = FALSE; m_bUsed = FALSE; }
 	boolean IsPaged (void) const		{ return m_bPaged; }
 	boolean IsUsed (void) const		{ return m_bUsed; }	// desde el reset
+	// Para el depurador: la página (0-14) de un puntero a su memoria, o -1
+	int PageOf (const u8 *p) const
+	{
+		return m_pRAM != 0 && p >= m_pRAM && p < m_pRAM + 15 * 0x8000 ? (int) ((p - m_pRAM) / 0x8000) : -1;
+	}
 
 	// Conectada y con un modelo en el que funciona
 	boolean IsActive (void) const
@@ -176,6 +185,11 @@ public:
 	void Out (u16 nPort, u16 nPC);
 
 	u8 Read (u16 nAddress) const		{ return m_Page[nAddress]; }
+	// Para el depurador: 1 si el puntero es de su ROM, 2 de su RAM, 0 nada
+	unsigned PartOf (const u8 *p) const
+	{
+		return p >= m_Page && p < m_Page + 0x2000 ? 1 : p >= m_Page + 0x2000 && p < m_Page + 0x4000 ? 2 : 0;
+	}
 	boolean IsROM (u16 nAddress) const	{ return m_bPaged && nAddress < 0x2000; }
 
 	void Map (CMemory &rMem);

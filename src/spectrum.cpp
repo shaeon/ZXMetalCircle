@@ -2245,19 +2245,147 @@ void CSpectrum::RunFrame (void)
 	}
 }
 
-// Para el depurador: el banco de una dirección (en 0000-3FFF, el número de
-// ROM; -1 si hay algo encima, como la divMMC o el Multiface)
+// Para el depurador: qué hay en el trozo de 4 KB nPart (0-15) como lo ve la
+// CPU (en el mismo orden que Peek8: divMMC, Spectranet y luego la memoria,
+// con lo que los periféricos hayan puesto encima)
+void CSpectrum::DebugPart (unsigned nPart, TDebugRegion *pR) const
+{
+	u16 nAddress = (u16) (nPart * 0x1000);
+	pR->nFrom = nAddress;
+	pR->nSize = 0x1000;
+	pR->n = -1;
+	pR->bReadOnly = FALSE;
+	pR->bScreen = FALSE;
+	if (nAddress < 0x4000 && m_Div.IsPaged ())
+	{
+		unsigned nHalf = nAddress >= 0x2000 ? 1 : 0;
+		pR->n = m_Div.DebugBank (nHalf);
+		pR->pKind = pR->n < 0 ? "divrom" : "divram";
+		pR->bReadOnly = m_Div.DebugReadOnly (nHalf);
+		return;
+	}
+	if (nAddress < 0x4000 && m_Snet.IsEnabled () && m_Snet.IsPaged ())
+	{
+		pR->pKind = m_Snet.DebugKind (nPart, &pR->n);
+		return;
+	}
+
+	const u8 *p = m_Mem.ReadChunk (nAddress >> 13) + (nAddress & 0x1000);
+	int nBank = m_Mem.RAMBankOf (p);
+	int nROM = m_Mem.ROMIndexOf (p);
+	int nLEC = m_LEC.PageOf (p);
+	unsigned nMF = m_MF.PartOf (p);
+	const u8 *pEXROM = m_Mem.GetEXROM ();
+	if (nBank >= 0)
+	{
+		pR->pKind = "ram";
+		pR->n = nBank;
+		pR->bScreen = nBank == m_Mem.RAMBankOf (m_Mem.GetScreenPage ());
+	}
+	else if (m_Mem.IsNoRAM (p))
+	{
+		pR->pKind = "none";
+	}
+	else if (nROM >= 0)
+	{
+		pR->pKind = "rom";
+		pR->n = p - (nAddress & 0x3000) == m_Mem.ReadPage (0) ? (int) m_Mem.GetROMNumber () : nROM;
+		pR->bReadOnly = TRUE;
+	}
+	else if (nMF != 0)
+	{
+		pR->pKind = nMF == 1 ? "mfrom" : "mfram";
+		pR->bReadOnly = nMF == 1;
+	}
+	else if (m_Beta.OwnsROM (p))
+	{
+		pR->pKind = "trdos";
+		pR->bReadOnly = TRUE;
+	}
+	else if (m_IF1ROM.Owns (p))
+	{
+		pR->pKind = "if1";
+		pR->bReadOnly = TRUE;
+	}
+	else if (m_IF2.Owns (p))
+	{
+		pR->pKind = "if2";
+		pR->bReadOnly = TRUE;
+	}
+	else if (nLEC >= 0)
+	{
+		pR->pKind = "lec";
+		pR->n = nLEC;
+	}
+	else if (pEXROM != 0 && p >= pEXROM && p < pEXROM + 0x2000)
+	{
+		pR->pKind = "exrom";
+		pR->bReadOnly = TRUE;
+	}
+	else if (m_pProfROM != 0 && p >= m_pProfROM && p < m_pProfROM + 0x40000)
+	{
+		pR->pKind = "prof";
+		pR->n = (int) ((p - m_pProfROM) / 0x4000);
+		pR->bReadOnly = TRUE;
+	}
+	else if (m_Dock.IsInserted ())
+	{
+		pR->pKind = "dock";
+		pR->bReadOnly = TRUE;
+	}
+	else
+	{
+		pR->pKind = "other";
+	}
+}
+
+unsigned CSpectrum::DebugRegions (TDebugRegion *pRegions, unsigned nMax) const
+{
+	unsigned n = 0;
+	for (unsigned nPart = 0; nPart < 16 && n < nMax; nPart++)
+	{
+		TDebugRegion R;
+		DebugPart (nPart, &R);
+		TDebugRegion *pLast = n > 0 ? &pRegions[n - 1] : 0;
+		if (   pLast != 0 && (pLast->nFrom >> 14) == (R.nFrom >> 14) && strcmp (pLast->pKind, R.pKind) == 0
+		    && pLast->n == R.n && pLast->bReadOnly == R.bReadOnly && pLast->bScreen == R.bScreen)
+		{
+			pLast->nSize += R.nSize;	// (lo mismo seguido, en el mismo trozo de 16 KB)
+		}
+		else
+		{
+			pRegions[n++] = R;
+		}
+	}
+	return n;
+}
+
+// Para los puntos de parada: el banco de una dirección: de RAM, el número de
+// ROM o lo que haya encima (TDebugBankCode); -1 si nada de eso
 int CSpectrum::DebugBankOf (uint16_t nAddress, void *pParam)
 {
-	const CMemory &Mem = ((CSpectrum *) pParam)->m_Mem;
-	unsigned nSlot = nAddress >> 14;
-	const u8 *pPage = Mem.ReadPage (nSlot);
-	if (Mem.ReadChunk (nAddress >> 13) != pPage + (nAddress & 0x2000))
+	TDebugRegion R;
+	((const CSpectrum *) pParam)->DebugPart (nAddress >> 12, &R);
+	const char *k = R.pKind;
+	if (strcmp (k, "ram") == 0 || strcmp (k, "rom") == 0 || strcmp (k, "prof") == 0)
 	{
-		return -1;
+		return R.n;
 	}
-	int nBank = Mem.RAMBankOf (pPage);
-	return nBank >= 0 ? nBank : nSlot == 0 ? (int) Mem.GetROMNumber () : -1;
+	static const struct { const char *pKind; int nCode; } Codes[] =
+	{
+		{"mfrom", DebugBankMF}, {"mfram", DebugBankMF}, {"divrom", DebugBankDiv}, {"divram", DebugBankDiv},
+		{"trdos", DebugBankTRDOS}, {"if1", DebugBankIF1}, {"if2", DebugBankIF2}, {"lec", DebugBankLEC},
+		{"dock", DebugBankDock}, {"exrom", DebugBankEXROM}, {"snflash", DebugBankSnet}, {"snram", DebugBankSnet},
+		{"snw5100", DebugBankSnet}
+	};
+	for (unsigned i = 0; i < sizeof Codes / sizeof Codes[0]; i++)
+	{
+		if (strcmp (k, Codes[i].pKind) == 0)
+		{
+			return Codes[i].nCode;
+		}
+	}
+	return -1;
 }
 
 // Un registro para las condiciones del depurador (TDebugOperand)
@@ -2288,9 +2416,20 @@ uint16_t CSpectrum::DebugReg (unsigned nReg, void *pParam)
 	}
 }
 
+// Leer como la CPU (divMMC, Spectranet, Multiface…), sin efectos: ni la
+// paginación automática de la divMMC, ni la ProfROM, ni el W5100
 uint8_t CSpectrum::DebugRead (uint16_t nAddress, void *pParam)
 {
-	return ((CSpectrum *) pParam)->m_Mem.Read (nAddress);
+	const CSpectrum *pThis = (const CSpectrum *) pParam;
+	if (nAddress < 0x4000 && pThis->m_Div.IsPaged ())
+	{
+		return pThis->m_Div.Read (nAddress);
+	}
+	if (nAddress < 0x4000 && pThis->m_Snet.IsEnabled () && pThis->m_Snet.IsPaged ())
+	{
+		return pThis->m_Snet.Peek (nAddress);
+	}
+	return pThis->m_Mem.Read (nAddress);
 }
 
 // Escribir desde el depurador: como el Z80 (la pantalla, la divMMC, el
@@ -2300,7 +2439,12 @@ void CSpectrum::DebugWrite (uint16_t nAddress, int nBank, uint8_t nValue)
 {
 	if (nBank < 0)
 	{
-		WriteByte (nAddress, nValue);
+		if (nAddress < 0x4000 && !m_Div.IsPaged () && m_Snet.IsEnabled () && m_Snet.IsPaged ())
+		{
+			m_Snet.Poke (nAddress, nValue);	// (solo su RAM: ni la flash ni el W5100)
+			return;
+		}
+		WriteByte (nAddress, nValue);	// (como el Z80: divMMC, Multiface…)
 	}
 	else if ((unsigned) nBank < m_Mem.GetRAMBanks ())
 	{
