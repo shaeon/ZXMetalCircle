@@ -34,7 +34,8 @@ public:
 		ModeNone,	// solo los puntos de parada (o nada)
 		ModeStep,	// una instrucción
 		ModeOver,	// hasta la siguiente (saltando CALL, RST, DJNZ, LDIR…)
-		ModeOut,	// hasta salir de la rutina (SP por encima del de ahora)
+		ModeOut,	// hasta salir de la rutina (tras un RET que deja SP por
+				// encima del de ahora)
 		ModeTo		// hasta una dirección («seguir hasta aquí»)
 	};
 
@@ -70,6 +71,8 @@ public:
 	// vuelve a la siguiente: CALL, RST, DJNZ, LDIR y demás repetidas, HALT)
 	static unsigned InstructionLength (uint16_t nAddress, TDebugRead *pRead, void *pParam);
 	static bool IsCallLike (uint16_t nAddress, TDebugRead *pRead, void *pParam);
+	// RET, RET cc, RETI, RETN
+	static bool IsReturn (uint16_t nAddress, TDebugRead *pRead, void *pParam);
 
 private:
 	struct TBreak
@@ -85,6 +88,9 @@ private:
 	uint16_t m_nSP0;
 	uint16_t m_nTarget;
 	unsigned m_nReason;
+	TDebugRead *m_pRead;		// (los de Start, para mirar los RET)
+	void *m_pReadParam;
+	bool m_bLastRet;		// la instrucción que se está haciendo es un RET
 };
 
 #endif

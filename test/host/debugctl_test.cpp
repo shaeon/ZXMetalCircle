@@ -92,11 +92,17 @@ int main (void)
 	D.Start (CDebugControl::ModeOver, 0x8000, 0xFF00, 0, Read, 0);
 	chk ("saltar sin llamada = paso", !D.Check (0x8000, 0xFF00, Bank, 0) && D.Check (0x8002, 0xFF00, Bank, 0));
 
-	// salir de la rutina
-	D.Start (CDebugControl::ModeOut, 0x9000, 0xFEFE, 0, Read, 0);
-	chk ("salir: dentro, con la pila más abajo, no", !D.Check (0x9000, 0xFEFE, Bank, 0) && !D.Check (0x9001, 0xFEFC, Bank, 0)
-	     && !D.Check (0x9002, 0xFEFE, Bank, 0));
-	chk ("salir: tras el RET (SP + 2), sí", D.Check (0x8003, 0xFF00, Bank, 0));
+	// salir de la rutina: 9000 PUSH AF / 9001 POP AF / 9002 POP HL / 9003 RET
+	Mem[0x9000] = 0xF5; Mem[0x9001] = 0xF1; Mem[0x9002] = 0xE1; Mem[0x9003] = 0xC9; Mem[0x8003] = 0x00;
+	D.Start (CDebugControl::ModeOut, 0x9000, 0xFEFC, 0, Read, 0);
+	chk ("salir: dentro, con la pila más abajo, no", !D.Check (0x9000, 0xFEFC, Bank, 0) && !D.Check (0x9001, 0xFEFA, Bank, 0));
+	chk ("salir: un POP que sube la pila no es salir", !D.Check (0x9002, 0xFEFC, Bank, 0) && !D.Check (0x9003, 0xFEFE, Bank, 0));
+	chk ("salir: tras el RET, sí", D.Check (0x8003, 0xFF00, Bank, 0));
+	D.Start (CDebugControl::ModeOut, 0x9003, 0xFEFE, 0, Read, 0);
+	chk ("salir estando en el RET: para tras él", !D.Check (0x9003, 0xFEFE, Bank, 0) && D.Check (0x8003, 0xFF00, Bank, 0));
+	Mem[0x9003] = 0xED; Mem[0x9004] = 0x4D;
+	chk ("RETI y RETN son vueltas", CDebugControl::IsReturn (0x9003, Read, 0) && (Mem[0x9004] = 0x45, CDebugControl::IsReturn (0x9003, Read, 0))
+	     && (Mem[0x9003] = 0xD8, CDebugControl::IsReturn (0x9003, Read, 0)) && !(Mem[0x9003] = 0xE1, CDebugControl::IsReturn (0x9003, Read, 0)));
 
 	// seguir hasta aquí
 	D.Start (CDebugControl::ModeTo, 0x8000, 0xFF00, 0x8010, Read, 0);

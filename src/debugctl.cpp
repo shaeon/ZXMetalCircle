@@ -14,7 +14,10 @@ CDebugControl::CDebugControl (void)
 	m_bSkip (false),
 	m_nSP0 (0),
 	m_nTarget (0),
-	m_nReason (0)
+	m_nReason (0),
+	m_pRead (0),
+	m_pReadParam (0),
+	m_bLastRet (false)
 {
 }
 
@@ -53,6 +56,9 @@ bool CDebugControl::RemoveBreak (uint16_t nAddress, int nBank)
 void CDebugControl::Start (TMode Mode, uint16_t nPC, uint16_t nSP, uint16_t nTarget, TDebugRead *pRead, void *pParam)
 {
 	m_nReason = 0;
+	m_pRead = pRead;
+	m_pReadParam = pParam;
+	m_bLastRet = false;
 	m_nSP0 = nSP;
 	m_nTarget = nTarget;
 	m_Mode = Mode;
@@ -72,6 +78,14 @@ void CDebugControl::Start (TMode Mode, uint16_t nPC, uint16_t nSP, uint16_t nTar
 
 bool CDebugControl::Check (uint16_t nPC, uint16_t nSP, TDebugBankOf *pBankOf, void *pParam)
 {
+	// «salir de la rutina»: si la de antes era un RET (la que se va a hacer,
+	// para la siguiente vez)
+	bool bWasRet = m_bLastRet;
+	if (m_Mode == ModeOut && m_pRead != 0)
+	{
+		m_bLastRet = IsReturn (nPC, m_pRead, m_pReadParam);
+	}
+
 	if (m_bSkip)
 	{
 		m_bSkip = false;		// (la instrucción de donde se sigue)
@@ -92,7 +106,9 @@ bool CDebugControl::Check (uint16_t nPC, uint16_t nSP, TDebugBankOf *pBankOf, vo
 		break;
 
 	case ModeOut:
-		bStop = (uint16_t) (nSP - m_nSP0 - 1) < 0x7FFF;	// SP > SP0
+		// tras un RET que deja la pila por encima de como estaba (no
+		// tras los POP de la rutina, ni los RET de lo que llama ella)
+		bStop = bWasRet && (uint16_t) (nSP - m_nSP0 - 1) < 0x7FFF;	// SP > SP0
 		break;
 
 	case ModeTo:
@@ -180,6 +196,20 @@ unsigned CDebugControl::InstructionLength (uint16_t nAddress, TDebugRead *pRead,
 	case 6:	return 2;					// ALU n
 	default: return 1;
 	}
+}
+
+bool CDebugControl::IsReturn (uint16_t nAddress, TDebugRead *pRead, void *pParam)
+{
+	uint8_t nOp = pRead (nAddress, pParam);
+	if (nOp == 0xC9 || (nOp & 0xC7) == 0xC0)
+	{
+		return true;			// RET, RET cc
+	}
+	if (nOp == 0xED)
+	{
+		return (pRead ((uint16_t) (nAddress + 1), pParam) & 0xC7) == 0x45;	// RETN, RETI
+	}
+	return false;
 }
 
 bool CDebugControl::IsCallLike (uint16_t nAddress, TDebugRead *pRead, void *pParam)

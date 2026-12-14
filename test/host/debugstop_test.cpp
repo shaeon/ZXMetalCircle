@@ -1,0 +1,116 @@
+// El depurador parando de verdad en un 48K (CSpectrum::RunFrame con
+// debugctl.cpp): paso en instrucciones con prefijo DD/FD/ED/DDCB (z80cpp las
+// hace en una sola llamada a execute()), saltar una llamada, puntos de parada
+// (no en mitad de una instrucción), salir de la rutina con PUSH/POP dentro, el
+// cuadro a medias sigue donde iba y una interrupción para en 0038.
+//
+//   (con las mismas FLAGS y CORE que las demás pruebas de la Action)
+//   g++ $FLAGS -o debugstop_test debugstop_test.cpp $CORE roms_host.S
+#include "testutil.h"
+#include "debugctl.h"
+
+static CDebugControl D;
+
+static void Poke (u16 a, const char *pHex)
+{
+	unsigned v;
+	while (sscanf (pHex, "%2x", &v) == 1)
+	{
+		S->m_Mem.Write (a++, (u8) v);
+		pHex += 2;
+		while (*pHex == ' ') pHex++;
+	}
+}
+
+static uint16_t PC (void) { return S->m_CPU.getRegPC (); }
+static uint16_t SP (void) { return S->m_CPU.getRegSP (); }
+
+static void Go (CDebugControl::TMode Mode, uint16_t nTarget = 0)
+{
+	D.Start (Mode, PC (), SP (), nTarget, CSpectrum::DebugRead, S);
+	S->RunFrame ();
+	S->GetAudio ()->ClearBuffer ();
+}
+
+int main (void)
+{
+	S = new CSpectrum (&kb, &tape);
+	S->SetModel (Model48K);
+	S->Reset ();
+	run (10);
+	S->SetDebug (&D);
+
+	//  8000 DD 21 00 70   LD IX,$7000
+	//  8004 FD 36 00 05   LD (IY+$00),$05
+	//  8008 ED 44         NEG
+	//  800A DD CB 01 C6   SET 0,(IX+$01)
+	//  800E CD 00 90      CALL $9000
+	//  8011 00            NOP
+	//  9000 DD E5         PUSH IX
+	//  9002 DD E1         POP IX
+	//  9004 C9            RET
+	Poke (0x8000, "DD 21 00 70 FD 36 00 05 ED 44 DD CB 01 C6 CD 00 90 00");
+	Poke (0x9000, "DD E5 DD E1 C9");
+	S->m_CPU.setIFF1 (false);
+	S->m_CPU.setIFF2 (false);
+	S->m_CPU.setRegPC (0x8000);
+	S->m_CPU.setRegSP (0xFF00);
+	S->m_CPU.setRegIY (0x6000);
+
+	Go (CDebugControl::ModeStep);
+	chk ("paso en LD IX,nn: para en la siguiente (8004), no tras el DD", S->IsFrameOpen () && PC () == 0x8004
+	     && S->m_CPU.getRegIX () == 0x7000);
+	Go (CDebugControl::ModeStep);
+	chk ("paso en LD (IY+d),n: 8008", PC () == 0x8008 && S->m_Mem.Read (0x6000) == 5);
+	Go (CDebugControl::ModeStep);
+	chk ("paso en NEG (ED): 800A", PC () == 0x800A);
+	Go (CDebugControl::ModeStep);
+	chk ("paso en SET 0,(IX+d) (DD CB): 800E", PC () == 0x800E && (S->m_Mem.Read (0x7001) & 1) == 1);
+	Go (CDebugControl::ModeOver);
+	chk ("saltar la llamada: 8011, con la pila como estaba", PC () == 0x8011 && SP () == 0xFF00
+	     && D.GetReason () == 2);
+
+	// un punto de parada en mitad de una instrucción (el byte tras el DD) no para
+	S->m_CPU.setRegPC (0x8000);
+	D.AddBreak (0x8001, -1);
+	D.AddBreak (0x800E, -1);
+	Go (CDebugControl::ModeNone);
+	chk ("punto en 8001 (dentro de LD IX,nn): no para; el de 800E, sí", PC () == 0x800E && D.GetReason () == 1);
+	D.ClearBreaks ();
+
+	// dentro de la rutina, salir
+	Go (CDebugControl::ModeStep);
+	chk ("paso en el CALL: 9000", PC () == 0x9000 && SP () == 0xFEFE);
+	Go (CDebugControl::ModeStep);
+	chk ("paso en PUSH IX: 9002, la pila más abajo", PC () == 0x9002 && SP () == 0xFEFC);
+	Go (CDebugControl::ModeOut);
+	chk ("salir de la rutina: tras el RET (8011), no tras el POP", PC () == 0x8011 && SP () == 0xFF00);
+
+	// el cuadro sigue donde iba y acaba
+	unsigned nFrames = 0;
+	S->m_CPU.setRegPC (0x8011);
+	Poke (0x8011, "18 FE");			// JR $
+	D.Stop ();
+	while (S->IsFrameOpen () && nFrames++ < 3)
+	{
+		S->RunFrame ();
+	}
+	chk ("sin nada armado, el cuadro abierto se acaba", !S->IsFrameOpen ());
+
+	// una interrupción: el paso para en 0038 (la primera de la rutina)
+	S->m_CPU.setIM (Z80::IM1);
+	S->m_CPU.setIFF1 (true);
+	S->m_CPU.setIFF2 (true);
+	S->RunFrame ();			// (empieza un cuadro: la INT llega al principio)
+	bool bSeen = false;
+	for (unsigned i = 0; i < 80000 && !bSeen; i++)
+	{
+		Go (CDebugControl::ModeStep);
+		bSeen = PC () == 0x0038;
+	}
+	chk ("paso a paso, la interrupción para en 0038", bSeen && SP () == 0xFEFE && S->m_Mem.Read (0xFEFE) == 0x11);
+
+	S->SetDebug (0);
+	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
+	return fails ? 1 : 0;
+}
