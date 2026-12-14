@@ -3823,6 +3823,8 @@ void CKernel::ApplySetting (unsigned nIndex)
 		if (strcmp (pValue, "1") != 0)
 		{
 			m_Debug.ClearBreaks ();		// (apagado: que no pare nada)
+			m_Debug.ClearWatches ();
+			m_pSpectrum->SetWatch (0);
 			m_Debug.Stop ();
 		}
 	}

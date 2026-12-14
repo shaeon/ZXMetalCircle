@@ -137,6 +137,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bNMIPending = FALSE;
 	m_bMagicPending = FALSE;
 	m_pDebug = 0;
+	m_pWatch = 0;
 	m_bFrameOpen = FALSE;
 	m_FallbackFrom = ModelCount;
 	for (unsigned i = 0; i < ModelCount; i++)
@@ -1025,7 +1026,48 @@ void CSpectrum::SetSpectranetEnabled (boolean bOn)
 	m_Snet.SetEnabled (bOn && m_bPeripherals);
 }
 
+// Con vigilancias del depurador (m_pWatch), cada acceso se le cuenta
 uint8_t CSpectrum::peek8 (uint16_t address)
+{
+	uint8_t nValue = Peek8 (address);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_READ, address, nValue);
+	}
+	return nValue;
+}
+
+uint16_t CSpectrum::peek16 (uint16_t address)
+{
+	uint16_t nValue = Peek16 (address);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_READ, address, (uint8_t) nValue);
+		m_pWatch->Access (WATCH_READ, (uint16_t) (address + 1), (uint8_t) (nValue >> 8));
+	}
+	return nValue;
+}
+
+uint8_t CSpectrum::inPort (uint16_t port)
+{
+	uint8_t nValue = InPort (port);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_IN, port, nValue);
+	}
+	return nValue;
+}
+
+void CSpectrum::outPort (uint16_t port, uint8_t value)
+{
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_OUT, port, value);
+	}
+	OutPort (port, value);
+}
+
+uint8_t CSpectrum::Peek8 (uint16_t address)
 {
 	if (m_bEvenM1 && m_bCPUTurbo && m_Mem.IsRAMAddr (address))
 	{
@@ -1122,9 +1164,13 @@ void CSpectrum::poke8 (uint16_t address, uint8_t value)
 	}
 	Contend (address, 3);
 	WriteByte (address, value);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_WRITE, address, value);
+	}
 }
 
-uint16_t CSpectrum::peek16 (uint16_t address)
+uint16_t CSpectrum::Peek16 (uint16_t address)
 {
 	if (m_bEvenM1 && m_bCPUTurbo && m_Mem.IsRAMAddr (address))
 	{
@@ -1176,6 +1222,11 @@ void CSpectrum::poke16 (uint16_t address, RegisterPair word)
 	}
 	Contend (address, 3);
 	WriteByte (address, word.byte8.hi);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_WRITE, (uint16_t) (address - 1), word.byte8.lo);
+		m_pWatch->Access (WATCH_WRITE, address, word.byte8.hi);
+	}
 }
 
 void CSpectrum::addressOnBus (uint16_t address, int32_t wstates)
@@ -1403,7 +1454,7 @@ u8 CSpectrum::Plus3FloatingBus (void)
 	return m_ULA.VideoFetch (nRow, nCol);
 }
 
-uint8_t CSpectrum::inPort (uint16_t port)
+uint8_t CSpectrum::InPort (uint16_t port)
 {
 	PreIO (port);
 	PostIO (port);
@@ -1733,7 +1784,7 @@ uint8_t CSpectrum::inPort (uint16_t port)
 	return nFloatBus;
 }
 
-void CSpectrum::outPort (uint16_t port, uint8_t value)
+void CSpectrum::OutPort (uint16_t port, uint8_t value)
 {
 	PreIO (port);
 
@@ -2195,6 +2246,25 @@ int CSpectrum::DebugBankOf (uint16_t nAddress, void *pParam)
 uint8_t CSpectrum::DebugRead (uint16_t nAddress, void *pParam)
 {
 	return ((CSpectrum *) pParam)->m_Mem.Read (nAddress);
+}
+
+// Escribir desde el depurador: como el Z80 (la pantalla, la divMMC, el
+// espejo de la TKMEM…), sin contención ni vigilancias; nBank >= 0: en ese
+// banco de RAM
+void CSpectrum::DebugWrite (uint16_t nAddress, int nBank, uint8_t nValue)
+{
+	if (nBank < 0)
+	{
+		WriteByte (nAddress, nValue);
+	}
+	else if ((unsigned) nBank < m_Mem.GetRAMBanks ())
+	{
+		if (m_Mem.Bank ((unsigned) nBank) == m_ULA.GetScreenPage ())
+		{
+			m_ULA.UpdateScreen (m_nTstates);
+		}
+		m_Mem.Bank ((unsigned) nBank)[nAddress & 0x3FFF] = nValue;
+	}
 }
 
 uint8_t CSpectrum::breakpoint (uint16_t address, uint8_t opcode)

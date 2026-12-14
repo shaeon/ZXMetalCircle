@@ -110,6 +110,32 @@ int main (void)
 	}
 	chk ("paso a paso, la interrupción para en 0038", bSeen && SP () == 0xFEFE && S->m_Mem.Read (0xFEFE) == 0x11);
 
+	// vigilancias: escribir en la memoria y salida a un puerto, con el PC de
+	// la instrucción que lo hizo
+	//  A000 3E 07      LD A,$07
+	//  A002 32 00 70   LD ($7000),A
+	//  A005 D3 FE      OUT ($FE),A
+	//  A007 18 FE      JR $
+	Poke (0xA000, "3E 07 32 00 70 D3 FE 18 FE");
+	S->m_CPU.setIFF1 (false);
+	S->m_CPU.setRegPC (0xA000);
+	D.AddWatch (WATCH_WRITE, 0x7000, 0x70FF, 0);
+	D.AddWatch (WATCH_OUT, 0x00FE, 0, 0x00FF);
+	S->SetWatch (&D);
+	Go (CDebugControl::ModeNone);
+	chk ("escribir en 7000: para tras LD ($7000),A, en A005", PC () == 0xA005 && D.GetReason () == 4
+	     && D.GetHitKind () == WATCH_WRITE && D.GetHitAddress () == 0x7000 && D.GetHitValue () == 7 && D.GetHitPC () == 0xA002);
+	Go (CDebugControl::ModeNone);
+	chk ("OUT ($FE),A: para en A007 con el puerto 07FE", PC () == 0xA007 && D.GetHitKind () == WATCH_OUT
+	     && D.GetHitAddress () == 0x07FE && D.GetHitPC () == 0xA005);
+	D.ClearWatches ();
+	S->SetWatch (0);
+
+	// cambiar la memoria desde el depurador: como el Z80 (no en la ROM)
+	S->DebugWrite (0x7100, -1, 0x55);
+	S->DebugWrite (0x0000, -1, 0x55);
+	chk ("DebugWrite: en la RAM sí, en la ROM no", S->m_Mem.Read (0x7100) == 0x55 && S->m_Mem.Read (0x0000) == 0xF3);
+
 	S->SetDebug (0);
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails ? 1 : 0;

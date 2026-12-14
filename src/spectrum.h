@@ -102,6 +102,11 @@ public:
 	boolean IsFrameOpen (void) const	{ return m_bFrameOpen; }
 	static int DebugBankOf (uint16_t nAddress, void *pParam);
 	static uint8_t DebugRead (uint16_t nAddress, void *pParam);
+	void DebugWrite (uint16_t nAddress, int nBank, uint8_t nValue);
+	Z80 *GetCPUForDebug (void)		{ return &m_CPU; }
+	// Vigilancias del depurador: cada acceso a la memoria y a los puertos se
+	// le cuenta (0: ninguna; el kernel la pone solo si hay alguna)
+	void SetWatch (CDebugControl *pWatch)	{ m_pWatch = pWatch; }
 
 	// Imagen: SCREEN_WIDTH x SCREEN_HEIGHT píxeles RGB565
 	TPixel *GetScreenBuffer (void) override	{ return m_ULA.GetScreen (); }
@@ -456,6 +461,11 @@ public:
 	void poke16 (uint16_t address, RegisterPair word) override;
 	uint8_t inPort (uint16_t port) override;
 	void outPort (uint16_t port, uint8_t value) override;
+	// lo de verdad (los de arriba avisan a las vigilancias)
+	uint8_t Peek8 (uint16_t address);
+	uint16_t Peek16 (uint16_t address);
+	uint8_t InPort (uint16_t port);
+	void OutPort (uint16_t port, uint8_t value);
 	void addressOnBus (uint16_t address, int32_t wstates) override;
 	void interruptHandlingTime (int32_t wstates) override;
 	bool isActiveINT (void) override;
@@ -516,6 +526,7 @@ private:
 	CTape *m_pTape;
 	Z80 m_CPU;
 	CDebugControl *m_pDebug;	// el depurador (SetDebug)
+	CDebugControl *m_pWatch;	// el mismo, si hay vigilancias (SetWatch)
 	boolean m_bFrameOpen;		// RunFrame paró a medias (el depurador)
 	CAY8912 m_AY;
 	CAudioMixer m_Audio;

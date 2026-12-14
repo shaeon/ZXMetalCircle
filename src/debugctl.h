@@ -19,6 +19,15 @@
 #include <stdint.h>
 
 #define DEBUG_MAX_BREAKS	16
+#define DEBUG_MAX_WATCHES	8
+
+// Lo que vigila una vigilancia (se pueden juntar)
+#define WATCH_READ		1	// leer de la memoria (no el código que se ejecuta)
+#define WATCH_WRITE		2	// escribir en la memoria
+#define WATCH_IN		4	// leer de un puerto
+#define WATCH_OUT		8	// escribir en un puerto
+#define WATCH_MEMORY		(WATCH_READ | WATCH_WRITE)
+#define WATCH_PORT		(WATCH_IN | WATCH_OUT)
 
 // El banco de una dirección: en 0000-3FFF el número de ROM; en el resto, el
 // banco de RAM; -1 si no se sabe (algo encima, como la divMMC)
@@ -49,6 +58,33 @@ public:
 	uint16_t GetBreakAddress (unsigned i) const	{ return m_Break[i].nAddress; }
 	int GetBreakBank (unsigned i) const	{ return m_Break[i].nBank; }
 
+	// Vigilancias: en la memoria, de nFrom a nTo; en los puertos, los que
+	// cumplen (puerto & nMask) == (nFrom & nMask)
+	bool AddWatch (unsigned nKind, uint16_t nFrom, uint16_t nTo, uint16_t nMask);
+	bool RemoveWatch (unsigned nIndex);
+	void ClearWatches (void)		{ m_nWatches = 0; m_bHit = false; }
+	unsigned GetWatchCount (void) const	{ return m_nWatches; }
+	unsigned GetWatchKind (unsigned i) const	{ return m_Watch[i].nKind; }
+	uint16_t GetWatchFrom (unsigned i) const	{ return m_Watch[i].nFrom; }
+	uint16_t GetWatchTo (unsigned i) const	{ return m_Watch[i].nTo; }
+	uint16_t GetWatchMask (unsigned i) const	{ return m_Watch[i].nMask; }
+
+	// Cada acceso a la memoria o a un puerto (lo llama CSpectrum solo si hay
+	// vigilancias): si cumple una, para antes de la instrucción siguiente
+	void Access (unsigned nKind, uint16_t nAddress, uint8_t nValue)
+	{
+		if (!m_bHit && (m_nWatchKinds & nKind))
+		{
+			AccessSlow (nKind, nAddress, nValue);
+		}
+	}
+	// La última que ha hecho parar: qué, dónde, el valor y el PC de la
+	// instrucción que lo hizo
+	unsigned GetHitKind (void) const	{ return m_nHitKind; }
+	uint16_t GetHitAddress (void) const	{ return m_nHitAddress; }
+	uint8_t GetHitValue (void) const	{ return m_nHitValue; }
+	uint16_t GetHitPC (void) const		{ return m_nHitPC; }
+
 	// Antes de seguir: lo que hay que hacer, desde el PC y SP de ahora.
 	// ModeOver: si la instrucción no es una llamada, es un paso. La primera
 	// instrucción nunca para (para poder seguir desde un punto de parada)
@@ -58,12 +94,13 @@ public:
 	// no vuelva a parar en la misma instrucción
 	void SkipNext (void)			{ m_bSkip = true; }
 
-	bool IsArmed (void) const		{ return m_Mode != ModeNone || m_nBreaks > 0; }
+	bool IsArmed (void) const		{ return m_Mode != ModeNone || m_nBreaks > 0 || m_nWatches > 0; }
 
 	// Antes de cada instrucción: true = parar aquí (y GetReason dice por qué)
 	bool Check (uint16_t nPC, uint16_t nSP, TDebugBankOf *pBankOf, void *pParam);
 
-	// Por qué ha parado: 0 nada, 1 punto de parada, 2 paso, 3 seguir hasta aquí
+	// Por qué ha parado: 0 nada, 1 punto de parada, 2 paso, 3 seguir hasta
+	// aquí, 4 vigilancia
 	unsigned GetReason (void) const		{ return m_nReason; }
 	void ClearReason (void)			{ m_nReason = 0; }
 
@@ -91,6 +128,26 @@ private:
 	TDebugRead *m_pRead;		// (los de Start, para mirar los RET)
 	void *m_pReadParam;
 	bool m_bLastRet;		// la instrucción que se está haciendo es un RET
+
+	struct TWatch
+	{
+		unsigned nKind;
+		uint16_t nFrom;
+		uint16_t nTo;
+		uint16_t nMask;
+	};
+	TWatch m_Watch[DEBUG_MAX_WATCHES];
+	unsigned m_nWatches;
+	unsigned m_nWatchKinds;		// lo de todas juntas (para mirar deprisa)
+	void UpdateKinds (void);
+	void AccessSlow (unsigned nKind, uint16_t nAddress, uint8_t nValue);
+
+	bool m_bHit;			// una vigilancia: parar en la siguiente
+	unsigned m_nHitKind;
+	uint16_t m_nHitAddress;
+	uint8_t m_nHitValue;
+	uint16_t m_nHitPC;
+	uint16_t m_nLastPC;		// el de la instrucción que se está haciendo
 };
 
 #endif

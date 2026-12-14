@@ -109,6 +109,31 @@ int main (void)
 	chk ("hasta aquí: antes no", !D.Check (0x8000, 0xFF00, Bank, 0) && !D.Check (0x8005, 0xFF00, Bank, 0));
 	chk ("hasta aquí: al llegar, sí", D.Check (0x8010, 0xFF00, Bank, 0) && D.GetReason () == 3);
 
+	// vigilancias
+	CDebugControl W;
+	chk ("vigilancia de escritura 5C00-5C0F", W.AddWatch (WATCH_WRITE, 0x5C0F, 0x5C00, 0) && W.IsArmed ());
+	chk ("puerto FE de salida (solo la parte baja)", W.AddWatch (WATCH_OUT, 0x00FE, 0, 0x00FF));
+	chk ("memoria y puerto a la vez, no", !W.AddWatch (WATCH_WRITE | WATCH_IN, 0, 0, 0));
+	chk ("sin nada, no para", !W.Check (0x8000, 0xFF00, Bank, 0));
+	W.Access (WATCH_READ, 0x5C05, 1);
+	W.Access (WATCH_WRITE, 0x5C10, 1);
+	W.Access (WATCH_OUT, 0x7FFD, 1);
+	chk ("leer, fuera del rango, otro puerto: no", !W.Check (0x8001, 0xFF00, Bank, 0));
+	W.Access (WATCH_WRITE, 0x5C08, 0x42);
+	W.Access (WATCH_WRITE, 0x5C09, 0x43);	// (la primera es la que cuenta)
+	chk ("escribir en 5C08: para en la siguiente", W.Check (0x8004, 0xFF00, Bank, 0) && W.GetReason () == 4);
+	chk ("y dice qué, dónde, el valor y el PC", W.GetHitKind () == WATCH_WRITE && W.GetHitAddress () == 0x5C08
+	     && W.GetHitValue () == 0x42 && W.GetHitPC () == 0x8001);
+	W.Start (CDebugControl::ModeNone, 0x8004, 0xFF00, 0, Read, 0);
+	chk ("al seguir no vuelve a parar", !W.Check (0x8004, 0xFF00, Bank, 0));
+	W.Access (WATCH_OUT, 0x12FE, 7);
+	chk ("OUT a xxFE: para", W.Check (0x8006, 0xFF00, Bank, 0) && W.GetHitAddress () == 0x12FE && W.GetHitPC () == 0x8004);
+	W.RemoveWatch (0);
+	W.Access (WATCH_WRITE, 0x5C08, 0x42);
+	chk ("quitada la de memoria, no", !W.Check (0x8007, 0xFF00, Bank, 0));
+	W.ClearWatches ();
+	chk ("sin vigilancias, desarmado", !W.IsArmed ());
+
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails ? 1 : 0;
 }

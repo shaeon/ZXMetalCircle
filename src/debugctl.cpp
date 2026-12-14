@@ -17,8 +17,103 @@ CDebugControl::CDebugControl (void)
 	m_nReason (0),
 	m_pRead (0),
 	m_pReadParam (0),
-	m_bLastRet (false)
+	m_bLastRet (false),
+	m_nWatches (0),
+	m_nWatchKinds (0),
+	m_bHit (false),
+	m_nHitKind (0),
+	m_nHitAddress (0),
+	m_nHitValue (0),
+	m_nHitPC (0),
+	m_nLastPC (0)
 {
+}
+
+bool CDebugControl::AddWatch (unsigned nKind, uint16_t nFrom, uint16_t nTo, uint16_t nMask)
+{
+	nKind &= WATCH_MEMORY | WATCH_PORT;
+	if (nKind == 0 || ((nKind & WATCH_MEMORY) && (nKind & WATCH_PORT)) || m_nWatches >= DEBUG_MAX_WATCHES)
+	{
+		return false;
+	}
+	if (nKind & WATCH_MEMORY)
+	{
+		if (nTo < nFrom)
+		{
+			uint16_t n = nTo; nTo = nFrom; nFrom = n;
+		}
+		nMask = 0xFFFF;
+	}
+	else
+	{
+		nTo = nFrom;
+	}
+	for (unsigned i = 0; i < m_nWatches; i++)
+	{
+		if (   m_Watch[i].nKind == nKind && m_Watch[i].nFrom == nFrom
+		    && m_Watch[i].nTo == nTo && m_Watch[i].nMask == nMask)
+		{
+			return true;
+		}
+	}
+	m_Watch[m_nWatches].nKind = nKind;
+	m_Watch[m_nWatches].nFrom = nFrom;
+	m_Watch[m_nWatches].nTo = nTo;
+	m_Watch[m_nWatches].nMask = nMask;
+	m_nWatches++;
+	UpdateKinds ();
+	return true;
+}
+
+bool CDebugControl::RemoveWatch (unsigned nIndex)
+{
+	if (nIndex >= m_nWatches)
+	{
+		return false;
+	}
+	for (unsigned i = nIndex; i + 1 < m_nWatches; i++)
+	{
+		m_Watch[i] = m_Watch[i + 1];
+	}
+	m_nWatches--;
+	UpdateKinds ();
+	return true;
+}
+
+void CDebugControl::UpdateKinds (void)
+{
+	m_nWatchKinds = 0;
+	for (unsigned i = 0; i < m_nWatches; i++)
+	{
+		m_nWatchKinds |= m_Watch[i].nKind;
+	}
+	if (m_nWatches == 0)
+	{
+		m_bHit = false;
+	}
+}
+
+void CDebugControl::AccessSlow (unsigned nKind, uint16_t nAddress, uint8_t nValue)
+{
+	for (unsigned i = 0; i < m_nWatches; i++)
+	{
+		const TWatch &W = m_Watch[i];
+		if (!(W.nKind & nKind))
+		{
+			continue;
+		}
+		bool bMatch = (nKind & WATCH_MEMORY) ? nAddress >= W.nFrom && nAddress <= W.nTo
+						     : (nAddress & W.nMask) == (W.nFrom & W.nMask);
+		if (bMatch)
+		{
+			m_bHit = true;
+			m_nHitKind = nKind;
+			m_nHitAddress = nAddress;
+			m_nHitValue = nValue;
+			m_nHitPC = m_nLastPC;
+			return;
+		}
+	}
 }
 
 bool CDebugControl::AddBreak (uint16_t nAddress, int nBank)
@@ -59,6 +154,7 @@ void CDebugControl::Start (TMode Mode, uint16_t nPC, uint16_t nSP, uint16_t nTar
 	m_pRead = pRead;
 	m_pReadParam = pParam;
 	m_bLastRet = false;
+	m_bHit = false;
 	m_nSP0 = nSP;
 	m_nTarget = nTarget;
 	m_Mode = Mode;
@@ -85,6 +181,16 @@ bool CDebugControl::Check (uint16_t nPC, uint16_t nSP, TDebugBankOf *pBankOf, vo
 	{
 		m_bLastRet = IsReturn (nPC, m_pRead, m_pReadParam);
 	}
+	if (m_bHit)
+	{
+		m_bHit = false;			// (lo hizo la instrucción de antes)
+		m_bSkip = false;
+		m_nReason = 4;
+		m_Mode = ModeNone;
+		m_nLastPC = nPC;
+		return true;
+	}
+	m_nLastPC = nPC;
 
 	if (m_bSkip)
 	{

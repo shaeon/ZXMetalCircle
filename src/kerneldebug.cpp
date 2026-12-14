@@ -93,6 +93,23 @@ boolean CKernel::DebugState (CString *pJSON)
 	}
 	pJSON->Append ("],");
 
+	// las vigilancias ([qué, desde, hasta, máscara]) y la que ha hecho parar
+	// ([qué, dirección o puerto, valor, PC de la instrucción])
+	pJSON->Append ("\"wp\":[");
+	for (unsigned i = 0; i < m_Debug.GetWatchCount (); i++)
+	{
+		Part.Format ("%s[%u,%u,%u,%u]", i > 0 ? "," : "", m_Debug.GetWatchKind (i), m_Debug.GetWatchFrom (i),
+			     m_Debug.GetWatchTo (i), m_Debug.GetWatchMask (i));
+		pJSON->Append (Part);
+	}
+	pJSON->Append ("],");
+	if (m_Debug.GetReason () == 4)
+	{
+		Part.Format ("\"hit\":[%u,%u,%u,%u],", m_Debug.GetHitKind (), m_Debug.GetHitAddress (),
+			     m_Debug.GetHitValue (), m_Debug.GetHitPC ());
+		pJSON->Append (Part);
+	}
+
 	// qué hay en cada trozo de 16 KB, y los puertos de paginación
 	pJSON->Append ("\"pg\":[");
 	for (unsigned nSlot = 0; nSlot < 4; nSlot++)
@@ -210,8 +227,146 @@ static boolean ParseBreak (const char *p, u16 *pAddress, int *pBank)
 	return nDigits > 0;
 }
 
+// Un número en hexadecimal de hasta nMax cifras; deja p tras él
+static boolean ParseHex (const char **pp, unsigned nMax, unsigned *pValue)
+{
+	const char *p = *pp;
+	unsigned nValue = 0, nDigits = 0;
+	for (;; p++, nDigits++)
+	{
+		char c = *p;
+		unsigned v = c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10
+			   : c >= 'a' && c <= 'f' ? c - 'a' + 10 : 16;
+		if (v > 15)
+		{
+			break;
+		}
+		if (nDigits >= nMax)
+		{
+			return FALSE;
+		}
+		nValue = nValue * 16 + v;
+	}
+	*pp = p;
+	*pValue = nValue;
+	return nDigits > 0;
+}
+
+// w+:<qué>:<desde>[-<hasta>] (memoria) o w+:<qué>:<puerto>[&<máscara>]
+static boolean ParseWatch (const char *p, unsigned *pKind, u16 *pFrom, u16 *pTo, u16 *pMask)
+{
+	unsigned nKind = 0, nFrom, nTo, nMask = 0xFFFF;
+	for (; *p >= '0' && *p <= '9'; p++)
+	{
+		nKind = nKind * 10 + (*p - '0');
+	}
+	if (*p++ != ':' || !ParseHex (&p, 4, &nFrom))
+	{
+		return FALSE;
+	}
+	nTo = nFrom;
+	if (*p == '-' && (p++, !ParseHex (&p, 4, &nTo)))
+	{
+		return FALSE;
+	}
+	if (*p == '&' && (p++, !ParseHex (&p, 4, &nMask)))
+	{
+		return FALSE;
+	}
+	*pKind = nKind;
+	*pFrom = (u16) nFrom;
+	*pTo = (u16) nTo;
+	*pMask = (u16) nMask;
+	return *p == '\0';
+}
+
+// r:<registro>=<valor>: cambiar un registro (en pausa)
+boolean CKernel::DebugSetRegister (const char *p)
+{
+	char Name[4];
+	unsigned n = 0;
+	for (; *p != '\0' && *p != '=' && n < sizeof Name - 1; p++)
+	{
+		Name[n++] = *p;
+	}
+	Name[n] = '\0';
+	unsigned v;
+	if (*p++ != '=' || !ParseHex (&p, 4, &v) || *p != '\0')
+	{
+		return FALSE;
+	}
+	Z80 *pCPU = m_pSpectrum->GetCPUForDebug ();
+	static const char *Names[] = {"AF", "BC", "DE", "HL", "AF'", "BC'", "DE'", "HL'", "IX", "IY", "SP", "PC", "I", "R"};
+	unsigned i = 0;
+	while (i < sizeof Names / sizeof Names[0] && strcmp (Name, Names[i]) != 0)
+	{
+		i++;
+	}
+	u16 w = (u16) v;
+	switch (i)
+	{
+	case 0:		pCPU->setRegAF (w);	break;
+	case 1:		pCPU->setRegBC (w);	break;
+	case 2:		pCPU->setRegDE (w);	break;
+	case 3:		pCPU->setRegHL (w);	break;
+	case 4:		pCPU->setRegAFx (w);	break;
+	case 5:		pCPU->setRegBCx (w);	break;
+	case 6:		pCPU->setRegDEx (w);	break;
+	case 7:		pCPU->setRegHLx (w);	break;
+	case 8:		pCPU->setRegIX (w);	break;
+	case 9:		pCPU->setRegIY (w);	break;
+	case 10:	pCPU->setRegSP (w);	break;
+	case 11:	pCPU->setRegPC (w);	pCPU->setHalted (false);	break;
+	case 12:	pCPU->setRegI ((u8) w);	break;
+	case 13:	pCPU->setRegR ((u8) w);	break;
+	default:	return FALSE;
+	}
+	return TRUE;
+}
+
+// m:<dirección>[:<banco>]=<bytes en hexadecimal>: escribir en la memoria
+boolean CKernel::DebugSetMemory (const char *p)
+{
+	unsigned nAddress, nBank = 0;
+	if (!ParseHex (&p, 4, &nAddress))
+	{
+		return FALSE;
+	}
+	int nBankArg = -1;
+	if (*p == ':')
+	{
+		for (p++; *p >= '0' && *p <= '9'; p++)
+		{
+			nBank = nBank * 10 + (*p - '0');
+		}
+		nBankArg = (int) nBank;
+	}
+	if (*p++ != '=')
+	{
+		return FALSE;
+	}
+	u8 Data[32];
+	unsigned nCount = 0;
+	while (*p != '\0' && nCount < sizeof Data)
+	{
+		unsigned v;
+		const char *q = p;
+		if (!ParseHex (&q, 2, &v) || q != p + 2)
+		{
+			return FALSE;
+		}
+		Data[nCount++] = (u8) v;
+		p = q;
+	}
+	for (unsigned i = 0; i < nCount; i++)
+	{
+		m_pSpectrum->DebugWrite ((u16) (nAddress + i), nBankArg, Data[i]);
+	}
+	return nCount > 0;
+}
+
 // pause, run, frame, step, over, out, to:<dir>, bp+:<dir>[:banco], bp-:...,
-// bpclear
+// bpclear, w+:..., w-:<n>, wclear, r:<registro>=<valor>, m:<dir>[:banco]=<bytes>
 void CKernel::DebugCommand (const char *pCommand)
 {
 	if (IsZX81Active () || IsRealZX81Active ())
@@ -252,6 +407,45 @@ void CKernel::DebugCommand (const char *pCommand)
 	if (strcmp (pCommand, "bpclear") == 0)
 	{
 		m_Debug.ClearBreaks ();
+		return;
+	}
+	if (strncmp (pCommand, "w+:", 3) == 0 || strncmp (pCommand, "w-:", 3) == 0 || strcmp (pCommand, "wclear") == 0)
+	{
+		unsigned nKind;
+		u16 nFrom, nTo, nMask;
+		if (pCommand[1] == '+' && ParseWatch (pCommand + 3, &nKind, &nFrom, &nTo, &nMask))
+		{
+			m_Debug.AddWatch (nKind, nFrom, nTo, nMask);
+		}
+		else if (pCommand[1] == '-')
+		{
+			unsigned n = 0;
+			for (const char *p = pCommand + 3; *p >= '0' && *p <= '9'; p++)
+			{
+				n = n * 10 + (*p - '0');
+			}
+			m_Debug.RemoveWatch (n);
+		}
+		else if (pCommand[1] == 'c')
+		{
+			m_Debug.ClearWatches ();
+		}
+		m_pSpectrum->SetWatch (m_Debug.GetWatchCount () > 0 ? &m_Debug : 0);
+		return;
+	}
+	if (strncmp (pCommand, "r:", 2) == 0 || strncmp (pCommand, "m:", 2) == 0)
+	{
+		if (bStopped)			// (solo en pausa)
+		{
+			if (pCommand[0] == 'r')
+			{
+				DebugSetRegister (pCommand + 2);
+			}
+			else
+			{
+				DebugSetMemory (pCommand + 2);
+			}
+		}
 		return;
 	}
 

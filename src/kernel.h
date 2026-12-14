@@ -241,6 +241,8 @@ private:
 	boolean DebugState (CString *pJSON);
 	unsigned DebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount);
 	void DebugCommand (const char *pCommand);
+	boolean DebugSetRegister (const char *p);
+	boolean DebugSetMemory (const char *p);
 	static boolean WebDebugState (CString *pJSON, void *pParam);
 	static unsigned WebDebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount, void *pParam);
 	static void WebDebugCommand (const char *pCommand, void *pParam);
