@@ -197,6 +197,8 @@ jobs:
           ./display_test
           g++ -O2 -std=c++17 -I. -I$S -o webfiles_test webfiles_test.cpp $S/webfiles.cpp
           ./webfiles_test
+          g++ -O2 -std=c++17 -I. -I$S -o logring_test logring_test.cpp $S/logring.cpp
+          ./logring_test
           g++ -O2 -std=c++17 -I. -I$S -o padprofile_test padprofile_test.cpp $S/padprofile.cpp
           ./padprofile_test
           g++ -O2 -std=c++17 -I. -I$S -o pok_test pok_test.cpp $S/pokfile.cpp

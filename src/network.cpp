@@ -85,6 +85,7 @@ CNetworkManager::CNetworkManager (void)
 	m_bWebProtect = true;
 	m_nWebEdit = 2;
 	m_bWebConfig = true;
+	m_bWebLog = false;
 	s_pThis = this;
 	m_IPAddress[0] = '\0';
 }
@@ -733,6 +734,12 @@ unsigned WebMode (void)
 {
 	CNetworkManager *p = CNetworkManager::Get ();
 	return p != 0 ? p->GetWebMode () : 1;
+}
+
+bool WebLog (void)
+{
+	CNetworkManager *p = CNetworkManager::Get ();
+	return p != 0 && p->GetWebLog ();
 }
 
 bool WebConfig (void)

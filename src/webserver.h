@@ -24,6 +24,7 @@ const char *WebPassword (void);		// "" = sin contraseña
 bool WebProtect (void);			// lo del sistema, protegido (webprotect=1)
 unsigned WebEdit (void);			// editar textos: 0 = no, 1 = solo ver, 2 = sí (webedit=)
 bool WebConfig (void);				// configuración desde la web (webconfig=)
+bool WebLog (void);				// el registro en la web (weblog=)
 
 // Configuración desde la web: la página enseña la del emulador (la registra
 // el kernel con WebSetSettings) y los cambios los hace el bucle del emulador,
@@ -85,6 +86,9 @@ private:
 	CString EditResult (void);
 	// la configuración (/config)
 	THTTPStatus SendConfig (unsigned nPage, const char *pMessage, u8 *pBuffer, unsigned *pLength);
+	// el registro (/log y /logdata)
+	THTTPStatus SendLog (u8 *pBuffer, unsigned *pLength);
+	THTTPStatus SendLogData (const char *pParams, u8 *pBuffer, unsigned *pLength, const char **ppContentType);
 	CString SaveConfig (unsigned nPage, const char *pFormData);
 	void AddToken (CString *pHtml);		// la clave de sesión en enlaces y formularios
 	CNetSubSystem *m_pNet;

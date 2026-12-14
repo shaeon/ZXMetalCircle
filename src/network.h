@@ -145,6 +145,9 @@ public:
 	// Configuración desde la web (webconfig=)
 	void SetWebConfig (bool bOn)		{ m_bWebConfig = bOn; }
 	bool GetWebConfig (void) const		{ return m_bWebConfig; }
+	// El registro en la web (weblog=)
+	void SetWebLog (bool bOn)		{ m_bWebLog = bOn; }
+	bool GetWebLog (void) const		{ return m_bWebLog; }
 	unsigned GetWebMode (void) const	{ return m_nWebMode; }
 	const char *GetWebPassword (void) const	{ return m_WebPassword; }
 	boolean GetTLSVerify (void) const	{ return m_bTLSVerify; }
@@ -183,6 +186,7 @@ private:
 	bool m_bWebProtect;			// lo del sistema, protegido en la web
 	unsigned m_nWebEdit;			// editar textos: 0 no, 1 solo ver, 2 sí
 	bool m_bWebConfig;			// configuración desde la web
+	bool m_bWebLog;				// el registro en la web
 	TBusyHandler *m_pBusyHandler;
 	void *m_pBusyParam;
 	CString m_LoadPath;

@@ -20,6 +20,7 @@
 #include "filecopy.h"
 #include "optcheck.h"
 #include "settings.h"
+#include "logring.h"
 #include <circle/sched/scheduler.h>
 #include <circle/sched/task.h>
 #include <circle/logger.h>
@@ -598,6 +599,22 @@ THTTPStatus CZXWebServer::GetContent (const char *pPath, const char *pParams, co
 	else if (strcmp (pPath, "/cp") == 0)
 	{
 		Message = Copy (pParams);
+	}
+	else if (strcmp (pPath, "/log") == 0 || strcmp (pPath, "/logdata") == 0)
+	{
+		if (!WebLog ())
+		{
+			if (pPath[4] == 'd')
+			{
+				return HTTPNotFound;
+			}
+			Message = T ("El registro por la web está apagado («Registro por web», página 9, en la Pi)");
+		}
+		else
+		{
+			return pPath[4] == 'd' ? SendLogData (pParams, pBuffer, pLength, ppContentType)
+					       : SendLog (pBuffer, pLength);
+		}
 	}
 	else if (strcmp (pPath, "/config") == 0)
 	{
@@ -1819,6 +1836,224 @@ THTTPStatus CZXWebServer::SendEditor (const char *pRel, const char *pMessage, u8
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// Arriba de las páginas: Ficheros · Configuración · Registro (las que estén
+// encendidas), con la de ahora sin enlace
+
+static void AppendNav (CString *pHtml, unsigned nCurrent)	// 0 ficheros, 1 configuración, 2 registro
+{
+	if (!WebConfig () && !WebLog () && nCurrent == 0)
+	{
+		return;
+	}
+	struct { const char *pURL; const char *pName; boolean bOn; } Items[3] =
+	{
+		{"/", T ("Ficheros"), TRUE},
+		{"/config", T ("Configuración"), WebConfig ()},
+		{"/log", T ("Registro"), WebLog ()}
+	};
+	pHtml->Append ("<div class=\"st\" style=\"margin:4px 0 8px\">");
+	boolean bFirst = TRUE;
+	for (unsigned i = 0; i < 3; i++)
+	{
+		if (!Items[i].bOn && i != nCurrent)
+		{
+			continue;
+		}
+		CString Item;
+		if (i == nCurrent)
+		{
+			Item.Format ("%s<b style=\"color:#e8e8e8\">%s</b>", bFirst ? "" : " &middot; ", Items[i].pName);
+		}
+		else
+		{
+			Item.Format ("%s<a href=\"%s\">%s</a>", bFirst ? "" : " &middot; ", Items[i].pURL, Items[i].pName);
+		}
+		pHtml->Append (Item);
+		bFirst = FALSE;
+	}
+	pHtml->Append ("</div>");
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// El registro (/log, weblog=): lo del anillo de logring.h. La página pide lo
+// nuevo cada segundo a /logdata?from=<posición> (primera línea: la posición
+// siguiente y si se ha perdido algo; luego el texto) y lo pinta con los
+// colores que pone Circle (\x1b[93m aviso, 95 error, 91 pánico); «Descargar»
+// es /logdata?all=1 sin los códigos de color.
+
+static const char LogStyle[] = R"(<style>
+.lbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:#1c1f55;padding:8px;margin:8px 0}
+.lbar button,.lbar a.btn{font:inherit;padding:4px 12px}
+.lbar a.btn{background:#efefef;color:#000;text-decoration:none;border:1px solid #767676;border-radius:3px}
+.lbar input[type=search]{flex:1;min-width:8em;max-width:18em;font:inherit;background:#0b0c28;color:#e8e8e8;border:1px solid #3a3d8a;padding:4px}
+.lbar label{white-space:nowrap;color:#c8c8d8;font-size:.9em}
+#log{background:#0b0c28;border:1px solid #3a3d8a;height:62vh;overflow:auto;margin:0;padding:8px;font:13px/1.35 ui-monospace,Consolas,monospace;white-space:pre}
+#log.wr{white-space:pre-wrap;overflow-wrap:anywhere}
+#log .lw{color:#ffd27f}#log .le{color:#ff8ad8}#log .lp{color:#ff6b6b;font-weight:bold}#log .tm{color:#6a6c80}
+#log .lost{color:#8a8ca0;font-style:italic}
+.ls{display:flex;justify-content:space-between;gap:8px;color:#8a8ca0;font-size:.85em;margin-top:4px}
+.live{color:#36efde}.live::before{content:"\25CF "}.paused{color:#eeeb46}
+@media(max-width:719px){.lbar button,.lbar a.btn{flex:1}#log{height:60vh;font-size:12px}}
+</style>)";
+
+static const char LogScript[] = R"(<script>(function(){
+var log=document.getElementById('log'),st=document.getElementById('state'),cnt=document.getElementById('cnt'),
+flt=document.getElementById('flt'),onlyw=document.getElementById('onlyw'),wr=document.getElementById('wr'),
+pb=document.getElementById('pause'),D=st.dataset,url=document.getElementById('lu').href,
+from=0,paused=false,busy=false,lines=0,rest='',timer=null;
+function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function show(d){var f=flt.value.toLowerCase(),w=onlyw.checked;
+d.style.display=(!f||d.textContent.toLowerCase().indexOf(f)>=0)&&(!w||d.className)?'':'none'}
+function add(text){var bottom=log.scrollTop+log.clientHeight>=log.scrollHeight-8,frag=document.createDocumentFragment();
+text=rest+text;var a=text.split('\n');rest=a.pop();
+a.forEach(function(l){l=l.replace(/\r$/,'');var c='';var m=l.match(/\x1b\[(\d+)m/);
+if(m)c=m[1]=='93'?'lw':m[1]=='95'?'le':m[1]=='91'?'lp':'';l=l.replace(/\x1b\[\d+m/g,'');
+if(!l)return;var d=document.createElement('div');if(c)d.className=c;
+var t=l.match(/^((?:[A-Z][a-z]{2} [ \d]\d )?\d\d:\d\d:\d\d\.\d\d )(.*)$/);
+d.innerHTML=t?'<span class="tm">'+t[1]+'</span>'+esc(t[2]):esc(l);show(d);frag.appendChild(d);lines++});
+log.appendChild(frag);cnt.textContent=lines+' '+D.l;if(bottom)log.scrollTop=log.scrollHeight}
+function note(t){var d=document.createElement('div');d.className='lost';d.textContent=t;log.appendChild(d)}
+function poll(){if(paused||busy)return;busy=true;var x=new XMLHttpRequest();
+x.open('GET',url+(url.indexOf('?')<0?'?':'&')+'from='+from);
+x.onload=function(){busy=false;if(x.status!=200){st.className='paused';st.textContent=D.e;return}
+var r=x.responseText,i=r.indexOf('\n'),h=r.slice(0,i).split(' ');
+if(h[1]=='1')note(D.o);from=+h[0];if(r.length>i+1)add(r.slice(i+1));
+if(st.className!='live'){st.className='live';st.textContent=D.v}};
+x.onerror=function(){busy=false;st.className='paused';st.textContent=D.e};x.send()}
+function refilter(){log.querySelectorAll('div:not(.lost)').forEach(show)}
+flt.oninput=refilter;onlyw.onchange=refilter;
+try{wr.checked=localStorage.getItem('zxlogwr')=='1'}catch(e){}log.classList.toggle('wr',wr.checked);
+wr.onchange=function(){log.classList.toggle('wr',wr.checked);try{localStorage.setItem('zxlogwr',wr.checked?'1':'0')}catch(e){}};
+pb.onclick=function(){paused=!paused;pb.textContent=paused?D.s:D.p;st.className=paused?'paused':'live';
+st.textContent=paused?D.q:D.v;if(!paused)poll()};
+document.getElementById('clr').onclick=function(){log.innerHTML='';lines=0;cnt.textContent='0 '+D.l};
+poll();timer=setInterval(poll,1000);})();</script>)";
+
+THTTPStatus CZXWebServer::SendLog (u8 *pBuffer, unsigned *pLength)
+{
+	CString Html, Line, Texts[8];
+	const char *pTexts[8] =
+	{
+		T ("líneas"), T ("En directo · se actualiza cada segundo"),
+		T ("En pausa (la Pi sigue apuntando; al seguir llega lo que falte)"),
+		T ("Sin respuesta de la Pi: se vuelve a intentar"), T ("Pausa"), T ("Seguir"),
+		T ("(lo anterior ya no estaba: se guardan los últimos 256 KB)"), ""
+	};
+	for (unsigned i = 0; i < 7; i++)
+	{
+		HTMLEscape (pTexts[i], &Texts[i]);
+	}
+	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
+	Html.Append (PageStyle);
+	Html.Append (LogStyle);
+	Line.Format ("<h1>ZXMetalCircle %s</h1>", ZXCIRCLE_VERSION);
+	Html.Append (Line);
+	AppendNav (&Html, 2);
+	Line.Format ("<div class=\"lbar\"><button id=\"pause\">%s</button>"
+		     "<a class=\"btn\" href=\"/logdata?all=1\" download=\"registro.txt\">%s</a>"
+		     "<button id=\"clr\">%s</button><input type=\"search\" id=\"flt\" placeholder=\"%s\">"
+		     "<label><input type=\"checkbox\" id=\"onlyw\"> %s</label>"
+		     "<label><input type=\"checkbox\" id=\"wr\"> %s</label></div>",
+		     (const char *) Texts[4], T ("Descargar"), T ("Limpiar"), T ("Filtrar (p. ej. web, tape, ukbd)"),
+		     T ("Solo avisos y errores"), T ("Ajuste de línea"));
+	Html.Append (Line);
+	Line.Format ("<pre id=\"log\"><div class=\"lost\">%s</div></pre>",
+		     T ("(desde el arranque; se guardan los últimos 256 KB)"));
+	Html.Append (Line);
+	Line.Format ("<div class=\"ls\"><span id=\"state\" class=\"live\" data-l=\"%s\" data-v=\"%s\" data-q=\"%s\" "
+		     "data-e=\"%s\" data-p=\"%s\" data-s=\"%s\" data-o=\"%s\">%s</span><span id=\"cnt\"></span></div>"
+		     "<a id=\"lu\" href=\"/logdata\" hidden></a>",
+		     (const char *) Texts[0], (const char *) Texts[1], (const char *) Texts[2], (const char *) Texts[3],
+		     (const char *) Texts[4], (const char *) Texts[5], (const char *) Texts[6], (const char *) Texts[1]);
+	Html.Append (Line);
+	Html.Append (LogScript);
+	Html.Append ("</body></html>");
+	AddToken (&Html);
+
+	unsigned nLen = Html.GetLength ();
+	if (nLen > *pLength)
+	{
+		return HTTPInternalServerError;
+	}
+	memcpy (pBuffer, (const char *) Html, nLen);
+	*pLength = nLen;
+	return HTTPOK;
+}
+
+// /logdata?from=N: "<siguiente> <perdido>\n" y lo nuevo; ?all=1: todo, sin colores
+THTTPStatus CZXWebServer::SendLogData (const char *pParams, u8 *pBuffer, unsigned *pLength,
+				       const char **ppContentType)
+{
+	*ppContentType = "text/plain; charset=utf-8";
+	CLogRing *pRing = LogRing ();
+	char Arg[24];
+	boolean bAll = GetParam (pParams, "all", Arg, sizeof Arg);
+	uint64_t nFrom = 0;
+	if (!bAll && GetParam (pParams, "from", Arg, sizeof Arg))
+	{
+		for (const char *p = Arg; *p >= '0' && *p <= '9'; p++)
+		{
+			nFrom = nFrom * 10 + (*p - '0');
+		}
+	}
+	if (bAll)
+	{
+		nFrom = pRing->GetStart ();
+	}
+
+	unsigned nHead = bAll ? 0 : 32;
+	if (*pLength <= nHead + 1)
+	{
+		return HTTPInternalServerError;
+	}
+	uint64_t nNext;
+	bool bLost;
+	unsigned nMax = *pLength - nHead < LOGRING_SIZE ? *pLength - nHead : LOGRING_SIZE;
+	unsigned n = pRing->Read (nFrom, (char *) pBuffer + nHead, nMax, &nNext, &bLost);
+	if (bAll)
+	{
+		// sin los códigos de color
+		unsigned nOut = 0;
+		for (unsigned i = 0; i < n; i++)
+		{
+			if (pBuffer[i] == 0x1B && i + 1 < n && pBuffer[i + 1] == '[')
+			{
+				i += 2;
+				while (i < n && pBuffer[i] != 'm')
+				{
+					i++;
+				}
+				continue;
+			}
+			pBuffer[nOut++] = pBuffer[i];
+		}
+		*pLength = nOut;
+		return HTTPOK;
+	}
+	// "<siguiente> <perdido>\n" (a mano: 64 bits)
+	char Digits[24], Head[33];
+	unsigned nDigits = 0;
+	do
+	{
+		Digits[nDigits++] = (char) ('0' + nNext % 10);
+		nNext /= 10;
+	}
+	while (nNext > 0);
+	unsigned nHeadLen = 0;
+	while (nDigits > 0)
+	{
+		Head[nHeadLen++] = Digits[--nDigits];
+	}
+	Head[nHeadLen++] = ' ';
+	Head[nHeadLen++] = bLost ? '1' : '0';
+	Head[nHeadLen++] = '\n';
+	memmove (pBuffer + nHeadLen, pBuffer + nHead, n);	// (la cabecera, justo delante)
+	memcpy (pBuffer, Head, nHeadLen);
+	*pLength = nHeadLen + n;
+	return HTTPOK;
+}
+
+////////////////////////////////////////////////////////////////////////////////
 // La configuración desde la web (/config?p=<página>): las filas salen de la
 // tabla de settings.cpp (una opción nueva sale aquí sola), cada una con sus
 // valores; al guardar, los cambios los hace el bucle del emulador (ver
@@ -1983,9 +2218,9 @@ THTTPStatus CZXWebServer::SendConfig (unsigned nPage, const char *pMessage, u8 *
 	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
 	Html.Append (PageStyle);
 	Html.Append (ConfigStyle);
-	Line.Format ("<h1>ZXMetalCircle %s</h1><div class=\"st nav\"><a href=\"/\">%s</a> &middot; <b>%s</b></div>",
-		     ZXCIRCLE_VERSION, T ("Ficheros"), T ("Configuración"));
+	Line.Format ("<h1>ZXMetalCircle %s</h1>", ZXCIRCLE_VERSION);
 	Html.Append (Line);
+	AppendNav (&Html, 1);
 
 	// las páginas: pestañas, o el menú ☰ en el móvil
 	Line.Format ("<div class=\"secs\"><input type=\"checkbox\" id=\"hb\" class=\"t\">"
@@ -2379,12 +2614,7 @@ THTTPStatus CZXWebServer::SendDirectory (const char *pDir, const char *pMessage,
 
 	Line.Format ("<h1>ZXMetalCircle %s</h1>", ZXCIRCLE_VERSION);
 	Html.Append (Line);
-	if (WebConfig ())
-	{
-		Line.Format ("<div class=\"st\" style=\"margin:4px 0 8px\"><b style=\"color:#e8e8e8\">%s</b> &middot; "
-			     "<a href=\"/config\">%s</a></div>", T ("Ficheros"), T ("Configuración"));
-		Html.Append (Line);
-	}
+	AppendNav (&Html, 0);
 	Html.Append ("<div class=\"st\">");
 	HTMLEscape (WebGetStatus (), &Esc);
 	Html.Append (Esc);

@@ -7,13 +7,15 @@
 // (at your option) any later version.
 //
 // Para depurar en la Pi de otro sin adaptador serie: una vez por segundo, lo
-// que ha ido al registro (CLogger, lo mismo que sale por el puerto serie) se
+// que ha ido al registro (CLogger, lo mismo que sale por el puerto serie) pasa
+// al anillo de la página web «Registro» (logring.h, siempre) y, con logsd=, se
 // añade a SD:/registro.txt. Con logsd=2, además cada informe de los teclados
 // USB (modificadores y teclas) y todo lo que llega del receptor Logitech.
 // Hasta 4 MB por arranque; cada arranque empieza con una línea de cabecera.
 //
 #include "kernel.h"
 #include "version.h"
+#include "logring.h"
 #include <fatfs/ff.h>
 #include <stdio.h>
 #include <string.h>
@@ -42,11 +44,6 @@ void CKernel::LogKeyReport (unsigned nIndex, u8 ucModifiers, const u8 *pKeys)
 
 void CKernel::FlushLogSD (void)
 {
-	if (m_nLogSD == 0)
-	{
-		return;
-	}
-
 	// las teclas, al registro (fuera de la interrupción)
 	while (m_nKeyLogOut != m_nKeyLogIn)
 	{
@@ -62,7 +59,7 @@ void CKernel::FlushLogSD (void)
 	}
 
 	unsigned nNow = m_Timer.GetUptime ();
-	if (nNow < m_nLogSDNext || m_nLogSDBytes >= LOGSD_MAX)
+	if (nNow < m_nLogSDNext)
 	{
 		return;
 	}
@@ -71,6 +68,11 @@ void CKernel::FlushLogSD (void)
 	static char Buffer[LOGGER_BUFSIZE];
 	int nLen = m_Logger.Read (Buffer, sizeof Buffer, TRUE);
 	if (nLen <= 0)
+	{
+		return;
+	}
+	LogRing ()->Append (Buffer, nLen);		// (la página web «Registro»)
+	if (m_nLogSD == 0 || m_nLogSDBytes >= LOGSD_MAX)
 	{
 		return;
 	}

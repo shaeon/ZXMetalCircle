@@ -2729,6 +2729,7 @@ void CKernel::StartNetwork (void)
 	m_Network.SetWebProtect (strcmp (m_Options.GetAppOptionString ("webprotect", "1"), "0") != 0);
 	m_Network.SetWebEdit (WebEditValue (m_Options.GetAppOptionString ("webedit", "1")));
 	m_Network.SetWebConfig (strcmp (m_Options.GetAppOptionString ("webconfig", "1"), "0") != 0);
+	m_Network.SetWebLog (strcmp (m_Options.GetAppOptionString ("weblog", "0"), "1") == 0);
 	WebSetSettings (&m_Settings);
 	// ntp=: el servidor de hora (un nombre o una IP; si no, pool.ntp.org)
 	const char *pNTP = m_Options.GetAppOptionString ("ntp", "");
@@ -3726,6 +3727,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "webconfig") == 0)
 	{
 		m_Network.SetWebConfig (strcmp (pValue, "0") != 0);
+	}
+	else if (strcmp (pKey, "weblog") == 0)
+	{
+		m_Network.SetWebLog (strcmp (pValue, "1") == 0);
 	}
 	else if (strcmp (pKey, "lang") == 0)
 	{
@@ -8695,7 +8700,7 @@ TShutdownMode CKernel::Run (void)
 	while (TRUE)
 	{
 		UpdateUSB ();
-		FlushLogSD ();			// registro en la SD (logsd=)
+		FlushLogSD ();			// el registro, a la web y a la SD (logsd=)
 		HandleGPIOKeyboard ();
 		RescueCheck ();		// R al arrancar (los primeros segundos)
 		RefreshPoll ();		// «Frecuencia de la pantalla»

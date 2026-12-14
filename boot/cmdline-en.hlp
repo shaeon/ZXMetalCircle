@@ -387,6 +387,9 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                   yes, 0 = no. The web page's own options can only be
                   changed on the Pi
 
+ weblog=0         The log on the web page, live («Log» page): 0 = no,
+                  1 = yes
+
  webedit=1        Text editor on the web page (.txt, .pok, .cfg...): 1 =
                   they can be edited, ro = view only, 0 = no. With web=ro
                   they can only be viewed; system files, only with
