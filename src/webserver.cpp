@@ -1360,7 +1360,11 @@ static void BackupPathOf (const char *pSDPath, CString *pOut)
 	}
 	else
 	{
-		pOut->Format ("%.*s.bak", (int) (pDot - pSDPath), pSDPath);
+		char Base[HTTP_MAX_PATH + 8];		// (CString::Format de Circle no entiende "%.*s")
+		unsigned nLen = pDot - pSDPath < (int) sizeof Base - 1 ? pDot - pSDPath : sizeof Base - 1;
+		memcpy (Base, pSDPath, nLen);
+		Base[nLen] = '\0';
+		pOut->Format ("%s.bak", Base);
 	}
 }
 

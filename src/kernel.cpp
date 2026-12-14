@@ -2005,6 +2005,19 @@ void CKernel::ShowMessage (const char *pMessage)
 	m_nMessageFrames = MESSAGE_FRAMES;
 }
 
+// Los primeros nBytes de p (CString::Format de Circle no entiende "%.*s")
+static void CopyPrefix (CString *pOut, const char *p, unsigned nBytes)
+{
+	char Buf[256];
+	if (nBytes > sizeof Buf - 1)
+	{
+		nBytes = sizeof Buf - 1;
+	}
+	memcpy (Buf, p, nBytes);
+	Buf[nBytes] = '\0';
+	*pOut = Buf;
+}
+
 // Bytes de los primeros nChars caracteres (UTF-8) de p
 static unsigned UTF8Bytes (const char *p, unsigned nChars)
 {
@@ -2067,7 +2080,7 @@ static unsigned SplitMessage (const char *pText, unsigned nMax, CString *pLine1,
 		nCut--;
 	}
 	CString First;
-	First.Format ("%.*s", (int) nCut, pText);
+	CopyPrefix (&First, pText, nCut);
 	while (*pRest == ' ')
 	{
 		pRest++;
@@ -2081,7 +2094,9 @@ static unsigned SplitMessage (const char *pText, unsigned nMax, CString *pLine1,
 		unsigned nHead = nMax - 3 - nTail;
 		const char *pFirst = First;
 		unsigned nTailStart = UTF8Bytes (pFirst, nFirst - nTail);
-		pLine1->Format ("%.*s...%s", (int) UTF8Bytes (pFirst, nHead), pFirst, pFirst + nTailStart);
+		CopyPrefix (pLine1, pFirst, UTF8Bytes (pFirst, nHead));
+		pLine1->Append ("...");
+		pLine1->Append (pFirst + nTailStart);
 	}
 	else
 	{
@@ -2089,7 +2104,7 @@ static unsigned SplitMessage (const char *pText, unsigned nMax, CString *pLine1,
 	}
 
 	// segunda: lo que quede, cortado al final si hace falta
-	pLine2->Format ("%.*s", (int) UTF8Bytes (pRest, nMax), pRest);
+	CopyPrefix (pLine2, pRest, UTF8Bytes (pRest, nMax));
 	return pLine2->GetLength () > 0 ? 2 : 1;
 }
 
