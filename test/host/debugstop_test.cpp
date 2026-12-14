@@ -210,6 +210,17 @@ int main (void)
 	S->DebugWrite (0x0000, -1, 0x55);
 	chk ("DebugWrite: en la RAM sí, en la ROM no", S->m_Mem.Read (0x7100) == 0x55 && S->m_Mem.Read (0x0000) == 0xF3);
 
+	// el contador de cuadros del depurador vuelve a 0 al cambiar de modelo
+	unsigned nBefore = S->GetFrameCount ();
+	S->RunFrame ();
+	S->GetAudio ()->ClearBuffer ();
+	chk ("cuenta los cuadros", S->GetFrameCount () == nBefore + 1);
+	S->SetModel (Model128K);
+	chk ("al cambiar de modelo, desde 0", S->GetFrameCount () == 0);
+	S->RunFrame ();
+	S->GetAudio ()->ClearBuffer ();
+	chk ("y sigue contando", S->GetFrameCount () == 1);
+
 	S->SetDebug (0);
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails ? 1 : 0;

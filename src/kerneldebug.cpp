@@ -66,7 +66,7 @@ boolean CKernel::DebugState (CString *pJSON)
 
 	*pJSON = "{";
 	Part.Format ("\"m\":\"%s\",\"p\":%u,\"f\":%u,\"t\":%d,\"ft\":%d,\"lw\":%d,",
-		     pTiming->pName, m_bPaused || m_Menu.IsOpen () ? 1 : 0, m_nFrames,
+		     pTiming->pName, m_bPaused || m_Menu.IsOpen () ? 1 : 0, m_pSpectrum->GetFrameCount (),
 		     m_pSpectrum->GetFrameTstate (), pTiming->nTstatesFrame, pTiming->nTstatesLine);
 	pJSON->Append (Part);
 	Part.Format ("\"r\":{\"AF\":%u,\"BC\":%u,\"DE\":%u,\"HL\":%u,\"AF'\":%u,\"BC'\":%u,\"DE'\":%u,\"HL'\":%u,"

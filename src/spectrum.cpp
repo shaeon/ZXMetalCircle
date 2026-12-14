@@ -139,6 +139,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_pDebug = 0;
 	m_pWatch = 0;
 	m_bFrameOpen = FALSE;
+	m_nFrameCount = 0;
 	m_FallbackFrom = ModelCount;
 	for (unsigned i = 0; i < ModelCount; i++)
 	{
@@ -381,6 +382,7 @@ void CSpectrum::SetModel (TModel Model)
 void CSpectrum::Reset (void)
 {
 	m_bFrameOpen = FALSE;			// (un cuadro a medias del depurador: de nuevo)
+	m_nFrameCount = 0;
 	m_Mem.Reset ();
 	m_MIDI.SetClock (m_pTiming->nClockFreq);
 	m_MIDI.Reset ();			// (el AY se queda con el puerto A de entrada: la línea, a 1)
@@ -2209,6 +2211,7 @@ void CSpectrum::RunFrame (void)
 	}
 
 	m_bFrameOpen = FALSE;
+	m_nFrameCount++;
 	if (m_pDebug != 0)
 	{
 		m_pDebug->EndFrame ();		// (el mapa de memoria del cuadro)

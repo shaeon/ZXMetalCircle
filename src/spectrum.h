@@ -107,6 +107,8 @@ public:
 		}
 	}
 	boolean IsFrameOpen (void) const	{ return m_bFrameOpen; }
+	// Cuadros desde el último reset (o cambio de modelo): el del depurador
+	unsigned GetFrameCount (void) const	{ return m_nFrameCount; }
 	static int DebugBankOf (uint16_t nAddress, void *pParam);
 	static uint8_t DebugRead (uint16_t nAddress, void *pParam);
 	static uint16_t DebugReg (unsigned nReg, void *pParam);
@@ -537,6 +539,7 @@ private:
 	CDebugControl *m_pDebug;	// el depurador (SetDebug)
 	CDebugControl *m_pWatch;	// el mismo, si hay vigilancias (SetWatch)
 	boolean m_bFrameOpen;		// RunFrame paró a medias (el depurador)
+	unsigned m_nFrameCount;		// cuadros desde el reset (GetFrameCount)
 	CAY8912 m_AY;
 	CAudioMixer m_Audio;
 	CULA m_ULA;			// imagen, borde, colores y contención
