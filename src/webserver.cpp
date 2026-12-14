@@ -2145,6 +2145,64 @@ THTTPStatus CZXWebServer::SendConfig (unsigned nPage, const char *pMessage, u8 *
 	return HTTPOK;
 }
 
+// La subida con aviso: la página manda el formulario de subir (o lo que se
+// arrastra a la zona de debajo, o un «sustituir») ella misma, a la misma
+// dirección y con los mismos campos, para ir enseñando cuánto lleva. Sin
+// JavaScript, el formulario va como siempre. Los textos, en data-* del aviso
+static const char UploadStyle[] = R"(<style>
+.up{position:sticky;top:0;z-index:8;background:#1c1f55;border:2px solid #36efde;padding:10px;margin:10px 0}
+.up .h{display:flex;align-items:center;gap:8px}.up .h b{color:#eeeb46;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up button{font:inherit;padding:4px 12px}
+.up .f{margin:6px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up .bar{height:14px;background:#0b0c28;border:1px solid #3a3d8a}.up .bar i{display:block;height:100%;width:0;background:#36efde}
+.up .n{color:#c8c8d8;font-size:.9em;margin-top:6px}
+.up.err{border-color:#ff8a5c}.up.err .bar i{background:#ff8a5c}.up .e{color:#ffd27f;margin-top:6px;font-size:.9em}
+.drop{border:2px dashed #3a3d8a;padding:10px;text-align:center;color:#8a8ca0;margin:6px 0}
+.drop.on{border-color:#36efde;color:#e8e8e8}
+@media(max-width:719px){.up{position:fixed;top:auto;bottom:0;left:0;right:0;margin:0;border-width:2px 0 0}}
+@media(hover:none){.drop{display:none}}
+</style>)";
+
+static const char UploadScript[] = R"(<script>(function(){
+var up=document.getElementById('up'),fm=document.getElementById('upf'),dz=document.getElementById('drop');
+if(!up||!fm||!window.FormData||!window.XMLHttpRequest)return;
+var D=up.dataset,busy=false,title=document.title;
+function q(s){return up.querySelector(s)}
+function fmt(s,a){return s.replace(/%(\d)/g,function(m,i){return a[i-1]})}
+function mb(n){return n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1).replace('.',',')+' MB'}
+window.addEventListener('beforeunload',function(e){if(busy){e.preventDefault();e.returnValue=''}});
+function send(form,files){
+var list=files||form.f.files,n=list.length;if(!n||busy)return;
+var fd=new FormData(form);if(files){fd.delete('f');for(var i=0;i<n;i++)fd.append('f',files[i],files[i].name)}
+var sizes=[],tot=0;for(var i=0;i<n;i++){sizes.push(list[i].size);tot+=list[i].size}
+var x=new XMLHttpRequest(),t0=Date.now(),sent=0;busy=true;
+up.className='up';up.hidden=false;if(getComputedStyle(up).position=='fixed')document.body.style.paddingBottom=(up.offsetHeight+12)+'px';q('b').textContent=D.t;q('.e').textContent='';q('.f').textContent='';
+var bt=q('button');bt.textContent=D.c;bt.onclick=function(){x.abort()};
+var sb=fm.querySelector('[type=submit]');if(sb)sb.disabled=true;
+function done(k){var a=0,c=0;for(var i=0;i<n;i++){a+=sizes[i];if(a<=k)c++}return c}
+x.upload.onprogress=function(e){if(!e.lengthComputable)return;
+sent=e.total?tot*e.loaded/e.total:0;var a=0,k=0;for(;k<n-1;k++){a+=sizes[k];if(sent<a)break}
+var pc=tot?Math.floor(100*sent/tot):100,s=(Date.now()-t0)/1000,v=s>0.5?sent/s:0;
+q('.bar i').style.width=(tot?100*sent/tot:100)+'%';
+q('.f').textContent=e.loaded>=e.total?D.w:fmt(D.f,[k+1,n,list[k].name]);
+q('.n').textContent=fmt(D.n,[mb(sent),mb(tot),pc])+(v?' \u00b7 '+mb(v)+'/s \u00b7 '+fmt(D.r,[Math.ceil((tot-sent)/v)]):'');
+document.title=pc+'% \u00b7 '+title};
+function fail(head){busy=false;document.title=title;if(sb)sb.disabled=false;up.className='up err';
+q('b').textContent=head;q('.f').textContent=fmt(D.g,[done(sent),n]);q('.e').textContent=D.e;
+bt.textContent=D.x;bt.onclick=function(){location.reload()}}
+x.onload=function(){busy=false;document.open();document.write(x.responseText);document.close()};
+x.onerror=function(){fail(D.k)};x.onabort=function(){fail(D.a)};
+x.open('POST',form.action);x.send(fd)}
+window.zxSend=send;
+fm.addEventListener('submit',function(e){if(e.defaultPrevented)return;e.preventDefault();send(fm)});
+if(dz){dz.hidden=false;
+dz.addEventListener('dragover',function(e){e.preventDefault();dz.className='drop on'});
+dz.addEventListener('dragleave',function(){dz.className='drop'});
+dz.addEventListener('drop',function(e){e.preventDefault();dz.className='drop';
+var fs=e.dataTransfer.files;if(!fs.length)return;
+if(fm.onsubmit&&fm.onsubmit()===false)return;send(fm,fs)})}
+})();</script>)";
+
 struct TDirEntry
 {
 	char Name[128];
@@ -2401,10 +2459,37 @@ THTTPStatus CZXWebServer::SendDirectory (const char *pDir, const char *pMessage,
 	}
 	if (!bReadOnly)
 	{
-		Line.Format ("<form method=\"post\" enctype=\"multipart/form-data\" action=\"/up?d=%s\"%s>"
+		// el aviso de la subida (lo enseña UploadScript) y sus textos
+		Html.Append (UploadStyle);
+		CString Title, Texts[11];
+		HTMLEscape (pDir, &Esc);
+		Title.Format (T ("Subiendo a SD:/%s"), (const char *) Esc);
+		const char *pTexts[11] =
+		{
+			T ("Cancelar"), T ("%1 de %2: %3"), T ("Terminando…"), T ("%1 de %2 (%3 %)"),
+			T ("quedan %1 s"), T ("Han llegado enteros %1 de %2."),
+			T ("Lo que no llegó entero no queda en la SD. Vuelve a cargar la página para ver lo que se ha guardado."),
+			T ("Cerrar"), T ("Subida cortada"), T ("Subida cancelada"), (const char *) Title
+		};
+		for (unsigned i = 0; i < 11; i++)
+		{
+			HTMLEscape (pTexts[i], &Texts[i]);
+		}
+		Line.Format ("<div class=\"up\" id=\"up\" hidden data-c=\"%s\" data-f=\"%s\" data-w=\"%s\" data-n=\"%s\" "
+			     "data-r=\"%s\" data-g=\"%s\" data-e=\"%s\" data-x=\"%s\" data-k=\"%s\" data-a=\"%s\" data-t=\"%s\">"
+			     "<div class=\"h\"><b></b><button type=\"button\"></button></div><div class=\"f\"></div>"
+			     "<div class=\"bar\"><i></i></div><div class=\"n\"></div><div class=\"e\"></div></div>",
+			     (const char *) Texts[0], (const char *) Texts[1], (const char *) Texts[2], (const char *) Texts[3],
+			     (const char *) Texts[4], (const char *) Texts[5], (const char *) Texts[6], (const char *) Texts[7],
+			     (const char *) Texts[8], (const char *) Texts[9], (const char *) Texts[10]);
+		Html.Append (Line);
+
+		Line.Format ("<form id=\"upf\" method=\"post\" enctype=\"multipart/form-data\" action=\"/up?d=%s\"%s>"
 			     "%s <input type=\"file\" name=\"f\" multiple> "
 			     "<input type=\"submit\" value=\"%s\"></form>", (const char *) DirEnc, (const char *) PutWarn,
 			     T ("Subir a esta carpeta:"), T ("Subir"));
+		Html.Append (Line);
+		Line.Format ("<div class=\"drop\" id=\"drop\" hidden>%s</div>", T ("o arrastra aquí ficheros"));
 		Html.Append (Line);
 	}
 
@@ -2557,7 +2642,8 @@ THTTPStatus CZXWebServer::SendDirectory (const char *pDir, const char *pMessage,
 				URLEncode (pEntries[i].Name, &NameEnc);
 				Line.Format ("<form class=\"i\" method=\"post\" enctype=\"multipart/form-data\" "
 					     "action=\"/up?d=%s&r=%s\"><input type=\"file\" name=\"f\" style=\"display:none\" "
-					     "onchange=\"if(this.files.length&&confirm('%s'))this.form.submit();else this.value=''\">"
+					     "onchange=\"if(this.files.length&&confirm('%s'))(window.zxSend||function(f){f.submit()})(this.form);"
+					     "else this.value=''\">"
 					     "<button type=\"button\" onclick=\"this.form.f.click()\">%s</button></form>",
 					     (const char *) DirEnc, (const char *) NameEnc, (const char *) TextAttr,
 					     T ("sustituir"));
@@ -2605,6 +2691,10 @@ THTTPStatus CZXWebServer::SendDirectory (const char *pDir, const char *pMessage,
 		     "document.addEventListener('click',function(e){if(!e.target.closest('td.a'))"
 		     "document.querySelectorAll('.t').forEach(function(c){c.checked=false})});"
 		     "</script>");
+	if (!bReadOnly)
+	{
+		Html.Append (UploadScript);
+	}
 
 	HTMLEscape (pDir, &Esc);
 	if (!bReadOnly)
