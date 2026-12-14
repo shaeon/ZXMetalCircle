@@ -132,7 +132,7 @@ Done:
 - divMMC with esxDOS 0.9.0: its card is an image (`hdd/esxdos.img`) and whatever is left in the `esxdos_i` folder is copied into it; divMMC ports on the +3e; on the TC2068 with its ROM, esxDOS's TC2068 version. Or a divIDE (`divmmc=divide`) with the same disk as IDE master.
 - Spectranet network card, with the official firmware.
 - Your own ROMs for any machine (`roms` folder of the SD card). OpenSE BASIC 3.2.1, a free ROM, is included as an alternative ROM for the 16K and 48K.
-- Network over WiFi or cable: web server to manage the SD card from a browser, with a text editor (`cmdline.txt`, `.pok`…) (it can be turned off, made read-only or protected with a password), time by NTP, and search and download of programs from ZXDB over HTTPS, from the web page or from the emulator's own file browser (F3).
+- Network over WiFi or cable: web server to manage the SD card from a browser, with the emulator settings and a text editor (`cmdline.txt`, `.pok`…) (it can be turned off, made read-only or protected with a password), time by NTP, and search and download of programs from ZXDB over HTTPS, from the web page or from the emulator's own file browser (F3).
 - Settings screens in the emulator (F1, C), with saving to `cmdline.txt` and Pi restart. F7 chooses the model by brand (Sinclair, Amstrad, Investrónica, Timex, Microdigital...), and each model has its own options (its ROM, among them).
 - WiFi network chosen from the Pi itself (settings, page 7), with a list of the nearby networks by signal strength and the connection step on screen.
 - System screen (F1, S): Pi model and RAM, CPU and temperature (with undervoltage and throttling warnings), screen, sound, version and SD card. The time now shows the seconds everywhere.

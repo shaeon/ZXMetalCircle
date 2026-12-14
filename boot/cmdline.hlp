@@ -437,6 +437,10 @@ zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
                   protegido. Desde la web no se puede cambiar. Vale
                   tambien para F2 en el navegador de ficheros de la Pi
 
+ webconfig=1      Configuracion desde la web (las mismas paginas que F1, C):
+                  1 = si, 0 = no. Lo de la propia web solo se cambia en la
+                  Pi
+
  webedit=1        Editor de textos en la web (.txt, .pok, .cfg...): 1 = se
                   pueden editar, ro = solo verlos, 0 = no. Con web=ro solo
                   se ven; lo del sistema, solo con webprotect=0 (y al

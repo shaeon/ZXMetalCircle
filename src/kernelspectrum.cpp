@@ -408,4 +408,5 @@ void CKernel::UpdateModelAvailable (void)
 		nMask |= 1U << (ModelCount + OtherZX81Plus);
 	}
 	m_Menu.SetModelAvailable (nMask);
+	m_Settings.SetModelAvailable (nMask);		// (y la configuración desde la web)
 }

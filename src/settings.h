@@ -107,6 +107,22 @@ public:
 	// Cambia la lista de valores de una opción (los idiomas, al arrancar)
 	static void SetValueList (const char *pKey, const char *pValues, const char *pNames);
 
+	// Configuración desde la página web: las filas que salen (ni acciones
+	// ni «Marca»: el modelo va en una lista con todos), las que solo se
+	// cambian en la Pi (las de la web), y los valores de cada una
+	static boolean IsWebRow (unsigned nIndex);
+	static boolean IsWebLocked (unsigned nIndex);
+	unsigned GetChoiceCount (unsigned nIndex) const;
+	// La opción nItem: su valor (el de cmdline.txt), lo que se ve y su grupo
+	// (la marca del modelo; "" si no hay). FALSE si ahora no se puede elegir
+	// (el joystick del otro jugador, un modelo sin su ROM)
+	boolean GetChoice (unsigned nIndex, unsigned nItem, char *pValue, unsigned nValueSize,
+			   char *pName, unsigned nNameSize, const char **ppGroup) const;
+	int GetChoiceSelected (unsigned nIndex) const;		// -1 si ninguna
+	// Pone un valor que llega de la web, comprobado: TRUE si vale (y lo pone)
+	boolean SetFromWeb (unsigned nIndex, const char *pValue);
+	void SetModelAvailable (unsigned nMask)		{ m_nModelAvailable = nMask; }
+
 	boolean IsDirty (void) const			{ return m_bDirty; }
 	void SetMousePresent (boolean bPresent)		{ m_bMousePresent = bPresent; }	// para IsApplicable
 	void SetWiFiPresent (boolean bPresent)		{ m_bWiFiPresent = bPresent; }	// ídem
@@ -126,6 +142,7 @@ private:
 	boolean m_bWiFiPresent;
 	boolean m_bGPIO26Pins;		// Pi 1 A/B: sin teclado por GPIO
 	boolean m_bTV;			// una tele (CVideo::IsTV): sin scanlines ni escalado entero
+	unsigned m_nModelAvailable;	// los modelos con su ROM (bit i: ModelList; luego OtherModelList)
 	char m_Value[SETTINGS_MAX][SETTING_VALUE_LEN];
 	boolean m_bDirty;
 

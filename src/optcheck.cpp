@@ -124,6 +124,7 @@ static const TOptionDef Options[] =
 	{"webpass",	0},
 	{"webprotect",	0},
 	{"webedit",	"1|ro|0"},
+	{"webconfig",	"0|1"},
 	{"romsnet",	0},
 	{"ear",		"0|gpio|usb"},
 	{"earpin",	0},

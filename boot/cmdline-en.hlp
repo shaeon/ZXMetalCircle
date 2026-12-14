@@ -383,6 +383,10 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                   protected. It cannot be changed from the web page. It
                   also applies to F2 in the Pi's file browser
 
+ webconfig=1      Settings from the web page (the same pages as F1, C): 1 =
+                  yes, 0 = no. The web page's own options can only be
+                  changed on the Pi
+
  webedit=1        Text editor on the web page (.txt, .pok, .cfg...): 1 =
                   they can be edited, ro = view only, 0 = no. With web=ro
                   they can only be viewed; system files, only with

@@ -84,6 +84,7 @@ CNetworkManager::CNetworkManager (void)
 	m_WebPassword[0] = '\0';
 	m_bWebProtect = true;
 	m_nWebEdit = 2;
+	m_bWebConfig = true;
 	s_pThis = this;
 	m_IPAddress[0] = '\0';
 }
@@ -732,6 +733,12 @@ unsigned WebMode (void)
 {
 	CNetworkManager *p = CNetworkManager::Get ();
 	return p != 0 ? p->GetWebMode () : 1;
+}
+
+bool WebConfig (void)
+{
+	CNetworkManager *p = CNetworkManager::Get ();
+	return p != 0 && p->GetWebConfig ();
 }
 
 unsigned WebEdit (void)

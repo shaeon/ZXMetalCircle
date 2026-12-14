@@ -203,6 +203,7 @@ static TSettingDef Settings[] =
 	{"web",		N_("Página web"),	8, "1|ro|0", N_("sí|solo lectura|no"),			"1",	FALSE},
 	{"webpass",	N_("Contraseña de la web"),	8, "*pass", N_("sin contraseña"),			"",	FALSE},
 	{"webprotect",	N_("Ficheros del sistema"),	8, "1|0", N_("protegidos|sin proteger"),		"1",	TRUE},
+	{"webconfig",	N_("Configuración por web"),	8, "1|0", N_("sí|no"),				"1",	TRUE},
 	{"webedit",	N_("Editar textos por web"),	8, "1|ro|0", N_("sí|solo ver|no"),			"1",	TRUE},
 	// Actualización (página 10): filas de acción y opciones
 	{"_updversion",	N_("Versión instalada"),	9, "*accion", "",				"",	TRUE},
@@ -259,6 +260,7 @@ CSettings::CSettings (void)
 	m_bWiFiPresent (TRUE),
 	m_bGPIO26Pins (FALSE),
 	m_bTV (FALSE),
+	m_nModelAvailable (~0U),
 	m_bDirty (FALSE)
 {
 	m_nPads = 0;
@@ -1327,7 +1329,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return !Is ("net", "0");
 	}
 	// editar por la web: con la web completa (en solo lectura, solo se ve)
-	if (strcmp (pKey, "webedit") == 0)
+	if (strcmp (pKey, "webedit") == 0 || strcmp (pKey, "webconfig") == 0)
 	{
 		return !Is ("web", "0") && !Is ("web", "ro") && !Is ("net", "0");
 	}
@@ -1338,4 +1340,239 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	}
 
 	return TRUE;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Configuración desde la página web
+
+boolean CSettings::IsWebRow (unsigned nIndex)
+{
+	return    nIndex < NUM_SETTINGS && !IsAction (nIndex)
+	       && strcmp (Settings[nIndex].pKey, "_marca") != 0;
+}
+
+// Lo de la propia web (y su contraseña): desde ella no se puede quitar la
+// protección ni dejarla abierta, solo en la Pi
+boolean CSettings::IsWebLocked (unsigned nIndex)
+{
+	static const char *Keys[] = {"web", "webpass", "webprotect", "webedit", "webconfig"};
+	for (unsigned i = 0; nIndex < NUM_SETTINGS && i < sizeof Keys / sizeof Keys[0]; i++)
+	{
+		if (strcmp (Settings[nIndex].pKey, Keys[i]) == 0)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+// Los modelos de la lista de la web: los de ModelList y luego los otros, con
+// su ROM (o el elegido, aunque no la tenga)
+static unsigned WebModelCount (void)
+{
+	return ModelCount + OtherModelCount;
+}
+
+static void WebModel (unsigned nItem, const char **ppKey, const char **ppLabel, unsigned *pFamily)
+{
+	if (nItem < ModelCount)
+	{
+		*ppKey = ModelList[nItem].pKey;
+		*ppLabel = ModelList[nItem].pLabel;
+		*pFamily = (unsigned) ModelList[nItem].Family;
+	}
+	else
+	{
+		*ppKey = OtherModelList[nItem - ModelCount].pKey;
+		*ppLabel = OtherModelList[nItem - ModelCount].pLabel;
+		*pFamily = (unsigned) ModelFamilyZX8x;
+	}
+}
+
+unsigned CSettings::GetChoiceCount (unsigned nIndex) const
+{
+	if (nIndex >= NUM_SETTINGS || IsEditable (nIndex) || !IsWebRow (nIndex))
+	{
+		return 0;
+	}
+	if (IsPad (nIndex))
+	{
+		// automático, los conectados y el guardado si no está
+		boolean bMissing = strcmp (m_Value[nIndex], "auto") != 0 && m_Value[nIndex][0] != '\0'
+				 && FindPad (m_Value[nIndex]) < 0;
+		return 1 + m_nPads + (bMissing ? 1 : 0);
+	}
+	if (strcmp (Settings[nIndex].pKey, "model") == 0)
+	{
+		return WebModelCount ();
+	}
+	unsigned n = GetValueCount (nIndex);
+	if (!IsPerModel (nIndex) && GetValueItem (nIndex) < 0 && m_Value[nIndex][0] != '\0')
+	{
+		n++;				// uno que no está en la lista: se conserva
+	}
+	return n;
+}
+
+boolean CSettings::GetChoice (unsigned nIndex, unsigned nItem, char *pValue, unsigned nValueSize,
+			      char *pName, unsigned nNameSize, const char **ppGroup) const
+{
+	*ppGroup = "";
+	pValue[0] = '\0';
+	pName[0] = '\0';
+	if (nIndex >= NUM_SETTINGS || nItem >= GetChoiceCount (nIndex))
+	{
+		return FALSE;
+	}
+	if (IsPad (nIndex))
+	{
+		if (nItem == 0)
+		{
+			snprintf (pValue, nValueSize, "auto");
+			snprintf (pName, nNameSize, "%s", T (Settings[nIndex].pNames));
+		}
+		else if (nItem - 1 < m_nPads)
+		{
+			snprintf (pValue, nValueSize, "%s", m_PadId[nItem - 1]);
+			snprintf (pName, nNameSize, "%s", m_PadName[nItem - 1]);
+		}
+		else
+		{
+			snprintf (pValue, nValueSize, "%s", m_Value[nIndex]);
+			snprintf (pName, nNameSize, "%s%s", m_Value[nIndex], T (" (no conectado)"));
+		}
+		return TRUE;
+	}
+	if (strcmp (Settings[nIndex].pKey, "model") == 0)
+	{
+		const char *pKey, *pLabel;
+		unsigned nFamily;
+		WebModel (nItem, &pKey, &pLabel, &nFamily);
+		snprintf (pValue, nValueSize, "%s", pKey);
+		snprintf (pName, nNameSize, "%s", pLabel);
+		*ppGroup = T (ModelFamilyName[nFamily]);
+		return (m_nModelAvailable & (1U << nItem)) != 0 || (int) nItem == GetChoiceSelected (nIndex);
+	}
+	if (IsPerModel (nIndex))
+	{
+		snprintf (pValue, nValueSize, "%u", nItem);
+		GetValueItemName (nIndex, nItem, pName, nNameSize);
+		return TRUE;
+	}
+	unsigned nCount = GetValueCount (nIndex);
+	if (nItem >= nCount)
+	{
+		snprintf (pValue, nValueSize, "%s", m_Value[nIndex]);	// (el que no está en la lista)
+		snprintf (pName, nNameSize, "%s", m_Value[nIndex]);
+		return TRUE;
+	}
+	GetItem (Settings[nIndex].pValues, nItem, pValue, nValueSize);
+	if (!GetValueItemName (nIndex, nItem, pName, nNameSize))
+	{
+		snprintf (pName, nNameSize, "%s", pValue);
+	}
+	return IsValueAllowed (nIndex, nItem);
+}
+
+int CSettings::GetChoiceSelected (unsigned nIndex) const
+{
+	if (nIndex >= NUM_SETTINGS)
+	{
+		return -1;
+	}
+	if (IsPad (nIndex))
+	{
+		if (strcmp (m_Value[nIndex], "auto") == 0 || m_Value[nIndex][0] == '\0')
+		{
+			return 0;
+		}
+		int nPad = FindPad (m_Value[nIndex]);
+		if (nPad >= 0 && strcmp (m_PadId[nPad], m_Value[nIndex]) == 0)
+		{
+			return 1 + nPad;
+		}
+		return nPad >= 0 ? 1 + nPad : (int) (1 + m_nPads);	// (el de su modelo, o «no conectado»)
+	}
+	if (strcmp (Settings[nIndex].pKey, "model") == 0)
+	{
+		for (unsigned i = 0; i < WebModelCount (); i++)
+		{
+			const char *pKey, *pLabel;
+			unsigned nFamily;
+			WebModel (i, &pKey, &pLabel, &nFamily);
+			if (strcasecmp (pKey, m_Value[nIndex]) == 0)
+			{
+				return (int) i;
+			}
+		}
+		return -1;
+	}
+	int n = GetValueItem (nIndex);
+	if (n < 0 && !IsPerModel (nIndex) && m_Value[nIndex][0] != '\0')
+	{
+		n = (int) GetValueCount (nIndex);		// el que no está en la lista
+	}
+	return n;
+}
+
+boolean CSettings::SetFromWeb (unsigned nIndex, const char *pValue)
+{
+	if (nIndex >= NUM_SETTINGS || !IsWebRow (nIndex) || IsWebLocked (nIndex))
+	{
+		return FALSE;
+	}
+	if (IsEditable (nIndex))
+	{
+		boolean bOK;
+		if (IsPassword (nIndex))
+		{
+			unsigned nLen = strlen (pValue);
+			bOK = nLen <= 16;
+			for (const char *p = pValue; *p != '\0'; p++)
+			{
+				bOK &= (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9');
+			}
+		}
+		else
+		{
+			bOK = *pValue == '\0' || (IsHost (nIndex) ? IsValidHost (pValue) : IsValidIP (pValue));
+		}
+		if (bOK)
+		{
+			SetValue (nIndex, pValue);
+			m_bDirty = TRUE;
+		}
+		return bOK;
+	}
+	// una de las de su lista (que se pueda elegir ahora), o la que ya tiene
+	unsigned nCount = GetChoiceCount (nIndex);
+	for (unsigned i = 0; i < nCount; i++)
+	{
+		char Value[SETTING_VALUE_LEN], Name[SETTING_NAME_LEN + 32];
+		const char *pGroup;
+		boolean bAllowed = GetChoice (nIndex, i, Value, sizeof Value, Name, sizeof Name, &pGroup);
+		if (strcmp (Value, pValue) != 0)
+		{
+			continue;
+		}
+		if ((int) i == GetChoiceSelected (nIndex))
+		{
+			return TRUE;			// (sin cambios)
+		}
+		if (!bAllowed)
+		{
+			return FALSE;
+		}
+		if (IsPerModel (nIndex))
+		{
+			SetPerModel (nIndex, i != 0);
+		}
+		else
+		{
+			SetValue (nIndex, Value);
+		}
+		m_bDirty = TRUE;
+		return TRUE;
+	}
+	return FALSE;
 }

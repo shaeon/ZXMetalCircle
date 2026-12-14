@@ -23,6 +23,18 @@ unsigned WebMode (void);			// 1 = completo, 2 = solo lectura
 const char *WebPassword (void);		// "" = sin contraseña
 bool WebProtect (void);			// lo del sistema, protegido (webprotect=1)
 unsigned WebEdit (void);			// editar textos: 0 = no, 1 = solo ver, 2 = sí (webedit=)
+bool WebConfig (void);				// configuración desde la web (webconfig=)
+
+// Configuración desde la web: la página enseña la del emulador (la registra
+// el kernel con WebSetSettings) y los cambios los hace el bucle del emulador,
+// no la página (WebConfigTake / WebConfigDone, en cada vuelta): así se
+// aplican como desde el menú, entre cuadro y cuadro. pChanges: líneas
+// "clave=valor"; "" = solo volver a leer cmdline.txt (si no hay cambios
+// pendientes en la Pi), antes de enseñarla
+class CSettings;
+void WebSetSettings (CSettings *pSettings);
+boolean WebConfigTake (CString *pChanges);
+void WebConfigDone (const char *pResult);
 void WebBusy (const char *pText);		// aviso en pantalla: red en uso (operación larga)
 
 // Lo registra el kernel: si el emulador usa esa ruta (un disco, un microdrive,
@@ -71,6 +83,9 @@ private:
 	boolean EditBegin (const char *pParams, const char *pFormData);
 	void EditEnd (boolean bComplete);
 	CString EditResult (void);
+	// la configuración (/config)
+	THTTPStatus SendConfig (unsigned nPage, const char *pMessage, u8 *pBuffer, unsigned *pLength);
+	CString SaveConfig (unsigned nPage, const char *pFormData);
 	void AddToken (CString *pHtml);		// la clave de sesión en enlaces y formularios
 	CNetSubSystem *m_pNet;
 	char m_Token[24];			// clave de esta petición ("" = sin contraseña)

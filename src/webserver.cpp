@@ -19,6 +19,7 @@
 #include "download/circleglue.h"
 #include "filecopy.h"
 #include "optcheck.h"
+#include "settings.h"
 #include <circle/sched/scheduler.h>
 #include <circle/sched/task.h>
 #include <circle/logger.h>
@@ -188,6 +189,8 @@ static void BusyProgress (const char *pFormat, const char *pPath, u64 nDone, u64
 static const char *BaseOf (const char *pPath);
 
 static bool ValidCSRF (const char *pParams, const char *pFormData);
+static boolean ConfigRequest (const char *pChanges, CString *pResult);
+static boolean HaveSettings (void);
 
 static boolean CleanPath (const char *pIn, char *pOut, unsigned nOutSize)
 {
@@ -574,7 +577,8 @@ THTTPStatus CZXWebServer::GetContent (const char *pPath, const char *pParams, co
 	boolean bChanges =    strcmp (pPath, "/up") == 0 || strcmp (pPath, "/del") == 0
 			   || strcmp (pPath, "/mkdir") == 0 || strcmp (pPath, "/bajar") == 0
 			   || strcmp (pPath, "/ren") == 0 || strcmp (pPath, "/mv") == 0
-			   || strcmp (pPath, "/cp") == 0 || strcmp (pPath, "/edsave") == 0;
+			   || strcmp (pPath, "/cp") == 0 || strcmp (pPath, "/edsave") == 0
+			   || (strcmp (pPath, "/config") == 0 && pFormData != 0 && *pFormData != '\0');
 	if ((bChanges || strcmp (pPath, "/load") == 0) && !ValidCSRF (pParams, pFormData))
 	{
 		Message = T ("Petición caducada: vuelve a cargar la página");
@@ -594,6 +598,32 @@ THTTPStatus CZXWebServer::GetContent (const char *pPath, const char *pParams, co
 	else if (strcmp (pPath, "/cp") == 0)
 	{
 		Message = Copy (pParams);
+	}
+	else if (strcmp (pPath, "/config") == 0)
+	{
+		char Page[8];
+		unsigned nPage = 0;
+		GetParam (pParams, "p", Page, sizeof Page);
+		for (const char *q = Page; *q >= '0' && *q <= '9' && nPage < 1000; q++)
+		{
+			nPage = nPage * 10 + (*q - '0');
+		}
+		if (!WebConfig () || !HaveSettings ())
+		{
+			Message = T ("La configuración desde la web está apagada («Configuración por web», página 9, en la Pi)");
+		}
+		else
+		{
+			if (pFormData != 0 && *pFormData != '\0')
+			{
+				Message = SaveConfig (nPage, pFormData);	// (y así ya se ha vuelto a leer)
+			}
+			else
+			{
+				ConfigRequest ("", &Message);		// cmdline.txt, otra vez (o el aviso)
+			}
+			return SendConfig (nPage, Message, pBuffer, pLength);
+		}
 	}
 	else if (strcmp (pPath, "/edit") == 0 || strcmp (pPath, "/edsave") == 0)
 	{
@@ -1759,8 +1789,14 @@ THTTPStatus CZXWebServer::SendEditor (const char *pRel, const char *pMessage, u8
 				   : WebEdit () == 1 ? T ("Solo se puede ver: «Editar textos por web» está en «solo ver» (configuración, página 9 «Servidor web»).")
 				   : Protected (pRel) ? T ("Solo se puede ver: es un fichero del sistema y están protegidos («Ficheros del sistema», página 9 de la configuración).")
 				   : T ("Solo se puede ver: lo está usando el emulador.");
-		Line.Format ("<div class=\"note\">%s</div>", pWhy);
+		Line.Format ("<div class=\"note\">%s", pWhy);
 		Html.Append (Line);
+		if (bOneLine && WebConfig ())
+		{
+			Line.Format (" <a href=\"/config\">%s</a>", T ("Sus opciones se cambian en Configuración."));
+			Html.Append (Line);
+		}
+		Html.Append ("</div>");
 	}
 	Html.Append (EditScript);
 	Html.Append ("</body></html>");
@@ -1772,6 +1808,333 @@ THTTPStatus CZXWebServer::SendEditor (const char *pRel, const char *pMessage, u8
 		CString Message;
 		Message.Format (T ("Demasiado grande para el editor: %s"), pRel);
 		return SendDirectory (Dir, Message, pBuffer, pLength);
+	}
+	memcpy (pBuffer, (const char *) Html, nLen);
+	*pLength = nLen;
+	return HTTPOK;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// La configuración desde la web (/config?p=<página>): las filas salen de la
+// tabla de settings.cpp (una opción nueva sale aquí sola), cada una con sus
+// valores; al guardar, los cambios los hace el bucle del emulador (ver
+// webserver.h), y aquí se espera su respuesta.
+
+static CSettings *s_pSettings = 0;
+static CString s_ConfigChanges, s_ConfigResult;
+static volatile unsigned s_nConfigAsked = 0;	// petición en curso (número)
+static volatile unsigned s_nConfigTaken = 0;	// la que tiene el kernel
+static volatile unsigned s_nConfigDone = 0;	// la que ha terminado
+#define CONFIG_WAIT_MS		10000			// lo que se espera al kernel
+
+void WebSetSettings (CSettings *pSettings)
+{
+	s_pSettings = pSettings;
+}
+
+static boolean HaveSettings (void)
+{
+	return s_pSettings != 0;
+}
+
+boolean WebConfigTake (CString *pChanges)
+{
+	if (s_nConfigAsked == s_nConfigTaken)
+	{
+		return FALSE;
+	}
+	s_nConfigTaken = s_nConfigAsked;
+	*pChanges = s_ConfigChanges;
+	return TRUE;
+}
+
+void WebConfigDone (const char *pResult)
+{
+	s_ConfigResult = pResult;
+	s_nConfigDone = s_nConfigTaken;
+}
+
+// Pide al kernel (y espera): FALSE si no contesta
+static boolean ConfigRequest (const char *pChanges, CString *pResult)
+{
+	if (s_nConfigDone != s_nConfigAsked)
+	{
+		*pResult = T ("La Pi está con otro cambio de la configuración: inténtalo otra vez.");
+		return FALSE;
+	}
+	s_ConfigChanges = pChanges;
+	unsigned nAsk = s_nConfigAsked + 1;
+	s_nConfigAsked = nAsk;
+	for (unsigned t = 0; t < CONFIG_WAIT_MS / 10 && s_nConfigDone != nAsk; t++)
+	{
+		CScheduler::Get ()->MsSleep (10);
+	}
+	if (s_nConfigDone != nAsk)
+	{
+		s_nConfigTaken = s_nConfigDone = nAsk;	// (se deja: no ha llegado a cogerla)
+		*pResult = T ("La Pi no contesta: inténtalo otra vez.");
+		return FALSE;
+	}
+	*pResult = s_ConfigResult;
+	return TRUE;
+}
+
+// ¿Viene el campo en el formulario, aunque esté vacío? (GetParam no lo
+// distingue de que no esté: una IP vacía es «automática»)
+static boolean HasField (const char *pForm, const char *pName)
+{
+	size_t nLen = strlen (pName);
+	for (const char *p = pForm; p != 0 && *p != '\0'; )
+	{
+		if (strncmp (p, pName, nLen) == 0 && p[nLen] == '=')
+		{
+			return TRUE;
+		}
+		p = strchr (p, '&');
+		p = p != 0 ? p + 1 : 0;
+	}
+	return FALSE;
+}
+
+// Las filas de una página (la 0 con las opciones del modelo elegido detrás)
+static boolean OnConfigPage (unsigned nIndex, unsigned nPage, boolean bModel)
+{
+	const TSettingDef &Def = s_pSettings->GetDef (nIndex);
+	if (!CSettings::IsWebRow (nIndex))
+	{
+		return FALSE;
+	}
+	return bModel ? Def.nPage == SETTINGS_MODEL_PAGE && nPage == 0 && s_pSettings->IsApplicable (nIndex)
+		      : Def.nPage == nPage;
+}
+
+CString CZXWebServer::SaveConfig (unsigned nPage, const char *pFormData)
+{
+	CString Changes, Result;
+	for (unsigned bModel = 0; bModel <= 1; bModel++)
+	{
+		for (unsigned i = 0; i < s_pSettings->GetCount (); i++)
+		{
+			if (!OnConfigPage (i, nPage, bModel) || CSettings::IsWebLocked (i))
+			{
+				continue;
+			}
+			CString Field;
+			Field.Format ("o_%s", s_pSettings->GetDef (i).pKey);
+			if (!HasField (pFormData, Field))
+			{
+				continue;		// (deshabilitada o de otro modelo)
+			}
+			char Value[SETTING_VALUE_LEN];
+			GetParam (pFormData, Field, Value, sizeof Value);
+			if (strchr (Value, '\n') != 0 || strchr (Value, '\r') != 0)
+			{
+				continue;
+			}
+			CString Line;
+			Line.Format ("%s=%s\n", s_pSettings->GetDef (i).pKey, Value);
+			Changes.Append (Line);
+		}
+	}
+	if (Changes.GetLength () == 0)
+	{
+		return T ("Sin cambios.");
+	}
+	ConfigRequest (Changes, &Result);
+	return Result;
+}
+
+// Lo de la configuración que no va en las demás páginas (la de la maqueta)
+static const char ConfigStyle[] = R"(<style>
+.nav{margin:4px 0 8px}.nav b{color:#e8e8e8}
+.secs{position:relative;margin:8px 0}
+.secs label.hb{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#3a3d8a;color:#eeeb46;cursor:pointer;user-select:none}
+.secs label.hb .ic{font-size:1.3em;line-height:1;color:#e8e8e8}.secs label.hb .fl{margin-left:auto;color:#8a8ca0;font-size:.85em}
+.tabs{display:none;flex-direction:column;margin:0;position:absolute;left:0;right:0;top:100%;z-index:6;background:#1c1f55;border:1px solid #3a3d8a}
+.tabs a{padding:11px 14px;text-decoration:none;border-bottom:1px solid #2a2c5a}
+.tabs a.on{background:#3a3d8a;color:#eeeb46}
+.secs .t:checked~.tabs{display:flex}
+@media(min-width:720px){.secs label.hb{display:none}.tabs{display:flex;flex-direction:row;flex-wrap:wrap;gap:4px;position:static;border:0;background:none}
+.tabs a{padding:5px 9px;background:#1c1f55;border:0}.tabs a.on{background:#3a3d8a}}
+form.c{display:block;background:none;padding:0;margin:0}
+table.c td.l{width:45%}table.c select,table.c input{width:100%;max-width:22em;box-sizing:border-box;font:inherit;
+background:#0b0c28;color:#e8e8e8;border:1px solid #3a3d8a;padding:4px}
+table.c select:disabled,table.c input:disabled{opacity:.6}
+tr.g td.l{color:#6a6c80}tr.g select,tr.g input{color:#8a8ca0}.r{color:#eeeb46}.lk{color:#8a8ca0;font-size:.85em}
+h2{color:#eeeb46;font-size:1.05em;margin:16px 0 4px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.bar button{font:inherit;padding:6px 14px}
+.note{background:#1c1f55;color:#c8c8d8;padding:6px;margin:8px 0;font-size:.9em}
+</style>)";
+
+THTTPStatus CZXWebServer::SendConfig (unsigned nPage, const char *pMessage, u8 *pBuffer, unsigned *pLength)
+{
+	unsigned nPages = CSettings::GetPageCount ();
+	if (nPage >= nPages)
+	{
+		nPage = 0;
+	}
+	boolean bReadOnly = WebMode () == 2;
+
+	CString Html, Line, Esc;
+	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
+	Html.Append (PageStyle);
+	Html.Append (ConfigStyle);
+	Line.Format ("<h1>ZXMetalCircle %s</h1><div class=\"st nav\"><a href=\"/\">%s</a> &middot; <b>%s</b></div>",
+		     ZXCIRCLE_VERSION, T ("Ficheros"), T ("Configuración"));
+	Html.Append (Line);
+
+	// las páginas: pestañas, o el menú ☰ en el móvil
+	Line.Format ("<div class=\"secs\"><input type=\"checkbox\" id=\"hb\" class=\"t\">"
+		     "<label for=\"hb\" class=\"hb\"><span class=\"ic\">&#9776;</span><span>%u %s</span>"
+		     "<span class=\"fl\">&#9660;</span></label><div class=\"tabs\">",
+		     nPage + 1, T (CSettings::GetPageTitle (nPage)));
+	Html.Append (Line);
+	for (unsigned i = 0; i < nPages; i++)
+	{
+		Line.Format ("<a href=\"/config?p=%u\"%s>%u %s</a>", i, i == nPage ? " class=\"on\"" : "", i + 1,
+			     T (CSettings::GetPageTitle (i)));
+		Html.Append (Line);
+	}
+	Html.Append ("</div></div>");
+
+	if (pMessage != 0 && *pMessage != '\0')
+	{
+		HTMLEscape (pMessage, &Esc);
+		Line.Format ("<div class=\"msg\">%s</div>", (const char *) Esc);
+		Html.Append (Line);
+	}
+
+	Line.Format ("<form class=\"c\" method=\"post\" action=\"/config?p=%u\">", nPage);
+	Html.Append (Line);
+	boolean bRestart = FALSE, bLocked = FALSE, bEditable = FALSE;
+	for (unsigned bModel = 0; bModel <= 1; bModel++)
+	{
+		boolean bAny = FALSE;
+		for (unsigned i = 0; i < s_pSettings->GetCount (); i++)
+		{
+			if (!OnConfigPage (i, nPage, bModel))
+			{
+				continue;
+			}
+			const TSettingDef &Def = s_pSettings->GetDef (i);
+			if (!bAny)
+			{
+				if (bModel)
+				{
+					int nModel = s_pSettings->Find ("model");
+					HTMLEscape (nModel >= 0 ? s_pSettings->GetValueName (nModel) : "", &Esc);
+					Line.Format ("<h2>%s: %s</h2>", T ("Opciones del modelo"), (const char *) Esc);
+					Html.Append (Line);
+				}
+				Html.Append ("<table class=\"c\">");
+				bAny = TRUE;
+			}
+			boolean bLock = CSettings::IsWebLocked (i);
+			boolean bOff = bReadOnly || bLock;
+			bRestart |= !Def.bLive;
+			bLocked |= bLock;
+			bEditable |= !bOff;
+			HTMLEscape (T (Def.pLabel), &Esc);
+			Line.Format ("<tr%s><td class=\"l\">%s%s</td><td>", s_pSettings->IsApplicable (i) ? "" : " class=\"g\"",
+				     (const char *) Esc, Def.bLive ? "" : " <span class=\"r\">*</span>");
+			Html.Append (Line);
+
+			CString Field;
+			Field.Format ("o_%s", Def.pKey);
+			if (CSettings::IsEditable (i))
+			{
+				// se escriben: la IP, el servidor de hora (la contraseña, en la Pi)
+				CString Value;
+				HTMLEscape (CSettings::IsPassword (i) ? s_pSettings->GetValueName (i)
+								      : s_pSettings->GetValue (i), &Value);
+				HTMLEscape (T (Def.pNames), &Esc);
+				Line.Format ("<input name=\"%s\" value=\"%s\" placeholder=\"%s\" maxlength=\"%u\" "
+					     "autocapitalize=\"off\" spellcheck=\"false\"%s>",
+					     (const char *) Field, (const char *) Value, (const char *) Esc,
+					     CSettings::IsHost (i) ? SETTING_HOST_LEN : 15, bOff ? " disabled" : "");
+				Html.Append (Line);
+			}
+			else
+			{
+				Line.Format ("<select name=\"%s\"%s>", (const char *) Field, bOff ? " disabled" : "");
+				Html.Append (Line);
+				int nSelected = s_pSettings->GetChoiceSelected (i);
+				const char *pGroupOpen = 0;
+				unsigned nCount = s_pSettings->GetChoiceCount (i);
+				for (unsigned n = 0; n < nCount; n++)
+				{
+					char Value[SETTING_VALUE_LEN], Name[SETTING_NAME_LEN + 32];
+					const char *pGroup;
+					boolean bAllowed = s_pSettings->GetChoice (i, n, Value, sizeof Value, Name, sizeof Name, &pGroup);
+					if (*pGroup != '\0' && (pGroupOpen == 0 || strcmp (pGroupOpen, pGroup) != 0))
+					{
+						if (pGroupOpen != 0)
+						{
+							Html.Append ("</optgroup>");
+						}
+						HTMLEscape (pGroup, &Esc);
+						Line.Format ("<optgroup label=\"%s\">", (const char *) Esc);
+						Html.Append (Line);
+						pGroupOpen = pGroup;
+					}
+					CString ValueEsc;
+					HTMLEscape (Value, &ValueEsc);
+					HTMLEscape (Name, &Esc);
+					Line.Format ("<option value=\"%s\"%s%s>%s</option>", (const char *) ValueEsc,
+						     (int) n == nSelected ? " selected" : "", bAllowed ? "" : " disabled",
+						     (const char *) Esc);
+					Html.Append (Line);
+				}
+				if (pGroupOpen != 0)
+				{
+					Html.Append ("</optgroup>");
+				}
+				Html.Append ("</select>");
+			}
+			if (bLock && !bReadOnly)
+			{
+				Line.Format (" <span class=\"lk\">%s</span>", T ("(solo en la Pi)"));
+				Html.Append (Line);
+			}
+			Html.Append ("</td></tr>");
+		}
+		if (bAny)
+		{
+			Html.Append ("</table>");
+		}
+	}
+
+	if (bEditable)
+	{
+		Line.Format ("<div class=\"bar\"><button type=\"submit\">%s</button><button type=\"reset\">%s</button>"
+			     "<span class=\"st\">%s%s</span></div>",
+			     T ("Aplicar y guardar"), T ("Deshacer"),
+			     bRestart ? "<span class=\"r\">*</span> " : "", bRestart ? T ("se aplica al reiniciar la Pi") : "");
+		Html.Append (Line);
+		Line.Format ("<div class=\"st\">%s</div>", T ("En gris: no se usa con lo elegido ahora (se puede cambiar igual)."));
+		Html.Append (Line);
+	}
+	Html.Append ("</form>");
+	if (bReadOnly)
+	{
+		Line.Format ("<div class=\"note\">%s</div>", T ("Solo se puede ver: la web está en modo solo lectura."));
+		Html.Append (Line);
+	}
+	else if (bLocked)
+	{
+		Line.Format ("<div class=\"note\">%s</div>",
+			     T ("Lo de la propia web (si está encendida, su contraseña y lo que deja hacer) solo se cambia en la Pi: así nadie puede abrirla desde la red."));
+		Html.Append (Line);
+	}
+	// el menú ☰ se cierra al tocar fuera
+	Html.Append ("<script>document.addEventListener('click',function(e){if(!e.target.closest('.secs'))"
+		     "document.getElementById('hb').checked=false});</script></body></html>");
+	AddToken (&Html);
+
+	unsigned nLen = Html.GetLength ();
+	if (nLen > *pLength)
+	{
+		return HTTPInternalServerError;
 	}
 	memcpy (pBuffer, (const char *) Html, nLen);
 	*pLength = nLen;
@@ -1952,8 +2315,15 @@ THTTPStatus CZXWebServer::SendDirectory (const char *pDir, const char *pMessage,
 	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
 	Html.Append (PageStyle);
 
-	Line.Format ("<h1>ZXMetalCircle %s</h1><div class=\"st\">", ZXCIRCLE_VERSION);
+	Line.Format ("<h1>ZXMetalCircle %s</h1>", ZXCIRCLE_VERSION);
 	Html.Append (Line);
+	if (WebConfig ())
+	{
+		Line.Format ("<div class=\"st\" style=\"margin:4px 0 8px\"><b style=\"color:#e8e8e8\">%s</b> &middot; "
+			     "<a href=\"/config\">%s</a></div>", T ("Ficheros"), T ("Configuración"));
+		Html.Append (Line);
+	}
+	Html.Append ("<div class=\"st\">");
 	HTMLEscape (WebGetStatus (), &Esc);
 	Html.Append (Esc);
 	Html.Append ("</div>");

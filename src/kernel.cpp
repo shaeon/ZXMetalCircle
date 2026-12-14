@@ -2713,6 +2713,8 @@ void CKernel::StartNetwork (void)
 				 m_Options.GetAppOptionString ("webpass", ""));
 	m_Network.SetWebProtect (strcmp (m_Options.GetAppOptionString ("webprotect", "1"), "0") != 0);
 	m_Network.SetWebEdit (WebEditValue (m_Options.GetAppOptionString ("webedit", "1")));
+	m_Network.SetWebConfig (strcmp (m_Options.GetAppOptionString ("webconfig", "1"), "0") != 0);
+	WebSetSettings (&m_Settings);
 	// ntp=: el servidor de hora (un nombre o una IP; si no, pool.ntp.org)
 	const char *pNTP = m_Options.GetAppOptionString ("ntp", "");
 	if (!CSettings::IsValidHost (pNTP))
@@ -3706,6 +3708,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	{
 		m_Network.SetWebEdit (WebEditValue (pValue));
 	}
+	else if (strcmp (pKey, "webconfig") == 0)
+	{
+		m_Network.SetWebConfig (strcmp (pValue, "0") != 0);
+	}
 	else if (strcmp (pKey, "lang") == 0)
 	{
 		m_I18n.SetLanguage (pValue);
@@ -4057,6 +4063,118 @@ void CKernel::ApplySetting (unsigned nIndex)
 // puede, dice por qué (antes solo «No se ha podido guardar»); si cmdline.txt es de solo lectura (copiado de un ZIP,
 // marcado en Windows...), se le quita el atributo, porque guardar es
 // justo lo que se ha pedido.
+// La configuración desde la web: la página deja aquí lo que se cambia (o solo
+// pide volver a leer cmdline.txt antes de enseñarla) y se hace como desde el
+// menú: cada opción con ApplySetting y luego se guarda, como con G
+void CKernel::WebConfigPoll (void)
+{
+	CString Changes;
+	if (!WebConfigTake (&Changes))
+	{
+		return;
+	}
+	boolean bBusy = m_Menu.IsOpen () && m_Settings.IsDirty ();
+	const char *pBusy = T ("En la Pi hay cambios sin guardar en la configuración: guárdalos (G) o descártalos antes.");
+	if (!bBusy && !m_Settings.IsDirty ())
+	{
+		LoadSettings ();		// cmdline.txt puede haber cambiado (el editor de la web)
+	}
+	UpdateModelAvailable ();		// (los modelos con su ROM)
+	if (Changes.GetLength () == 0)
+	{
+		WebConfigDone (bBusy ? pBusy : "");
+		return;
+	}
+	if (bBusy)
+	{
+		WebConfigDone (pBusy);
+		return;
+	}
+
+	// "clave=valor" por línea
+	unsigned nChanged = 0;
+	CString Restart, Rejected;
+	const char *p = Changes;
+	while (*p != '\0')
+	{
+		const char *pEnd = p;
+		while (*pEnd != '\0' && *pEnd != '\n')
+		{
+			pEnd++;
+		}
+		char Line[SETTING_VALUE_LEN + 32];
+		unsigned nLen = pEnd - p < (int) sizeof Line - 1 ? pEnd - p : sizeof Line - 1;
+		memcpy (Line, p, nLen);
+		Line[nLen] = '\0';
+		p = *pEnd != '\0' ? pEnd + 1 : pEnd;
+
+		char *pValue = strchr (Line, '=');
+		if (pValue == 0)
+		{
+			continue;
+		}
+		*pValue++ = '\0';
+		int nIndex = m_Settings.Find (Line);
+		if (nIndex < 0)
+		{
+			continue;
+		}
+		char Old[SETTING_VALUE_LEN];
+		strcpy (Old, m_Settings.GetValue (nIndex));
+		const TSettingDef &Def = m_Settings.GetDef (nIndex);
+		if (!m_Settings.SetFromWeb (nIndex, pValue))
+		{
+			if (strcmp (Old, pValue) != 0)
+			{
+				Rejected.Append (Rejected.GetLength () > 0 ? ", " : "");
+				Rejected.Append (T (Def.pLabel));
+			}
+			continue;
+		}
+		if (strcmp (Old, m_Settings.GetValue (nIndex)) == 0)
+		{
+			continue;			// (sin cambios)
+		}
+		nChanged++;
+		ApplySetting (nIndex);
+		if (!Def.bLive)
+		{
+			Restart.Append (Restart.GetLength () > 0 ? ", " : "");
+			Restart.Append (T (Def.pLabel));
+		}
+	}
+
+	CString Result, Part;
+	if (nChanged > 0)
+	{
+		SaveSettings ();
+		if (m_Settings.IsDirty ())
+		{
+			Result = T ("No se ha podido guardar cmdline.txt.");
+		}
+		else
+		{
+			Result.Format (T ("Guardado: %u cambio(s)."), nChanged);
+			if (Restart.GetLength () > 0)
+			{
+				Part.Format (T (" Al reiniciar la Pi: %s."), (const char *) Restart);
+				Result.Append (Part);
+			}
+		}
+	}
+	else
+	{
+		Result = T ("Sin cambios.");
+	}
+	if (Rejected.GetLength () > 0)
+	{
+		Part.Format (T (" No se ha podido poner: %s."), (const char *) Rejected);
+		Result.Append (Part);
+	}
+	m_bConfigTxtSaved = FALSE;		// (en la Pi no se pregunta si reiniciar)
+	WebConfigDone (Result);
+}
+
 void CKernel::SaveSettings (void)
 {
 	static char Old[1024] CACHE_ALIGN;
@@ -8567,6 +8685,7 @@ TShutdownMode CKernel::Run (void)
 		RescueCheck ();		// R al arrancar (los primeros segundos)
 		RefreshPoll ();		// «Frecuencia de la pantalla»
 		GenlockPoll ();		// «Frecuencia exacta»
+		WebConfigPoll ();	// cambios de la configuración desde la web
 
 		TKeyEvent Event;
 		while (m_Input.GetKeyEvent (&Event))

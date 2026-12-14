@@ -228,6 +228,7 @@ private:
 	void ApplySpeaker (void);
 	char			m_Speaker[8];		// speaker=: auto, beeper, tv u off
 	void ApplySetting (unsigned nIndex);
+	void WebConfigPoll (void);		// la configuración desde la web (ver webserver.h)
 	void SaveSettings (void);
 	boolean WriteConfigTxt (const char *pKey, const char *pValue);
 	boolean WriteConfigTxtText (const char *pNew);
