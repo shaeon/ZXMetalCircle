@@ -164,6 +164,9 @@ private:
 	unsigned m_nObservedEdges;	// lecturas de este cuadro que han visto un flanco nuevo
 	// ¿lee como un cargador? (ver CountLoaderRead)
 	unsigned m_nLoaderReads;	// lecturas de 0xFE de este cuadro con pinta de cargador
+	unsigned m_nLoaderRun;		// las de ahora seguidas (en el mismo bucle)
+	unsigned m_nLoaderRunMax;	// la racha más larga de este cuadro
+	unsigned m_nQuietFrames;	// cuadros seguidos sin pinta de cargador (arranque)
 	u16 m_nLastFEPC;
 	u16 m_nLastFEPort;
 	u8 m_LastFERegs[6];		// B, C, D, E, H, L en la lectura anterior

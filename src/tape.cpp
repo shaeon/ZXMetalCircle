@@ -1889,7 +1889,16 @@ unsigned CTape::Step (void)
 			m_bForceLow = TRUE;		// el bloque siguiente empieza en nivel bajo
 			m_nBlock++;
 			m_State = StateNextBlock;
-			return (m_nPauseMs > 1 ? m_nPauseMs - 1 : 1) * TSTATES_PER_MS;
+			if (m_nPauseMs > 1)
+			{
+				return (m_nPauseMs - 1) * TSTATES_PER_MS;
+			}
+			// Una pausa de 1 ms es solo ese 1 ms de nivel opuesto: el bloque
+			// siguiente empieza ya (antes se añadía otro ms en nivel bajo). Into
+			// the Eagle's Nest (Pandora) lee un byte de más al final de su
+			// pantalla, de los pulsos guía del bloque siguiente (pausa 1 ms):
+			// con 2 ms el primer pulso llegaba tarde y se reseteaba
+			continue;
 
 		case StateStop:
 			m_nBlock++;
