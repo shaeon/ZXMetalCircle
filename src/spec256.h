@@ -47,6 +47,22 @@ struct TSpec256Master
 // operandos inmediatos, lo que deja un IN en la memoria), sin efectos
 typedef uint8_t TSpec256Read (uint16_t nAddress, void *pParam);
 
+// Una «ventana de lectura» (RUL1 del .256 de Alberto Conde): si la CPU lee un
+// dato de las páginas nLo-nHi (el byte alto de la dirección del maestro) con
+// una instrucción cuyo último código M1 cumple ((código ^ nOp) & nMask) == 0
+// (o no la cumple, con bNegate), cada carril lee con su propia dirección
+// (sus H y L, IX + d...: las tablas que solo reordenan bits, con el color en
+// el índice) y su dato pasa por el XOR. El código M1: xx en CB xx y ED xx;
+// CB en DD CB d xx
+struct TSpec256Rule
+{
+	uint8_t nLo, nHi;
+	uint8_t nOp, nMask;
+	bool bNegate;
+	uint8_t nXor;
+};
+#define SPEC256_MAX_RULES	8
+
 // Los 8 carriles en un entero de 64 bits: el byte p es el plano p
 struct TSpec256Swar
 {
@@ -113,7 +129,8 @@ public:
 	CSpec256Engine (void)
 	:	A (0), B (0), C (0), D (0), E (0), H (0), Lr (0), IXH (0), IXL (0), IYH (0), IYL (0),
 		A2 (0), B2 (0), C2 (0), D2 (0), E2 (0), H2 (0), L2 (0), Cy (0), Cy2 (0),
-		m_bMonoArith (false), m_bInterrupt (false), m_nIntSP (0), m_nOpLen (0)
+		m_bMonoArith (false), m_bInterrupt (false), m_nIntSP (0), m_nOpLen (0),
+		m_nRules (0), m_nM1 (0), m_bKeepF (false), m_KeepF (0), m_bKeepFValid (false), m_nKeepFMaster (0)
 	{
 		for (unsigned i = 0; i < 4; i++)
 		{
@@ -180,6 +197,20 @@ public:
 	// «Aritmética mono» (los 12 juegos de Spec256 para DOS): tras la
 	// aritmética en A, el A de los carriles es el del maestro
 	void SetMonoArith (bool bOn)	{ m_bMonoArith = bOn; }
+
+	// Las ventanas de lectura del juego (como mucho SPEC256_MAX_RULES)
+	void SetRules (const TSpec256Rule *pRules, unsigned nRules)
+	{
+		m_nRules = nRules < SPEC256_MAX_RULES ? nRules : SPEC256_MAX_RULES;
+		for (unsigned i = 0; i < m_nRules; i++)
+		{
+			m_Rule[i] = pRules[i];
+		}
+	}
+
+	// RUL1, bit 4: tras POP AF, cada carril guarda su F; mientras el F del
+	// maestro no cambie, PUSH AF escribe el de cada carril
+	void SetKeepF (bool bOn)	{ m_bKeepF = bOn; m_bKeepFValid = false; }
 
 	// Antes de cada instrucción del maestro (con su estado de entonces)
 	void Begin (const TSpec256Master &Pre, TSpec256Read *pRead, void *pParam)
@@ -277,6 +308,55 @@ private:
 		return nIndex == 0 ? m_Pre.HL : IndexAddress (nIndex, (int8_t) Fetch ());
 	}
 
+	// Lee un dato de nAddr (la dirección del maestro). Con una ventana de
+	// lectura, cada carril con su dirección: la de su par pHi:pLo más d (sin
+	// par, la misma para todos), y con el XOR de la ventana
+	L Read (uint16_t nAddr, const L *pHi = 0, const L *pLo = 0, int d = 0)
+	{
+		if (m_nRules == 0)
+		{
+			return Peek (nAddr);
+		}
+		uint8_t nPage = nAddr >> 8;
+		for (unsigned i = 0; i < m_nRules; i++)
+		{
+			const TSpec256Rule &R = m_Rule[i];
+			if (   nPage >= R.nLo && nPage <= R.nHi
+			    && (((m_nM1 ^ R.nOp) & R.nMask) == 0) != R.bNegate)
+			{
+				L v;
+				if (pHi == 0)
+				{
+					v = Peek (nAddr);
+				}
+				else
+				{
+					v = 0;
+					for (unsigned p = 0; p < P::Lanes; p++)
+					{
+						uint16_t a = (uint16_t) (((P::Get (*pHi, p) << 8) | P::Get (*pLo, p)) + d);
+						P::Set (v, p, P::Get (Peek (a), p));
+					}
+				}
+				return (L) (v ^ P::Rep (R.nXor));
+			}
+		}
+		return Peek (nAddr);
+	}
+
+	// (HL), o (IX+d)/(IY+d) leyendo d: el dato, y la dirección del maestro
+	L ReadMem (unsigned nIndex, uint16_t *pAddr)
+	{
+		if (nIndex == 0)
+		{
+			*pAddr = m_Pre.HL;
+			return Read (m_Pre.HL, &H, &Lr);
+		}
+		int8_t d = (int8_t) Fetch ();
+		*pAddr = IndexAddress (nIndex, d);
+		return nIndex == 1 ? Read (*pAddr, &IXH, &IXL, d) : Read (*pAddr, &IYH, &IYL, d);
+	}
+
 	// el par de 16 bits rp (0 BC, 1 DE, 2 HL/IX/IY; 3 SP o AF: aparte)
 	void Pair (unsigned rp, unsigned nIndex, L **ppHi, L **ppLo)
 	{
@@ -347,6 +427,14 @@ private:
 	uint8_t m_Op[OpMax];		// sus bytes, como estaban en Begin
 	unsigned m_nOpLen;
 	bool m_bMono;			// esta instrucción iguala A al del maestro
+
+	TSpec256Rule m_Rule[SPEC256_MAX_RULES];
+	unsigned m_nRules;
+	uint8_t m_nM1;			// el último código leído en un ciclo M1
+	bool m_bKeepF;
+	L m_KeepF;			// el F de cada carril del último POP AF
+	bool m_bKeepFValid;
+	uint8_t m_nKeepFMaster;		// el F del maestro tras ese POP AF
 };
 
 template <class P>
@@ -380,10 +468,15 @@ void CSpec256Engine<P>::End (const TSpec256Master &Post, TSpec256Read *pRead, vo
 				nOp = nNext;
 				continue;
 			}
+			m_nM1 = nNext;
 			PrefixED (nNext);
 			bDone = true;
 		}
 		break;
+	}
+	if (!bDone)
+	{
+		m_nM1 = nOp;		// (CB en DD CB d xx; en CB xx, PrefixCB pone xx)
 	}
 	if (bDone)
 	{
@@ -495,7 +588,8 @@ void CSpec256Engine<P>::Main (uint8_t nOp, unsigned nIndex)
 		// LD r,r': con (IX+d), el otro registro es el H o el L de verdad
 		if (z == 6)
 		{
-			Reg (y, 0) = Peek (MemAddress (nIndex));
+			uint16_t nAddr;
+			Reg (y, 0) = ReadMem (nIndex, &nAddr);
 		}
 		else if (y == 6)
 		{
@@ -510,7 +604,8 @@ void CSpec256Engine<P>::Main (uint8_t nOp, unsigned nIndex)
 
 	if (x == 2)
 	{
-		Alu (y, z == 6 ? Peek (MemAddress (nIndex)) : Reg (z, nIndex), false);
+		uint16_t nAddr;
+		Alu (y, z == 6 ? ReadMem (nIndex, &nAddr) : Reg (z, nIndex), false);
 		return;
 	}
 
@@ -583,8 +678,8 @@ void CSpec256Engine<P>::Main (uint8_t nOp, unsigned nIndex)
 				}
 				else
 				{
-					*pLo = Peek (nAddr);
-					*pHi = Peek ((uint16_t) (nAddr + 1));
+					*pLo = Read (nAddr);
+					*pHi = Read ((uint16_t) (nAddr + 1));
 				}
 			}
 			else if (q == 0)	// LD (BC),A, LD (DE),A, LD (nn),A
@@ -593,7 +688,7 @@ void CSpec256Engine<P>::Main (uint8_t nOp, unsigned nIndex)
 			}
 			else
 			{
-				A = Peek (nAddr);
+				A = rp == 0 ? Read (nAddr, &B, &C) : rp == 1 ? Read (nAddr, &D, &E) : Read (nAddr);
 			}
 			return;
 		}
@@ -617,8 +712,8 @@ void CSpec256Engine<P>::Main (uint8_t nOp, unsigned nIndex)
 		case 5:			// DEC r (el acarreo no cambia)
 			if (y == 6)
 			{
-				uint16_t nAddr = MemAddress (nIndex);
-				L v = Peek (nAddr);
+				uint16_t nAddr;
+				L v = ReadMem (nIndex, &nAddr);
 				v = z == 4 ? P::Add (v, 0, One (), &c) : P::Sub (v, 0, One (), &c);
 				Poke (nAddr, v);
 			}
@@ -675,11 +770,17 @@ void CSpec256Engine<P>::Main (uint8_t nOp, unsigned nIndex)
 	case 1:
 		if (q == 0)		// POP
 		{
-			L lo = Peek (m_Pre.SP), hi = Peek ((uint16_t) (m_Pre.SP + 1));
+			L lo = Read (m_Pre.SP), hi = Read ((uint16_t) (m_Pre.SP + 1));
 			if (rp == 3)	// POP AF: A y el acarreo de cada plano
 			{
 				A = hi;
 				Cy = (L) (lo & One ());
+				if (m_bKeepF)
+				{
+					m_KeepF = lo;
+					m_bKeepFValid = true;
+					m_nKeepFMaster = (uint8_t) m_pPost->AF;
+				}
 			}
 			else
 			{
@@ -712,7 +813,7 @@ void CSpec256Engine<P>::Main (uint8_t nOp, unsigned nIndex)
 		case 4:			// EX (SP),HL (o IX, IY)
 		{
 			Pair (2, nIndex, &pHi, &pLo);
-			L lo = Peek (m_Pre.SP), hi = Peek ((uint16_t) (m_Pre.SP + 1));
+			L lo = Read (m_Pre.SP), hi = Read ((uint16_t) (m_Pre.SP + 1));
 			Poke (m_Pre.SP, *pLo);
 			Poke ((uint16_t) (m_Pre.SP + 1), *pHi);
 			*pLo = lo;
@@ -745,7 +846,14 @@ void CSpec256Engine<P>::Main (uint8_t nOp, unsigned nIndex)
 		{
 			if (rp == 3)	// PUSH AF: F del maestro con el acarreo de cada plano
 			{
-				Push (m_Pre.SP, A, (L) (P::Rep ((uint8_t) m_Pre.AF & 0xFE) | Cy));
+				if (m_bKeepF && m_bKeepFValid && (uint8_t) m_Pre.AF == m_nKeepFMaster)
+				{
+					Push (m_Pre.SP, A, m_KeepF);	// (el F de cada plano, RUL1 bit 4)
+				}
+				else
+				{
+					Push (m_Pre.SP, A, (L) (P::Rep ((uint8_t) m_Pre.AF & 0xFE) | Cy));
+				}
 			}
 			else
 			{
@@ -775,12 +883,13 @@ template <class P>
 void CSpec256Engine<P>::PrefixCB (void)
 {
 	uint8_t nOp = Fetch ();
+	m_nM1 = nOp;
 	unsigned x = nOp >> 6, y = (nOp >> 3) & 7, z = nOp & 7;
 	if (x == 1)
 	{
 		return;			// BIT: solo banderas
 	}
-	L v = z == 6 ? Peek (m_Pre.HL) : Reg (z, 0);
+	L v = z == 6 ? Read (m_Pre.HL, &H, &Lr) : Reg (z, 0);
 	if (x == 0)
 	{
 		v = Rotate (y, v);
@@ -808,14 +917,15 @@ void CSpec256Engine<P>::PrefixCB (void)
 template <class P>
 void CSpec256Engine<P>::IndexCB (unsigned nIndex)
 {
-	uint16_t nAddr = IndexAddress (nIndex, (int8_t) Fetch ());
+	int8_t d = (int8_t) Fetch ();
+	uint16_t nAddr = IndexAddress (nIndex, d);
 	uint8_t nOp = Fetch ();
 	unsigned x = nOp >> 6, y = (nOp >> 3) & 7, z = nOp & 7;
 	if (x == 1)
 	{
 		return;
 	}
-	L v = Peek (nAddr);
+	L v = nIndex == 1 ? Read (nAddr, &IXH, &IXL, d) : Read (nAddr, &IYH, &IYL, d);
 	if (x == 0)
 	{
 		v = Rotate (y, v);
@@ -912,8 +1022,8 @@ void CSpec256Engine<P>::PrefixED (uint8_t nOp)
 			else if (rp != 3)
 			{
 				Pair (rp, 0, &pHi, &pLo);
-				*pLo = Peek (nAddr);
-				*pHi = Peek ((uint16_t) (nAddr + 1));
+				*pLo = Read (nAddr);
+				*pHi = Read ((uint16_t) (nAddr + 1));
 			}
 			return;
 		}
@@ -933,7 +1043,7 @@ void CSpec256Engine<P>::PrefixED (uint8_t nOp)
 				return;
 			case 4:		// RRD
 			{
-				L m = Peek (m_Pre.HL);
+				L m = Read (m_Pre.HL, &H, &Lr);
 				L n = (L) ((L) ((L) (A & Mask (0x0F)) << 4) | (L) ((m >> 4) & Mask (0x0F)));
 				A = (L) ((A & Mask (0xF0)) | (m & Mask (0x0F)));
 				Poke (m_Pre.HL, n);
@@ -941,7 +1051,7 @@ void CSpec256Engine<P>::PrefixED (uint8_t nOp)
 			}
 			case 5:		// RLD
 			{
-				L m = Peek (m_Pre.HL);
+				L m = Read (m_Pre.HL, &H, &Lr);
 				L n = (L) ((L) ((L) (m << 4) & Mask (0xF0)) | (L) (A & Mask (0x0F)));
 				A = (L) ((A & Mask (0xF0)) | (L) ((m >> 4) & Mask (0x0F)));
 				Poke (m_Pre.HL, n);
@@ -964,7 +1074,7 @@ void CSpec256Engine<P>::PrefixED (uint8_t nOp)
 		switch (z)
 		{
 		case 0:			// LDI, LDD, LDIR, LDDR
-			Poke (m_Pre.DE, Peek (m_Pre.HL));
+			Poke (m_Pre.DE, Read (m_Pre.HL, &H, &Lr));
 			if (bDec)
 			{
 				Dec16 (&D, &E);

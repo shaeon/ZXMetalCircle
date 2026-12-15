@@ -30,12 +30,17 @@ class CSpec256Video
 {
 public:
 	CSpec256Video (void);
+	~CSpec256Video (void);
 
 	// Los colores del juego (paleta, mezcla, fondo, renderizado)
 	void SetGame (const TSpec256Game *pGame);
 
 	// «Mezcla de atributos»: según el juego (TRUE) o ninguna
 	void SetMix (bool bMix);
+
+	// El fondo que se ve (el de las reglas del juego; uno de más: ninguno)
+	void SelectBackground (unsigned nBackground);
+	unsigned GetBackground (void) const	{ return m_nSelected; }
 
 	// Dibuja el papel (256 x 192) en pScreen (la imagen entera, con el borde,
 	// de nWidth píxeles por línea; el papel empieza en x0, y0). pPlanes: los
@@ -59,8 +64,10 @@ private:
 	bool m_bMix;
 	bool m_bDOS, m_bAttrHide, m_bBkOverFF, m_bBrightInMix, m_bMixPaper;
 	unsigned m_nUpFrom, m_nDown;	// se mezclan los >= m_nUpFrom y los < m_nDown
-	bool m_bBackground;
-	uint8_t m_Background[SPEC256_BG_PIXELS];
+	bool m_bBackground;		// el fondo elegido
+	uint8_t *m_pBackgrounds;	// los del juego (nBackgrounds x 256 x 192)
+	unsigned m_nBackgrounds;
+	unsigned m_nSelected;
 
 	// las celdas del cuadro anterior
 	unsigned m_nValid;		// 0: nada; 1: todo

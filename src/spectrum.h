@@ -528,6 +528,9 @@ public:
 	// Un reset u otro modelo lo quitan (queda el 48K con AY)
 	const char *LoadSpec256 (const TSpec256Game *pGame);
 	boolean IsSpec256Game (void) const	{ return m_pSpec256Video != 0; }
+	unsigned GetSpec256Background (void) const	{ return m_nSpec256BG; }
+	// Los planos de una dirección (0 sin el motor), para las pruebas y el depurador
+	uint64_t GetSpec256Planes (uint16_t nAddress) const	{ return m_pSpec256 != 0 ? m_pSpec256->Peek (nAddress) : 0; }
 	// «Colores»: los del juego (FALSE) o los originales (TRUE)
 	void SetSpec256Original (boolean bOriginal)	{ m_bSpec256Original = bOriginal; }
 	boolean IsSpec256Original (void) const	{ return m_bSpec256Original; }
@@ -543,6 +546,13 @@ private:
 	CSpec256Video *m_pSpec256Video;		// con un juego cargado
 	boolean m_bSpec256Original;
 	boolean m_bSpec256Mix;
+	boolean m_bSpec256Issue2;		// el juego quiere el puerto FE como un Issue 2
+	unsigned m_nSpec256Master;		// códigos cambiados para el maestro (RUL1)
+	TSpec256MasterRule m_Spec256Master[SPEC256_MAX_MASTER];
+	unsigned m_nSpec256BGRules;		// las reglas que eligen el fondo (BGX1)
+	TSpec256BGRule *m_pSpec256BGRules;
+	uint8_t m_nSpec256BGDefault;
+	unsigned m_nSpec256BG;			// el fondo de ahora
 	TSpec256Master Spec256State (void) const;
 	static uint8_t Spec256Read (uint16_t nAddress, void *pParam);
 

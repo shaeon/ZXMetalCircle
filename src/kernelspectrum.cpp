@@ -417,7 +417,8 @@ void CKernel::UpdateModelAvailable (void)
 // nombre (spec256file.h). Pasa al modelo Spec256 y lo arranca con sus colores
 
 // Un fichero del paquete al lado del .GFX: el mismo nombre con otra extensión
-// (FatFs no distingue mayúsculas). -1 si no está o no cabe en nMax
+// (FatFs no distingue mayúsculas); con '/' delante, ese nombre en la misma
+// carpeta. -1 si no está o no cabe en nMax
 int CKernel::ReadSpec256Part (const char *pGFX, const char *pExt, u8 *pBuffer, unsigned nMax)
 {
 	unsigned nLen = strlen (pGFX);
@@ -425,8 +426,17 @@ int CKernel::ReadSpec256Part (const char *pGFX, const char *pExt, u8 *pBuffer, u
 	{
 		return -1;
 	}
+	unsigned nStem = nLen - 4;
+	if (pExt[0] == '/')
+	{
+		while (nStem > 0 && pGFX[nStem - 1] != '/')
+		{
+			nStem--;
+		}
+		pExt++;
+	}
 	CString Path;
-	for (unsigned i = 0; i < nLen - 4; i++)
+	for (unsigned i = 0; i < nStem; i++)
 	{
 		char c[2] = {pGFX[i], '\0'};
 		Path.Append (c);
@@ -435,9 +445,21 @@ int CKernel::ReadSpec256Part (const char *pGFX, const char *pExt, u8 *pBuffer, u
 	int nSize = SourceSize (Path);
 	if (nSize < 0 || (unsigned) nSize > nMax || !ReadSource (Path, pBuffer, (unsigned) nSize))
 	{
-		return -1;
+		return nSize < 0 ? -1 : (int) nMax + 1;		// (no cabe: ni se lee)
 	}
 	return nSize;
+}
+
+struct TSpec256PartParam
+{
+	CKernel *pKernel;
+	const char *pGFX;
+};
+
+int CKernel::Spec256PartCallback (const char *pExt, uint8_t *pBuffer, unsigned nMax, void *pParam)
+{
+	TSpec256PartParam *p = (TSpec256PartParam *) pParam;
+	return p->pKernel->ReadSpec256Part (p->pGFX, pExt, pBuffer, nMax);
 }
 
 boolean CKernel::LoadSpec256 (const char *pPath)
@@ -461,26 +483,23 @@ boolean CKernel::LoadSpec256 (const char *pPath)
 	unsigned nLen = strlen (pPath);
 	if (nLen > 4 && strcasecmp (pPath + nLen - 4, ".gfx") == 0)
 	{
-		// en m_pWork: el .GFX, el .SNA, el .B00, el .CFG y el .PAL
-		u8 *pGFX = m_pWork;
-		u8 *pSNA = m_pWork + 0x60000;
-		u8 *pB00 = m_pWork + 0x90000;
-		u8 *pCFG = m_pWork + 0xA0000;
-		u8 *pPAL = m_pWork + 0xA2000;
-		if (nSize != 0x60000 || !ReadSource (pPath, pGFX, nSize))
+		// el .GFX en m_pWork; lo demás lo pide el cargador
+		if (nSize != 0x60000 || !ReadSource (pPath, m_pWork, nSize))
 		{
 			pError = N_("Spec256: el .GFX no es de 393216 bytes");
 		}
 		else
 		{
-			int nSNA = ReadSpec256Part (pPath, ".SNA", pSNA, 131103);
-			int nB00 = ReadSpec256Part (pPath, ".B00", pB00, 64000);
-			int nCFG = ReadSpec256Part (pPath, ".CFG", pCFG, 0x2000);
-			int nPAL = ReadSpec256Part (pPath, ".PAL", pPAL, 768);
-			pError = Spec256LoadClassic (nSNA > 0 ? pSNA : 0, nSNA > 0 ? nSNA : 0, pGFX, nSize,
-						     nCFG > 0 ? pCFG : 0, nCFG > 0 ? nCFG : 0,
-						     nB00 > 0 ? pB00 : 0, nB00 > 0 ? nB00 : 0,
-						     nPAL > 0 ? pPAL : 0, nPAL > 0 ? nPAL : 0, pGame);
+			const char *pName = pPath;
+			for (const char *p = pPath; *p != '\0'; p++)
+			{
+				if (*p == '/')
+				{
+					pName = p + 1;
+				}
+			}
+			TSpec256PartParam Param = {this, pPath};
+			pError = Spec256LoadClassic (m_pWork, nSize, pName, Spec256PartCallback, &Param, pGame);
 		}
 	}
 	else if (!Spec256Is256 (nSize) || nSize > WORK_BUFFER_SIZE || !ReadSource (pPath, m_pWork, nSize))

@@ -16,11 +16,18 @@ CSpec256Video::CSpec256Video (void)
 	m_nUpFrom (256 - 64),
 	m_nDown (0),
 	m_bBackground (false),
+	m_pBackgrounds (0),
+	m_nBackgrounds (0),
+	m_nSelected (0),
 	m_nValid (0)
 {
 	memset (m_Palette, 0, sizeof m_Palette);
 	memset (m_Mixed, 0, sizeof m_Mixed);
-	memset (m_Background, 0, sizeof m_Background);
+}
+
+CSpec256Video::~CSpec256Video (void)
+{
+	delete [] m_pBackgrounds;
 }
 
 void CSpec256Video::SetGame (const TSpec256Game *pGame)
@@ -51,9 +58,31 @@ void CSpec256Video::SetGame (const TSpec256Game *pGame)
 	m_bMixPaper = pGame->bUpMixPaper;
 	m_nUpFrom = 256 - pGame->nUp;
 	m_nDown = pGame->nDown;
-	m_bBackground = pGame->bBackground;
-	memcpy (m_Background, pGame->Background, sizeof m_Background);
+	delete [] m_pBackgrounds;
+	m_pBackgrounds = 0;
+	m_nBackgrounds = 0;
+	if (pGame->bBackground && pGame->nBackgrounds > 0)
+	{
+		m_pBackgrounds = new uint8_t[pGame->nBackgrounds * SPEC256_BG_PIXELS];
+		if (m_pBackgrounds != 0)
+		{
+			m_nBackgrounds = pGame->nBackgrounds;
+			memcpy (m_pBackgrounds, pGame->Background, m_nBackgrounds * SPEC256_BG_PIXELS);
+		}
+	}
+	m_nSelected = 0;
+	m_bBackground = m_nBackgrounds > 0;
 	m_nValid = 0;
+}
+
+void CSpec256Video::SelectBackground (unsigned nBackground)
+{
+	if (nBackground != m_nSelected)
+	{
+		m_nSelected = nBackground;
+		m_bBackground = nBackground < m_nBackgrounds;
+		m_nValid = 0;
+	}
 }
 
 void CSpec256Video::SetMix (bool bMix)
@@ -125,7 +154,7 @@ void CSpec256Video::Render (TPixel *pScreen, unsigned nWidth, unsigned x0, unsig
 		unsigned nRow = ((y & 0xC0) << 5) | ((y & 0x07) << 8) | ((y & 0x38) << 2);
 		const uint8_t *pAttrRow = pScreenRAM + 0x1800 + (y >> 3) * 32;
 		TPixel *pLine = pScreen + (y0 + y) * nWidth + x0;
-		const uint8_t *pBG = m_Background + y * 256;
+		const uint8_t *pBG = m_bBackground ? m_pBackgrounds + m_nSelected * SPEC256_BG_PIXELS + y * 256 : 0;
 		for (unsigned c = 0; c < 32; c++)
 		{
 			unsigned nAddr = nRow | c;

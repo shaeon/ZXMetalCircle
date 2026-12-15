@@ -152,6 +152,7 @@ private:
 	boolean LoadScreen (const char *pPath);
 	boolean LoadSpec256 (const char *pPath);	// .256 o .GFX (kernelspectrum.cpp)
 	int ReadSpec256Part (const char *pGFX, const char *pExt, u8 *pBuffer, unsigned nMax);
+	static int Spec256PartCallback (const char *pExt, uint8_t *pBuffer, unsigned nMax, void *pParam);
 	// ZX81 con el emulador de Paul Farrow (kernelzx81.cpp)
 	boolean StartZX81 (const char *pProgram);	// 0: solo arrancarlo; si no, un .P
 	// El ZX81 de verdad (kernelzx81.cpp, zx81machine.h): otra máquina

@@ -109,6 +109,12 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_pSpec256Video = 0;
 	m_bSpec256Original = FALSE;
 	m_bSpec256Mix = TRUE;
+	m_bSpec256Issue2 = FALSE;
+	m_nSpec256Master = 0;
+	m_nSpec256BGRules = 0;
+	m_pSpec256BGRules = 0;
+	m_nSpec256BGDefault = 0;
+	m_nSpec256BG = 0;
 	m_nResetCount = 0;
 	m_bIssue2 = FALSE;
 	m_bAYInterface = FALSE;
@@ -991,6 +997,17 @@ void CSpectrum::TapeWriteByte (void *pParam, u16 nAddress, u8 nValue)
 uint8_t CSpectrum::fetchOpcode (uint16_t address)
 {
 	uint8_t nOpcode = FetchOpcode (address);
+	for (unsigned i = 0; i < m_nSpec256Master; i++)
+	{
+		// Spec256: el código que el juego en color cambió, el del original
+		// para el maestro (los planos siguen leyendo la memoria: Begin)
+		const TSpec256MasterRule &M = m_Spec256Master[i];
+		if (address >= M.nFrom && address <= M.nTo && ((nOpcode ^ M.nOp) & M.nMask) == 0)
+		{
+			nOpcode = M.nValue;
+			break;
+		}
+	}
 	if (m_pWatch != 0)
 	{
 		m_pWatch->Access (WATCH_EXEC, address, nOpcode);	// (el mapa de memoria)
@@ -1981,7 +1998,7 @@ void CSpectrum::OutPort (uint16_t port, uint8_t value)
 		{
 			// Issue 3: solo el bit EAR (4); Issue 2 (solo 16K/48K): EAR o MIC (3)
 			// (el Inves siempre como el Issue 3: su puerto FE lo lee un 74LS244)
-			u8 nIssueMask = (m_bIssue2 && m_pTiming->CodeModel == CodeModel48K && !m_bInves && !m_bTimex) ? 0x18 : 0x10;
+			u8 nIssueMask = ((m_bIssue2 || m_bSpec256Issue2) && m_pTiming->CodeModel == CodeModel48K && !m_bInves && !m_bTimex) ? 0x18 : 0x10;
 			m_bEarOut = (value & nIssueMask) != 0;
 		}
 
@@ -2257,6 +2274,13 @@ void CSpectrum::RunFrame (void)
 		m_pDebug->EndFrame ();		// (el mapa de memoria del cuadro)
 	}
 	m_ULA.EndFrame (m_nPortFE);
+	if (m_pSpec256Video != 0 && m_nSpec256BGRules > 0)
+	{
+		// el fondo que eligen las reglas del juego, con la memoria de ahora
+		m_nSpec256BG = Spec256SelectBackground (m_pSpec256BGRules, m_nSpec256BGRules, m_nSpec256BGDefault,
+							m_nSpec256BG, Spec256Read, this);
+		m_pSpec256Video->SelectBackground (m_nSpec256BG);
+	}
 	if (m_pSpec256Video != 0 && !m_bSpec256Original)
 	{
 		// Spec256: el papel con los colores de los planos (encima del de la
@@ -2814,6 +2838,12 @@ boolean CSpectrum::AttachSpec256 (boolean bOn)
 		}
 		delete m_pSpec256Video;		// (y el juego, si lo había)
 		m_pSpec256Video = 0;
+		m_bSpec256Issue2 = FALSE;
+		m_nSpec256Master = 0;
+		delete [] m_pSpec256BGRules;
+		m_pSpec256BGRules = 0;
+		m_nSpec256BGRules = 0;
+		m_nSpec256BG = 0;
 		return TRUE;
 	}
 
@@ -2909,6 +2939,22 @@ const char *CSpectrum::LoadSpec256 (const TSpec256Game *pGame)
 		memcpy (m_pSpec256Planes + 0x3D00, pGame->ROMFont, sizeof pGame->ROMFont);
 	}
 	m_pSpec256->SetMonoArith (pGame->bMono);
+	m_pSpec256->SetRules (pGame->Rules, pGame->nRules);
+	m_pSpec256->SetKeepF (pGame->bKeepF);
+	m_bSpec256Issue2 = pGame->bIssue2;
+	m_nSpec256Master = pGame->nMaster;
+	memcpy (m_Spec256Master, pGame->Master, sizeof m_Spec256Master);
+	if (pGame->nBGRules > 0)
+	{
+		m_pSpec256BGRules = new TSpec256BGRule[pGame->nBGRules];
+		if (m_pSpec256BGRules != 0)
+		{
+			memcpy (m_pSpec256BGRules, pGame->BGRules, pGame->nBGRules * sizeof (TSpec256BGRule));
+			m_nSpec256BGRules = pGame->nBGRules;
+		}
+	}
+	m_nSpec256BGDefault = pGame->nBGDefault;
+	m_nSpec256BG = 0;
 
 	pVideo->SetGame (pGame);
 	pVideo->SetMix (m_bSpec256Mix);

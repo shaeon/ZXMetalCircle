@@ -441,6 +441,27 @@ static void TestLanes (unsigned nRuns, unsigned nSteps)
 			e.H2 = TSpec256Swar::Get (pS->H2, p);   e.L2 = TSpec256Swar::Get (pS->L2, p);
 			e.Cy = TSpec256Swar::Get (pS->Cy, p);   e.Cy2 = TSpec256Swar::Get (pS->Cy2, p);
 		}
+		// ventanas de lectura al azar, las mismas en los 9 motores
+		TSpec256Rule Rules[3];
+		unsigned nRules = Rand () % 4;
+		for (unsigned r = 0; r < nRules; r++)
+		{
+			uint8_t a = (uint8_t) Rand (), b = (uint8_t) Rand ();
+			Rules[r].nLo = a < b ? a : b;
+			Rules[r].nHi = a < b ? b : a;
+			Rules[r].nOp = (uint8_t) Rand ();
+			Rules[r].nMask = Rand () & 1 ? 0 : (uint8_t) Rand ();
+			Rules[r].bNegate = Rand () & 1;
+			Rules[r].nXor = Rand () & 1 ? 0 : (uint8_t) Rand ();
+		}
+		bool bKeepF = Rand () & 1;
+		pS->SetRules (Rules, nRules);
+		pS->SetKeepF (bKeepF);
+		for (unsigned p = 0; p < 8; p++)
+		{
+			pE[p]->SetRules (Rules, nRules);
+			pE[p]->SetKeepF (bKeepF);
+		}
 		Host.m_pSwar = pS;
 		Host.m_nScalars = 8;
 		for (unsigned p = 0; p < 8; p++)
@@ -490,7 +511,7 @@ static void TestLanes (unsigned nRuns, unsigned nSteps)
 	Host.m_pSwar = 0;
 	Host.m_nScalars = 0;
 	char Line[120];
-	snprintf (Line, sizeof Line, "64 bits igual que 8 escalares (planos distintos) en %lu instrucciones", nInstr);
+	snprintf (Line, sizeof Line, "64 bits igual que 8 escalares (planos distintos, ventanas de lectura) en %lu instrucciones", nInstr);
 	chk (Line, nBad == 0);
 	for (unsigned p = 0; p < 8; p++)
 	{
@@ -594,6 +615,68 @@ static void TestContract (void)
 	chk ("aritmética mono: ADD como el maestro, OR B conserva el color",
 	     bAdd && pE->A == (0x0102030405060708ULL | pE->B));
 	pE->SetMonoArith (false);
+
+	// ventanas de lectura: LD A,(HL) en la página F0, cada carril con su L
+	// (la tabla que da el bit invertido: 0xF0xx = ~xx), con el XOR 0x0F
+	for (unsigned i = 0; i < 256; i++)
+	{
+		pE->Poke ((uint16_t) (0xF000 + i), TSpec256Swar::Rep ((uint8_t) ~i));
+		Host.Mem[0xF000 + i] = (uint8_t) ~i;
+	}
+	static const TSpec256Rule Rules[] = {{0xF0, 0xF0, 0x7E, 0xFF, false, 0x0F}};
+	pE->SetRules (Rules, 1);
+	Host.m_CPU.setRegHL (0xF010);
+	pE->H = TSpec256Swar::Rep (0xF0);
+	pE->Lr = 0x0706050403020100ULL;
+	static const uint8_t P8[] = {0x7E};		// LD A,(HL)
+	Run (pE, P8, sizeof P8, 1);
+	chk ("ventana: LD A,(HL), cada carril con su L y el XOR", pE->A == (~0x0706050403020100ULL ^ TSpec256Swar::Rep (0x0F)));
+	static const uint8_t P9[] = {0x86};		// ADD A,(HL): otro código
+	pE->A = 0;
+	Run (pE, P9, sizeof P9, 1);
+	chk ("ventana: con otro código, la dirección del maestro", pE->A == TSpec256Swar::Rep ((uint8_t) ~0x10));
+	static const TSpec256Rule Rules2[] = {{0xF0, 0xFF, 0x7E, 0xFF, true, 0}};	// todos menos LD A,(HL)
+	pE->SetRules (Rules2, 1);
+	pE->A = 0;
+	Run (pE, P9, sizeof P9, 1);
+	chk ("ventana negada: ADD A,(HL) entra", pE->A == ~0x0706050403020100ULL);
+	pE->SetRules (0, 0);
+
+	// (IX+d): la dirección de cada carril, su IX + d
+	static const TSpec256Rule Rules3[] = {{0xF0, 0xF0, 0, 0, false, 0}};	// cualquier código
+	pE->SetRules (Rules3, 1);
+	Host.m_CPU.setRegIX (0xF000);
+	pE->IXH = TSpec256Swar::Rep (0xF0);
+	pE->IXL = 0x0807060504030201ULL;
+	static const uint8_t P10[] = {0xDD, 0x46, 0x10};	// LD B,(IX+10h)
+	Run (pE, P10, sizeof P10, 1);
+	chk ("ventana: LD B,(IX+d) con el IX de cada carril", pE->B == ~0x1817161514131211ULL);
+	// DD CB d xx: el código M1 es CB
+	static const TSpec256Rule Rules4[] = {{0xF0, 0xF0, 0xCB, 0xFF, false, 0xFF}};
+	pE->SetRules (Rules4, 1);
+	static const uint8_t P11[] = {0xDD, 0xCB, 0x10, 0x06};	// RLC (IX+10h): lee y escribe en 0xF010
+	Run (pE, P11, sizeof P11, 1);
+	uint64_t nRead = 0x1817161514131211ULL;		// (~~: la tabla y el XOR FF)
+	uint64_t nRlc = 0;
+	for (unsigned k = 0; k < 8; k++)
+	{
+		uint8_t b = (uint8_t) (nRead >> (8 * k));
+		nRlc |= (uint64_t) (uint8_t) ((b << 1) | (b >> 7)) << (8 * k);
+	}
+	chk ("ventana: DD CB d xx usa el código CB", pE->Peek (0xF010) == nRlc);
+	pE->SetRules (0, 0);
+
+	// RUL1 bit 4: PUSH AF tras POP AF, el F de cada carril
+	pE->SetKeepF (true);
+	pE->Poke (0xE000, 0x0102030405060708ULL);	// F
+	pE->Poke (0xE001, 0x1112131415161718ULL);	// A
+	Host.m_CPU.setRegSP (0xE000);
+	static const uint8_t P12[] = {0xF1, 0xF5};	// POP AF / PUSH AF
+	Run (pE, P12, sizeof P12, 2);
+	chk ("PUSH AF tras POP AF: el F de cada carril", pE->Peek (0xE000) == 0x0102030405060708ULL);
+	pE->SetKeepF (false);
+	Run (pE, P12, sizeof P12, 2);
+	chk ("sin el bit: el F del maestro", pE->Peek (0xE000) != 0x0102030405060708ULL);
 
 	delete pE;
 }

@@ -60,7 +60,8 @@ teclado y su cinta, teclas, ROMs de `roms/` y lo que hay en la pantalla) y se ej
   tabla que tenía el kernel, y `FindModel` y `ModelHas` siguen igual.
 - `cpm_test.cpp`: el CP/M de LEC (`boot/cpm/cpm22_lec.tzx`) arranca en el 48K y en el 128K
   en modo 48K, y responde a DIR.
-- `spec256_test.cpp`: el motor de Spec256 (`src/spec256.h`, los 8 carriles detrás del Z80).
+- `spec256_test.cpp`: el motor de Spec256 (`src/spec256.h`, los 8 carriles detrás del Z80), con las
+  ventanas de lectura (cada carril lee por su dirección, con XOR) y keepF.
   Con los planos iguales a la memoria hace lo mismo que z80cpp en millones de instrucciones
   aleatorias (con prefijos, interrupciones y NMI), en la versión de 64 bits y en la de un byte;
   la de 64 bits da lo mismo que 8 de un byte con planos distintos; y el contrato (direcciones
@@ -68,7 +69,9 @@ teclado y su cinta, teclas, ROMs de `roms/` y lo que hay en la pantalla) y se ej
 - `hsp48_test.cpp`: la ROM ZX48k_HSP (`roms/zx48k_hsp.rom`) en el 48K: arranca, el BASIC letra a
   letra (PRINT SQR 2, FOR … NEXT, CIRCLE) y las trampas de cinta como en `tapedeck_test`.
 - `spec256game_test.cpp`: los juegos de Spec256 con juegos de mentira (los de verdad no se reparten):
-  el paquete clásico (.SNA, .GFX traspuesto a planos, .CFG, .B00, .PAL) y el .256 (todos sus bloques;
-  los de 128K, todavía no), las reglas de la imagen (EmuZWin, DOS, BkOverFF, AttrHide, la mezcla) y
-  el modelo Spec256 con un juego (colores en la pantalla, el motor moviéndolos, «Colores originales»,
-  y el reset que lo quita).
+  el paquete clásico (.SNA, .GFX traspuesto a planos, .CFG con sus reglas de fondos, .B00-.B03, .GFB,
+  .PAL, la tabla de juegos por SHA-256, las tablas de bits y los perfiles de EmuZWin) y el .256 (todos
+  sus bloques, también BGX1 y las ventanas de RUL1; los de 128K, todavía no), las reglas de la imagen
+  (EmuZWin, DOS, BkOverFF, AttrHide, la mezcla, el fondo elegido) y el modelo Spec256 con un juego
+  (colores en la pantalla, el motor moviéndolos, «Colores originales», el código cambiado para el
+  maestro, Issue 2, el fondo que cambia y el reset que lo quita).
