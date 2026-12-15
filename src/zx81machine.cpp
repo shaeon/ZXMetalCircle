@@ -388,8 +388,7 @@ unsigned CZX81Machine::DebugRegions (TDebugRegion *pRegions, unsigned nMax) cons
 unsigned CZX81Machine::DebugJSON (char *pBuffer, unsigned nSize) const
 {
 	unsigned n = 0;
-#define DBG_ADD(...)	do { if (n < nSize) { int r_ = snprintf (pBuffer + n, nSize - n, __VA_ARGS__); \
-				if (r_ > 0) n += (unsigned) r_; if (n >= nSize) n = nSize - 1; } } while (0)
+#define DBG_ADD(...)	DebugJSONAdd (pBuffer, nSize, &n, __VA_ARGS__)
 	if (nSize > 0) pBuffer[0] = 0;
 	DBG_ADD ("\"nb\":0,\"zx\":%u,\"zrom8\":%u,\"slow\":%u,\"m1n\":%u,", IsZX80 () ? 80 : 81,
 		 m_Board != BoardZX80 ? 1 : 0, m_Board != BoardZX80 && (ReadMemory (0x403B) & 0x80) ? 1 : 0, m_bM1NOT ? 1 : 0);

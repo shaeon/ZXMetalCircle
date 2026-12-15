@@ -17,6 +17,8 @@
 
 #include "debugctl.h"
 #include <circle/types.h>
+#include <stdarg.h>
+#include <stdio.h>
 
 class Z80;
 
@@ -80,5 +82,31 @@ public:
 	static uint8_t Peek (uint16_t nAddress, void *pParam)
 		{ return ((const CDebugTarget *) pParam)->DebugPeek (nAddress); }
 };
+
+// Añade al JSON de DebugJSON (*pn: lo escrito); si no cabe, se queda en lo
+// que quepa (siempre terminado en 0). Con vsnprintf, no snprintf: así el
+// compilador no avisa de cada %02X que «podría no caber».
+inline void DebugJSONAdd (char *pBuffer, unsigned nSize, unsigned *pn, const char *pFormat, ...)
+	__attribute__ ((format (printf, 4, 5)));
+
+inline void DebugJSONAdd (char *pBuffer, unsigned nSize, unsigned *pn, const char *pFormat, ...)
+{
+	if (*pn + 1 >= nSize)
+	{
+		return;
+	}
+	va_list Args;
+	va_start (Args, pFormat);
+	int r = vsnprintf (pBuffer + *pn, nSize - *pn, pFormat, Args);
+	va_end (Args);
+	if (r > 0)
+	{
+		*pn += (unsigned) r;
+	}
+	if (*pn >= nSize)
+	{
+		*pn = nSize - 1;
+	}
+}
 
 #endif

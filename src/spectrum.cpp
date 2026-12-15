@@ -2383,8 +2383,7 @@ uint8_t CSpectrum::DebugBankPeek (unsigned nBank, uint16_t nOffset) const
 unsigned CSpectrum::DebugJSON (char *pBuffer, unsigned nSize) const
 {
 	unsigned n = 0;
-#define DBG_ADD(...)	do { if (n < nSize) { int r_ = snprintf (pBuffer + n, nSize - n, __VA_ARGS__); \
-				if (r_ > 0) n += (unsigned) r_; if (n >= nSize) n = nSize - 1; } } while (0)
+#define DBG_ADD(...)	DebugJSONAdd (pBuffer, nSize, &n, __VA_ARGS__)
 	if (nSize > 0) pBuffer[0] = 0;
 	TCodeModel Code = m_Mem.GetCodeModel ();
 	// (con el turbo, la CPU va a 7 MHz pero los t-states son los de la ULA,
