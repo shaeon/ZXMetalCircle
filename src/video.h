@@ -52,7 +52,10 @@ public:
 	CVideo (void);
 	~CVideo (void);
 
-	boolean Initialize (TBorderSize Border = BorderFull, boolean bScanlines = FALSE);
+	// nDisplayWidth/Height: el tamaño de la pantalla si se sabe (tras cambiar
+	// de modo, el del modo nuevo); 0: el que dice el firmware
+	boolean Initialize (TBorderSize Border = BorderFull, boolean bScanlines = FALSE,
+			    unsigned nDisplayWidth = 0, unsigned nDisplayHeight = 0);
 
 	// Cambia el tamaño del borde y/o las scanlines (recrea el framebuffer)
 	boolean SetMode (TBorderSize Border, boolean bScanlines);

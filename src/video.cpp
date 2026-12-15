@@ -142,13 +142,23 @@ const char *CVideo::GetBorderName (TBorderSize Border)
 	return Border < BorderSizeCount ? BorderNames[Border] : "?";
 }
 
-boolean CVideo::Initialize (TBorderSize Border, boolean bScanlines)
+boolean CVideo::Initialize (TBorderSize Border, boolean bScanlines,
+			    unsigned nDisplayWidth, unsigned nDisplayHeight)
 {
+	// (tras cambiar de modo con el servicio de TV, el firmware ya no da el
+	// tamaño de la pantalla sino el del framebuffer que había, p. ej. 528 x
+	// 296 en un 1080p: las scanlines no cabían. Entonces lo da quien llama)
 	CBcmPropertyTags Tags;
 	TPropertyTagDisplayDimensions Dimensions;
-	if (   Tags.GetTag (PROPTAG_GET_DISPLAY_DIMENSIONS, &Dimensions, sizeof Dimensions)
-	    && Dimensions.nWidth >= 320 && Dimensions.nHeight >= 200
-	    && Dimensions.nWidth <= 8192 && Dimensions.nHeight <= 4320)
+	if (   nDisplayWidth >= 320 && nDisplayHeight >= 200
+	    && nDisplayWidth <= 8192 && nDisplayHeight <= 4320)
+	{
+		m_nDisplayWidth = nDisplayWidth;
+		m_nDisplayHeight = nDisplayHeight;
+	}
+	else if (   Tags.GetTag (PROPTAG_GET_DISPLAY_DIMENSIONS, &Dimensions, sizeof Dimensions)
+		 && Dimensions.nWidth >= 320 && Dimensions.nHeight >= 200
+		 && Dimensions.nWidth <= 8192 && Dimensions.nHeight <= 4320)
 	{
 		m_nDisplayWidth = Dimensions.nWidth;
 		m_nDisplayHeight = Dimensions.nHeight;

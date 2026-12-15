@@ -160,6 +160,10 @@ boolean CKernel::DisplayGoTo (unsigned nTarget, CString *pResult)
 void CKernel::AfterDisplayModeChange (void)
 {
 	CTimer::Get ()->MsDelay (REFRESH_SETTLE_MS);
+	// el tamaño del modo nuevo, del servicio de TV (el firmware, por la
+	// etiqueta de siempre, da el del framebuffer de antes)
+	TDisplayState State;
+	boolean bState = m_DisplayMode.GetState (&State);
 #if RASPPI <= 4
 	// (en la Pi 5 el cambio lo hacemos nosotros, con el mismo tamaño y el
 	// mismo framebuffer: pedir otro al firmware podría volver a su modo; y
@@ -170,7 +174,11 @@ void CKernel::AfterDisplayModeChange (void)
 		m_pVideoCore->Pause ();
 	}
 #endif
-	m_Video.Initialize (m_Video.GetBorderSize (), m_bScanlines);
+	m_Video.Initialize (m_Video.GetBorderSize (), m_bScanlines,
+			    bState ? State.nWidth : 0, bState ? State.nHeight : 0);
+	m_Logger.Write (FromRefresh, LogNotice, "Display %ux%u, frame buffer %ux%u",
+			m_Video.GetDisplayWidth (), m_Video.GetDisplayHeight (),
+			m_Video.GetFBWidth (), m_Video.GetFBHeight ());
 #ifdef ARM_ALLOW_MULTI_CORE
 	if (m_pVideoCore != 0)
 	{
@@ -187,8 +195,7 @@ void CKernel::AfterDisplayModeChange (void)
 	m_nDisplayHz = (m_nDisplayMilliHz + 500) / 1000;
 	m_bGenlockDirty = TRUE;
 
-	TDisplayState State;
-	if (m_DisplayMode.GetState (&State))
+	if (bState)
 	{
 		m_Logger.Write (FromRefresh, LogNotice, "Now %ux%u%s %u Hz (measured %u)",
 				State.nWidth, State.nHeight, State.nScanMode ? "i" : "",
