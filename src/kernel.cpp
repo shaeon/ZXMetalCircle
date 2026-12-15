@@ -357,6 +357,7 @@ CKernel::CKernel (void)
 	m_pZX80ROM = 0;
 	m_ZX8xSD.m_pKernel = this;
 	m_bIndicators = TRUE;
+	m_bSpec256Credit = TRUE;
 	m_pZipData = 0;
 	m_pZipEntry = 0;
 	m_nZipEntrySize = 0;
@@ -1114,6 +1115,11 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetPureBlack (m_Options.GetAppOptionDecimal ("pureblack", 0) != 0);
 	m_pSpectrum->SetInvesBrightError (m_Options.GetAppOptionDecimal ("invesbright", 0) != 0);
 	m_pSpectrum->SetSpectrumCartridge (m_Options.GetAppOptionDecimal ("spectrumcart", 0) != 0);
+	// Spec256: los colores del juego u originales, la mezcla con los
+	// atributos y los créditos al cargar
+	m_pSpectrum->SetSpec256Original (m_Options.GetAppOptionDecimal ("spec256col", 0) != 0);
+	m_pSpectrum->SetSpec256Mix (m_Options.GetAppOptionDecimal ("spec256mix", 1) != 0);
+	m_bSpec256Credit = m_Options.GetAppOptionDecimal ("spec256credit", 1) != 0;
 
 	// Recreated ZX: recreated=0 (por defecto: teclado normal sin ningún retardo),
 	// auto (detección automática) o 1 (todos los teclados USB son Recreated)
@@ -2941,6 +2947,7 @@ void CKernel::LoadAnyFileNow (const char *pPath)
 	case FileZip:		OpenZip (pPath);		break;
 	case FileHardDisk:	MountHardDisk (pPath);		break;
 	case FileScreen:	LoadScreen (pPath);		break;
+	case FileSpec256:	LoadSpec256 (pPath);		break;
 
 	case FileTape:
 	case FileUnknown:	// lo demás, como cinta (ella dice si no la entiende)
@@ -3745,6 +3752,9 @@ void CKernel::SyncSetting (const char *pKey)
 	else if (strcmp (pKey, "pureblack") == 0)	pValue = m_pSpectrum->IsPureBlack () ? "1" : "0";
 	else if (strcmp (pKey, "invesbright") == 0)	pValue = m_pSpectrum->IsInvesBrightError () ? "1" : "0";
 	else if (strcmp (pKey, "spectrumcart") == 0)	pValue = m_pSpectrum->IsSpectrumCartridge () ? "1" : "0";
+	else if (strcmp (pKey, "spec256col") == 0)	pValue = m_pSpectrum->IsSpec256Original () ? "1" : "0";
+	else if (strcmp (pKey, "spec256mix") == 0)	pValue = m_pSpectrum->IsSpec256Mix () ? "1" : "0";
+	else if (strcmp (pKey, "spec256credit") == 0)	pValue = m_bSpec256Credit ? "1" : "0";
 	else if (strcmp (pKey, "indicators") == 0)	pValue = m_bIndicators ? "1" : "0";
 	else if (strcmp (pKey, "volume") == 0)
 	{
@@ -3907,6 +3917,9 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "snow") == 0)		m_pSpectrum->SetSnowEnabled (strcmp (pValue, "0") != 0);
 	else if (strcmp (pKey, "pureblack") == 0)	m_pSpectrum->SetPureBlack (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "invesbright") == 0)	m_pSpectrum->SetInvesBrightError (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "spec256col") == 0)	m_pSpectrum->SetSpec256Original (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "spec256mix") == 0)	m_pSpectrum->SetSpec256Mix (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "spec256credit") == 0)	m_bSpec256Credit = strcmp (pValue, "1") == 0;
 	else if (strcmp (pKey, "spectrumcart") == 0)
 	{
 		m_pSpectrum->SetSpectrumCartridge (strcmp (pValue, "1") == 0);

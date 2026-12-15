@@ -67,3 +67,8 @@ teclado y su cinta, teclas, ROMs de `roms/` y lo que hay en la pantalla) y se ej
   del maestro, el acarreo de cada carril, PUSH AF, la ROM, CALL, la aritmética mono).
 - `hsp48_test.cpp`: la ROM ZX48k_HSP (`roms/zx48k_hsp.rom`) en el 48K: arranca, el BASIC letra a
   letra (PRINT SQR 2, FOR … NEXT, CIRCLE) y las trampas de cinta como en `tapedeck_test`.
+- `spec256game_test.cpp`: los juegos de Spec256 con juegos de mentira (los de verdad no se reparten):
+  el paquete clásico (.SNA, .GFX traspuesto a planos, .CFG, .B00, .PAL) y el .256 (todos sus bloques;
+  los de 128K, todavía no), las reglas de la imagen (EmuZWin, DOS, BkOverFF, AttrHide, la mezcla) y
+  el modelo Spec256 con un juego (colores en la pantalla, el motor moviéndolos, «Colores originales»,
+  y el reset que lo quita).

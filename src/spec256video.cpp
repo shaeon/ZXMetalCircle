@@ -1,0 +1,155 @@
+//
+// spec256video.cpp - La imagen de Spec256 (ver spec256video.h)
+//
+// ZXMetalCircle
+//
+#include "spec256video.h"
+#include <string.h>
+
+CSpec256Video::CSpec256Video (void)
+:	m_bMix (true),
+	m_bDOS (false),
+	m_bAttrHide (false),
+	m_bBkOverFF (false),
+	m_bBrightInMix (false),
+	m_bMixPaper (false),
+	m_nUpFrom (256 - 64),
+	m_nDown (0),
+	m_bBackground (false),
+	m_nValid (0)
+{
+	memset (m_Palette, 0, sizeof m_Palette);
+	memset (m_Mixed, 0, sizeof m_Mixed);
+	memset (m_Background, 0, sizeof m_Background);
+}
+
+void CSpec256Video::SetGame (const TSpec256Game *pGame)
+{
+	const uint8_t (*pPal)[3] = pGame->bPalette ? pGame->Palette : Spec256Palette;
+	for (unsigned i = 0; i < 256; i++)
+	{
+		u32 nRGB = (pPal[i][0] << 16) | (pPal[i][1] << 8) | pPal[i][2];
+		m_Palette[i] = RGB565 (nRGB);
+		// la media con el color del atributo: 0xBF, o 0xFF con brillo
+		for (unsigned b = 0; b < 2; b++)
+		{
+			unsigned nLevel = b ? 0xFF : 0xBF;
+			for (unsigned c = 0; c < 8; c++)
+			{
+				unsigned r = (pPal[i][0] + ((c & 2) ? nLevel : 0)) / 2;
+				unsigned g = (pPal[i][1] + ((c & 4) ? nLevel : 0)) / 2;
+				unsigned bl = (pPal[i][2] + ((c & 1) ? nLevel : 0)) / 2;
+				m_Mixed[b][c][i] = RGB565 ((r << 16) | (g << 8) | bl);
+			}
+		}
+	}
+	m_bDOS = pGame->bDOS;
+	m_bAttrHide = pGame->bAttrHide;
+	m_bBkOverFF = pGame->bBkOverFF;
+	m_bBrightInMix = pGame->bBrightInMix;
+	// (el core de Alberto mezcla con el papel si UpMixPaper, arriba y abajo)
+	m_bMixPaper = pGame->bUpMixPaper;
+	m_nUpFrom = 256 - pGame->nUp;
+	m_nDown = pGame->nDown;
+	m_bBackground = pGame->bBackground;
+	memcpy (m_Background, pGame->Background, sizeof m_Background);
+	m_nValid = 0;
+}
+
+void CSpec256Video::SetMix (bool bMix)
+{
+	m_bMix = bMix;
+	m_nValid = 0;
+}
+
+// Los planos son 8 filas de 8 bits (el byte p, el plano p); traspuestos, el
+// byte j tiene en el bit p el bit j del plano p: el índice del píxel 7 - j
+void CSpec256Video::Indices (uint64_t x, uint8_t *pIndex)
+{
+	uint64_t t;
+	t = (x ^ (x >> 7)) & 0x00AA00AA00AA00AAULL;
+	x = x ^ t ^ (t << 7);
+	t = (x ^ (x >> 14)) & 0x0000CCCC0000CCCCULL;
+	x = x ^ t ^ (t << 14);
+	t = (x ^ (x >> 28)) & 0x00000000F0F0F0F0ULL;
+	x = x ^ t ^ (t << 28);
+	for (unsigned k = 0; k < 8; k++)
+	{
+		pIndex[k] = (uint8_t) (x >> ((7 - k) * 8));
+	}
+}
+
+// Un píxel: nBG, el índice del fondo (sin fondo, 0); nULA, el del Spectrum
+TPixel CSpec256Video::Pixel (uint8_t i, uint8_t nAttr, unsigned nBG, TPixel nULA) const
+{
+	unsigned nInk = nAttr & 0x07;
+	unsigned nPaper = (nAttr >> 3) & 0x07;
+	if (m_bAttrHide && nInk == nPaper)
+	{
+		return nULA;
+	}
+	if (m_bDOS)
+	{
+		if (i == 0 && m_bBackground)
+		{
+			return m_Palette[nBG];
+		}
+		if (i >= 0xC0 && m_bMix)
+		{
+			return m_Palette[0xC0 | (nInk << 3) | (i & 7)];
+		}
+		return m_Palette[i];
+	}
+	bool bBG = nBG != 0 && (i == 0 || (i == 0xFF && m_bBkOverFF && nInk != 7));
+	if (bBG)
+	{
+		return m_Palette[nBG];
+	}
+	if (i == 0xFF)
+	{
+		return nULA;
+	}
+	if (m_bMix && (i >= m_nUpFrom || i < m_nDown))
+	{
+		unsigned nBright = m_bBrightInMix && (nAttr & 0x40) ? 1 : 0;
+		return m_Mixed[nBright][m_bMixPaper ? nPaper : nInk][i];
+	}
+	return m_Palette[i];
+}
+
+void CSpec256Video::Render (TPixel *pScreen, unsigned nWidth, unsigned x0, unsigned y0,
+			    const uint64_t *pPlanes, const uint8_t *pScreenRAM, bool bFlash)
+{
+	for (unsigned y = 0; y < 192; y++)
+	{
+		unsigned nRow = ((y & 0xC0) << 5) | ((y & 0x07) << 8) | ((y & 0x38) << 2);
+		const uint8_t *pAttrRow = pScreenRAM + 0x1800 + (y >> 3) * 32;
+		TPixel *pLine = pScreen + (y0 + y) * nWidth + x0;
+		const uint8_t *pBG = m_Background + y * 256;
+		for (unsigned c = 0; c < 32; c++)
+		{
+			unsigned nAddr = nRow | c;
+			uint8_t nAttr = pAttrRow[c];
+			uint32_t nKey = nAttr | (pScreenRAM[nAddr] << 8) | ((bFlash && (nAttr & 0x80)) ? 0x10000 : 0);
+			uint64_t nPlanes = pPlanes[nAddr];
+			TCell &Cell = m_Cell[nAddr];
+			TPixel *pOut = pLine + c * 8;
+			if (m_nValid && Cell.nPlanes == nPlanes && Cell.nKey == nKey)
+			{
+				memcpy (pOut, m_Out[nAddr], sizeof m_Out[nAddr]);
+				continue;
+			}
+			uint8_t Index[8];
+			Indices (nPlanes, Index);
+			for (unsigned k = 0; k < 8; k++)
+			{
+				unsigned nBG = m_bBackground ? pBG[c * 8 + k] : 0;
+				pOut[k] = Pixel (Index[k], nAttr, nBG, pOut[k]);
+			}
+			memcpy (m_Out[nAddr], pOut, sizeof m_Out[nAddr]);
+			Cell.nPlanes = nPlanes;
+			Cell.nKey = nKey;
+		}
+	}
+	m_nValid = 1;
+}

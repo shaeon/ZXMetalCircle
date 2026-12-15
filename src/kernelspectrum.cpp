@@ -410,3 +410,133 @@ void CKernel::UpdateModelAvailable (void)
 	m_Menu.SetModelAvailable (nMask);
 	m_Settings.SetModelAvailable (nMask);		// (y la configuración desde la web)
 }
+
+// ---------------------------------------------------------------------------
+// Spec256: un .256 (el de Alberto Conde) o el .GFX del paquete clásico, que
+// trae al lado el .SNA, y si los hay el .CFG, el .B00 y el .PAL, con el mismo
+// nombre (spec256file.h). Pasa al modelo Spec256 y lo arranca con sus colores
+
+// Un fichero del paquete al lado del .GFX: el mismo nombre con otra extensión
+// (FatFs no distingue mayúsculas). -1 si no está o no cabe en nMax
+int CKernel::ReadSpec256Part (const char *pGFX, const char *pExt, u8 *pBuffer, unsigned nMax)
+{
+	unsigned nLen = strlen (pGFX);
+	if (nLen < 4 || strncmp (pGFX, "ZIP:", 4) == 0)		// (en un ZIP, solo el .256)
+	{
+		return -1;
+	}
+	CString Path;
+	for (unsigned i = 0; i < nLen - 4; i++)
+	{
+		char c[2] = {pGFX[i], '\0'};
+		Path.Append (c);
+	}
+	Path.Append (pExt);
+	int nSize = SourceSize (Path);
+	if (nSize < 0 || (unsigned) nSize > nMax || !ReadSource (Path, pBuffer, (unsigned) nSize))
+	{
+		return -1;
+	}
+	return nSize;
+}
+
+boolean CKernel::LoadSpec256 (const char *pPath)
+{
+	int nSourceSize = SourceSize (pPath);
+	if (nSourceSize < 0)
+	{
+		ShowMessage (T ("No se puede abrir el fichero"));
+		return FALSE;
+	}
+	unsigned nSize = (unsigned) nSourceSize;
+
+	TSpec256Game *pGame = new TSpec256Game;
+	if (pGame == 0)
+	{
+		ShowMessage (T ("No hay memoria"));
+		return FALSE;
+	}
+
+	const char *pError;
+	unsigned nLen = strlen (pPath);
+	if (nLen > 4 && strcasecmp (pPath + nLen - 4, ".gfx") == 0)
+	{
+		// en m_pWork: el .GFX, el .SNA, el .B00, el .CFG y el .PAL
+		u8 *pGFX = m_pWork;
+		u8 *pSNA = m_pWork + 0x60000;
+		u8 *pB00 = m_pWork + 0x90000;
+		u8 *pCFG = m_pWork + 0xA0000;
+		u8 *pPAL = m_pWork + 0xA2000;
+		if (nSize != 0x60000 || !ReadSource (pPath, pGFX, nSize))
+		{
+			pError = N_("Spec256: el .GFX no es de 393216 bytes");
+		}
+		else
+		{
+			int nSNA = ReadSpec256Part (pPath, ".SNA", pSNA, 131103);
+			int nB00 = ReadSpec256Part (pPath, ".B00", pB00, 64000);
+			int nCFG = ReadSpec256Part (pPath, ".CFG", pCFG, 0x2000);
+			int nPAL = ReadSpec256Part (pPath, ".PAL", pPAL, 768);
+			pError = Spec256LoadClassic (nSNA > 0 ? pSNA : 0, nSNA > 0 ? nSNA : 0, pGFX, nSize,
+						     nCFG > 0 ? pCFG : 0, nCFG > 0 ? nCFG : 0,
+						     nB00 > 0 ? pB00 : 0, nB00 > 0 ? nB00 : 0,
+						     nPAL > 0 ? pPAL : 0, nPAL > 0 ? nPAL : 0, pGame);
+		}
+	}
+	else if (!Spec256Is256 (nSize) || nSize > WORK_BUFFER_SIZE || !ReadSource (pPath, m_pWork, nSize))
+	{
+		pError = N_("No es un juego de Spec256 (.256)");
+	}
+	else
+	{
+		pError = Spec256Load256 (m_pWork, nSize, pGame);
+	}
+
+	if (pError == 0)
+	{
+		if (m_pSpectrum->GetModel () != ModelSpec256 || IsZX81Active () || IsRealZX81Active ())
+		{
+			SetModel (ModelSpec256);
+		}
+		pError = m_pSpectrum->LoadSpec256 (pGame);
+	}
+	if (pError != 0)
+	{
+		delete pGame;
+		ShowMessage (T (pError));
+		return FALSE;
+	}
+
+	// el nombre del fichero, o los créditos del juego (CRD1)
+	const char *pName = pPath;
+	for (const char *p = pPath; *p != '\0'; p++)
+	{
+		if (*p == '/' || *p == ':')
+		{
+			pName = p + 1;
+		}
+	}
+	CString Message;
+#if RASPPI == 1
+	if (m_pSpectrum->HasTurboSound ())
+	{
+		Message = T ("Spec256 con TurboSound: en la Pi 1 va justo");
+	}
+	else
+#endif
+	if (pGame->bNewer)
+	{
+		Message = T ("Spec256: el juego pide una versión más nueva");
+	}
+	else if (m_bSpec256Credit && pGame->Credit[0][0] != '\0')
+	{
+		Message.Format ("%s%s%s", pGame->Credit[0], pGame->Credit[1][0] != '\0' ? " - " : "", pGame->Credit[1]);
+	}
+	else
+	{
+		Message.Format ("Spec256: %s", pName);
+	}
+	ShowMessage (Message);
+	delete pGame;
+	return TRUE;
+}

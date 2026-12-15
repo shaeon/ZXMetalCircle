@@ -50,6 +50,8 @@ enum TModel
 	ModelPentagon1024,	// Pentagon 1024SL v2.2: 1 MB (bit 5 del 7FFD) y el puerto EFF7
 	ModelScorpion,		// Scorpion ZS-256 (Leningrado, 1991): 256 KB, el puerto 1FFD,
 				// ROM de 64 KB con el monitor y TR-DOS, sin contención
+	ModelSpec256,		// Spec256 (Iñigo Ayo y David Goti, 1999): el 48K con AY que
+				// juega los juegos coloreados a 256 colores (guia-spec256.md)
 	ModelCount
 };
 
@@ -74,12 +76,13 @@ enum TModelFamily
 	ModelFamilyTimex,		// TC2048, TC2068, TS2068
 	ModelFamilyPentagon,		// «Rusos»: los Pentagon 128, 512 y 1024 y el Scorpion ZS-256
 	ModelFamilyZX8x,		// ZX81 y la ZX81+ (no están en ModelList: ver OtherModelList)
+	ModelFamilyOther,		// «Otros»: Spec256
 	ModelFamilyCount
 };
 
 // Nombre de cada familia en F7 (nombres propios: no se traducen, salvo
 // «Rusos», que se pasa por T () al enseñarlo; ver ModelFamilyLabel)
-static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica", "Timex", N_("Rusos"), "ZX80/ZX81"};
+static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "Amstrad", "Microdigital", "Investrónica", "Timex", N_("Rusos"), "ZX80/ZX81", N_("Otros")};
 
 #define MODEL_DISK	(1 << 0)	// disquetera del +3
 #define MODEL_ZXMMC	(1 << 1)	// ZXMMC (+3e): su disco duro, sin la DivMMC
@@ -105,6 +108,8 @@ static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "A
 					// en 0000, bit 1 la ROM del monitor, bit 4 los bancos 8-15),
 					// ROM de 64 KB con su TR-DOS (el Beta 128 lo lleva dentro),
 					// sin contención, bus flotante solo en el puerto FF
+#define MODEL_SPEC256	(1 << 13)	// Spec256: el 48K con AY; con un juego cargado, los 8
+					// planos de color detrás del Z80 (spec256.h)
 
 // «Versión de la ROM» del +2A y el +3 (plus2aver=, plus3ver=): 41 (4.1 inglés),
 // 40 (4.0 inglés) o es (española), de roms/plus3-41.rom, plus3-40.rom o
@@ -197,7 +202,11 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	// el Scorpion ZS-256 (1991): su ROM 2.95 de 64 KB (BASIC 128, BASIC 48,
 	// el monitor y TR-DOS), la de ZEsarUX
 	{ModelScorpion, "scorpion", "zs256", ModelFamilyPentagon, MODEL_SCORPION, "ZS256",
-	 "romscorpion", "scorpion.rom", 0x10000, "Scorpion"}
+	 "romscorpion", "scorpion.rom", 0x10000, "Scorpion"},
+	// Spec256: el 48K (con su ROM, como el 16K) y un AY, como el programa de
+	// DOS y el core de MiSTer; los juegos (.256, .GFX) le dan los colores
+	{ModelSpec256, "spec256", 0,   ModelFamilyOther, MODEL_48K | MODEL_SPEC256, "Spec256",
+	 0,           0,            0,       0}
 };
 
 // Fila de ModelList de cada TModel (el valor de TModel no es el orden de F7),
@@ -223,7 +232,8 @@ static constexpr unsigned char ModelRow[ModelCount] =
 	16,	// ModelPentagon
 	17,	// ModelPentagon512
 	18,	// ModelPentagon1024
-	19	// ModelScorpion
+	19,	// ModelScorpion
+	20	// ModelSpec256
 };
 
 static constexpr bool ModelRowsMatch (unsigned i = 0)
@@ -241,7 +251,7 @@ static inline const TModelInfo &GetModelInfo (TModel Model)
 // TS2068 la del TC2068 y los Pentagon 512 y 1024 la del 128)
 static constexpr TModel ModelROMOwner (TModel Model)
 {
-	return   Model == Model16K ? Model48K : Model == ModelTS2068 ? ModelTC2068
+	return   Model == Model16K || Model == ModelSpec256 ? Model48K : Model == ModelTS2068 ? ModelTC2068
 	       : Model == ModelPentagon512 || Model == ModelPentagon1024 ? ModelPentagon : Model;
 }
 
@@ -578,7 +588,11 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	// por línea, 312 líneas, el papel en la línea 64) sin contención, con
 	// INT de 36 T; la imagen, como la del 48K
 	{"Scorpion ZS-256", "Scorpion", CodeModel128K, 3500000, 69888, 224, 64, 312,
-	 14336, 57246, 3, 0, 36, true, 0, true, 0, true}
+	 14336, 57246, 3, 0, 36, true, 0, true, 0, true},
+	// Spec256: los tiempos del 48K, con el AY (en 0xFFFD y 0xBFFD, como el
+	// interfaz AY del 48K)
+	{"Spec256", "Spec256", CodeModel48K, 3500000, 69888, 224, 64, 312,
+	 14336, 57246, 3, 0, 32, true}
 };
 
 // El 48K de Sinclair, inglés o español (no el 16K): la LEC, el altavoz...

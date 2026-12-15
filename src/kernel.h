@@ -150,6 +150,8 @@ private:
 	boolean LoadCartridge (const char *pPath);
 	boolean LoadDock (const char *pPath);
 	boolean LoadScreen (const char *pPath);
+	boolean LoadSpec256 (const char *pPath);	// .256 o .GFX (kernelspectrum.cpp)
+	int ReadSpec256Part (const char *pGFX, const char *pExt, u8 *pBuffer, unsigned nMax);
 	// ZX81 con el emulador de Paul Farrow (kernelzx81.cpp)
 	boolean StartZX81 (const char *pProgram);	// 0: solo arrancarlo; si no, un .P
 	// El ZX81 de verdad (kernelzx81.cpp, zx81machine.h): otra máquina
@@ -872,6 +874,7 @@ private:
 	unsigned		m_nZipPending;
 	int			m_nZipUnit;		// ZIP abierto desde Alt+U: su unidad (o -1)
 	boolean			m_bIndicators;		// indicators=1: D, H, M1-M8 y grabación
+	boolean			m_bSpec256Credit;	// spec256credit=1: los créditos del juego al cargarlo
 	boolean			m_bF5Files;		// f5=files: F5 abre los ficheros y Alt+F5 hace la NMI
 	volatile u8		m_LastReport[8];	// último informe USB (modificadores + 6 teclas)
 

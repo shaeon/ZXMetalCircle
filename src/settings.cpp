@@ -54,6 +54,10 @@ static TSettingDef Settings[] =
 	{"rompentagon",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "pentagon.rom",			"default", TRUE},
 	{"romscorpion",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "scorpion.rom",			"default", TRUE},
 	{"spectrumcart", N_("Cartucho Spectrum"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	// Spec256 (con un juego cargado)
+	{"spec256col",	N_("Colores"),		SETTINGS_MODEL_PAGE, "0|1", N_("los del juego|originales"),	"0",	TRUE},
+	{"spec256mix",	N_("Mezcla de atributos"), SETTINGS_MODEL_PAGE, "1|0", N_("según el juego|ninguna"),	"1",	TRUE},
+	{"spec256credit", N_("Créditos del juego"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"plus2aver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "41", TRUE},
 	{"plus3ver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "40", TRUE},
 	// el ZX81 y el ZX80 (zx81machine.h)
@@ -1108,7 +1112,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// el «Error de brillo», en el Inves
 	if (strcmp (pKey, "ulaplus") == 0)
 	{
-		return !ModelIs (MODEL_TIMEX);		// los Timex llevan otro chip
+		return !ModelIs (MODEL_TIMEX | MODEL_SPEC256);	// los Timex llevan otro chip; Spec256, sus colores
 	}
 	if (strcmp (pKey, "invesbright") == 0)
 	{
@@ -1124,6 +1128,10 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "spectrumcart") == 0)
 	{
 		return ModelIs (MODEL_DOCK);
+	}
+	if (strncmp (pKey, "spec256", 7) == 0)
+	{
+		return ModelIs (MODEL_SPEC256);
 	}
 	// los Timex cargan en silencio (el SCLD no mezcla la cinta con el altavoz)
 	if (strcmp (pKey, "tapesound") == 0)
@@ -1174,7 +1182,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// los Timex)
 	if (strcmp (pKey, "ay48") == 0)
 	{
-		return ModelIs (MODEL_48K | MODEL_TK);
+		return ModelIs (MODEL_48K | MODEL_TK) && !ModelIs (MODEL_SPEC256);	// (el Spec256 ya lo lleva)
 	}
 	// el efecto nieve, en el 16K, 48K, 128K y +2 (no en los +2A/+3 ni los TK)
 	if (strcmp (pKey, "snow") == 0)
@@ -1314,6 +1322,14 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// TurboSound FM: con la TurboSound puesta en ese modelo
 	if (strcmp (pKey, "tsfm") == 0)
 	{
+#if RASPPI == 1
+		// en la Pi 1 y la Zero, con Spec256 no cabe (bench=2: 3,7 ms por
+		// cuadro, encima de los 15 del juego con los colores)
+		if (ModelIs (MODEL_SPEC256))
+		{
+			return FALSE;
+		}
+#endif
 		int nTS = Find ("turbosound");
 		return nTS >= 0 && IsApplicable ((unsigned) nTS) && GetValueItem ((unsigned) nTS) == 1;
 	}
@@ -1323,7 +1339,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		{
 			return FALSE;
 		}
-		return !ModelIs (MODEL_48K | MODEL_TK) || Is ("ay48", "1");
+		return !ModelIs (MODEL_48K | MODEL_TK) || ModelIs (MODEL_SPEC256) || Is ("ay48", "1");
 	}
 	// el Beta 128 en los 48K y 128K (como ESPectrum; el Pentagon lo lleva siempre)
 	if (strcmp (pKey, "beta128") == 0)

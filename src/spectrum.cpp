@@ -54,6 +54,8 @@ static const TFileType SpectrumFileTypes[] =
 	{".z81", FileSnapshot},		// el del ZX81 o del ZX80 (EightyOne)
 	{".pok", FilePokes},
 	{".scr", FileScreen},		// también las de los Timex (512 y color extendido)
+	{".256", FileSpec256},		// Spec256: el .256 de Alberto Conde
+	{".gfx", FileSpec256},		// y el paquete clásico (con el .SNA del mismo nombre)
 	{0,      FileUnknown}
 };
 
@@ -104,6 +106,9 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_pSpec256 = 0;
 	m_pSpec256Planes = 0;
 	m_bSpec256Begin = FALSE;
+	m_pSpec256Video = 0;
+	m_bSpec256Original = FALSE;
+	m_bSpec256Mix = TRUE;
 	m_nResetCount = 0;
 	m_bIssue2 = FALSE;
 	m_bAYInterface = FALSE;
@@ -177,7 +182,7 @@ const u8 *CSpectrum::GetROMFont (void) const
 // ¿Hay ROM para el modelo? El 16K/48K y el 128K siempre (van en el kernel)
 boolean CSpectrum::IsModelAvailable (TModel Model) const
 {
-	return    Model == Model16K || Model == Model48K || Model == Model128K
+	return    Model == Model16K || Model == Model48K || Model == Model128K || Model == ModelSpec256
 	       || m_pModelROM[Model] != 0
 	       || (Model == ModelScorpion && m_bProfWanted && m_pProfROM != 0);
 }
@@ -306,6 +311,7 @@ void CSpectrum::SetModelROM (TModel Model, const u8 *pROM)
 	if (Model == Model48K)
 	{
 		m_pModelROM[Model16K] = pROM;
+		m_pModelROM[ModelSpec256] = pROM;
 	}
 	if (Model == ModelTC2068)
 	{
@@ -344,7 +350,7 @@ void CSpectrum::SetModel (TModel Model)
 	m_bInves = ModelHas (Model, MODEL_INVES);
 	m_bTimex = ModelHas (Model, MODEL_TIMEX);
 	m_bEvenM1 = ModelHas (Model, MODEL_SCORPION);
-	m_ULA.SetULAplusEnabled (m_bULAplusWanted && !m_bTimex);
+	m_ULA.SetULAplusEnabled (m_bULAplusWanted && !m_bTimex && Model != ModelSpec256);	// (Spec256: los suyos)
 	m_nScreenEnd = m_bTimex ? 0x3B00 : 0x1B00;
 	m_bTimexDock = ModelHas (Model, MODEL_DOCK);
 
@@ -564,6 +570,12 @@ void CSpectrum::UpdateAY (boolean bForce)
 	// TurboSound: con el AY en los puertos del 128K
 	CAY8912 *pAY2 = bAY && GetTurboSound () && !m_bTimexDock ? &m_AY2 : 0;
 	boolean bTSFM = pAY2 != 0 && GetTSFM ();
+#if RASPPI == 1
+	if (m_Model == ModelSpec256)
+	{
+		bTSFM = FALSE;			// (no cabe en la Pi 1 y la Zero: ver settings.cpp)
+	}
+#endif
 	if (bTSFM != m_bTSFM || bForce)
 	{
 		m_FM.Reset ();
@@ -2245,6 +2257,13 @@ void CSpectrum::RunFrame (void)
 		m_pDebug->EndFrame ();		// (el mapa de memoria del cuadro)
 	}
 	m_ULA.EndFrame (m_nPortFE);
+	if (m_pSpec256Video != 0 && !m_bSpec256Original)
+	{
+		// Spec256: el papel con los colores de los planos (encima del de la
+		// ULA, que ya tiene el borde y los píxeles del Spectrum que se ven)
+		m_pSpec256Video->Render (m_ULA.GetScreen (), SCREEN_WIDTH, BORDER_LEFT, BORDER_TOP,
+					 m_pSpec256Planes + 0x4000, m_ULA.GetScreenPage (), m_ULA.GetFlash ());
+	}
 
 	// grabación de la entrada EAR externa: sus cambios de este cuadro
 	m_Deck.RecordEarInput (m_nFrameStart);
@@ -2793,6 +2812,8 @@ boolean CSpectrum::AttachSpec256 (boolean bOn)
 			delete [] m_pSpec256Planes;
 			m_pSpec256Planes = 0;
 		}
+		delete m_pSpec256Video;		// (y el juego, si lo había)
+		m_pSpec256Video = 0;
 		return TRUE;
 	}
 
@@ -2824,4 +2845,82 @@ boolean CSpectrum::AttachSpec256 (boolean bOn)
 	m_bSpec256Begin = TRUE;
 	m_CPU.setExecDone (true);
 	return TRUE;
+}
+
+const char *CSpectrum::LoadSpec256 (const TSpec256Game *pGame)
+{
+	if (m_Model != ModelSpec256)
+	{
+		SetModel (ModelSpec256);
+	}
+	Reset ();				// (quita el juego de antes)
+
+	CSpec256Video *pVideo = new CSpec256Video;
+	if (pVideo == 0)
+	{
+		return N_("Spec256: no hay memoria");
+	}
+
+	// el Z80: la memoria y los registros
+	for (unsigned a = 0; a < 0xC000; a++)
+	{
+		m_Mem.Write ((u16) (0x4000 + a), pGame->Mem[a]);
+	}
+	m_CPU.setRegAF (pGame->AF);
+	m_CPU.setRegBC (pGame->BC);
+	m_CPU.setRegDE (pGame->DE);
+	m_CPU.setRegHL (pGame->HL);
+	m_CPU.setRegAFx (pGame->AF2);
+	m_CPU.setRegBCx (pGame->BC2);
+	m_CPU.setRegDEx (pGame->DE2);
+	m_CPU.setRegHLx (pGame->HL2);
+	m_CPU.setRegIX (pGame->IX);
+	m_CPU.setRegIY (pGame->IY);
+	m_CPU.setRegSP (pGame->SP);
+	m_CPU.setRegPC (pGame->PC);
+	m_CPU.setRegI (pGame->I);
+	m_CPU.setRegR (pGame->R);
+	m_CPU.setIFF1 (pGame->bIFF1);
+	m_CPU.setIFF2 (pGame->bIFF2);
+	m_CPU.setIM ((Z80::IntMode) (pGame->IM <= 2 ? pGame->IM : 0));
+	m_CPU.setHalted (false);
+	OutPort (0x00FE, pGame->nBorder);
+
+	// el AY, como lo dejó el juego (AYS1)
+	if (pGame->bAY)
+	{
+		for (unsigned r = 0; r < 16; r++)
+		{
+			OutPort (0xFFFD, (u8) r);
+			OutPort (0xBFFD, pGame->AYRegs[r]);
+		}
+		OutPort (0xFFFD, pGame->nAYSelected);
+	}
+
+	// los 8 carriles, con los registros del Z80, y los planos del juego
+	if (!AttachSpec256 (TRUE))
+	{
+		delete pVideo;
+		return N_("Spec256: no hay memoria");
+	}
+	memcpy (m_pSpec256Planes + 0x4000, pGame->Planes, sizeof pGame->Planes);
+	if (pGame->bROMFont)
+	{
+		memcpy (m_pSpec256Planes + 0x3D00, pGame->ROMFont, sizeof pGame->ROMFont);
+	}
+	m_pSpec256->SetMonoArith (pGame->bMono);
+
+	pVideo->SetGame (pGame);
+	pVideo->SetMix (m_bSpec256Mix);
+	m_pSpec256Video = pVideo;
+	return 0;
+}
+
+void CSpectrum::SetSpec256Mix (boolean bMix)
+{
+	m_bSpec256Mix = bMix;
+	if (m_pSpec256Video != 0)
+	{
+		m_pSpec256Video->SetMix (bMix);
+	}
 }

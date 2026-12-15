@@ -47,7 +47,7 @@ jobs:
           sed 's#"roms/#"../../roms/#' ../../src/roms.S > roms_host.S
           echo '.section .note.GNU-stack,"",@progbits' >> roms_host.S
           S=../../src; M=../../third_party/mame
-          CORE="$S/spectrum.cpp $S/debugctl.cpp $S/ula.cpp $S/zxmemory.cpp $S/pagers.cpp $S/timexdock.cpp $S/divmmc.cpp $S/ata.cpp $S/smuc.cpp $S/gsound.cpp $S/midiout.cpp $S/tapedeck.cpp $S/snapshot.cpp $S/ay8912.cpp $S/tsfm.cpp $S/cmos.cpp $S/audiomixer.cpp $S/tape.cpp $S/hostinput.cpp $S/zxkeyboard.cpp \
+          CORE="$S/spectrum.cpp $S/spec256file.cpp $S/spec256video.cpp $S/debugctl.cpp $S/ula.cpp $S/zxmemory.cpp $S/pagers.cpp $S/timexdock.cpp $S/divmmc.cpp $S/ata.cpp $S/smuc.cpp $S/gsound.cpp $S/midiout.cpp $S/tapedeck.cpp $S/snapshot.cpp $S/ay8912.cpp $S/tsfm.cpp $S/cmos.cpp $S/audiomixer.cpp $S/tape.cpp $S/hostinput.cpp $S/zxkeyboard.cpp \
                 $S/interface1.cpp $S/plus3disk.cpp $S/beta128.cpp $S/wd1793.cpp $S/sdcard.cpp $S/spectranet.cpp $S/earinput.cpp \
                 $S/zxnet.cpp $M/*.cpp $M/compat/*.cpp $S/inflate.cpp ../../third_party/z80cpp/z80.cpp ../../third_party/ymfm/ymfm_opn.cpp ../../third_party/ymfm/ymfm_ssg.cpp ../../third_party/ymfm/ymfm_adpcm.cpp"
           FLAGS="-O2 -std=c++17 -DWITH_BREAKPOINT_SUPPORT -I. -I$S -I../../third_party/z80cpp -I../../third_party/ymfm -I$M/compat -I$M"
@@ -173,6 +173,8 @@ jobs:
           ./z80_memptr_test
           g++ $FLAGS -o spec256_test spec256_test.cpp ../../third_party/z80cpp/z80.cpp
           ./spec256_test
+          g++ $FLAGS -o spec256game_test spec256game_test.cpp $CORE roms_host.S
+          ./spec256game_test
           g++ $FLAGS -o sp_test sp_test.cpp $CORE roms_host.S
           ./sp_test
           g++ $FLAGS -o zx81_test zx81_test.cpp $S/zx81.cpp $CORE roms_host.S

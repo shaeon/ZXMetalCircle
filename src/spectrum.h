@@ -40,6 +40,8 @@
 #include "z80.h"
 #include "z80operations.h"
 #include "spec256.h"
+#include "spec256file.h"
+#include "spec256video.h"
 #include <circle/types.h>
 
 class CSnapshot;
@@ -437,7 +439,7 @@ public:
 	// ULAplus (64 colores, puertos 0xBF3B/0xFF3B)
 	// ULAplus (ulaplus=): no en los Timex, que llevan otro chip
 	void SetULAplusEnabled (boolean bEnabled)
-		{ m_bULAplusWanted = bEnabled; m_ULA.SetULAplusEnabled (bEnabled && !m_bTimex); }
+		{ m_bULAplusWanted = bEnabled; m_ULA.SetULAplusEnabled (bEnabled && !m_bTimex && m_Model != ModelSpec256); }
 	// SCLD de los Timex: puerto FF (modo de vídeo, INT, DOCK/EXROM) y F4 (HSR)
 	u8 GetSCLDPortFF (void) const		{ return m_nSCLD; }
 	// Timex: los puertos FF y F4 del SCLD (snapshots; nada en los demás)
@@ -516,17 +518,31 @@ public:
 	uint8_t breakpoint (uint16_t address, uint8_t opcode) override;
 	void execDone (void) override;
 
-	// Spec256 (fase 1: solo el motor, para medir; ver docs/spec256): los 8
-	// carriles detrás del Z80, con los planos de las 48K (la ROM, de solo
-	// lectura) copia de la memoria. Con FALSE, fuera
+	// Spec256: los 8 carriles detrás del Z80, con los planos de las 48K (la
+	// ROM, de solo lectura) copia de la memoria (bench=2). Con FALSE, fuera
 	boolean AttachSpec256 (boolean bOn);
 	boolean IsSpec256Attached (void) const	{ return m_pSpec256 != 0; }
+
+	// Un juego de Spec256 (spec256file.h): pasa al modelo Spec256 y lo
+	// arranca con sus colores. 0 si va bien; si no, el error (sin memoria).
+	// Un reset u otro modelo lo quitan (queda el 48K con AY)
+	const char *LoadSpec256 (const TSpec256Game *pGame);
+	boolean IsSpec256Game (void) const	{ return m_pSpec256Video != 0; }
+	// «Colores»: los del juego (FALSE) o los originales (TRUE)
+	void SetSpec256Original (boolean bOriginal)	{ m_bSpec256Original = bOriginal; }
+	boolean IsSpec256Original (void) const	{ return m_bSpec256Original; }
+	// «Mezcla de atributos»: según el juego (TRUE) o ninguna
+	void SetSpec256Mix (boolean bMix);
+	boolean IsSpec256Mix (void) const	{ return m_bSpec256Mix; }
 
 private:
 	typedef CSpec256Engine<TSpec256Swar> CSpec256;
 	CSpec256 *m_pSpec256;
 	u64 *m_pSpec256Planes;
 	boolean m_bSpec256Begin;		// la siguiente execute empieza instrucción
+	CSpec256Video *m_pSpec256Video;		// con un juego cargado
+	boolean m_bSpec256Original;
+	boolean m_bSpec256Mix;
 	TSpec256Master Spec256State (void) const;
 	static uint8_t Spec256Read (uint16_t nAddress, void *pParam);
 

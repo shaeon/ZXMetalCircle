@@ -236,7 +236,9 @@ int main (void)
 	chk ("Marca ->: Amstrad, con su primer modelo (+2)", ModelIs ("plus2") && strcmp (Brand (), "Amstrad") == 0);
 	Model ("48k");
 	S.Step (S.Find ("_marca"), -1);
-	chk ("Marca <- desde Sinclair: ZX80/ZX81, con su primer modelo (ZX80)", ModelIs ("zx80"));
+	chk ("Marca <- desde Sinclair: Otros (Spec256)", ModelIs ("spec256") && strcmp (Brand (), "Otros") == 0);
+	S.Step (S.Find ("_marca"), -1);
+	chk ("Marca <- desde Otros: ZX80/ZX81, con su primer modelo (ZX80)", ModelIs ("zx80"));
 	S.Step (S.Find ("_marca"), -1);
 	chk ("Marca <- desde ZX80/ZX81: Pentagon (el Pentagon 128)", ModelIs ("pentagon"));
 	S.Step (S.Find ("_marca"), -1);
@@ -249,7 +251,13 @@ int main (void)
 	S.Step (S.Find ("_marca"), 1);
 	chk ("Marca -> desde Pentagon: ZX80/ZX81 (el ZX80)", ModelIs ("zx80"));
 	S.Step (S.Find ("_marca"), 1);
-	chk ("Marca -> desde ZX80/ZX81: Sinclair (el 16K)", ModelIs ("16k"));
+	chk ("Marca -> desde ZX80/ZX81: Otros (Spec256)", ModelIs ("spec256"));
+	S.Step (S.Find ("_marca"), 1);
+	chk ("Marca -> desde Otros: Sinclair (el 16K)", ModelIs ("16k"));
+	chk ("Spec256: sus opciones (Colores, Mezcla, Créditos), sin ULAplus ni interfaz AY",
+	     (Model ("spec256"), Shows ("spec256col") && Shows ("spec256mix") && Shows ("spec256credit")
+	      && !Shows ("ulaplus") && !Shows ("ay48") && Shows ("turbosound")));
+	chk ("las opciones de Spec256, solo en él", (Model ("48k"), !Shows ("spec256col")) && Shows ("ay48"));
 	Model ("pentagon");
 	chk ("Pentagon: su ROM en sus opciones", Shows ("rompentagon") && !Shows ("rom128"));
 
