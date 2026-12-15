@@ -60,3 +60,8 @@ teclado y su cinta, teclas, ROMs de `roms/` y lo que hay en la pantalla) y se ej
   tabla que tenía el kernel, y `FindModel` y `ModelHas` siguen igual.
 - `cpm_test.cpp`: el CP/M de LEC (`boot/cpm/cpm22_lec.tzx`) arranca en el 48K y en el 128K
   en modo 48K, y responde a DIR.
+- `spec256_test.cpp`: el motor de Spec256 (`src/spec256.h`, los 8 carriles detrás del Z80).
+  Con los planos iguales a la memoria hace lo mismo que z80cpp en millones de instrucciones
+  aleatorias (con prefijos, interrupciones y NMI), en la versión de 64 bits y en la de un byte;
+  la de 64 bits da lo mismo que 8 de un byte con planos distintos; y el contrato (direcciones
+  del maestro, el acarreo de cada carril, PUSH AF, la ROM, CALL, la aritmética mono).

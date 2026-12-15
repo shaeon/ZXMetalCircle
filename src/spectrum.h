@@ -39,6 +39,7 @@
 #include "zxkeyboard.h"
 #include "z80.h"
 #include "z80operations.h"
+#include "spec256.h"
 #include <circle/types.h>
 
 class CSnapshot;
@@ -513,6 +514,21 @@ public:
 	void interruptHandlingTime (int32_t wstates) override;
 	bool isActiveINT (void) override;
 	uint8_t breakpoint (uint16_t address, uint8_t opcode) override;
+	void execDone (void) override;
+
+	// Spec256 (fase 1: solo el motor, para medir; ver docs/spec256): los 8
+	// carriles detrás del Z80, con los planos de las 48K (la ROM, de solo
+	// lectura) copia de la memoria. Con FALSE, fuera
+	boolean AttachSpec256 (boolean bOn);
+	boolean IsSpec256Attached (void) const	{ return m_pSpec256 != 0; }
+
+private:
+	typedef CSpec256Engine<TSpec256Swar> CSpec256;
+	CSpec256 *m_pSpec256;
+	u64 *m_pSpec256Planes;
+	boolean m_bSpec256Begin;		// la siguiente execute empieza instrucción
+	TSpec256Master Spec256State (void) const;
+	static uint8_t Spec256Read (uint16_t nAddress, void *pParam);
 
 private:
 	void UpdatePaging (void);

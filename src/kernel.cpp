@@ -8825,7 +8825,13 @@ TShutdownMode CKernel::Run (void)
 
 	// bench=1: medir la velocidad de la emulación (con la red aún parada,
 	// para que no moleste)
-	if (m_Options.GetAppOptionDecimal ("bench", 0) != 0)
+	// (bench=2: la del motor de Spec256)
+	unsigned nBench = m_Options.GetAppOptionDecimal ("bench", 0);
+	if (nBench == 2)
+	{
+		RunSpec256Benchmark ();
+	}
+	else if (nBench != 0)
 	{
 		RunBenchmark ();
 	}

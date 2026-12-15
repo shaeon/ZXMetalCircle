@@ -436,6 +436,8 @@ private:
 			 WiFiStepReboot, WiFiStepCountry };
 	void RunBenchmark (void);		// bench=1 (kernelbench.cpp)
 	void RunRenderBenchmark (CString *pReport);
+	void RunSpec256Benchmark (void);	// bench=2 (kernelbench.cpp)
+	unsigned MeasureFrames (const char *pName, unsigned nWarmup, unsigned *pMin, unsigned *pMax);
 
 	void WiFiRows (void);
 	boolean WiFiLoad (void);

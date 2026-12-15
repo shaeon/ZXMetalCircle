@@ -101,6 +101,9 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_nTrapSave (0x04D0),
 	m_nHSR (0)
 {
+	m_pSpec256 = 0;
+	m_pSpec256Planes = 0;
+	m_bSpec256Begin = FALSE;
 	m_nResetCount = 0;
 	m_bIssue2 = FALSE;
 	m_bAYInterface = FALSE;
@@ -159,6 +162,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 
 CSpectrum::~CSpectrum (void)
 {
+	AttachSpec256 (FALSE);
 	delete m_pDisk;
 	delete [] m_pProfROM;
 	m_pKeyboard = 0;
@@ -382,6 +386,7 @@ void CSpectrum::SetModel (TModel Model)
 
 void CSpectrum::Reset (void)
 {
+	AttachSpec256 (FALSE);			// (Spec256, fase 1: solo para medir)
 	m_bFrameOpen = FALSE;			// (un cuadro a medias del depurador: de nuevo)
 	m_nFrameCount = 0;
 	m_Mem.Reset ();
@@ -1261,6 +1266,12 @@ void CSpectrum::addressOnBus (uint16_t address, int32_t wstates)
 void CSpectrum::interruptHandlingTime (int32_t wstates)
 {
 	AddCPU (wstates);
+
+	if (m_pSpec256 != 0)
+	{
+		m_pSpec256->Interrupt (m_CPU.getRegSP ());	// (aún sin guardar el PC)
+		m_bSpec256Begin = TRUE;
+	}
 
 	// Inves: en el refresco que sigue al M1 de la INT el TAHC10 cree ver una
 	// escritura y pone en la RAM, en la dirección I:R, lo que hay en el bus:
@@ -2203,6 +2214,13 @@ void CSpectrum::RunFrame (void)
 			return;			// (el cuadro sigue abierto)
 		}
 
+		if (m_pSpec256 != 0 && m_bSpec256Begin)
+		{
+			// Spec256: los carriles, con el estado de antes de la instrucción
+			m_bSpec256Begin = FALSE;
+			m_pSpec256->Begin (Spec256State (), Spec256Read, this);
+		}
+
 		m_CPU.execute ();
 
 		if (m_bNMIPending && m_nTstates >= nTstatesFrame / 2)
@@ -2725,4 +2743,81 @@ boolean CSpectrum::IsDiskAccelerating (void) const
 	u64 nNow = m_nFrameStart + m_nTstates;
 	return    (HasDiskDrive () && m_pDisk->RecentlyUsed (nNow, m_pTiming->nClockFreq))
 	       || (m_Beta.IsConnected () && m_Beta.RecentlyUsed (nNow, m_pTiming->nClockFreq));
+}
+
+// Spec256: después de cada instrucción entera (z80cpp llama solo con
+// setExecDone, que está puesto solo con el motor)
+void CSpectrum::execDone (void)
+{
+	if (m_pSpec256 != 0)
+	{
+		m_pSpec256->End (Spec256State (), Spec256Read, this);
+		m_bSpec256Begin = TRUE;
+	}
+}
+
+TSpec256Master CSpectrum::Spec256State (void) const
+{
+	TSpec256Master M;
+	M.AF = m_CPU.getRegAF ();
+	M.BC = m_CPU.getRegBC ();
+	M.DE = m_CPU.getRegDE ();
+	M.HL = m_CPU.getRegHL ();
+	M.IX = m_CPU.getRegIX ();
+	M.IY = m_CPU.getRegIY ();
+	M.SP = m_CPU.getRegSP ();
+	M.PC = m_CPU.getRegPC ();
+	M.I = m_CPU.getRegI ();
+	M.R = m_CPU.getRegR ();
+	return M;
+}
+
+uint8_t CSpectrum::Spec256Read (uint16_t nAddress, void *pParam)
+{
+	return ((const CSpectrum *) pParam)->m_Mem.Read (nAddress);
+}
+
+boolean CSpectrum::AttachSpec256 (boolean bOn)
+{
+	if (!bOn)
+	{
+		if (m_pSpec256 != 0)
+		{
+			m_CPU.setExecDone (false);
+			delete m_pSpec256;
+			m_pSpec256 = 0;
+			delete [] m_pSpec256Planes;
+			m_pSpec256Planes = 0;
+		}
+		return TRUE;
+	}
+
+	if (m_pSpec256 == 0)
+	{
+		m_pSpec256 = new CSpec256;
+		m_pSpec256Planes = new u64[4 * 0x4000];
+		if (m_pSpec256 == 0 || m_pSpec256Planes == 0)
+		{
+			delete m_pSpec256;
+			m_pSpec256 = 0;
+			delete [] m_pSpec256Planes;
+			m_pSpec256Planes = 0;
+			return FALSE;
+		}
+		for (unsigned nSlot = 0; nSlot < 4; nSlot++)
+		{
+			m_pSpec256->SetSlot (nSlot, m_pSpec256Planes + nSlot * 0x4000, nSlot == 0);
+		}
+	}
+
+	// los planos, la memoria de ahora; los carriles, los registros
+	for (unsigned a = 0; a < 0x10000; a++)
+	{
+		m_pSpec256->PokeMaster ((uint16_t) a, m_Mem.Read ((u16) a));
+	}
+	m_pSpec256->SetFromMaster (Spec256State (), m_CPU.getRegAFx (), m_CPU.getRegBCx (),
+				   m_CPU.getRegDEx (), m_CPU.getRegHLx ());
+	m_bSpec256Begin = TRUE;
+	m_CPU.setExecDone (true);
+	return TRUE;
 }
