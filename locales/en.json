@@ -1246,6 +1246,7 @@
 	"No es un juego de Spec256 (.ezx)": "Not a Spec256 game (.ezx)",
 	"Spec256: el .ezx está mal": "Spec256: the .ezx is damaged",
 	"Spec256: el .ezx se grabó con TR-DOS o el Interface 1": "Spec256: the .ezx was saved with TR-DOS or the Interface 1",
+	"Spec256: el .256 está cortado": "Spec256: the .256 is cut short",
 	"Este modelo no tiene ranura para cartuchos .DCK": "This model has no slot for .DCK cartridges",
 	"SCR de color (Timex): en blanco y negro": "Timex colour SCR: in black and white",
 	"SCR de 512 (Timex): reducida a 256": "Timex 512 SCR: reduced to 256",

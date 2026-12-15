@@ -13,6 +13,7 @@ CSpec256Video::CSpec256Video (void)
 	m_bBkOverFF (false),
 	m_bBrightInMix (false),
 	m_bMixPaper (false),
+	m_bPaper00InkFF (false),
 	m_nUpFrom (256 - 64),
 	m_nDown (0),
 	m_bBackground (false),
@@ -50,6 +51,15 @@ void CSpec256Video::SetGame (const TSpec256Game *pGame)
 			}
 		}
 	}
+	for (unsigned b = 0; b < 2; b++)
+	{
+		unsigned nLevel = b ? 0xFF : 0xD7;
+		for (unsigned c = 0; c < 8; c++)
+		{
+			m_Spectrum[b][c] = RGB565 (((c & 2) ? nLevel << 16 : 0) | ((c & 4) ? nLevel << 8 : 0) | ((c & 1) ? nLevel : 0));
+		}
+	}
+	m_bPaper00InkFF = pGame->bPaper00InkFF;
 	m_bDOS = pGame->bDOS;
 	m_bAttrHide = pGame->bAttrHide;
 	m_bBkOverFF = pGame->bBkOverFF;
@@ -111,7 +121,7 @@ void CSpec256Video::Indices (uint64_t x, uint8_t *pIndex)
 // Un píxel: nBG, el índice del fondo (sin fondo, 0); nULA, el del Spectrum
 // (*pPass, si es ese: no se recuerda, porque la ULA lo pinta en el cuadro
 // siguiente si el juego lo escribe después de que pase el haz)
-TPixel CSpec256Video::Pixel (uint8_t i, uint8_t nAttr, unsigned nBG, TPixel nULA, bool *pPass) const
+TPixel CSpec256Video::Pixel (uint8_t i, uint8_t nAttr, bool bFlashOn, unsigned nBG, TPixel nULA, bool *pPass) const
 {
 	unsigned nInk = nAttr & 0x07;
 	unsigned nPaper = (nAttr >> 3) & 0x07;
@@ -132,6 +142,13 @@ TPixel CSpec256Video::Pixel (uint8_t i, uint8_t nAttr, unsigned nBG, TPixel nULA
 			return m_Palette[0xC0 | (nInk << 3) | (i & 7)];
 		}
 		return m_Palette[i];
+	}
+	if (m_bPaper00InkFF && (i == 0 || i == 0xFF))
+	{
+		// el .256 de Karabas Go (las reglas de ZX-Poly): el 0, el papel; el
+		// FF, la tinta (con el parpadeo)
+		bool bInk = (i == 0xFF) != bFlashOn;
+		return m_Spectrum[(nAttr >> 6) & 1][bInk ? nInk : nPaper];
 	}
 	bool bBG = nBG != 0 && (i == 0 || (i == 0xFF && m_bBkOverFF && nInk != 7));
 	if (bBG)
@@ -187,7 +204,7 @@ void CSpec256Video::Render (TPixel *pScreen, unsigned nWidth, unsigned x0, unsig
 			{
 				unsigned nBG = m_bBackground ? pBG[c * 8 + k] : 0;
 				bool bPass;
-				pOut[k] = Pixel (Index[k], nAttr, nBG, pOut[k], &bPass);
+				pOut[k] = Pixel (Index[k], nAttr, bFlash && (nAttr & 0x80), nBG, pOut[k], &bPass);
 				nPass |= bPass ? 1 << k : 0;
 			}
 			memcpy (m_Out[nAddr], pOut, sizeof m_Out[nAddr]);

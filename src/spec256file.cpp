@@ -150,6 +150,7 @@ static void Defaults (TSpec256Game *pGame)
 	pGame->nBGRules = 0;
 	pGame->bDOS = pGame->bMono = pGame->bAttrHide = false;
 	pGame->bIssue2 = pGame->bKeepF = pGame->bHoldData = false;
+	pGame->bPaper00InkFF = false;
 	pGame->nRules = 0;
 	pGame->nMaster = 0;
 	pGame->bPalette = false;
@@ -318,8 +319,8 @@ const char *Spec256Load256 (const uint8_t *pData, unsigned nSize, TSpec256Game *
 	pGame->DE2 = Word (r + 20);
 	pGame->HL2 = Word (r + 22);
 	pGame->IY = Word (r + 24);
-	pGame->bIFF1 = (r[26] & 0x08) != 0;
-	pGame->bIFF2 = (r[26] & 0x04) != 0;
+	pGame->bIFF1 = (r[26] & 0x04) != 0;	// ({IFF2, IFF1} en los bits 3 y 2)
+	pGame->bIFF2 = (r[26] & 0x08) != 0;
 	pGame->IM = r[26] & 0x03;
 	pGame->nBorder = r[27] & 0x07;
 
@@ -2033,7 +2034,7 @@ void Spec256Save256 (const TSpec256Game *pGame, uint8_t *pOut)
 	PutWord (r + 20, pGame->DE2);
 	PutWord (r + 22, pGame->HL2);
 	PutWord (r + 24, pGame->IY);
-	r[26] = (uint8_t) ((pGame->bIFF1 ? 0x08 : 0) | (pGame->bIFF2 ? 0x04 : 0) | (pGame->IM & 3));
+	r[26] = (uint8_t) ((pGame->bIFF2 ? 0x08 : 0) | (pGame->bIFF1 ? 0x04 : 0) | (pGame->IM & 3));
 	r[27] = pGame->nBorder & 7;
 	pOut[PORT_AT] = pGame->b128K ? pGame->nPort7FFD & 0x1F : 0x30;
 
@@ -2151,4 +2152,272 @@ void Spec256Save256 (const TSpec256Game *pGame, uint8_t *pOut)
 
 	memcpy (pOut + OPT_AT, "OPT1", 4);
 	pOut[OPT_AT + 4] = CORE_LEVEL;
+}
+
+// ---------------------------------------------------------------------------
+// El .256 de Karabas Go (spec256.py de karabas-go-tools, Andy Karpov): la RAM
+// de 4000-FFFF (los bancos 5, 2 y 0), sus planos (8 bytes por dirección, el
+// byte p el plano p), los registros (como en el de Alberto) y, si sigue
+// «K256», la cola: banderas, mezcla, fondos y reglas, paleta, las páginas de
+// las tablas de bytes al revés, los planos de las ROM, los fondos, el bloque
+// de 128K, el de las reglas (los 12 de DOS) y el de las ventanas
+// ---------------------------------------------------------------------------
+
+#define K256_MEM	0				// la RAM, 49152 bytes
+#define K256_PLANES	0xC000				// sus planos, 8 bytes por dirección
+#define K256_REGS	(K256_PLANES + 0xC000 * 8)	// 442368
+#define K256_EXT	(K256_REGS + 28)		// 442396
+#define K256_HEAD	848				// cabecera, paleta y 16 reglas
+
+bool Spec256IsK256 (const uint8_t *pData, unsigned nSize)
+{
+	return    nSize == K256_EXT
+	       || (nSize >= K256_EXT + K256_HEAD && memcmp (pData + K256_EXT, "K256", 4) == 0);
+}
+
+static uint64_t Word64 (const uint8_t *p)
+{
+	uint64_t n = 0;
+	for (unsigned i = 0; i < 8; i++)
+	{
+		n |= (uint64_t) p[i] << (i * 8);
+	}
+	return n;
+}
+
+// Una regla de fondos de condiciones de un byte (dirección, máscara, valor,
+// «<»): las seguidas con «=» se juntan en una de hasta 4 bytes; caben dos.
+// FALSE si no cabe
+struct TK256Cond
+{
+	uint16_t nAddr;
+	uint8_t nMask, nValue;
+	bool bLess;
+};
+
+static bool K256Rule (const TK256Cond *pConds, unsigned nConds, uint8_t nAction, TSpec256Game *pGame)
+{
+	if (pGame->nBGRules >= SPEC256_MAX_BGRULES)
+	{
+		return false;
+	}
+	TSpec256BGRule R;
+	memset (&R, 0, sizeof R);
+	R.nAction = nAction;
+	unsigned nTests = 0;
+	for (unsigned i = 0; i < nConds; i++)
+	{
+		const TK256Cond &C = pConds[i];
+		TSpec256BGTest *pLast = nTests > 0 ? &R.Test[nTests - 1] : 0;
+		if (   pLast != 0 && !C.bLess && pLast->nMode == 1 && pLast->nWidth < 4
+		    && C.nAddr == (uint16_t) (pLast->nAddr + pLast->nWidth))
+		{
+			pLast->nMask |= (uint32_t) C.nMask << (8 * pLast->nWidth);
+			pLast->nExpected |= (uint32_t) (C.nValue & C.nMask) << (8 * pLast->nWidth);
+			pLast->nWidth++;
+			continue;
+		}
+		if (nTests >= 2)
+		{
+			return false;
+		}
+		TSpec256BGTest &T = R.Test[nTests++];
+		T.nAddr = C.nAddr;
+		T.bMapped = C.nAddr >= 0x4000;
+		T.nMode = C.bLess ? 3 : 1;
+		T.nWidth = 1;
+		T.nMask = C.nMask;
+		T.nExpected = C.bLess ? C.nValue : (C.nValue & C.nMask);
+	}
+	pGame->BGRules[pGame->nBGRules++] = R;
+	return true;
+}
+
+static uint8_t K256Action (uint8_t n)
+{
+	return n == 0xFD || n == 0xFF ? SPEC256_BG_HOLD : n >= SPEC256_MAX_BG ? SPEC256_MAX_BG : n;
+}
+
+const char *Spec256LoadK256 (const uint8_t *pData, unsigned nSize, TSpec256Game *pGame)
+{
+	if (!Spec256IsK256 (pData, nSize))
+	{
+		return N_("No es un juego de Spec256 (.256)");
+	}
+	Defaults (pGame);
+
+	// la memoria: 4000-FFFF son los bancos 5, 2 y 0
+	static const unsigned Banks[3] = {5, 2, 0};
+	for (unsigned s = 0; s < 3; s++)
+	{
+		memcpy (pGame->Mem[Banks[s]], pData + K256_MEM + s * 0x4000, 0x4000);
+		for (unsigned o = 0; o < 0x4000; o++)
+		{
+			pGame->Planes[Banks[s]][o] = Word64 (pData + K256_PLANES + (s * 0x4000 + o) * 8);
+		}
+	}
+
+	// los registros, en el orden del core (los del de Alberto)
+	const uint8_t *r = pData + K256_REGS;
+	pGame->AF = Word (r + 0);
+	pGame->AF2 = Word (r + 2);
+	pGame->I = r[4];
+	pGame->R = r[5];
+	pGame->SP = Word (r + 6);
+	pGame->PC = Word (r + 8);
+	pGame->BC = Word (r + 10);
+	pGame->DE = Word (r + 12);
+	pGame->HL = Word (r + 14);
+	pGame->IX = Word (r + 16);
+	pGame->BC2 = Word (r + 18);
+	pGame->DE2 = Word (r + 20);
+	pGame->HL2 = Word (r + 22);
+	pGame->IY = Word (r + 24);
+	pGame->bIFF1 = (r[26] & 0x04) != 0;
+	pGame->bIFF2 = (r[26] & 0x08) != 0;
+	pGame->IM = r[26] & 0x03;
+	pGame->nBorder = r[27] & 0x07;
+	if (nSize == K256_EXT)
+	{
+		return 0;			// (sin la cola: nada más)
+	}
+
+	// la cabecera
+	const uint8_t *h = pData + K256_EXT;
+	uint8_t nFlags = h[5];
+	pGame->bPaper00InkFF = (nFlags & 0x02) != 0;
+	pGame->bAttrHide = (nFlags & 0x04) != 0;
+	pGame->bBkOverFF = (nFlags & 0x08) != 0;
+	pGame->nUp = h[6];
+	pGame->nDown = h[7];
+	unsigned nBackgrounds = h[8];
+	for (unsigned i = 0; i < 256; i++)
+	{
+		memcpy (pGame->Palette[i], h + 16 + i * 3, 3);
+	}
+	pGame->bPalette = true;
+
+	// lo que sigue, cada parte si su bandera lo dice
+	unsigned nNeeded = K256_HEAD + ((nFlags & 0x01) ? 0x4000 * 8 : 0) + ((nFlags & 0x10) ? 0x4000 * 8 : 0)
+			 + nBackgrounds * SPEC256_BG_PIXELS + ((nFlags & 0x20) ? 8 + 5 * 0x4000 * 9 : 0)
+			 + ((nFlags & 0x40) ? 160 : 0) + ((nFlags & 0x80) ? 64 : 0);
+	if (nSize < K256_EXT + nNeeded)
+	{
+		return N_("Spec256: el .256 está cortado");
+	}
+	const uint8_t *p = h + K256_HEAD;
+	for (unsigned nROM = 0; nROM < 2; nROM++)
+	{
+		if (nFlags & (nROM == 0 ? 0x01 : 0x10))
+		{
+			for (unsigned a = 0; a < 0x4000; a++, p += 8)
+			{
+				pGame->ROM[nROM][a] = Word64 (p);
+			}
+			pGame->bROM[nROM] = true;
+		}
+	}
+	for (unsigned b = 0; b < nBackgrounds; b++, p += SPEC256_BG_PIXELS)
+	{
+		if (b < SPEC256_MAX_BG)
+		{
+			memcpy (pGame->Background[b], p, SPEC256_BG_PIXELS);
+		}
+	}
+	pGame->nBackgrounds = nBackgrounds < SPEC256_MAX_BG ? nBackgrounds : SPEC256_MAX_BG;
+	pGame->bBackground = pGame->nBackgrounds > 0;
+	if (nFlags & 0x20)
+	{
+		// de 128K: el 7FFD y los bancos 1, 3, 4, 6 y 7
+		pGame->b128K = true;
+		pGame->nPort7FFD = p[0] & 0x3F;
+		p += 8;
+		static const unsigned Others[5] = {1, 3, 4, 6, 7};
+		for (unsigned i = 0; i < 5; i++)
+		{
+			memcpy (pGame->Mem[Others[i]], p, 0x4000);
+			p += 0x4000;
+			for (unsigned o = 0; o < 0x4000; o++, p += 8)
+			{
+				pGame->Planes[Others[i]][o] = Word64 (p);
+			}
+		}
+	}
+
+	// las reglas de los fondos: las del bloque (los de DOS) o las de la
+	// cabecera (las del .CFG: «NN: addr=VVh»)
+	if (nFlags & 0x40)
+	{
+		const uint8_t *t = p;
+		p += 160;
+		pGame->bDOS = (t[0] & 0x01) != 0;
+		pGame->bMono = (t[0] & 0x02) != 0;
+		pGame->nBGDefault = t[1] == 0xFE ? SPEC256_MAX_BG : K256Action (t[1]);
+		unsigned nLess = Word (t + 68);
+		for (unsigned i = 0; i < 16; i++)
+		{
+			const uint8_t *q = t + 72 + i * 4;
+			unsigned nNeed = Word (q + 1);
+			if (q[0] == 0xFF || nNeed == 0)
+			{
+				continue;
+			}
+			TK256Cond Conds[16];
+			unsigned nConds = 0;
+			for (unsigned c = 0; c < 16; c++)
+			{
+				if (nNeed & (1 << c))
+				{
+					const uint8_t *e = t + 4 + c * 4;
+					Conds[nConds++] = {(uint16_t) Word (e), e[2], e[3], (nLess & (1 << c)) != 0};
+				}
+			}
+			// por dirección (las de varios bytes, juntas)
+			for (unsigned a = 1; a < nConds; a++)
+			{
+				for (unsigned b = a; b > 0 && Conds[b].nAddr < Conds[b - 1].nAddr; b--)
+				{
+					TK256Cond x = Conds[b];
+					Conds[b] = Conds[b - 1];
+					Conds[b - 1] = x;
+				}
+			}
+			K256Rule (Conds, nConds, q[0] == 0xFE ? SPEC256_MAX_BG : K256Action (q[0]), pGame);
+		}
+	}
+	else if (h[9] > 0)
+	{
+		for (unsigned i = 0; i < 16 && i < h[9]; i++)
+		{
+			const uint8_t *q = h + 784 + i * 4;
+			if (q[0] != 0xFF)
+			{
+				TK256Cond C = {(uint16_t) Word (q + 1), 0xFF, q[3], false};
+				K256Rule (&C, 1, K256Action (q[0]), pGame);
+			}
+		}
+		pGame->nBGDefault = SPEC256_BG_HOLD;
+	}
+	PhysTests (pGame);
+
+	// las ventanas de lectura y las tablas de bytes al revés (cada carril
+	// lee por su dirección en esas páginas)
+	if (nFlags & 0x80)
+	{
+		for (unsigned i = 0; i < p[0] && i < 8; i++)
+		{
+			const uint8_t *w = p + 8 + i * 6;
+			TSpec256Rule R = {w[0], w[1], w[2], w[3], (w[4] & 1) != 0, w[5]};
+			AddRule (pGame, R);
+		}
+	}
+	for (unsigned i = 0; i < 3; i++)
+	{
+		if (h[13 + i] != 0)
+		{
+			TSpec256Rule R = {h[13 + i], h[13 + i], 0, 0, false, 0};
+			AddRule (pGame, R);
+		}
+	}
+	return 0;
 }

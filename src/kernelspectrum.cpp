@@ -525,6 +525,10 @@ boolean CKernel::LoadSpec256 (const char *pPath)
 		TSpec256PartParam Param = {this, pPath};
 		pError = Spec256LoadEZX (m_pWork, nSize, pName, Spec256PartCallback, &Param, pGame);
 	}
+	else if (Spec256IsK256 (m_pWork, nSize))
+	{
+		pError = Spec256LoadK256 (m_pWork, nSize, pGame);	// el de Karabas Go
+	}
 	else if (!Spec256Is256 (nSize))
 	{
 		pError = N_("No es un juego de Spec256 (.256)");

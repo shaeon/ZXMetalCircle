@@ -602,6 +602,95 @@ static void TestSave (void)
 	chk ("F8: uno de 48K, bloqueado", Spec256Load256 (Out, sizeof Out, &G2) == 0 && !G2.b128K);
 }
 
+// El .256 de Karabas Go, de mentira: la RAM y sus planos, los registros y la
+// cola con todos sus bloques (128K, ROM 1 y ROM 0, dos fondos, las reglas de
+// los de DOS y las ventanas)
+static void TestK256 (void)
+{
+	const unsigned EXT = 0xC000 * 9 + 28;
+	std::vector<u8> F (EXT, 0);
+	F[0] = 0xA5;						// 4000
+	for (unsigned i = 0; i < 8; i++) F[0xC000 + i] = (u8) (i + 1);	// sus planos
+	F[0x8000 + 0x20] = 0xC3;				// C000 (banco 0)
+	static const u8 Regs[28] = {0x11, 0x22, 0x33, 0x44, 0x3F, 0x7E, 0x00, 0xFE, 0x72, 0x00,
+				    0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A,
+				    0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x08 | 1, 4};	// IFF2 (bit 3), IM 1
+	memcpy (&F[0xC000 * 9], Regs, 28);
+	chk ("K256: Spec256IsK256 (sin cola, 442396 bytes)", Spec256IsK256 (F.data (), (unsigned) F.size ())
+	     && !Spec256Is256 ((unsigned) F.size ()) && !Spec256IsK256 (F.data (), 442397));
+	const char *pError = Spec256LoadK256 (F.data (), (unsigned) F.size (), &G);
+	uint64_t n0 = 0;
+	for (unsigned i = 0; i < 8; i++) n0 |= (uint64_t) (i + 1) << (i * 8);
+	chk ("K256 sin cola: la RAM, los planos y los registros (IFF2 en el bit 3)",
+	     pError == 0 && !G.b128K && M48 (0) == 0xA5 && P48 (0) == n0 && M48 (0x8020) == 0xC3
+	     && G.AF == 0x2211 && G.PC == 0x0072 && G.IY == 0x100F && G.bIFF2 && !G.bIFF1 && G.IM == 1
+	     && G.nBorder == 4 && !G.bPalette);
+
+	// la cola
+	std::vector<u8> T (848, 0);
+	memcpy (&T[0], "K256", 4);
+	T[4] = 2;
+	T[5] = 0x01 | 0x02 | 0x08 | 0x10 | 0x20 | 0x40 | 0x80;
+	T[6] = 12; T[7] = 3;					// la mezcla
+	T[8] = 2;						// dos fondos
+	T[13] = 0xF1;						// una tabla de bytes al revés
+	T[16 + 5 * 3] = 0x77;					// la paleta
+	std::vector<u8> ROM1 (0x4000 * 8, 0), ROM0 (0x4000 * 8, 0);
+	ROM1[0x3D08 * 8 + 2] = 0x55;
+	ROM0[0x100 * 8] = 0x66;
+	std::vector<u8> BG (2 * 49152, 0);
+	BG[49152 + 9] = 0x42;					// el fondo 1
+	std::vector<u8> B128 (8 + 5 * 0x4000 * 9, 0);
+	B128[0] = 0x10 | 3;					// 7FFD: el banco 3
+	B128[8 + 1 * 0x4000 * 9 + 7] = 0x99;			// el banco 3, byte 7
+	B128[8 + 1 * 0x4000 * 9 + 0x4000 + 7 * 8 + 1] = 0x80;	// y sus planos
+	std::vector<u8> Rules (160, 0);
+	Rules[0] = 0x01 | 0x02;					// DOS y mono
+	Rules[1] = 0xFE;					// sin regla: ninguno
+	const u8 Conds[4][4] = {{0x00, 0x40, 0xFF, 0x07}, {0x01, 0x40, 0xFF, 0xC0}, {0x02, 0x40, 0x0F, 0x7C},
+				{0xF4, 0xCB, 0xFF, 0x08}};	// 4000-4002 (=) y CBF4 (<)
+	for (unsigned i = 0; i < 4; i++) memcpy (&Rules[4 + i * 4], Conds[i], 4);
+	Rules[68] = 0x08;					// la 3, con «<»
+	const u8 R0[4] = {1, 0x07, 0x00, 0}, R1[4] = {0xFD, 0x08, 0x00, 0}, R2[4] = {0xFF, 0, 0, 0};
+	memcpy (&Rules[72], R0, 4); memcpy (&Rules[76], R1, 4); memcpy (&Rules[80], R2, 4);
+	std::vector<u8> Win (64, 0);
+	Win[0] = 1;
+	const u8 W0[6] = {0xF2, 0xFF, 0xA6, 0xFF, 1, 0xFF};
+	memcpy (&Win[8], W0, 6);
+	for (auto *v : {&T, &ROM1, &ROM0, &BG, &B128, &Rules, &Win}) F.insert (F.end (), v->begin (), v->end ());
+	pError = Spec256LoadK256 (F.data (), (unsigned) F.size (), &G);
+	chk ("K256: las banderas (Paper00InkFF, BkOverFF), la mezcla, la paleta",
+	     pError == 0 && G.bPaper00InkFF && G.bBkOverFF && !G.bAttrHide && G.nUp == 12 && G.nDown == 3
+	     && G.bPalette && G.Palette[5][0] == 0x77);
+	chk ("K256: las ROM en color", G.bROM[0] && G.ROM[0][0x3D08] == 0x550000ULL && G.bROM[1] && G.ROM[1][0x100] == 0x66);
+	chk ("K256: los fondos", G.bBackground && G.nBackgrounds == 2 && G.Background[1][9] == 0x42);
+	chk ("K256: de 128K, el 7FFD y los otros bancos",
+	     G.b128K && G.nPort7FFD == 0x13 && G.Mem[3][7] == 0x99 && G.Planes[3][7] == 0x8000ULL);
+	chk ("K256: las reglas de los de DOS (tres bytes seguidos, uno; «<»; el de antes)",
+	     G.bDOS && G.bMono && G.nBGDefault == SPEC256_MAX_BG && G.nBGRules == 2
+	     && G.BGRules[0].nAction == 1 && G.BGRules[0].Test[0].nAddr == 0x4000 && G.BGRules[0].Test[0].nWidth == 3
+	     && G.BGRules[0].Test[0].nMask == 0x0FFFFF && G.BGRules[0].Test[0].nExpected == 0x0CC007
+	     && G.BGRules[0].Test[0].nPhys == 5 * 0x4000 && G.BGRules[0].Test[1].nMode == 0
+	     && G.BGRules[1].nAction == SPEC256_BG_HOLD && G.BGRules[1].Test[0].nMode == 3
+	     && G.BGRules[1].Test[0].nAddr == 0xCBF4 && G.BGRules[1].Test[0].nExpected == 8);
+	chk ("K256: las ventanas y la tabla de bytes al revés",
+	     G.nRules == 2 && G.Rules[0].nLo == 0xF2 && G.Rules[0].nOp == 0xA6 && G.Rules[0].bNegate && G.Rules[0].nXor == 0xFF
+	     && G.Rules[1].nLo == 0xF1 && G.Rules[1].nHi == 0xF1 && G.Rules[1].nMask == 0);
+	chk ("K256: cortado, no", Spec256LoadK256 (F.data (), (unsigned) F.size () - 1, &G) != 0);
+
+	// sin el bloque de las reglas: las de la cabecera (las del .CFG)
+	F[EXT + 5] = 0;
+	F[EXT + 8] = 0;
+	F[EXT + 9] = 1;
+	const u8 H0[4] = {2, 0x1B, 0x7D, 0x19};		// el 2 con 7D1B = 19
+	memcpy (&F[EXT + 784], H0, 4);
+	F.resize (EXT + 848);
+	pError = Spec256LoadK256 (F.data (), (unsigned) F.size (), &G);
+	chk ("K256: las reglas de la cabecera, «el de antes» sin ninguna",
+	     pError == 0 && !G.b128K && G.nBGRules == 1 && G.BGRules[0].nAction == 2 && G.BGRules[0].Test[0].nAddr == 0x7D1B
+	     && G.BGRules[0].Test[0].nExpected == 0x19 && G.nBGDefault == SPEC256_BG_HOLD && !G.bPaper00InkFF);
+}
+
 // La imagen de una celda: x0 = 0, y0 = 0, una imagen de 256 x 192
 static TPixel Screen[256 * 192];
 static u8 RAM[6912];
@@ -692,6 +781,17 @@ static void TestVideo (void)
 	V.SetGame (&G);
 	RenderCell (V, C3, 0x2D, 0, ULA);		// tinta 5, papel 5
 	chk ("AttrHide: tinta = papel, como en el Spectrum", Screen[1] == ULA && Screen[4] == ULA);
+
+	// Paper00InkFF (el .256 de Karabas Go): el 0, el papel; el FF, la tinta
+	G.bAttrHide = false;
+	G.bDOS = false;
+	G.bPaper00InkFF = true;
+	V.SetGame (&G);
+	static const uint8_t CP[8] = {0, 0xFF, 0x10, 0, 0, 0, 0, 0};
+	RenderCell (V, CP, 0x0D, 0, ULA);			// tinta 5, papel 1
+	chk ("Paper00InkFF: el 0, el papel; el FF, la tinta; los demás, la paleta",
+	     Screen[0] == RGB565 (0x0000D7) && Screen[1] == RGB565 (0x00D7D7) && Screen[2] == Pal (0x10));
+	G.bPaper00InkFF = false;
 
 	// lo que se recuerda: la misma celda, la misma imagen; otro color, otra
 	G.bAttrHide = false;
@@ -908,6 +1008,7 @@ int main (void)
 	Test256 ();
 	TestEZX ();
 	TestSave ();
+	TestK256 ();
 	TestVideo ();
 	S = new CSpectrum (&kb, &tape);
 	TestMachine ();

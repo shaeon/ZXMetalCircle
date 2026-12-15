@@ -103,6 +103,7 @@ struct TSpec256Game
 	bool bDOS;			// renderizado de DOS: C0-FF, la tinta; FF no pasa
 	bool bMono;			// aritmética mono
 	bool bAttrHide;			// tinta = papel: como en el Spectrum
+	bool bPaper00InkFF;		// (Karabas Go, como ZX-Poly) el 0, el papel; el FF, la tinta
 	bool bIssue2;			// el puerto FE como un Issue 2
 	bool bKeepF;			// PUSH AF tras POP AF: el F de cada plano
 	bool bHoldData;			// (Army Moves: no se emula)
@@ -147,6 +148,11 @@ static inline uint64_t &Spec256Planes (TSpec256Game *pGame, uint16_t nAddress)
 // Un .256, de 48K (la paginación bloqueada) o de 128K. 0 si va bien; si no,
 // el error (en español, para T ())
 const char *Spec256Load256 (const uint8_t *pData, unsigned nSize, TSpec256Game *pGame);
+
+// El .256 de Karabas Go (el de karabas-go-tools de Andy Karpov, otro formato
+// con el mismo nombre: 442396 bytes y una cola «K256»), de 48K o de 128K
+bool Spec256IsK256 (const uint8_t *pData, unsigned nSize);
+const char *Spec256LoadK256 (const uint8_t *pData, unsigned nSize, TSpec256Game *pGame);
 
 // El .256 de un juego (F8): lo que tiene pGame, con la memoria, los planos y
 // los registros de ahora. pOut, de SPEC256_256_SIZE bytes

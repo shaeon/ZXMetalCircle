@@ -56,13 +56,15 @@ public:
 	static void Indices (uint64_t nPlanes, uint8_t *pIndex);
 
 private:
-	TPixel Pixel (uint8_t nIndex, uint8_t nAttr, unsigned nBG, TPixel nULA, bool *pPass) const;
+	TPixel Pixel (uint8_t nIndex, uint8_t nAttr, bool bFlashOn, unsigned nBG, TPixel nULA, bool *pPass) const;
 
 private:
 	TPixel m_Palette[256];
 	TPixel m_Mixed[2][8][256];	// [brillo][tinta o papel][índice]
 	bool m_bMix;
 	bool m_bDOS, m_bAttrHide, m_bBkOverFF, m_bBrightInMix, m_bMixPaper;
+	bool m_bPaper00InkFF;		// (Karabas Go) el 0, el papel; el FF, la tinta
+	TPixel m_Spectrum[2][8];	// [brillo][color], para m_bPaper00InkFF
 	unsigned m_nUpFrom, m_nDown;	// se mezclan los >= m_nUpFrom y los < m_nDown
 	bool m_bBackground;		// el fondo elegido
 	uint8_t *m_pBackgrounds;	// los del juego (nBackgrounds x 256 x 192)

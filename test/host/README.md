@@ -70,8 +70,8 @@ teclado y su cinta, teclas, ROMs de `roms/` y lo que hay en la pantalla) y se ej
   letra (PRINT SQR 2, FOR … NEXT, CIRCLE) y las trampas de cinta como en `tapedeck_test`.
 - `spec256game_test.cpp`: los juegos de Spec256 con juegos de mentira (los de verdad no se reparten);
   también los de 128K (el .SNA con sus .GFn y el .GFA, el .256 y el modelo Spec256 128K con la
-  paginación), el .ezx (sin comprimir y comprimido con NRV2E), F8 (el .256 que se graba vuelve a dar
-  lo mismo) y los planos del depurador:
+  paginación), el .ezx (sin comprimir y comprimido con NRV2E), el .256 de Karabas Go (sin cola y con
+  todos sus bloques), F8 (el .256 que se graba vuelve a dar lo mismo) y los planos del depurador:
   el paquete clásico (.SNA, .GFX traspuesto a planos, .CFG con sus reglas de fondos, .B00-.B03, .GFB,
   .PAL, la tabla de juegos por SHA-256, las tablas de bits y los perfiles de EmuZWin) y el .256 (todos
   sus bloques, también BGX1 y las ventanas de RUL1), las reglas de la imagen
