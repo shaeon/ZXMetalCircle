@@ -206,6 +206,22 @@ only work if the ROM has the standard routines in place.
              package, where this one comes from). CRC32: ecae4c34. Chosen in
              "ROM" of the 48K options (rom48=opense.rom). Commands are typed
              letter by letter. The tape traps work.
+ zx48k_hsp.rom ZX48k_HSP v0.1 by ruijtunes (2026), the 48K ROM
+             with new, faster and more accurate routines (SQR, CIRCLE, DRAW,
+             EXP, LN, SIN/COS/TAN, RND, addition, multiplication...),
+             corrections of errors of the 1982 ROM and an editor where
+             commands are typed letter by letter (ENTER turns the words into
+             commands). Unmodified, as published by its author at
+             https://github.com/ruijtunes/ZX_ROM-New-routines-Fast-Accurate
+             (release v0.1, ZX48k_HSP.rom). CRC32: 0297cb34. Its new
+             routines are CC BY-NC 4.0: it may be shared for free, crediting
+             the author, but NOT sold: if you sell cards, kits or devices
+             with this SD card, remove zx48k_hsp.rom and zx48k_hsp.txt or ask
+             the author for permission. The notice, the credits and the full
+             license are in zx48k_hsp.txt, which always goes with the ROM. No
+             warranty; its author tested it in emulators. Chosen in "ROM" of
+             the 48K options (rom48=zx48k_hsp.rom). The tape traps and esxDOS
+             work.
  profrom.rom   Scorpion ProfROM 4.01 (MOA, 1997), the first 256 KB of
              Unreal Speccy's scorp_prof401.rom: four sets of the Scorpion's
              four ROMs. CRC32: 520f4c15. Its copyright is unclear; the other

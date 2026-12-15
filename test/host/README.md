@@ -65,3 +65,5 @@ teclado y su cinta, teclas, ROMs de `roms/` y lo que hay en la pantalla) y se ej
   aleatorias (con prefijos, interrupciones y NMI), en la versión de 64 bits y en la de un byte;
   la de 64 bits da lo mismo que 8 de un byte con planos distintos; y el contrato (direcciones
   del maestro, el acarreo de cada carril, PUSH AF, la ROM, CALL, la aritmética mono).
+- `hsp48_test.cpp`: la ROM ZX48k_HSP (`roms/zx48k_hsp.rom`) en el 48K: arranca, el BASIC letra a
+  letra (PRINT SQR 2, FOR … NEXT, CIRCLE) y las trampas de cinta como en `tapedeck_test`.

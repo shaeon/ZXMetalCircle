@@ -207,6 +207,22 @@ solo funcionan si la ROM tiene las rutinas estandar en su sitio.
              Debian, de donde sale esta). CRC32: ecae4c34. Se elige en
              "ROM" de las opciones del 48K (rom48=opense.rom). Las ordenes se
              escriben letra a letra. Las trampas de cinta funcionan.
+ zx48k_hsp.rom ZX48k_HSP v0.1 de ruijtunes (2026), la ROM del 48K
+             con rutinas nuevas mas rapidas y exactas (SQR, CIRCLE, DRAW,
+             EXP, LN, SIN/COS/TAN, RND, la suma, la multiplicacion...),
+             errores de la de 1982 corregidos y un editor que se escribe
+             letra a letra (ENTER pasa las palabras a ordenes). Tal cual la
+             publica su autor en
+             https://github.com/ruijtunes/ZX_ROM-New-routines-Fast-Accurate
+             (release v0.1, ZX48k_HSP.rom). CRC32: 0297cb34. Sus rutinas
+             nuevas son CC BY-NC 4.0: se puede repartir gratis citando al
+             autor, pero NO vender: si vendes tarjetas, kits o aparatos con
+             esta SD, quita zx48k_hsp.rom y zx48k_hsp.txt o pide permiso al
+             autor. El aviso, los creditos y la licencia entera van en
+             zx48k_hsp.txt, que acompana siempre a la ROM. Sin garantia;
+             su autor la ha probado en emuladores. Se elige en "ROM" de las
+             opciones del 48K (rom48=zx48k_hsp.rom). Las trampas de cinta y
+             esxDOS funcionan.
  profrom.rom   ProfROM 4.01 del Scorpion (MOA, 1997), los primeros 256 KB
              de scorp_prof401.rom de Unreal Speccy: cuatro juegos de las
              cuatro ROMs del Scorpion. CRC32: 520f4c15. Su copyright no

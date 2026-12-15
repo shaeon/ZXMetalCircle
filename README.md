@@ -131,7 +131,7 @@ Done:
 - Spectrum +3e (Garry Lancaster's ROMs) with a hard disk on a ZXMMC card: .VHD, .IMG, .RAW and .HDF images.
 - divMMC with esxDOS 0.9.0: its card is an image (`hdd/esxdos.img`) and whatever is left in the `esxdos_i` folder is copied into it; divMMC ports on the +3e; on the TC2068 with its ROM, esxDOS's TC2068 version. Or a divIDE (`divmmc=divide`) with the same disk as IDE master.
 - Spectranet network card, with the official firmware.
-- Your own ROMs for any machine (`roms` folder of the SD card). OpenSE BASIC 3.2.1, a free ROM, is included as an alternative ROM for the 16K and 48K.
+- Your own ROMs for any machine (`roms` folder of the SD card). OpenSE BASIC 3.2.1, a free ROM, is included as an alternative ROM for the 16K and 48K, and ZX48k_HSP by ruijtunes, the 48K ROM with faster and more accurate routines (CC BY-NC 4.0: not for sale; see `roms/README.txt`).
 - Network over WiFi or cable: web server to manage the SD card from a browser, with the emulator settings and a text editor (`cmdline.txt`, `.pok`…) (it can be turned off, made read-only or protected with a password), time by NTP, and search and download of programs from ZXDB over HTTPS, from the web page or from the emulator's own file browser (F3).
 - Settings screens in the emulator (F1, C), with saving to `cmdline.txt` and Pi restart. F7 chooses the model by brand (Sinclair, Amstrad, Investrónica, Timex, Microdigital...), and each model has its own options (its ROM, among them).
 - WiFi network chosen from the Pi itself (settings, page 7), with a list of the nearby networks by signal strength and the connection step on screen.

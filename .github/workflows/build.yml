@@ -155,6 +155,8 @@ jobs:
           ./tapedeck_test
           g++ $FLAGS -o opense_test opense_test.cpp $CORE roms_host.S
           ./opense_test
+          g++ $FLAGS -o hsp48_test hsp48_test.cpp $CORE roms_host.S
+          ./hsp48_test
           g++ $FLAGS -o filetypes_test filetypes_test.cpp $S/filetypes.cpp $CORE roms_host.S
           ./filetypes_test
           g++ $FLAGS -o state_test state_test.cpp $CORE roms_host.S
