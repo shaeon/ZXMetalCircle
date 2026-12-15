@@ -258,6 +258,9 @@ int main (void)
 	     (Model ("spec256"), Shows ("spec256col") && Shows ("spec256mix") && Shows ("spec256credit")
 	      && !Shows ("ulaplus") && !Shows ("ay48") && Shows ("turbosound")));
 	chk ("las opciones de Spec256, solo en él", (Model ("48k"), !Shows ("spec256col")) && Shows ("ay48"));
+	chk ("Spec256 128K: las mismas, y su marca",
+	     (Model ("spec256-128"), Shows ("spec256col") && Shows ("spec256mix") && Shows ("spec256credit")
+	      && !Shows ("ulaplus") && !Shows ("ay48") && Shows ("turbosound") && strcmp (Brand (), "Otros") == 0));
 	Model ("pentagon");
 	chk ("Pentagon: su ROM en sus opciones", Shows ("rompentagon") && !Shows ("rom128"));
 

@@ -121,6 +121,11 @@ unsigned CKernel::MachineStateFormat (unsigned nFormat)
 	// el cartucho del Timex, la RAM de los Pentagon 512 y 1024 y la de la
 	// TKMEM-128 solo caben en el .SZX; la del Scorpion, en el .Z80 o el .SZX
 	// (no en el .SNA)
+	// un juego de Spec256, en un .256 (con sus colores)
+	if (m_pSpectrum->IsSpec256Game ())
+	{
+		return 3;
+	}
 	if (   m_pSpectrum->HasDockContents () || ModelHas (m_pSpectrum->GetModel (), MODEL_P512)
 	    || m_pSpectrum->IsTKMEMActive ())
 	{
@@ -135,7 +140,7 @@ unsigned CKernel::MachineStateFormat (unsigned nFormat)
 // a SnapMenuResult.
 boolean CKernel::MachineAskStateFormat (unsigned nFormat)
 {
-	if (nFormat == 2 || !IsSpectrumActive () || !m_pSpectrum->IsULAplusInUse ())
+	if (nFormat >= 2 || !IsSpectrumActive () || !m_pSpectrum->IsULAplusInUse ())
 	{
 		return FALSE;
 	}
@@ -502,7 +507,25 @@ boolean CKernel::LoadSpec256 (const char *pPath)
 			pError = Spec256LoadClassic (m_pWork, nSize, pName, Spec256PartCallback, &Param, pGame);
 		}
 	}
-	else if (!Spec256Is256 (nSize) || nSize > WORK_BUFFER_SIZE || !ReadSource (pPath, m_pWork, nSize))
+	else if (nSize > WORK_BUFFER_SIZE || !ReadSource (pPath, m_pWork, nSize))
+	{
+		pError = N_("No es un juego de Spec256 (.256)");
+	}
+	else if (nLen > 4 && strcasecmp (pPath + nLen - 4, ".ezx") == 0)
+	{
+		// el .ezx de EmuZWin (y un .CFG al lado, si lo hay)
+		const char *pName = pPath;
+		for (const char *p = pPath; *p != '\0'; p++)
+		{
+			if (*p == '/')
+			{
+				pName = p + 1;
+			}
+		}
+		TSpec256PartParam Param = {this, pPath};
+		pError = Spec256LoadEZX (m_pWork, nSize, pName, Spec256PartCallback, &Param, pGame);
+	}
+	else if (!Spec256Is256 (nSize))
 	{
 		pError = N_("No es un juego de Spec256 (.256)");
 	}
@@ -513,9 +536,11 @@ boolean CKernel::LoadSpec256 (const char *pPath)
 
 	if (pError == 0)
 	{
-		if (m_pSpectrum->GetModel () != ModelSpec256 || IsZX81Active () || IsRealZX81Active ())
+		// el Spec256, o el Spec256 128K con los juegos de 128K
+		TModel Model = pGame->b128K ? ModelSpec256_128 : ModelSpec256;
+		if (m_pSpectrum->GetModel () != Model || IsZX81Active () || IsRealZX81Active ())
 		{
-			SetModel (ModelSpec256);
+			SetModel (Model);
 		}
 		pError = m_pSpectrum->LoadSpec256 (pGame);
 	}

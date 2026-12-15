@@ -1,7 +1,8 @@
 //
 // spec256file.h - Los juegos de Spec256: el .256 de Alberto Conde (el
-// formato del core de MiSTer) y el paquete clásico de Spec256 y EmuZWin
-// (.SNA + .GFX + .B00... + .CFG + .PAL + .GFB), del 48K
+// formato del core de MiSTer), el paquete clásico de Spec256 y EmuZWin
+// (.SNA + .GFX + .B00... + .CFG + .PAL + .GFB, .GFA y .GF0-.GF7 en los de
+// 128K) y el .ezx de EmuZWin, de 48K y de 128K
 //
 // Lo que necesita el emulador para jugarlo: la memoria del Z80, la de los 8
 // planos (cada dirección, un byte por plano: el byte p del u64, el plano p,
@@ -34,13 +35,14 @@
 #define SPEC256_BG_HOLD		255	// la regla deja el fondo que había
 #define SPEC256_MAX_MASTER	8
 
-// Una condición de una regla de fondos (BGX1): los nWidth bytes de nAddr (en
-// el 48K), con la máscara, comparados con nExpected (1 =, 2 ≠, 3 <, 4 ≥;
+// Una condición de una regla de fondos (BGX1): los nWidth bytes de nPhys (en
+// los bancos de RAM), con la máscara, comparados con nExpected (1 =, 2 ≠, 3 <, 4 ≥;
 // 0, siempre). Fuera de la RAM del 48K, nInitial
 struct TSpec256BGTest
 {
-	uint16_t nAddr;
-	bool bMapped;
+	uint16_t nAddr;			// la del Z80 (al cargar)
+	uint32_t nPhys;			// la de los bancos de RAM (banco x 16K + dirección)
+	bool bMapped;			// en la RAM (si no, nInitial)
 	uint8_t nMode, nWidth;
 	uint32_t nMask, nExpected, nInitial;
 };
@@ -65,13 +67,18 @@ struct TSpec256MasterRule
 
 struct TSpec256Game
 {
-	// la RAM del 48K (0x4000-0xFFFF): la del Z80 y la de los planos
-	uint8_t Mem[0xC000];
-	uint64_t Planes[0xC000];
+	// la RAM: los 8 bancos de 16K del 128K, la del Z80 y la de los planos.
+	// En uno de 48K, 4000, 8000 y C000 son los bancos 5, 2 y 0
+	uint8_t Mem[8][0x4000];
+	uint64_t Planes[8][0x4000];
+	bool b128K;			// de 128K: el modelo Spec256 128K
+	uint8_t nPort7FFD;		// (de 128K) el banco de C000, la pantalla y la ROM
 
-	// el juego de caracteres de la ROM (0x3D00-0x3FFF) en color (GRX1)
-	bool bROMFont;
-	uint64_t ROMFont[0x300];
+	// las ROM en color: [0] la del 48K (en el 128K, la 1, la del 48 BASIC;
+	// GRX1 y el .GFB), [1] la 0 del 128K (el .GFA). Una palabra a 0: sin
+	// color (el byte de la ROM de la máquina)
+	bool bROM[2];
+	uint64_t ROM[2][0x4000];
 
 	// los registros (PC, el del .SNA de 48K: 0x0072, el RETN de la ROM)
 	uint16_t AF, BC, DE, HL, AF2, BC2, DE2, HL2, IX, IY, SP, PC;
@@ -121,26 +128,57 @@ struct TSpec256Game
 	bool bNewer;
 };
 
-// Un .256 (de 48K). 0 si va bien; si no, el error (en español, para T ())
+// El banco de una dirección del Z80 (0x4000-0xFFFF) en el juego, y su byte
+// y sus planos
+static inline unsigned Spec256BankOf (const TSpec256Game *pGame, uint16_t nAddress)
+{
+	unsigned nSlot = nAddress >> 14;
+	return nSlot == 1 ? 5 : nSlot == 2 ? 2 : pGame->b128K ? pGame->nPort7FFD & 7 : 0;
+}
+static inline uint8_t &Spec256Mem (TSpec256Game *pGame, uint16_t nAddress)
+{
+	return pGame->Mem[Spec256BankOf (pGame, nAddress)][nAddress & 0x3FFF];
+}
+static inline uint64_t &Spec256Planes (TSpec256Game *pGame, uint16_t nAddress)
+{
+	return pGame->Planes[Spec256BankOf (pGame, nAddress)][nAddress & 0x3FFF];
+}
+
+// Un .256, de 48K (la paginación bloqueada) o de 128K. 0 si va bien; si no,
+// el error (en español, para T ())
 const char *Spec256Load256 (const uint8_t *pData, unsigned nSize, TSpec256Game *pGame);
+
+// El .256 de un juego (F8): lo que tiene pGame, con la memoria, los planos y
+// los registros de ahora. pOut, de SPEC256_256_SIZE bytes
+#define SPEC256_256_SIZE	1383373
+void Spec256Save256 (const TSpec256Game *pGame, uint8_t *pOut);
 
 // Lee la parte pExt del paquete clásico (".SNA", ".CFG", ".B00".., ".PAL",
 // ".GFB"; con '/' delante, un fichero de la misma carpeta: "/ROM0.GFX") a
 // pBuffer: los bytes, o -1 si no está o no cabe en nMax
 typedef int TSpec256ReadPart (const char *pExt, uint8_t *pBuffer, unsigned nMax, void *pParam);
 
-// El paquete clásico: el .GFX y el resto con pReadPart (el .SNA de 48K hace
-// falta). pName: el nombre del fichero, sin la carpeta (para reconocer los de
-// DOS como los reconocía su programa)
+// El paquete clásico: el .GFX y el resto con pReadPart (el .SNA, de 48K o de
+// 128K, hace falta; los de 128K, con sus .GF0-.GF7 y el .GFA). pName: el
+// nombre del fichero, sin la carpeta (para reconocer los de DOS como los
+// reconocía su programa)
 const char *Spec256LoadClassic (const uint8_t *pGFX, unsigned nGFX, const char *pName,
 				TSpec256ReadPart *pReadPart, void *pParam, TSpec256Game *pGame);
+
+// Un .ezx de EmuZWin (comprimido o no): la máquina, los colores de los
+// bancos y de las ROM, los fondos, la paleta, el .CFG y el AY. pReadPart, si
+// no es 0, para un .CFG al lado, que manda sobre el de dentro (como en las
+// herramientas de SPEC256_MISTER)
+bool Spec256IsEZX (const uint8_t *pData, unsigned nSize);
+const char *Spec256LoadEZX (const uint8_t *pData, unsigned nSize, const char *pName,
+			    TSpec256ReadPart *pReadPart, void *pParam, TSpec256Game *pGame);
 
 // ¿Es un .256 de Alberto Conde? (por el tamaño)
 bool Spec256Is256 (unsigned nSize);
 
 // El fondo que eligen las reglas en este cuadro (nSelected: el de antes).
-// pRead lee la memoria del Z80
-typedef uint8_t TSpec256ReadMem (uint16_t nAddress, void *pParam);
+// pRead lee los bancos de RAM (nPhys: banco x 16K + dirección)
+typedef uint8_t TSpec256ReadMem (uint32_t nPhys, void *pParam);
 unsigned Spec256SelectBackground (const TSpec256BGRule *pRules, unsigned nRules, uint8_t nDefault,
 				  unsigned nSelected, TSpec256ReadMem *pRead, void *pParam);
 

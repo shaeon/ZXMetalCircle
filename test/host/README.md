@@ -52,7 +52,7 @@ teclado y su cinta, teclas, ROMs de `roms/` y lo que hay en la pantalla) y se ej
   `LoadAnyFile`.
 - `state_test.cpp`: el estado a través de `CMachine` (F8 y cargar snapshots): en el 48K, el 128K
   y el +3, con .Z80, .SNA y .SZX, grabar, cargar en otra máquina y seguir igual; con la LEC en
-  uso no se graba.
+  uso no se graba; el .256 (el 4.º formato), solo con un juego de Spec256.
 - `input_test.cpp`: la entrada (`hostinput.h` y `zxkeyboard.h`) con 20000 pasos fijos de teclados
   USB, errores, Alt, teclas de función, menús, joysticks y mandos; la huella de todo lo que sale
   es la del teclado de antes de separar la parte genérica (fase 3d).
@@ -68,10 +68,13 @@ teclado y su cinta, teclas, ROMs de `roms/` y lo que hay en la pantalla) y se ej
   del maestro, el acarreo de cada carril, PUSH AF, la ROM, CALL, la aritmética mono).
 - `hsp48_test.cpp`: la ROM ZX48k_HSP (`roms/zx48k_hsp.rom`) en el 48K: arranca, el BASIC letra a
   letra (PRINT SQR 2, FOR … NEXT, CIRCLE) y las trampas de cinta como en `tapedeck_test`.
-- `spec256game_test.cpp`: los juegos de Spec256 con juegos de mentira (los de verdad no se reparten):
+- `spec256game_test.cpp`: los juegos de Spec256 con juegos de mentira (los de verdad no se reparten);
+  también los de 128K (el .SNA con sus .GFn y el .GFA, el .256 y el modelo Spec256 128K con la
+  paginación), el .ezx (sin comprimir y comprimido con NRV2E), F8 (el .256 que se graba vuelve a dar
+  lo mismo) y los planos del depurador:
   el paquete clásico (.SNA, .GFX traspuesto a planos, .CFG con sus reglas de fondos, .B00-.B03, .GFB,
   .PAL, la tabla de juegos por SHA-256, las tablas de bits y los perfiles de EmuZWin) y el .256 (todos
-  sus bloques, también BGX1 y las ventanas de RUL1; los de 128K, todavía no), las reglas de la imagen
-  (EmuZWin, DOS, BkOverFF, AttrHide, la mezcla, el fondo elegido) y el modelo Spec256 con un juego
+  sus bloques, también BGX1 y las ventanas de RUL1), las reglas de la imagen
+  (EmuZWin, DOS, BkOverFF, AttrHide, la mezcla, el fondo elegido, el píxel de la ULA de ahora) y el modelo Spec256 con un juego
   (colores en la pantalla, el motor moviéndolos, «Colores originales», el código cambiado para el
   maestro, Issue 2, el fondo que cambia y el reset que lo quita).

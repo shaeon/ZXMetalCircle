@@ -7021,7 +7021,7 @@ boolean CKernel::SaveSnapshot (int nFormat)
 	{
 		nFormat = 0;
 	}
-	unsigned nSize = m_pMachine->SaveState ((unsigned) nFormat, Buffer, SNAPSHOT_MAX_SIZE);
+	unsigned nSize = m_pMachine->SaveState ((unsigned) nFormat, Buffer, WORK_BUFFER_SIZE);	// (el .256 de Spec256 no cabe en SNAPSHOT_MAX_SIZE)
 	if (nSize == 0)
 	{
 		ShowMessage (T ("Error al crear el snapshot"));

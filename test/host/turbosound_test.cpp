@@ -15,6 +15,7 @@
 //   g++ $FLAGS -o turbosound_test turbosound_test.cpp $CORE roms_host.S
 #include "testutil.h"
 #include "snapshot.h"
+#include "settings.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -95,14 +96,14 @@ int main (void)
 	     && S->GetTurboSoundModels () == (1U << ModelPentagon));
 
 	// la lista de turbosound=
-	char List[96];
+	char List[SETTING_VALUE_LEN];
 	ModelListFromMask (ModelMaskFromList ("pentagon,128K,zx81,nada"), List, sizeof List);
 	chk ("lista: pentagon,128K -> 128k,pentagon (sin los que no son)", strcmp (List, "128k,pentagon") == 0);
 	ModelListFromMask (ModelMaskFromList ("1"), List, sizeof List);
 	chk ("lista: 1, todos", strcmp (List, "1") == 0 && (ModelMaskFromList ("1") & (1U << ModelTC2068)) == 0
 	     && (ModelMaskFromList ("1") & (1U << Model48K)) != 0);
 	ModelListFromMask (ModelMaskFromList ("1") & ~(1U << Model48K), List, sizeof List);
-	chk ("lista: todos menos el 48K cabe en la opción", strlen (List) > 0 && strlen (List) < 96
+	chk ("lista: todos menos el 48K cabe en la opción", strlen (List) > 0 && strlen (List) < SETTING_VALUE_LEN - 1
 	     && strstr (List, "48k,") != List && ModelMaskFromList (List) == (ModelMaskFromList ("1") & ~(1U << Model48K)));
 	ModelListFromMask (0, List, sizeof List);
 	chk ("lista: ninguno, 0", strcmp (List, "0") == 0 && ModelMaskFromList ("0") == 0);

@@ -70,7 +70,7 @@ public:
 	const TFileType *GetFileTypes (void) const override;
 	CMachineInput *GetInput (void) override			{ return m_pKeyboard; }
 	// Estado: .Z80, .SNA y .SZX (y se cargan .SP); en snapshot.cpp
-	unsigned GetStateFormats (void) const override			{ return 3; }
+	unsigned GetStateFormats (void) const override			{ return 4; }	// (el 3, el .256 de Spec256)
 	const char *GetStateExt (unsigned nFormat) const override;
 	const char *LoadState (const u8 *pData, unsigned nSize, const char *pFileName) override;
 	const char *CanSaveState (void) const override;
@@ -136,6 +136,7 @@ public:
 	int DebugBank (uint16_t nAddress) const override	{ return DebugBankOf (nAddress, (void *) this); }
 	unsigned DebugBankCount (void) const override;
 	uint8_t DebugBankPeek (unsigned nBank, uint16_t nOffset) const override;
+	uint8_t DebugPlanePeek (unsigned nPlane, int nBank, uint16_t nAddress) const override;
 	void DebugAttach (CDebugControl *pDebug) override	{ SetDebug (pDebug); }
 	void DebugWatch (CDebugControl *pWatch) override	{ SetWatch (pWatch); }
 	unsigned DebugJSON (char *pBuffer, unsigned nSize) const override;
@@ -439,7 +440,7 @@ public:
 	// ULAplus (64 colores, puertos 0xBF3B/0xFF3B)
 	// ULAplus (ulaplus=): no en los Timex, que llevan otro chip
 	void SetULAplusEnabled (boolean bEnabled)
-		{ m_bULAplusWanted = bEnabled; m_ULA.SetULAplusEnabled (bEnabled && !m_bTimex && m_Model != ModelSpec256); }
+		{ m_bULAplusWanted = bEnabled; m_ULA.SetULAplusEnabled (bEnabled && !m_bTimex && !ModelHas (m_Model, MODEL_SPEC256)); }
 	// SCLD de los Timex: puerto FF (modo de vídeo, INT, DOCK/EXROM) y F4 (HSR)
 	u8 GetSCLDPortFF (void) const		{ return m_nSCLD; }
 	// Timex: los puertos FF y F4 del SCLD (snapshots; nada en los demás)
@@ -518,19 +519,32 @@ public:
 	uint8_t breakpoint (uint16_t address, uint8_t opcode) override;
 	void execDone (void) override;
 
-	// Spec256: los 8 carriles detrás del Z80, con los planos de las 48K (la
-	// ROM, de solo lectura) copia de la memoria (bench=2). Con FALSE, fuera
+	// Spec256, los planos: 0 la ROM del 48K (en el 128K, la 1), 1 la 0 del 128K, y
+	// los 8 bancos de RAM, de 16K cada uno
+#define SPEC256_REGION_ROM1	0
+#define SPEC256_REGION_ROM0	1
+#define SPEC256_REGION_BANK0	2
+#define SPEC256_REGIONS		10
+	// Spec256: los 8 carriles detrás del Z80, con los planos de la memoria
+	// (los de las ROM, de solo lectura) copia de ella (bench=2). Con FALSE,
+	// fuera
 	boolean AttachSpec256 (boolean bOn);
 	boolean IsSpec256Attached (void) const	{ return m_pSpec256 != 0; }
 
-	// Un juego de Spec256 (spec256file.h): pasa al modelo Spec256 y lo
-	// arranca con sus colores. 0 si va bien; si no, el error (sin memoria).
-	// Un reset u otro modelo lo quitan (queda el 48K con AY)
+	// Un juego de Spec256 (spec256file.h): pasa al modelo Spec256 (o al
+	// Spec256 128K) y lo arranca con sus colores. 0 si va bien; si no, el
+	// error (sin memoria). Un reset u otro modelo lo quitan (queda el 48K con
+	// AY, o el 128K)
 	const char *LoadSpec256 (const TSpec256Game *pGame);
+	// F8: el juego como está ahora, en un .256 (SPEC256_256_SIZE bytes)
+	boolean SaveSpec256 (uint8_t *pOut);
 	boolean IsSpec256Game (void) const	{ return m_pSpec256Video != 0; }
 	unsigned GetSpec256Background (void) const	{ return m_nSpec256BG; }
 	// Los planos de una dirección (0 sin el motor), para las pruebas y el depurador
 	uint64_t GetSpec256Planes (uint16_t nAddress) const	{ return m_pSpec256 != 0 ? m_pSpec256->Peek (nAddress) : 0; }
+	// Los de un banco de RAM (0-7)
+	uint64_t GetSpec256BankPlanes (unsigned nBank, uint16_t nOffset) const
+		{ return m_pSpec256 != 0 && nBank < 8 ? m_pSpec256Planes[(SPEC256_REGION_BANK0 + nBank) * 0x4000 + (nOffset & 0x3FFF)] : 0; }
 	// «Colores»: los del juego (FALSE) o los originales (TRUE)
 	void SetSpec256Original (boolean bOriginal)	{ m_bSpec256Original = bOriginal; }
 	boolean IsSpec256Original (void) const	{ return m_bSpec256Original; }
@@ -542,6 +556,8 @@ private:
 	typedef CSpec256Engine<TSpec256Swar> CSpec256;
 	CSpec256 *m_pSpec256;
 	u64 *m_pSpec256Planes;
+	void Spec256MapSlots (void);		// los de lo paginado, en el motor
+	TSpec256Game *m_pSpec256Game;		// lo del juego (para F8)
 	boolean m_bSpec256Begin;		// la siguiente execute empieza instrucción
 	CSpec256Video *m_pSpec256Video;		// con un juego cargado
 	boolean m_bSpec256Original;
@@ -555,6 +571,7 @@ private:
 	unsigned m_nSpec256BG;			// el fondo de ahora
 	TSpec256Master Spec256State (void) const;
 	static uint8_t Spec256Read (uint16_t nAddress, void *pParam);
+	static uint8_t Spec256ReadPhys (uint32_t nPhys, void *pParam);
 
 private:
 	void UpdatePaging (void);

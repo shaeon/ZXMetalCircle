@@ -242,7 +242,7 @@ private:
 	void WebConfigPoll (void);		// la configuración desde la web (ver webserver.h)
 	// el depurador de la web (kerneldebug.cpp)
 	boolean DebugState (CString *pJSON);
-	unsigned DebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount);
+	unsigned DebugRead (unsigned nAddress, int nBank, int nPlane, u8 *pBuffer, unsigned nCount);
 	void DebugCommand (const char *pCommand);
 	boolean DebugSetRegister (const char *p);
 	CDebugTarget *DebugTarget (void);		// la máquina que se depura (0: ninguna)
@@ -250,7 +250,7 @@ private:
 	boolean DebugFrameOpen (void) const;
 	boolean DebugSetMemory (const char *p);
 	static boolean WebDebugState (CString *pJSON, void *pParam);
-	static unsigned WebDebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount, void *pParam);
+	static unsigned WebDebugRead (unsigned nAddress, int nBank, int nPlane, u8 *pBuffer, unsigned nCount, void *pParam);
 	static void WebDebugCommand (const char *pCommand, void *pParam);
 	static unsigned WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam);
 	boolean			m_bDebugFrame;		// avanzar un cuadro y volver a la pausa

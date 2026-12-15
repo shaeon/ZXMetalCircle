@@ -34,7 +34,7 @@ struct TSettingDef
 // en «Opciones del modelo» de la página 1 y solo enseña las de ese modelo
 #define SETTINGS_MODEL_PAGE	100
 #define SETTING_NAME_LEN	32
-#define SETTING_VALUE_LEN	96	// (rutas de hdd=)
+#define SETTING_VALUE_LEN	128	// (rutas de hdd=; las listas de modelos, turbosound=...)
 #define SETTING_HOST_LEN	47	// el nombre de ntp= más largo
 #define SETTING_PAD_ID		32	// "045e:028e@1-1.3": el modelo y el puerto USB
 #define SETTING_MAX_PADS	4

@@ -128,7 +128,10 @@ static void Defaults (TSpec256Game *pGame)
 {
 	memset (pGame->Mem, 0, sizeof pGame->Mem);
 	memset (pGame->Planes, 0, sizeof pGame->Planes);
-	pGame->bROMFont = false;
+	pGame->b128K = false;
+	pGame->nPort7FFD = 0x30;		// (48K: la ROM del 48K, bloqueada)
+	pGame->bROM[0] = pGame->bROM[1] = false;
+	memset (pGame->ROM, 0, sizeof pGame->ROM);
 	pGame->AF = pGame->BC = pGame->DE = pGame->HL = 0;
 	pGame->AF2 = pGame->BC2 = pGame->DE2 = pGame->HL2 = 0;
 	pGame->IX = pGame->IY = 0;
@@ -246,17 +249,27 @@ static void SetCredit (char *pOut, const uint8_t *pIn, unsigned nIn)
 	pOut[n] = '\0';
 }
 
-// Una dirección física de los 8 bancos (BGX1) en el 48K (bancos 5, 2 y 0)
-static bool MapPhysical (uint32_t nPhys, uint16_t *pAddr)
+// Las condiciones de los fondos: de la dirección del Z80 (en la memoria del
+// juego: 4000 el banco 5, 8000 el 2 y C000 el de entonces) a la de los
+// bancos; las que no caben en un banco, con su valor de ahora
+static void PhysTests (TSpec256Game *pGame)
 {
-	static const int Slot[8] = {3, -1, 2, -1, -1, 1, -1, -1};
-	int s = Slot[(nPhys >> 14) & 7];
-	if (s < 0 || nPhys >= 0x20000)
+	for (unsigned i = 0; i < pGame->nBGRules; i++)
 	{
-		return false;
+		for (unsigned t = 0; t < 2; t++)
+		{
+			TSpec256BGTest &T = pGame->BGRules[i].Test[t];
+			if (T.bMapped && T.nAddr >= 0x4000 && (T.nAddr & 0x3FFF) + T.nWidth <= 0x4000)
+			{
+				T.nPhys = Spec256BankOf (pGame, T.nAddr) * 0x4000 + (T.nAddr & 0x3FFF);
+			}
+			else
+			{
+				T.bMapped = false;
+				T.nPhys = 0;
+			}
+		}
 	}
-	*pAddr = (uint16_t) (s * 0x4000 + (nPhys & 0x3FFF));
-	return true;
 }
 
 const char *Spec256Load256 (const uint8_t *pData, unsigned nSize, TSpec256Game *pGame)
@@ -267,18 +280,16 @@ const char *Spec256Load256 (const uint8_t *pData, unsigned nSize, TSpec256Game *
 	}
 	Defaults (pGame);
 
-	// solo el 48K: la paginación bloqueada (bit 5 del 7FFD)
-	uint8_t nPort = pData[PORT_AT];
-	if (!(nPort & 0x20))
-	{
-		return N_("Spec256: los juegos de 128K, todavía no");
-	}
+	// el 7FFD (los bits 6 y 7 son opciones del core): con la paginación
+	// bloqueada (bit 5), un juego de 48K
+	uint8_t nPort = pData[PORT_AT] & 0x3F;
+	pGame->b128K = !(nPort & 0x20);
+	pGame->nPort7FFD = pGame->b128K ? nPort : 0x30;
 
-	// la RAM: los bancos 5, 2 y 0
-	static const unsigned Banks[3] = {5, 2, 0};
-	for (unsigned s = 0; s < 3; s++)
+	// la RAM: los 8 bancos (en uno de 48K valen el 5, el 2 y el 0)
+	for (unsigned b = 0; b < 8; b++)
 	{
-		const uint8_t *p = pData + Banks[s] * 0x4000 * 9;
+		const uint8_t *p = pData + b * 0x4000 * 9;
 		for (unsigned o = 0; o < 0x4000; o++, p += 9)
 		{
 			uint64_t n = 0;
@@ -286,8 +297,8 @@ const char *Spec256Load256 (const uint8_t *pData, unsigned nSize, TSpec256Game *
 			{
 				n |= (uint64_t) p[i] << (i * 8);
 			}
-			pGame->Planes[s * 0x4000 + o] = n;
-			pGame->Mem[s * 0x4000 + o] = p[8];
+			pGame->Planes[b][o] = n;
+			pGame->Mem[b][o] = p[8];
 		}
 	}
 
@@ -342,13 +353,19 @@ const char *Spec256Load256 (const uint8_t *pData, unsigned nSize, TSpec256Game *
 			{
 				const uint8_t *e = q + 2 + t * 16;
 				TSpec256BGTest &T = R.Test[t];
-				T.bMapped = MapPhysical (e[0] | (e[1] << 8) | (e[2] << 16), &T.nAddr);
 				T.nMode = e[3] >> 4;
 				T.nWidth = e[3] & 0x0F;
 				if (T.nWidth < 1 || T.nWidth > 4)
 				{
 					T.nWidth = 1;
 				}
+				T.nPhys = e[0] | (e[1] << 8) | (e[2] << 16);
+				T.bMapped = T.nPhys < 0x20000 && (T.nPhys & 0x3FFF) + T.nWidth <= 0x4000;
+				// (la del Z80, si está a la vista: para el depurador y las pruebas)
+				unsigned nBank = T.nPhys >> 14;
+				T.nAddr = (uint16_t) (  (nBank == 5 ? 0x4000 : nBank == 2 ? 0x8000
+							 : nBank == Spec256BankOf (pGame, 0xC000) ? 0xC000 : 0)
+						      | (T.nPhys & 0x3FFF));
 				T.nMask = Long (e + 4);
 				T.nExpected = Long (e + 8);
 				T.nInitial = Long (e + 12);
@@ -366,9 +383,9 @@ const char *Spec256Load256 (const uint8_t *pData, unsigned nSize, TSpec256Game *
 			{
 				n |= (uint64_t) p[i] << (i * 8);
 			}
-			pGame->ROMFont[a] = n;
+			pGame->ROM[0][0x3D00 + a] = n;
 		}
-		pGame->bROMFont = true;
+		pGame->bROM[0] = true;
 	}
 
 	if (nSize >= RUL_END && memcmp (pData + RUL_AT, "RUL1", 4) == 0 && pData[RUL_AT + 4] == 1)
@@ -454,8 +471,7 @@ unsigned Spec256SelectBackground (const TSpec256BGRule *pRules, unsigned nRules,
 				nValue = 0;
 				for (unsigned b = 0; b < T.nWidth; b++)
 				{
-					uint16_t a = (uint16_t) (T.nAddr + b);
-					nValue |= (uint32_t) (a >= 0x4000 ? pRead (a, pParam) : 0) << (8 * b);
+					nValue |= (uint32_t) pRead (T.nPhys + b, pParam) << (8 * b);
 				}
 			}
 			uint32_t nActual = nValue & T.nMask, nWanted = T.nExpected & T.nMask;
@@ -481,7 +497,7 @@ unsigned Spec256SelectBackground (const TSpec256BGRule *pRules, unsigned nRules,
 // El paquete clásico
 
 // Lo que cada juego conocido necesita además de sus colores (de
-// tools/spec256_games.ini de SPEC256_MISTER y GAME_FIXES de spec256.py de
+// tools/spec256_games.ini y tools/README.md de SPEC256_MISTER y GAME_FIXES de spec256.py de
 // karabas-go-tools): por el principio del SHA-256 de su .GFX. Las reglas de
 // fondos son las rutinas de fondos de SPEC256.EXE con el juego de cada una
 // como las lee karabas-go-tools (DOS_ROUTINES y DOS_GAMES: probado en la placa;
@@ -539,6 +555,21 @@ static const TKnownGame KnownGames[] =
 	{"b3bd8ac8bc8a7d7f", "Everyone's a Wally", "EmuZWin: Ynicky", false, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1, 0, false, nullptr},
 	{"1b0d9bf726299180", "Page & the Curse of the Pharaoh", "EmuZWin: Ynicky", false, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1, 0, false, nullptr},
 	{"9f157b620f8d98ba", "Silkworm", "EmuZWin: Ynicky", false, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1, 0, false, nullptr},
+	// los .ezx (el .GFX, el que se hace con los bancos que ve el Z80) y los
+	// de la misma colección sin la tabla de MiSTer
+	{"953330520e824859", "Cybernoid II", "EmuZWin: Armando Quaranta", false, nullptr, nullptr, nullptr, "80C8=CB; 80C9=16; 80CA=CB; 80CB=0E; 8136=CB; 8137=1E; 8138=CB; 8139=06", "80C8-80CB; 8136-8139", -1, -1, 0, false, nullptr},
+	{"f939757473182c7d", "Chuckie Egg", "EmuZWin: Ville Torren", false, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1, 0, false, nullptr},
+	{"b7ee4ef48259529f", "Bruce Lee", "EmuZWin: Armando Quaranta", false, nullptr, nullptr, nullptr, nullptr, nullptr, 0x07, 1, 0, false, nullptr},
+	{"2676058b102320b7", "Chuckie Egg", "EmuZWin: Ville Torren", false, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1, 0, false, nullptr},
+	{"c3875f20f2659202", "Cybernoid II", "EmuZWin: Armando Quaranta", false, nullptr, nullptr, nullptr, "80C8=CB; 80C9=16; 80CA=CB; 80CB=0E; 8136=CB; 8137=1E; 8138=CB; 8139=06", "80C8-80CB; 8136-8139", -1, -1, 0, false, nullptr},
+	{"af46583bb7cbd62d", "Treasure Island Dizzy", "EmuZWin: Jao Paulo", false, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1, 0, false, nullptr},
+	{"b13209643ef47279", "Exolon", "EmuZWin: Jao Paulo", false, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1, 0, false, nullptr},
+	{"28c9e25535e7966f", "Gun Runner", "EmuZWin: Jao Paulo", false, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1, 0, false, nullptr},
+	{"3293dab56b5362b7", "Head over Heels", "EmuZWin: Anthony Lycett", false, "B9; 40-FF op=0A/EF", nullptr, nullptr, nullptr, nullptr, -1, -1, 0, false, nullptr},
+	{"c4afea0e070542d2", "Highway Encounter", "EmuZWin: MatGubbins", false, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1, 0, false, nullptr},
+	{"2277dd878d717d66", "Mad Mix 2: Castillo Fantasmas", "EmuZWin: Jao Paulo", false, "5B", nullptr, nullptr, nullptr, "5B1C-5B1F; 5B3C-5B3D", -1, -1, 0, false, nullptr},
+	{"935eb662f5f9c83d", "Pac-Mania", "EmuZWin: Jao Paulo", false, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1, 0, false, nullptr},
+	{"01383e5a1aeb2ddf", "Renegade", "EmuZWin: Ralf", false, nullptr, nullptr, nullptr, nullptr, nullptr, -1, -1, 0, false, nullptr},
 };
 
 static const TKnownGame *FindKnown (const uint8_t *pGFX, unsigned nGFX)
@@ -1084,13 +1115,15 @@ static void TableRules (TSpec256Game *pGame)
 		bool bTable = false;
 		if (nPage < 0x100)
 		{
-			unsigned a = (nPage - 0x40) << 8;
+			uint16_t a = (uint16_t) (nPage << 8);
+			const uint8_t *pMem = &Spec256Mem (pGame, a);
+			const uint64_t *pPlanes = &Spec256Planes (pGame, a);
 			bool bPlain = true;
 			for (unsigned i = 0; i < 256 && bPlain; i++)
 			{
-				bPlain = pGame->Planes[a + i] == Rep (pGame->Mem[a + i]);
+				bPlain = pPlanes[i] == Rep (pMem[i]);
 			}
-			bTable = bPlain && IsWiring (pGame->Mem + a);
+			bTable = bPlain && IsWiring (pMem);
 		}
 		if (bTable)
 		{
@@ -1183,92 +1216,103 @@ static uint8_t Shade (uint8_t nIndex)
 	return (uint8_t) (n < 1 ? 1 : n > 7 ? 7 : n);
 }
 
-// El juego de caracteres de una ROM en color (.GFB, ROM0.GFX: un byte de
-// color por píxel, 16384 x 8): de 3D00 a 3FFF. El papel (bit 0 en la ROM del
-// 48K) con el índice nTransparent pasa a 0
+
+// Una ROM en color (.GFB, .GFA, ROM0.GFX, o la de un .ezx: un byte de color
+// por píxel, 16384 x 8) a los planos de la ROM nROM (0: la del 48K; 1: la 0
+// del 128K). Con bFontOnly, solo el juego de caracteres (3D00-3FFF: el
+// ROM0.GFX de los de DOS, sacado de otra ROM). El papel (bit 0 en la ROM del
+// 48K) con el índice nTransparent pasa a 0. Una palabra a 0 se queda en 0:
+// sin color (el byte de la ROM de la máquina)
 extern "C" const unsigned char rom_48[];
-static void ROMFont (const uint8_t *pRaw, int nTransparent, TSpec256Game *pGame)
+static void ROMColours (const uint8_t *pRaw, unsigned nROM, bool bFontOnly, int nTransparent,
+			TSpec256Game *pGame)
 {
-	for (unsigned a = 0x3D00; a < 0x4000; a++)
+	for (unsigned a = bFontOnly ? 0x3D00 : 0; a < 0x4000; a++)
 	{
 		uint8_t Group[8];
 		memcpy (Group, pRaw + a * 8, 8);
-		for (unsigned k = 0; k < 8 && nTransparent >= 0; k++)
+		for (unsigned k = 0; k < 8 && nTransparent >= 0 && nROM == 0; k++)
 		{
 			if (!((rom_48[a] >> k) & 1) && Group[k] == nTransparent)
 			{
 				Group[k] = 0;
 			}
 		}
-		pGame->ROMFont[a - 0x3D00] = Transpose (Group);
+		pGame->ROM[nROM][a] = Transpose (Group);
 	}
-	pGame->bROMFont = true;
+	pGame->bROM[nROM] = true;
 }
 
-const char *Spec256LoadClassic (const uint8_t *pGFX, unsigned nGFX, const char *pName,
-				TSpec256ReadPart *pReadPart, void *pParam, TSpec256Game *pGame)
+// El .SNA (de 48K o de 128K): la memoria y los registros. En el de 48K, el PC
+// está en la pila y se empieza en el RETN de la ROM
+static const char *ReadSNA (const uint8_t *pSNA, int nSNA, TSpec256Game *pGame)
 {
-	if (pGFX == 0 || nGFX != 0xC000 * 8)
+	if (nSNA != 27 + 0xC000 && nSNA != 131103)
 	{
-		return N_("Spec256: el .GFX no es de 393216 bytes");
+		return N_("Spec256: falta el .SNA");
 	}
-	const unsigned nBuffer = 134672;		// (el .GFB más grande)
-	uint8_t *pBuffer = new uint8_t[nBuffer];
-	if (pBuffer == 0)
+	const uint8_t *h = pSNA;
+	pGame->I = h[0];
+	pGame->HL2 = Word (h + 1);
+	pGame->DE2 = Word (h + 3);
+	pGame->BC2 = Word (h + 5);
+	pGame->AF2 = Word (h + 7);
+	pGame->HL = Word (h + 9);
+	pGame->DE = Word (h + 11);
+	pGame->BC = Word (h + 13);
+	pGame->IY = Word (h + 15);
+	pGame->IX = Word (h + 17);
+	pGame->bIFF1 = pGame->bIFF2 = (h[19] & 0x04) != 0;
+	pGame->R = h[20];
+	pGame->AF = Word (h + 21);
+	pGame->SP = Word (h + 23);
+	pGame->IM = h[25] & 0x03;
+	pGame->nBorder = h[26] & 0x07;
+	if (nSNA == 27 + 0xC000)
 	{
-		return N_("Spec256: no hay memoria");
-	}
-	Defaults (pGame);
-	const char *pError = 0;
-
-	// el .SNA: el PC está en la pila; se empieza en el RETN de la ROM
-	int nSNA = pReadPart (".SNA", pBuffer, 131103, pParam);
-	if (nSNA == 131103)
-	{
-		pError = N_("Spec256: los juegos de 128K, todavía no");
-	}
-	else if (nSNA != 27 + 0xC000)
-	{
-		pError = N_("Spec256: falta el .SNA de 48K");
-	}
-	else
-	{
-		const uint8_t *h = pBuffer;
-		pGame->I = h[0];
-		pGame->HL2 = Word (h + 1);
-		pGame->DE2 = Word (h + 3);
-		pGame->BC2 = Word (h + 5);
-		pGame->AF2 = Word (h + 7);
-		pGame->HL = Word (h + 9);
-		pGame->DE = Word (h + 11);
-		pGame->BC = Word (h + 13);
-		pGame->IY = Word (h + 15);
-		pGame->IX = Word (h + 17);
-		pGame->bIFF1 = pGame->bIFF2 = (h[19] & 0x04) != 0;
-		pGame->R = h[20];
-		pGame->AF = Word (h + 21);
-		pGame->SP = Word (h + 23);
-		pGame->IM = h[25] & 0x03;
-		pGame->nBorder = h[26] & 0x07;
 		pGame->PC = 0x0072;
 		if (pGame->SP < 0x4000 || pGame->SP == 0xFFFF)
 		{
-			pError = N_("Spec256: el .SNA no es válido (la pila)");
+			return N_("Spec256: el .SNA no es válido (la pila)");
 		}
-		memcpy (pGame->Mem, pBuffer + 27, 0xC000);
+		memcpy (pGame->Mem[5], pSNA + 27, 0x4000);
+		memcpy (pGame->Mem[2], pSNA + 27 + 0x4000, 0x4000);
+		memcpy (pGame->Mem[0], pSNA + 27 + 0x8000, 0x4000);
+		return 0;
 	}
-	if (pError != 0)
+
+	// el de 128K: 5, 2 y el de C000; el PC y el 7FFD; los demás bancos
+	pGame->b128K = true;
+	pGame->PC = Word (pSNA + 49179);
+	pGame->nPort7FFD = pSNA[49181] & 0x3F;
+	unsigned nPaged = pGame->nPort7FFD & 7;
+	memcpy (pGame->Mem[5], pSNA + 27, 0x4000);
+	memcpy (pGame->Mem[2], pSNA + 27 + 0x4000, 0x4000);
+	memcpy (pGame->Mem[nPaged], pSNA + 27 + 0x8000, 0x4000);
+	const uint8_t *p = pSNA + 49183;
+	for (unsigned b = 0; b < 8; b++)
 	{
-		delete [] pBuffer;
-		return pError;
+		if (b != 5 && b != 2 && b != nPaged)
+		{
+			memcpy (pGame->Mem[b], p, 0x4000);
+			p += 0x4000;
+		}
 	}
+	return 0;
+}
 
-	const TKnownGame *pKnown = FindKnown (pGFX, nGFX);
+// Los colores del paquete clásico (y del .ezx), con la memoria y los
+// registros ya puestos: el .GFX (lo que ve el Z80: 4000-FFFF) y lo demás con
+// pReadPart. pBuffer, de nBuffer bytes, para leer
+static const char *Colours (const uint8_t *pGFX, const char *pName, TSpec256ReadPart *pReadPart,
+			    void *pParam, TSpec256Game *pGame, uint8_t *pBuffer, unsigned nBuffer)
+{
+	const TKnownGame *pKnown = FindKnown (pGFX, 0xC000 * 8);
 
-	// el .CFG (se guarda al final del búfer, que el .SNA ya no necesita)
+	// el .CFG (se guarda al final del búfer)
 	uint8_t *pCFG = pBuffer + nBuffer - 0x2000;
 	int nCFG = pReadPart (".CFG", pCFG, 0x2000, pParam);
-	if (nCFG < 0)
+	if (nCFG < 0 || nCFG > 0x2000)
 	{
 		nCFG = 0;
 	}
@@ -1291,17 +1335,35 @@ const char *Spec256LoadClassic (const uint8_t *pGFX, unsigned nGFX, const char *
 		}
 	}
 
-	// sin .CFG (o en la tabla), los de Spec256 de DOS
-	pGame->bDOS = pKnown != 0 ? pKnown->bDOS : nCFG == 0;
+	// sin .CFG (o en la tabla), los de Spec256 de DOS (todos de 48K)
+	pGame->bDOS = pKnown != 0 ? pKnown->bDOS : nCFG == 0 && !pGame->b128K;
 	pGame->bMono = pGame->bDOS;
 
 	// la memoria de los planos; sin color (los 8 planos iguales), el byte
 	// del Z80 (en los de DOS, solo si es ese mismo byte)
 	for (unsigned a = 0; a < 0xC000; a++)
 	{
+		uint16_t nAddr = (uint16_t) (0x4000 + a);
+		uint8_t nMem = Spec256Mem (pGame, nAddr);
 		uint64_t n = Transpose (pGFX + a * 8);
-		bool bPlain = n == Rep ((uint8_t) n) && (!pGame->bDOS || (uint8_t) n == pGame->Mem[a]);
-		pGame->Planes[a] = bPlain ? Rep (pGame->Mem[a]) : n;
+		bool bPlain = n == Rep ((uint8_t) n) && (!pGame->bDOS || (uint8_t) n == nMem);
+		Spec256Planes (pGame, nAddr) = bPlain ? Rep (nMem) : n;
+	}
+	// los demás bancos (los de 128K): los .GF0-.GF7, o sin color
+	for (unsigned b = 0; b < 8; b++)
+	{
+		if (b == 5 || b == 2 || b == Spec256BankOf (pGame, 0xC000))
+		{
+			continue;
+		}
+		char Ext[8] = ".GF0";
+		Ext[3] = (char) ('0' + b);
+		bool bGF = pGame->b128K && pReadPart (Ext, pBuffer, 0x4000 * 8, pParam) == 0x4000 * 8;
+		for (unsigned o = 0; o < 0x4000; o++)
+		{
+			uint64_t n = bGF ? Transpose (pBuffer + o * 8) : 0;
+			pGame->Planes[b][o] = !bGF || n == Rep ((uint8_t) n) ? Rep (pGame->Mem[b][o]) : n;
+		}
 	}
 
 	// lo que dice la tabla del juego
@@ -1316,7 +1378,7 @@ const char *Spec256LoadClassic (const uint8_t *pGFX, unsigned nGFX, const char *
 			uint32_t nAddr, nValue;
 			if (HexNumber (&q, &nAddr) && *q++ == '=' && HexNumber (&q, &nValue) && nAddr >= 0x4000 && nAddr <= 0xFFFF)
 			{
-				pGame->Mem[nAddr - 0x4000] = (uint8_t) nValue;
+				Spec256Mem (pGame, (uint16_t) nAddr) = (uint8_t) nValue;
 			}
 		}
 		for (p = pKnown->pDecolour; p != 0 && *p != '\0'; )
@@ -1325,12 +1387,9 @@ const char *Spec256LoadClassic (const uint8_t *pGFX, unsigned nGFX, const char *
 			uint32_t nFrom, nTo;
 			if (ParseRange (Item, &nFrom, &nTo))
 			{
-				for (uint32_t a = nFrom; a <= nTo && a <= 0xFFFF; a++)
+				for (uint32_t a = nFrom < 0x4000 ? 0x4000 : nFrom; a <= nTo && a <= 0xFFFF; a++)
 				{
-					if (a >= 0x4000)
-					{
-						pGame->Planes[a - 0x4000] = Rep (pGame->Mem[a - 0x4000]);
-					}
+					Spec256Planes (pGame, (uint16_t) a) = Rep (Spec256Mem (pGame, (uint16_t) a));
 				}
 			}
 		}
@@ -1342,13 +1401,9 @@ const char *Spec256LoadClassic (const uint8_t *pGFX, unsigned nGFX, const char *
 			uint32_t nFrom, nTo;
 			if (ParseRange (Item, &nFrom, &nTo))
 			{
-				for (uint32_t a = nFrom; a <= nTo && a <= 0xFFFF; a++)
+				for (uint32_t a = nFrom < 0x4000 ? 0x4000 : nFrom; a <= nTo && a <= 0xFFFF; a++)
 				{
-					if (a < 0x4000)
-					{
-						continue;
-					}
-					uint64_t &n = pGame->Planes[a - 0x4000];
+					uint64_t &n = Spec256Planes (pGame, (uint16_t) a);
 					for (unsigned k = 0; k < 8; k++)
 					{
 						uint8_t v = ColorOf (n, k);
@@ -1363,18 +1418,22 @@ const char *Spec256LoadClassic (const uint8_t *pGFX, unsigned nGFX, const char *
 		if (pKnown->nTransparent >= 0)
 		{
 			// el papel (bit 0 en el Z80) de ese índice pasa a 0
-			for (unsigned a = 0; a < 0xC000; a++)
+			for (unsigned b = 0; b < 8; b++)
 			{
-				uint64_t &n = pGame->Planes[a];
-				if (n == Rep (pGame->Mem[a]))
+				for (unsigned o = 0; o < 0x4000; o++)
 				{
-					continue;
-				}
-				for (unsigned k = 0; k < 8; k++)
-				{
-					if (!((pGame->Mem[a] >> k) & 1) && ColorOf (n, k) == pKnown->nTransparent)
+					uint64_t &n = pGame->Planes[b][o];
+					uint8_t nMem = pGame->Mem[b][o];
+					if (n == Rep (nMem))
 					{
-						n = WithColor (n, k, 0);
+						continue;
+					}
+					for (unsigned k = 0; k < 8; k++)
+					{
+						if (!((nMem >> k) & 1) && ColorOf (n, k) == pKnown->nTransparent)
+						{
+							n = WithColor (n, k, 0);
+						}
 					}
 				}
 			}
@@ -1486,29 +1545,22 @@ const char *Spec256LoadClassic (const uint8_t *pGFX, unsigned nGFX, const char *
 	{
 		pGame->nBGRules = 0;
 	}
-	// las condiciones fuera de la RAM, con el byte de la memoria de ahora
-	for (unsigned i = 0; i < pGame->nBGRules; i++)
-	{
-		for (unsigned t = 0; t < 2; t++)
-		{
-			TSpec256BGTest &T = pGame->BGRules[i].Test[t];
-			if (!T.bMapped || T.nAddr + T.nWidth > 0x10000)
-			{
-				T.bMapped = false;
-			}
-		}
-	}
+	PhysTests (pGame);
 
-	// el juego de caracteres de la ROM en color: el .GFB (EmuZWin) o el
-	// ROM0.GFX de la carpeta (los de DOS)
-	int nROM = pReadPart (".GFB", pBuffer, nBuffer, pParam);
-	if (nROM < 0x4000 * 8)
+	// las ROM en color: el .GFB (EmuZWin; si no, el juego de caracteres del
+	// ROM0.GFX de la carpeta, los de DOS) y, en los de 128K, el .GFA
+	int nTransparent = pKnown != 0 ? pKnown->nTransparent : -1;
+	if (pReadPart (".GFB", pBuffer, nBuffer, pParam) >= 0x4000 * 8)
 	{
-		nROM = pReadPart ("/ROM0.GFX", pBuffer, nBuffer, pParam);
+		ROMColours (pBuffer, 0, false, nTransparent, pGame);
 	}
-	if (nROM >= 0x4000 * 8)
+	else if (pReadPart ("/ROM0.GFX", pBuffer, nBuffer, pParam) >= 0x4000 * 8)
 	{
-		ROMFont (pBuffer, pKnown != 0 ? pKnown->nTransparent : -1, pGame);
+		ROMColours (pBuffer, 0, true, nTransparent, pGame);
+	}
+	if (pGame->b128K && pReadPart (".GFA", pBuffer, nBuffer, pParam) >= 0x4000 * 8)
+	{
+		ROMColours (pBuffer, 1, false, -1, pGame);
 	}
 
 	// la paleta del juego (6 bits por componente, como la de VGA)
@@ -1524,7 +1576,579 @@ const char *Spec256LoadClassic (const uint8_t *pGFX, unsigned nGFX, const char *
 		}
 		pGame->bPalette = true;
 	}
-
-	delete [] pBuffer;
 	return 0;
+}
+
+#define CLASSIC_BUFFER	134672		// (el .GFB más grande; el .SNA de 128K cabe)
+
+const char *Spec256LoadClassic (const uint8_t *pGFX, unsigned nGFX, const char *pName,
+				TSpec256ReadPart *pReadPart, void *pParam, TSpec256Game *pGame)
+{
+	if (pGFX == 0 || nGFX != 0xC000 * 8)
+	{
+		return N_("Spec256: el .GFX no es de 393216 bytes");
+	}
+	uint8_t *pBuffer = new uint8_t[CLASSIC_BUFFER];
+	if (pBuffer == 0)
+	{
+		return N_("Spec256: no hay memoria");
+	}
+	Defaults (pGame);
+	const char *pError = ReadSNA (pBuffer, pReadPart (".SNA", pBuffer, 131103, pParam), pGame);
+	if (pError == 0)
+	{
+		pError = Colours (pGFX, pName, pReadPart, pParam, pGame, pBuffer, CLASSIC_BUFFER);
+	}
+	delete [] pBuffer;
+	return pError;
+}
+
+// ---------------------------------------------------------------------------
+// El .ezx de EmuZWin 2.4 (EZX.md de karabas-go-tools, de EZXFormat_Eng.htm de
+// EmuZWin_Addons.zip): «Emuz», la ROM 0 y la 1, los bancos 0-7, Lock7FFD, el
+// estado del Z80, el del AY, y trozos (nombre, longitud, datos): GFXM (los
+// colores de un banco: 0-7 la RAM, 16 la ROM 0, 17 la ROM 1), GFXB (un
+// fondo), GFXP (una paleta), GFXC (el .CFG). Comprimido: «EZX» y bloques de
+// UCL NRV2E (con un búfer de 8 bits), cada uno con su longitud delante
+// ---------------------------------------------------------------------------
+
+#define EZX_ROMS	4
+#define EZX_RAM		(4 + 2 * 0x4000)
+#define EZX_LOCK	(EZX_RAM + 8 * 0x4000)		// 163844
+#define EZX_STATE	(EZX_LOCK + 1)			// 43 bytes
+#define EZX_SOUND	(EZX_STATE + 43)		// el último FFFD y los 16 registros
+#define EZX_CHUNKS	(EZX_SOUND + 17 + 4 + 30)	// 163939
+#define EZX_MAX		(4 * 1024 * 1024)		// (lo más que se desempaqueta)
+
+bool Spec256IsEZX (const uint8_t *pData, unsigned nSize)
+{
+	return    (nSize >= 3 && memcmp (pData, "EZX", 3) == 0)
+	       || (nSize >= EZX_CHUNKS && memcmp (pData, "Emuz", 4) == 0);
+}
+
+// Un bloque de UCL NRV2E (ucl_nrv2e_decompress_8) a pOut (lo que había
+// delante, también: las referencias pueden ir a bloques de antes no, solo
+// al suyo). Los bytes que da, o -1 si está mal
+static int NRV2E (const uint8_t *pIn, unsigned nIn, uint8_t *pOut, unsigned nMax)
+{
+	unsigned ip = 0, op = 0, nBits = 0, nLastOffset = 1;
+	bool bError = false;
+	auto GetBit = [&] () -> unsigned
+	{
+		if (nBits & 0x7F)
+		{
+			nBits *= 2;
+		}
+		else
+		{
+			if (ip >= nIn)
+			{
+				bError = true;
+				return 0;
+			}
+			nBits = pIn[ip++] * 2 + 1;
+		}
+		return (nBits >> 8) & 1;
+	};
+	for (;;)
+	{
+		while (GetBit ())
+		{
+			if (bError || ip >= nIn || op >= nMax)
+			{
+				return -1;
+			}
+			pOut[op++] = pIn[ip++];
+		}
+		uint32_t nOffset = 1;
+		for (;;)
+		{
+			nOffset = nOffset * 2 + GetBit ();
+			if (GetBit ())
+			{
+				break;
+			}
+			nOffset = (nOffset - 1) * 2 + GetBit ();
+			if (bError || nOffset > 0x2000000)
+			{
+				return -1;
+			}
+		}
+		unsigned nLength;
+		if (nOffset == 2)
+		{
+			nOffset = nLastOffset;
+			nLength = GetBit ();
+		}
+		else
+		{
+			if (ip >= nIn)
+			{
+				return -1;
+			}
+			nOffset = (nOffset - 3) * 256 + pIn[ip++];
+			if (nOffset == 0xFFFFFFFF)
+			{
+				break;			// el final
+			}
+			nLength = (nOffset ^ 0xFFFFFFFF) & 1;
+			nOffset = (nOffset >> 1) + 1;
+			nLastOffset = nOffset;
+		}
+		if (nLength)
+		{
+			nLength = 1 + GetBit ();
+		}
+		else if (GetBit ())
+		{
+			nLength = 3 + GetBit ();
+		}
+		else
+		{
+			nLength = 1;
+			do
+			{
+				nLength = nLength * 2 + GetBit ();
+				if (bError || nLength > nMax)
+				{
+					return -1;
+				}
+			}
+			while (!GetBit ());
+			nLength += 3;
+		}
+		if (nOffset > 0x500)
+		{
+			nLength++;
+		}
+		if (bError || nOffset > op || op + nLength + 1 > nMax)
+		{
+			return -1;
+		}
+		for (unsigned i = 0; i <= nLength; i++, op++)
+		{
+			pOut[op] = pOut[op - nOffset];
+		}
+	}
+	return !bError && ip == nIn ? (int) op : -1;
+}
+
+// Un trozo del .ezx (el primero con ese nombre y, si nSub >= 0, ese primer
+// byte, o los dos primeros en GFXB y GFXP). 0 si no está
+static const uint8_t *EZXChunk (const uint8_t *pEZX, unsigned nSize, const char *pName, int nSub, unsigned *pLength)
+{
+	unsigned p = EZX_CHUNKS;
+	while (p + 8 <= nSize)
+	{
+		unsigned n = Long (pEZX + p + 4);
+		if (n > nSize - p - 8)
+		{
+			return 0;
+		}
+		const uint8_t *pData = pEZX + p + 8;
+		if (   memcmp (pEZX + p, pName, 4) == 0
+		    && (   nSub < 0
+			|| (n >= 1 && memcmp (pName, "GFXM", 4) == 0 && pData[0] == nSub)
+			|| (n >= 2 && memcmp (pName, "GFXM", 4) != 0 && Word (pData) == nSub)))
+		{
+			*pLength = n;
+			return pData;
+		}
+		p += 8 + n;
+	}
+	return 0;
+}
+
+struct TEZXParts
+{
+	const uint8_t *pEZX;
+	unsigned nSize;
+	TSpec256ReadPart *pReadPart;		// los de al lado (el .CFG)
+	void *pParam;
+};
+
+// Lo que pide el paquete clásico, de los trozos del .ezx
+static int EZXPart (const char *pExt, uint8_t *pBuffer, unsigned nMax, void *pParam)
+{
+	TEZXParts *p = (TEZXParts *) pParam;
+	unsigned n;
+	const uint8_t *pData;
+	if (strcmp (pExt, ".CFG") == 0)
+	{
+		int nSide = p->pReadPart != 0 ? p->pReadPart (".CFG", pBuffer, nMax, p->pParam) : -1;
+		if (nSide >= 0 && (unsigned) nSide <= nMax)
+		{
+			return nSide;			// (el de al lado manda)
+		}
+		pData = EZXChunk (p->pEZX, p->nSize, "GFXC", -1, &n);
+		if (pData == 0 || n > nMax)
+		{
+			return -1;
+		}
+		memcpy (pBuffer, pData, n);
+		return (int) n;
+	}
+	if (strncmp (pExt, ".GF", 3) == 0 && pExt[4] == '\0')
+	{
+		int nBank = pExt[3] == 'A' ? 16 : pExt[3] == 'B' ? 17 : pExt[3] - '0';
+		pData = EZXChunk (p->pEZX, p->nSize, "GFXM", nBank, &n);
+		if (pData == 0 || n != 1 + 0x4000 * 8 || nMax < 0x4000 * 8)
+		{
+			return -1;
+		}
+		memcpy (pBuffer, pData + 1, 0x4000 * 8);
+		return 0x4000 * 8;
+	}
+	if (pExt[0] == '.' && pExt[1] == 'B' && isdigit ((unsigned char) pExt[2]) && isdigit ((unsigned char) pExt[3]))
+	{
+		// un fondo de 320 x 200 o de 256 x 192 (al centro de uno de 320 x 200)
+		pData = EZXChunk (p->pEZX, p->nSize, "GFXB", (pExt[2] - '0') * 10 + (pExt[3] - '0'), &n);
+		if (pData == 0 || n < 6 || nMax < 64000)
+		{
+			return -1;
+		}
+		unsigned w = Word (pData + 2), h = Word (pData + 4);
+		if (w == 320 && h == 200 && n >= 6 + 64000)
+		{
+			memcpy (pBuffer, pData + 6, 64000);
+			return 64000;
+		}
+		if (w == 256 && h == 192 && n >= 6 + 256 * 192)
+		{
+			memset (pBuffer, 0, 64000);
+			for (unsigned y = 0; y < 192; y++)
+			{
+				memcpy (pBuffer + (4 + y) * 320 + 32, pData + 6 + y * 256, 256);
+			}
+			return 64000;
+		}
+		return -1;
+	}
+	if (strcmp (pExt, ".PAL") == 0)
+	{
+		// la de número más bajo
+		for (unsigned nPal = 0; nPal < 100; nPal++)
+		{
+			pData = EZXChunk (p->pEZX, p->nSize, "GFXP", (int) nPal, &n);
+			if (pData != 0 && n >= 2 + 768 && nMax >= 768)
+			{
+				memcpy (pBuffer, pData + 2, 768);
+				return 768;
+			}
+		}
+	}
+	return -1;
+}
+
+const char *Spec256LoadEZX (const uint8_t *pData, unsigned nSize, const char *pName,
+			    TSpec256ReadPart *pReadPart, void *pParam, TSpec256Game *pGame)
+{
+	if (!Spec256IsEZX (pData, nSize))
+	{
+		return N_("No es un juego de Spec256 (.ezx)");
+	}
+
+	// desempaquetado
+	uint8_t *pEZX = 0;
+	unsigned nEZX = nSize;
+	if (memcmp (pData, "EZX", 3) == 0)
+	{
+		pEZX = new uint8_t[EZX_MAX];
+		if (pEZX == 0)
+		{
+			return N_("Spec256: no hay memoria");
+		}
+		nEZX = 0;
+		unsigned p = 3;
+		while (p < nSize)
+		{
+			unsigned n = p + 4 <= nSize ? Long (pData + p) : 0;
+			int nOut = n != 0 && n <= nSize - p - 4 ? NRV2E (pData + p + 4, n, pEZX + nEZX, EZX_MAX - nEZX) : -1;
+			if (nOut < 0)
+			{
+				delete [] pEZX;
+				return N_("Spec256: el .ezx está mal");
+			}
+			nEZX += (unsigned) nOut;
+			p += 4 + n;
+		}
+		pData = pEZX;
+	}
+	if (nEZX < EZX_CHUNKS || memcmp (pData, "Emuz", 4) != 0)
+	{
+		delete [] pEZX;
+		return N_("Spec256: el .ezx está mal");
+	}
+
+	Defaults (pGame);
+	const uint8_t *s = pData + EZX_STATE;
+	const char *pError = 0;
+	if (s[35] > 1)
+	{
+		pError = N_("Spec256: el .ezx se grabó con TR-DOS o el Interface 1");
+	}
+	else
+	{
+		pGame->AF = Word (s + 0);
+		pGame->BC = Word (s + 2);
+		pGame->DE = Word (s + 4);
+		pGame->HL = Word (s + 6);
+		pGame->IX = Word (s + 8);
+		pGame->IY = Word (s + 10);
+		pGame->AF2 = Word (s + 12);
+		pGame->BC2 = Word (s + 14);
+		pGame->DE2 = Word (s + 16);
+		pGame->HL2 = Word (s + 18);
+		pGame->PC = Word (s + 20);
+		pGame->SP = Word (s + 22);
+		pGame->I = s[24];
+		pGame->R = s[25];
+		pGame->bIFF1 = s[27] != 0;
+		pGame->bIFF2 = s[28] != 0;
+		pGame->IM = s[30] & 3;
+		pGame->nBorder = s[38] & 7;
+		unsigned nPaged = s[36] & 7;
+		pGame->b128K = pData[EZX_LOCK] == 0;
+		if (pGame->b128K)
+		{
+			pGame->nPort7FFD = (uint8_t) (nPaged | (s[37] ? 0x08 : 0) | (s[35] ? 0x10 : 0));
+			memcpy (pGame->Mem, pData + EZX_RAM, sizeof pGame->Mem);
+		}
+		else
+		{
+			// el 48K: los bancos 5 y 2 y el de C000 (puede no ser el 0)
+			memcpy (pGame->Mem[5], pData + EZX_RAM + 5 * 0x4000, 0x4000);
+			memcpy (pGame->Mem[2], pData + EZX_RAM + 2 * 0x4000, 0x4000);
+			memcpy (pGame->Mem[0], pData + EZX_RAM + nPaged * 0x4000, 0x4000);
+		}
+
+		// el AY, si no está como al encender
+		const uint8_t *a = pData + EZX_SOUND;
+		bool bReset = true, bZero = true;
+		for (unsigned r = 0; r < 16; r++)
+		{
+			bReset = bReset && a[1 + r] == (r == 7 ? 0xFF : 0);
+			bZero = bZero && a[1 + r] == 0;
+		}
+		if (!bReset && !bZero)
+		{
+			pGame->bAY = true;
+			pGame->nAYSelected = a[0] & 0x0F;
+			memcpy (pGame->AYRegs, a + 1, 16);
+		}
+
+		// lo que ve el Z80, como un .GFX: los colores de los bancos 5, 2 y
+		// el de C000 (sin GFXM, los bytes del banco, sin color)
+		uint8_t *pGFX = new uint8_t[0xC000 * 8 + CLASSIC_BUFFER];
+		if (pGFX == 0)
+		{
+			pError = N_("Spec256: no hay memoria");
+		}
+		else
+		{
+			const unsigned Banks[3] = {5, 2, nPaged};
+			for (unsigned i = 0; i < 3; i++)
+			{
+				unsigned n;
+				const uint8_t *pM = EZXChunk (pData, nEZX, "GFXM", (int) Banks[i], &n);
+				uint8_t *pOut = pGFX + i * 0x4000 * 8;
+				if (pM != 0 && n == 1 + 0x4000 * 8)
+				{
+					memcpy (pOut, pM + 1, 0x4000 * 8);
+				}
+				else
+				{
+					const uint8_t *pRAM = pData + EZX_RAM + Banks[i] * 0x4000;
+					for (unsigned o = 0; o < 0x4000; o++)
+					{
+						for (unsigned k = 0; k < 8; k++)
+						{
+							pOut[o * 8 + k] = (pRAM[o] >> k) & 1 ? 0xFF : 0x00;
+						}
+					}
+				}
+			}
+			TEZXParts Parts = {pData, nEZX, pReadPart, pParam};
+			pError = Colours (pGFX, pName, EZXPart, &Parts, pGame, pGFX + 0xC000 * 8, CLASSIC_BUFFER);
+			delete [] pGFX;
+		}
+	}
+	delete [] pEZX;
+	return pError;
+}
+
+// ---------------------------------------------------------------------------
+// F8: el .256
+// ---------------------------------------------------------------------------
+
+static void PutWord (uint8_t *p, uint16_t n)
+{
+	p[0] = (uint8_t) n;
+	p[1] = (uint8_t) (n >> 8);
+}
+
+static void PutLong (uint8_t *p, uint32_t n)
+{
+	for (unsigned i = 0; i < 4; i++)
+	{
+		p[i] = (uint8_t) (n >> (8 * i));
+	}
+}
+
+static uint8_t BGAction (uint8_t nAction)
+{
+	return nAction == SPEC256_BG_HOLD ? 255 : nAction < 4 ? nAction : 4;
+}
+
+void Spec256Save256 (const TSpec256Game *pGame, uint8_t *pOut)
+{
+	memset (pOut, 0, SPEC256_256_SIZE);
+
+	// la memoria: los 8 bancos, 8 planos y el byte del maestro
+	for (unsigned b = 0; b < 8; b++)
+	{
+		uint8_t *p = pOut + b * 0x4000 * 9;
+		for (unsigned o = 0; o < 0x4000; o++, p += 9)
+		{
+			for (unsigned i = 0; i < 8; i++)
+			{
+				p[i] = (uint8_t) (pGame->Planes[b][o] >> (i * 8));
+			}
+			p[8] = pGame->Mem[b][o];
+		}
+	}
+
+	uint8_t *r = pOut + REGS_AT;
+	PutWord (r + 0, pGame->AF);
+	PutWord (r + 2, pGame->AF2);
+	r[4] = pGame->I;
+	r[5] = pGame->R;
+	PutWord (r + 6, pGame->SP);
+	PutWord (r + 8, pGame->PC);
+	PutWord (r + 10, pGame->BC);
+	PutWord (r + 12, pGame->DE);
+	PutWord (r + 14, pGame->HL);
+	PutWord (r + 16, pGame->IX);
+	PutWord (r + 18, pGame->BC2);
+	PutWord (r + 20, pGame->DE2);
+	PutWord (r + 22, pGame->HL2);
+	PutWord (r + 24, pGame->IY);
+	r[26] = (uint8_t) ((pGame->bIFF1 ? 0x08 : 0) | (pGame->bIFF2 ? 0x04 : 0) | (pGame->IM & 3));
+	r[27] = pGame->nBorder & 7;
+	pOut[PORT_AT] = pGame->b128K ? pGame->nPort7FFD & 0x1F : 0x30;
+
+	pOut[CFG_AT] = pGame->nUp;
+	pOut[CFG_AT + 1] = pGame->nDown;
+	pOut[CFG_AT + 2] = (uint8_t) (  0x80 | (pGame->bBrightInMix ? 0x01 : 0) | (pGame->bUpMixPaper ? 0x02 : 0)
+				      | (pGame->bDownMixPaper ? 0x04 : 0) | (pGame->bBkOverFF ? 0x08 : 0));
+
+	// los fondos (el .256 lleva 4) y sus reglas (8)
+	if (pGame->bBackground && pGame->nBackgrounds > 0)
+	{
+		memcpy (pOut + BG_AT, pGame->Background[0], SPEC256_BG_PIXELS);
+	}
+	uint8_t *x = pOut + BGX_AT;
+	memcpy (x, "BGX1", 4);
+	unsigned nBGs = pGame->bBackground ? (pGame->nBackgrounds < 4 ? pGame->nBackgrounds : 4) : 0;
+	unsigned nRules = pGame->nBGRules < 8 ? pGame->nBGRules : 8;
+	x[4] = (uint8_t) nBGs;
+	x[5] = (uint8_t) nRules;
+	x[6] = nRules > 0 ? BGAction (pGame->nBGDefault) : 0;
+	for (unsigned b = 1; b < nBGs; b++)
+	{
+		memcpy (pOut + BGX_BACKS + (b - 1) * SPEC256_BG_PIXELS, pGame->Background[b], SPEC256_BG_PIXELS);
+	}
+	for (unsigned i = 0; i < nRules; i++)
+	{
+		const TSpec256BGRule &R = pGame->BGRules[i];
+		uint8_t *q = pOut + BGX_RULES + i * 64;
+		q[0] = BGAction (R.nAction);
+		for (unsigned t = 0; t < 2; t++)
+		{
+			const TSpec256BGTest &T = R.Test[t];
+			uint8_t *e = q + 2 + t * 16;
+			if (T.nMode == 0)
+			{
+				continue;
+			}
+			// (una fuera de la RAM, en la ROM: el core no la ve cambiar)
+			uint32_t nPhys = T.bMapped ? T.nPhys : 0x20000;
+			e[0] = (uint8_t) nPhys;
+			e[1] = (uint8_t) (nPhys >> 8);
+			e[2] = (uint8_t) (nPhys >> 16);
+			e[3] = (uint8_t) ((T.nMode << 4) | T.nWidth);
+			PutLong (e + 4, T.nMask);
+			PutLong (e + 8, T.nExpected);
+			PutLong (e + 12, T.nInitial);
+		}
+	}
+
+	// el juego de caracteres de la ROM en color
+	if (pGame->bROM[0])
+	{
+		uint8_t *g = pOut + GRX_AT;
+		memcpy (g, "GRX1", 4);
+		for (unsigned a = 0; a < 0x300; a++)
+		{
+			// (sin color: el byte de la ROM en los 8 planos)
+			uint64_t n = pGame->ROM[0][0x3D00 + a];
+			n = n != 0 ? n : Rep (rom_48[0x3D00 + a]);
+			for (unsigned i = 0; i < 8; i++)
+			{
+				g[4 + a * 8 + i] = (uint8_t) (n >> (i * 8));
+			}
+		}
+	}
+
+	// RUL1: las banderas, las ventanas y los códigos del maestro (8 en total)
+	uint8_t *u = pOut + RUL_AT;
+	memcpy (u, "RUL1", 4);
+	u[4] = 1;
+	u[5] = (uint8_t) (  (pGame->bDOS ? RUL_DOS : 0) | (pGame->bMono ? RUL_MONO : 0) | (pGame->bHoldData ? RUL_HOLD : 0)
+			  | (pGame->bIssue2 ? RUL_ISSUE2 : 0) | (pGame->bKeepF ? RUL_KEEPF : 0)
+			  | (pGame->bAttrHide ? RUL_ATTRHIDE : 0));
+	unsigned nCount = 0;
+	for (unsigned i = 0; i < pGame->nRules && nCount < 8; i++, nCount++)
+	{
+		const TSpec256Rule &R = pGame->Rules[i];
+		uint8_t *q = u + 8 + nCount * 8;
+		q[0] = R.nLo;
+		q[1] = R.nHi;
+		q[2] = R.nOp;
+		q[3] = R.nMask;
+		q[4] = (uint8_t) (1 | (R.bNegate ? 2 : 0));
+		q[5] = R.nXor;
+	}
+	for (unsigned i = 0; i < pGame->nMaster && nCount < 8; i++, nCount++)
+	{
+		const TSpec256MasterRule &M = pGame->Master[i];
+		uint8_t *q = u + 8 + nCount * 8;
+		q[0] = (uint8_t) (M.nFrom >> 8);
+		q[1] = (uint8_t) (M.nTo >> 8);
+		q[2] = M.nOp;
+		q[3] = M.nMask;
+		q[4] = 1 | 4;
+		q[5] = M.nValue;
+		q[6] = (uint8_t) M.nFrom;
+		q[7] = (uint8_t) M.nTo;
+	}
+	u[6] = (uint8_t) nCount;
+
+	if (pGame->bAY)
+	{
+		memcpy (pOut + AYS_AT, "AYS1", 4);
+		pOut[AYS_AT + 4] = pGame->nAYSelected;
+		memcpy (pOut + AYS_AT + 5, pGame->AYRegs, 16);
+	}
+
+	memcpy (pOut + CRD_AT, "CRD1", 4);
+	for (unsigned l = 0; l < 2; l++)
+	{
+		uint8_t *c = pOut + CRD_AT + 4 + l * 32;
+		memset (c, ' ', 32);
+		memcpy (c, pGame->Credit[l], strlen (pGame->Credit[l]) < 32 ? strlen (pGame->Credit[l]) : 32);
+	}
+
+	memcpy (pOut + OPT_AT, "OPT1", 4);
+	pOut[OPT_AT + 4] = CORE_LEVEL;
 }

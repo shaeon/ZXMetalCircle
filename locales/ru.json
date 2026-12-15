@@ -1240,10 +1240,12 @@
 	"Datos del .SZX corruptos": "Данные .SZX повреждены",
 	"El .SZX no tiene registros del Z80": "В .SZX нет регистров Z80",
 	"Con la memoria LEC en uso no se graban snapshots": "Пока используется память LEC, снимки не записываются",
-	"Spec256: los juegos de 128K, todavía no": "Spec256: игры для 128K пока нет",
-	"Spec256: no hay memoria": "Spec256: нет памяти",
-	"Spec256: falta el .SNA de 48K": "Spec256: нет .SNA для 48K",
+	"Spec256: falta el .SNA": "Spec256: нет файла .SNA",
 	"Spec256: el .SNA no es válido (la pila)": "Spec256: .SNA неверный (стек)",
+	"Spec256: no hay memoria": "Spec256: нет памяти",
+	"No es un juego de Spec256 (.ezx)": "Это не игра Spec256 (.ezx)",
+	"Spec256: el .ezx está mal": "Spec256: файл .ezx повреждён",
+	"Spec256: el .ezx se grabó con TR-DOS o el Interface 1": "Spec256: .ezx сохранён с TR-DOS или Interface 1",
 	"Este modelo no tiene ranura para cartuchos .DCK": "У этой модели нет разъёма для картриджей .DCK",
 	"SCR de color (Timex): en blanco y negro": "Цветной SCR (Timex): в чёрно-белом",
 	"SCR de 512 (Timex): reducida a 256": "SCR 512 (Timex): уменьшен до 256",
@@ -1434,6 +1436,8 @@
 	"SLOW (NMI en cada línea)": "SLOW (NMI на каждой строке)",
 	"FAST": "FAST",
 	"CPU a 7 MHz (los T, a 3,5 MHz)": "CPU на 7 МГц (такты по 3,5 МГц)",
+	"Z80 (sin colores)": "Z80 (без цветов)",
+	"plano": "плоскость",
 	"Paso": "Шаг",
 	"Saltar llamada": "Шаг с обходом",
 	"Salir de la rutina": "Выйти из подпрограммы",
@@ -1555,5 +1559,7 @@
 	"ZXDB no conoce este fichero: busca el juego por su nombre": "ZXDB не знает этот файл: ищите игру по названию",
 	"ZXDB no tiene pokes de %s": "В ZXDB нет поков для %s",
 	"Red: descargando pokes de ZXDB...": "Сеть: загрузка поков из ZXDB...",
-	"Pokes de ZXDB: %s": "Поки из ZXDB: %s"
+	"Pokes de ZXDB: %s": "Поки из ZXDB: %s",
+	"_huerfano|Spec256: los juegos de 128K, todavía no": "Spec256: игры для 128K пока нет",
+	"_huerfano|Spec256: falta el .SNA de 48K": "Spec256: нет .SNA для 48K"
 }

@@ -203,12 +203,25 @@ boolean CKernel::DebugState (CString *pJSON)
 
 // nCount bytes desde nAddress, como los ve la CPU (nBank < 0) o de un banco
 // de RAM (nAddress dentro de él). Devuelve los leídos
-unsigned CKernel::DebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount)
+unsigned CKernel::DebugRead (unsigned nAddress, int nBank, int nPlane, u8 *pBuffer, unsigned nCount)
 {
 	const CDebugTarget *pTarget = DebugTarget ();
 	if (pTarget == 0)
 	{
 		return 0;
+	}
+	if (nPlane >= 0)
+	{
+		// Spec256: el byte de ese plano de color
+		if (nBank >= 0 && (unsigned) nBank >= pTarget->DebugBankCount ())
+		{
+			return 0;
+		}
+		for (unsigned i = 0; i < nCount; i++)
+		{
+			pBuffer[i] = pTarget->DebugPlanePeek ((unsigned) nPlane, nBank, (u16) (nAddress + i));
+		}
+		return nCount;
 	}
 	if (nBank >= 0)
 	{
@@ -687,9 +700,9 @@ boolean CKernel::WebDebugState (CString *pJSON, void *pParam)
 	return ((CKernel *) pParam)->DebugState (pJSON);
 }
 
-unsigned CKernel::WebDebugRead (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount, void *pParam)
+unsigned CKernel::WebDebugRead (unsigned nAddress, int nBank, int nPlane, u8 *pBuffer, unsigned nCount, void *pParam)
 {
-	return ((CKernel *) pParam)->DebugRead (nAddress, nBank, pBuffer, nCount);
+	return ((CKernel *) pParam)->DebugRead (nAddress, nBank, nPlane, pBuffer, nCount);
 }
 
 unsigned CKernel::WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam)

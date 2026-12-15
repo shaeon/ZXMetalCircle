@@ -109,12 +109,16 @@ void CSpec256Video::Indices (uint64_t x, uint8_t *pIndex)
 }
 
 // Un píxel: nBG, el índice del fondo (sin fondo, 0); nULA, el del Spectrum
-TPixel CSpec256Video::Pixel (uint8_t i, uint8_t nAttr, unsigned nBG, TPixel nULA) const
+// (*pPass, si es ese: no se recuerda, porque la ULA lo pinta en el cuadro
+// siguiente si el juego lo escribe después de que pase el haz)
+TPixel CSpec256Video::Pixel (uint8_t i, uint8_t nAttr, unsigned nBG, TPixel nULA, bool *pPass) const
 {
 	unsigned nInk = nAttr & 0x07;
 	unsigned nPaper = (nAttr >> 3) & 0x07;
+	*pPass = false;
 	if (m_bAttrHide && nInk == nPaper)
 	{
+		*pPass = true;
 		return nULA;
 	}
 	if (m_bDOS)
@@ -136,6 +140,7 @@ TPixel CSpec256Video::Pixel (uint8_t i, uint8_t nAttr, unsigned nBG, TPixel nULA
 	}
 	if (i == 0xFF)
 	{
+		*pPass = true;
 		return nULA;
 	}
 	if (m_bMix && (i >= m_nUpFrom || i < m_nDown))
@@ -165,19 +170,30 @@ void CSpec256Video::Render (TPixel *pScreen, unsigned nWidth, unsigned x0, unsig
 			TPixel *pOut = pLine + c * 8;
 			if (m_nValid && Cell.nPlanes == nPlanes && Cell.nKey == nKey)
 			{
-				memcpy (pOut, m_Out[nAddr], sizeof m_Out[nAddr]);
+				// (los del Spectrum, los de ahora)
+				for (unsigned k = 0; k < 8; k++)
+				{
+					if (!(Cell.nPass & (1 << k)))
+					{
+						pOut[k] = m_Out[nAddr][k];
+					}
+				}
 				continue;
 			}
 			uint8_t Index[8];
 			Indices (nPlanes, Index);
+			uint8_t nPass = 0;
 			for (unsigned k = 0; k < 8; k++)
 			{
 				unsigned nBG = m_bBackground ? pBG[c * 8 + k] : 0;
-				pOut[k] = Pixel (Index[k], nAttr, nBG, pOut[k]);
+				bool bPass;
+				pOut[k] = Pixel (Index[k], nAttr, nBG, pOut[k], &bPass);
+				nPass |= bPass ? 1 << k : 0;
 			}
 			memcpy (m_Out[nAddr], pOut, sizeof m_Out[nAddr]);
 			Cell.nPlanes = nPlanes;
 			Cell.nKey = nKey;
+			Cell.nPass = nPass;
 		}
 	}
 	m_nValid = 1;

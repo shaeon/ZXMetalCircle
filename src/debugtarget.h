@@ -64,6 +64,9 @@ public:
 	virtual int DebugBank (uint16_t nAddress) const = 0;
 	virtual unsigned DebugBankCount (void) const		{ return 0; }
 	virtual uint8_t DebugBankPeek (unsigned nBank, uint16_t nOffset) const	{ return 0xFF; }
+	// Spec256: el byte del plano de color nPlane (0-7) de una dirección (como
+	// la ve la CPU, o la de un banco)
+	virtual uint8_t DebugPlanePeek (unsigned nPlane, int nBank, uint16_t nAddress) const	{ return 0xFF; }
 	virtual unsigned DebugRegions (TDebugRegion *pRegions, unsigned nMax) const = 0;
 
 	// El depurador: el que para (puntos, pasos) y el que recibe cada acceso

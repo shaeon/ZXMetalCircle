@@ -1920,7 +1920,7 @@ static void AppendNav (CString *pHtml, unsigned nCurrent)	// 0 ficheros, 1 confi
 ////////////////////////////////////////////////////////////////////////////////
 // El depurador (/debug, debugweb=): mirar, puntos de parada y paso a paso. La página pide el estado a
 // /dbgdata (JSON de kerneldebug.cpp, con el código alrededor del PC y la pila)
-// y trozos de memoria a /dbgdata?mem=<dirección>&n=<bytes>[&bank=<banco>]; lo
+// y trozos de memoria a /dbgdata?mem=<dirección>&n=<bytes>[&bank=<banco>][&plane=<plano>]; lo
 // desensambla ella (zdis, en JavaScript). Las órdenes, a /dbgcmd (POST, como
 // los demás cambios: no en solo lectura). Los nombres de la ROM del 48K, de
 // /dbglabels.js (romlabels.cpp).
@@ -2046,7 +2046,7 @@ return [n,s]}
 (function(){
 var $=function(i){return document.getElementById(i)},D=$('dbg').dataset,
 urlS=$('ds').href,urlL=$('dlab').href,fc=$('dc'),L={},S=null,prev=null,base=null,busy=false,
-disAt=null,disMem=null,memAt=0x5C00,memBank=-1,lastKey='',editNext=null,SY={a:{},n:{},f:''};
+disAt=null,disMem=null,memAt=0x5C00,memBank=-1,memPlane=-1,lastKey='',editNext=null,SY={a:{},n:{},f:''};
 function hx(v,n){return ('000'+v.toString(16).toUpperCase()).slice(-n)}
 function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function q(u,p){return u+(u.indexOf('?')<0?'?':'&')+p}
@@ -2078,6 +2078,7 @@ function show(){var s=S,r=s.r;
  if(s.p7!==undefined)pg+='7FFD = '+hx(s.p7,2)+(s.p1!==undefined?' · 1FFD = '+hx(s.p1,2):'')+(s.pe!==undefined?' · EFF7 = '+hx(s.pe,2):'')+'<br>';
  $('pg').innerHTML=pg;
  var bs=$('bank');if(bs.options.length!=s.nb+1){var o='<option value="-1">'+esc(D.cur)+'</option>';for(var i=0;i<s.nb;i++)o+='<option value="'+i+'">'+D.bk+' '+i+'</option>';bs.innerHTML=o;bs.value=memBank;bs.hidden=!s.nb}
+ var ps=$('pln'),np=s.s256?8:0;if(ps.options.length!=np+1){var o='<option value="-1">'+esc(D.zpl)+'</option>';for(var i=0;i<np;i++)o+='<option value="'+i+'">'+esc(D.pla)+' '+i+'</option>';ps.innerHTML=o;if(!np)memPlane=-1;ps.value=memPlane;ps.hidden=!np}
  dis();stack();mem()}
 // el desensamblado: desde unos bytes antes del PC, el arranque que cae justo en él
 function dis(){var a0,bytes,pc=S.r.PC,at=disAt===null?pc:disAt;
@@ -2105,7 +2106,8 @@ function stack(){var h='',chain=[];
  var n=near(S.r.PC);ch.push('<b>'+(n?esc(n)+' ':'')+'('+hx(S.r.PC,4)+')</b>');
  $('stk').innerHTML=h;$('chain').innerHTML='<span class="ad">'+D.ch+':</span> '+ch.join(' → ')}
 // la memoria
-function mem(){get(q(urlS,'mem='+memAt+'&n=128'+(memBank>=0?'&bank='+memBank:'')),function(t){if(!t)return;var r=JSON.parse(t),h='';
+function memQ(){return (memBank>=0?'&bank='+memBank:'')+(memPlane>=0?'&plane='+memPlane:'')}
+function mem(){get(q(urlS,'mem='+memAt+'&n=128'+memQ()),function(t){if(!t)return;var r=JSON.parse(t),h='';
  for(var i=0;i<8;i++){var hb='',as='';for(var j=0;j<16;j++){var v=parseInt(r.b.substr((i*16+j)*2,2),16);hb+='<span class="mb" data-m="'+((r.a+i*16+j)&65535)+'">'+hx(v,2)+'</span> ';as+=v>=32&&v<127?String.fromCharCode(v):'·'}
   h+='<div><span class="ad">'+hx((r.a+i*16)&65535,4)+'</span>  '+hb+' <span class="as">'+esc(as)+'</span></div>'}
  $('mem').innerHTML=h;$('mn').textContent=lab(memAt);
@@ -2200,7 +2202,7 @@ function setSym(f,txt){var r=parseSym(txt);SY={a:r.a,n:r.n,f:f,c:r.c};try{if(f)l
  $('syn').innerHTML=f?esc(f)+' ('+r.c+') <span class="x" id="syx" title="'+esc(D.del)+'">×</span>':'';if(S)show()}
 // guardar un bloque de memoria
 function saveBlk(){var a=addr($('bka').value),l=num('$'+$('bkl').value.trim().replace(/^[$#]|^0x/i,'')),f=$('bkf').value.trim()||'bloque.bin';
- if(a===null||!l||l>65536){$('bkl').select();return}var x=new XMLHttpRequest();x.open('GET',q(urlS,'mem='+a+'&n='+l+'&raw=1'+(memBank>=0?'&bank='+memBank:'')));x.responseType='arraybuffer';
+ if(a===null||!l||l>65536){$('bkl').select();return}var x=new XMLHttpRequest();x.open('GET',q(urlS,'mem='+a+'&n='+l+'&raw=1'+memQ()));x.responseType='arraybuffer';
  x.onload=function(){if(x.status!=200)return;var u=URL.createObjectURL(new Blob([x.response],{type:'application/octet-stream'})),e=document.createElement('a');e.download=f;e.href=u;document.body.appendChild(e);e.click();e.remove();setTimeout(function(){URL.revokeObjectURL(u)},2000)};x.send()}
 // los puntos de parada: [dirección, banco (-1 cualquiera)]
 function hasBp(a){return S&&S.bp.some(function(b){return b[0]==a})}
@@ -2214,6 +2216,7 @@ function addr(v){v=v.trim();if(SY.n[v]!==undefined)return SY.n[v];v=v.toUpperCas
  if(SY.n[v]!==undefined)return SY.n[v];for(var k in L)if(L[k]==v)return +k;var n=parseInt(v.replace(/^[$#]|^0X|H$/g,''),16);return isNaN(n)?null:n&65535}
 $('ma').onchange=function(){var a=addr(this.value);if(a!==null){memAt=a;this.value=hx(a,4);mem()}};
 $('bank').onchange=function(){memBank=+this.value;mem()};
+$('pln').onchange=function(){memPlane=+this.value;mem()};
 $('da').onchange=function(){var v=this.value.trim().toUpperCase();if(v==''||v=='PC'){disAt=null;this.value='PC'}else{var a=addr(v);if(a!==null){disAt=a;this.value=hx(a,4)}}dis()};
 document.addEventListener('click',function(e){var g=e.target.closest('[data-g]');if(g){toggle(+g.dataset.g);return}
  var ed=S&&S.p&&D.ro!='1';
@@ -2223,7 +2226,7 @@ document.addEventListener('click',function(e){var g=e.target.closest('[data-g]')
  var pw=e.target.closest('[data-pw]');if(pw){cmd('w+:12:'+hx(+pw.dataset.pw,4)+'&FFFF');return}
  var rg=e.target.closest('#regs span[data-r]');if(rg&&ed&&!rg.querySelector('input')){editReg(rg);return}
  var fg=e.target.closest('#flags span[data-f]');if(fg&&ed){cmd('r:AF='+hx(S.r.AF^+fg.dataset.f,4));return}
- var mb=e.target.closest('#mem .mb');if(mb&&ed&&!mb.querySelector('input')&&!e.shiftKey){editMem(mb);return}
+ var mb=e.target.closest('#mem .mb');if(mb&&ed&&memPlane<0&&!mb.querySelector('input')&&!e.shiftKey){editMem(mb);return}
  var x=e.target.closest('[data-b]');if(x){cmd('bp-:'+x.dataset.b);return}
  var t=e.target.closest('a[data-a]');if(!t)return;e.preventDefault();var a=+t.dataset.a;
  if(t.closest('#mem')||e.shiftKey){memAt=a;$('ma').value=hx(a,4);mem()}else{disAt=a;$('da').value=hx(a,4);dis();memAt=a;$('ma').value=hx(a,4);mem()}});
@@ -2278,7 +2281,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		"dvdivide", "dvzxmmc", "dvfdc3", "dvif1", "dvscld", "dvhsr", "dvulaplus", "dvcovox", "dvspecdrum",
 		"dvsdrive", "dvattr", "dvturbo", "dvfloat", "dvnone", "dvzxula", "dvnmion", "dvnmioff", "dvvsyncend",
 		"dvzxprn", "dvchroma", "dvzonxd", "dvzonxr", "zrom", "zromm", "zram", "zramm", "zlow", "qsudg", "dfx",
-		"slow", "fast", "tb"
+		"slow", "fast", "tb", "zpl", "pla"
 	};
 	const char *Texts[] =
 	{
@@ -2314,7 +2317,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		T ("Chroma 81"), T ("ZON X (AY, dato)"), T ("ZON X (AY, registro)"), T ("ROM"), T ("eco de la ROM"),
 		T ("RAM"), T ("eco de la RAM"), T ("RAM baja"), T ("RAM del QS UDG"),
 		T ("ejecutando la pantalla (la ULA le da NOP)"), T ("SLOW (NMI en cada línea)"),
-		T ("FAST"), T ("CPU a 7 MHz (los T, a 3,5 MHz)")
+		T ("FAST"), T ("CPU a 7 MHz (los T, a 3,5 MHz)"), T ("Z80 (sin colores)"), T ("plano")
 	};
 	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
 	Html.Append (PageStyle);
@@ -2388,7 +2391,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		     "<h3 id=\"trh\">%s <label><input type=\"checkbox\" id=\"trc\"%s> %s</label></h3><div id=\"trl\"></div></div>",
 		     T ("Pila"), T ("Historial"), bReadOnly ? " disabled" : "", T ("Guardar"));
 	Html.Append (Line);
-	Line.Format ("<div class=\"pn mempn\"><h3>%s <input id=\"ma\" value=\"5C00\" title=\"%s\"> <select id=\"bank\"></select>"
+	Line.Format ("<div class=\"pn mempn\"><h3>%s <input id=\"ma\" value=\"5C00\" title=\"%s\"> <select id=\"bank\"></select> <select id=\"pln\" hidden></select>"
 		     "<button id=\"bkt\">%s</button><span class=\"sp\" id=\"mn\"></span></h3>",
 		     T ("Memoria"), T ("Dirección, registro o nombre de la ROM"), T ("Guardar bloque…"));
 	Html.Append (Line);
@@ -2432,7 +2435,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 	return HTTPOK;
 }
 
-// /dbgdata: el estado; ?mem=<dirección>&n=<bytes>[&bank=<banco>]: memoria
+// /dbgdata: el estado; ?mem=<dirección>&n=<bytes>[&bank=<banco>][&plane=<plano de Spec256>]: memoria
 THTTPStatus CZXWebServer::SendDebugData (const char *pParams, u8 *pBuffer, unsigned *pLength,
 					 const char **ppContentType)
 {
@@ -2471,6 +2474,11 @@ THTTPStatus CZXWebServer::SendDebugData (const char *pParams, u8 *pBuffer, unsig
 				nBank = nBank * 10 + (*p - '0');
 			}
 		}
+		int nPlane = -1;			// (Spec256: un plano de color)
+		if (GetParam (pParams, "plane", Arg, sizeof Arg) && Arg[0] >= '0' && Arg[0] <= '7')
+		{
+			nPlane = Arg[0] - '0';
+		}
 		nAddress &= 0xFFFF;
 		if (GetParam (pParams, "raw", Arg, sizeof Arg))
 		{
@@ -2482,12 +2490,12 @@ THTTPStatus CZXWebServer::SendDebugData (const char *pParams, u8 *pBuffer, unsig
 				return HTTPInternalServerError;
 			}
 			*ppContentType = "application/octet-stream";
-			*pLength = s_pDebug->pRead (nAddress, nBank, pBuffer, nCount, s_pDebug->pParam);
+			*pLength = s_pDebug->pRead (nAddress, nBank, nPlane, pBuffer, nCount, s_pDebug->pParam);
 			return HTTPOK;
 		}
 		nCount = nCount > 256 ? 256 : nCount;
 		u8 Data[256];
-		nCount = s_pDebug->pRead (nAddress, nBank, Data, nCount, s_pDebug->pParam);
+		nCount = s_pDebug->pRead (nAddress, nBank, nPlane, Data, nCount, s_pDebug->pParam);
 		static const char Digits[] = "0123456789ABCDEF";
 		char Hex[2 * 256 + 1];
 		for (unsigned i = 0; i < nCount; i++)

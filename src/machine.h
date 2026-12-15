@@ -52,6 +52,8 @@ enum TModel
 				// ROM de 64 KB con el monitor y TR-DOS, sin contención
 	ModelSpec256,		// Spec256 (Iñigo Ayo y David Goti, 1999): el 48K con AY que
 				// juega los juegos coloreados a 256 colores (guia-spec256.md)
+	ModelSpec256_128,	// Spec256 128K: el 128K con los planos de color, para los
+				// juegos de 128K de EmuZWin (Vladimir Kladov)
 	ModelCount
 };
 
@@ -206,6 +208,10 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	// Spec256: el 48K (con su ROM, como el 16K) y un AY, como el programa de
 	// DOS y el core de MiSTer; los juegos (.256, .GFX) le dan los colores
 	{ModelSpec256, "spec256", 0,   ModelFamilyOther, MODEL_48K | MODEL_SPEC256, "Spec256",
+	 0,           0,            0,       0},
+	// Spec256 128K: el 128K (con sus ROM), para los juegos de 128K de
+	// EmuZWin, que los jugaba en un 128K
+	{ModelSpec256_128, "spec256-128", "spec256_128", ModelFamilyOther, MODEL_SPEC256, "Spec256 128K",
 	 0,           0,            0,       0}
 };
 
@@ -233,7 +239,8 @@ static constexpr unsigned char ModelRow[ModelCount] =
 	17,	// ModelPentagon512
 	18,	// ModelPentagon1024
 	19,	// ModelScorpion
-	20	// ModelSpec256
+	20,	// ModelSpec256
+	21	// ModelSpec256_128
 };
 
 static constexpr bool ModelRowsMatch (unsigned i = 0)
@@ -251,7 +258,8 @@ static inline const TModelInfo &GetModelInfo (TModel Model)
 // TS2068 la del TC2068 y los Pentagon 512 y 1024 la del 128)
 static constexpr TModel ModelROMOwner (TModel Model)
 {
-	return   Model == Model16K || Model == ModelSpec256 ? Model48K : Model == ModelTS2068 ? ModelTC2068
+	return   Model == Model16K || Model == ModelSpec256 ? Model48K : Model == ModelSpec256_128 ? Model128K
+	       : Model == ModelTS2068 ? ModelTC2068
 	       : Model == ModelPentagon512 || Model == ModelPentagon1024 ? ModelPentagon : Model;
 }
 
@@ -592,7 +600,10 @@ static const TMachineTiming MachineTiming[ModelCount] =
 	// Spec256: los tiempos del 48K, con el AY (en 0xFFFD y 0xBFFD, como el
 	// interfaz AY del 48K)
 	{"Spec256", "Spec256", CodeModel48K, 3500000, 69888, 224, 64, 312,
-	 14336, 57246, 3, 0, 32, true}
+	 14336, 57246, 3, 0, 32, true},
+	// Spec256 128K: los tiempos del 128K
+	{"Spec256 128K", "Spec256 128K", CodeModel128K, 3546900, 70908, 228, 63, 311,
+	 14362, 58040, 1, 2, 36, true}
 };
 
 // El 48K de Sinclair, inglés o español (no el 16K): la LEC, el altavoz...

@@ -56,6 +56,7 @@ static const TFileType SpectrumFileTypes[] =
 	{".scr", FileScreen},		// también las de los Timex (512 y color extendido)
 	{".256", FileSpec256},		// Spec256: el .256 de Alberto Conde
 	{".gfx", FileSpec256},		// y el paquete clásico (con el .SNA del mismo nombre)
+	{".ezx", FileSpec256},		// y el .ezx de EmuZWin
 	{0,      FileUnknown}
 };
 
@@ -105,6 +106,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 {
 	m_pSpec256 = 0;
 	m_pSpec256Planes = 0;
+	m_pSpec256Game = 0;
 	m_bSpec256Begin = FALSE;
 	m_pSpec256Video = 0;
 	m_bSpec256Original = FALSE;
@@ -188,7 +190,7 @@ const u8 *CSpectrum::GetROMFont (void) const
 // ¿Hay ROM para el modelo? El 16K/48K y el 128K siempre (van en el kernel)
 boolean CSpectrum::IsModelAvailable (TModel Model) const
 {
-	return    Model == Model16K || Model == Model48K || Model == Model128K || Model == ModelSpec256
+	return    Model == Model16K || Model == Model48K || Model == Model128K || ModelHas (Model, MODEL_SPEC256)
 	       || m_pModelROM[Model] != 0
 	       || (Model == ModelScorpion && m_bProfWanted && m_pProfROM != 0);
 }
@@ -319,6 +321,10 @@ void CSpectrum::SetModelROM (TModel Model, const u8 *pROM)
 		m_pModelROM[Model16K] = pROM;
 		m_pModelROM[ModelSpec256] = pROM;
 	}
+	if (Model == Model128K)
+	{
+		m_pModelROM[ModelSpec256_128] = pROM;
+	}
 	if (Model == ModelTC2068)
 	{
 		m_pModelROM[ModelTS2068] = pROM;	// (la misma ROM)
@@ -356,7 +362,7 @@ void CSpectrum::SetModel (TModel Model)
 	m_bInves = ModelHas (Model, MODEL_INVES);
 	m_bTimex = ModelHas (Model, MODEL_TIMEX);
 	m_bEvenM1 = ModelHas (Model, MODEL_SCORPION);
-	m_ULA.SetULAplusEnabled (m_bULAplusWanted && !m_bTimex && Model != ModelSpec256);	// (Spec256: los suyos)
+	m_ULA.SetULAplusEnabled (m_bULAplusWanted && !m_bTimex && !ModelHas (Model, MODEL_SPEC256));	// (Spec256: los suyos)
 	m_nScreenEnd = m_bTimex ? 0x3B00 : 0x1B00;
 	m_bTimexDock = ModelHas (Model, MODEL_DOCK);
 
@@ -519,6 +525,7 @@ void CSpectrum::UpdatePaging (void)
 	m_Mem.UpdatePaging ();
 	UpdateCPUTurbo ();
 	m_ULA.SetScreenPage (m_Mem.GetScreenPage ());
+	Spec256MapSlots ();			// (Spec256: los planos de lo paginado)
 	// Pentagon 1024 con 16 colores (bit 0 del EFF7): la pantalla en las
 	// páginas 4 y 5, o 6 y 7 (la de la pantalla y la de antes)
 	m_ULA.SetPentagon16Page (  m_Mem.GetPortEFF7 () & 0x01
@@ -577,7 +584,7 @@ void CSpectrum::UpdateAY (boolean bForce)
 	CAY8912 *pAY2 = bAY && GetTurboSound () && !m_bTimexDock ? &m_AY2 : 0;
 	boolean bTSFM = pAY2 != 0 && GetTSFM ();
 #if RASPPI == 1
-	if (m_Model == ModelSpec256)
+	if (ModelHas (m_Model, MODEL_SPEC256))
 	{
 		bTSFM = FALSE;			// (no cabe en la Pi 1 y la Zero: ver settings.cpp)
 	}
@@ -2278,15 +2285,17 @@ void CSpectrum::RunFrame (void)
 	{
 		// el fondo que eligen las reglas del juego, con la memoria de ahora
 		m_nSpec256BG = Spec256SelectBackground (m_pSpec256BGRules, m_nSpec256BGRules, m_nSpec256BGDefault,
-							m_nSpec256BG, Spec256Read, this);
+							m_nSpec256BG, Spec256ReadPhys, this);
 		m_pSpec256Video->SelectBackground (m_nSpec256BG);
 	}
 	if (m_pSpec256Video != 0 && !m_bSpec256Original)
 	{
 		// Spec256: el papel con los colores de los planos (encima del de la
 		// ULA, que ya tiene el borde y los píxeles del Spectrum que se ven)
+		unsigned nScreen = m_ULA.GetScreenPage () == m_Mem.Bank (7) ? 7 : 5;
 		m_pSpec256Video->Render (m_ULA.GetScreen (), SCREEN_WIDTH, BORDER_LEFT, BORDER_TOP,
-					 m_pSpec256Planes + 0x4000, m_ULA.GetScreenPage (), m_ULA.GetFlash ());
+					 m_pSpec256Planes + (SPEC256_REGION_BANK0 + nScreen) * 0x4000,
+					 m_ULA.GetScreenPage (), m_ULA.GetFlash ());
 	}
 
 	// grabación de la entrada EAR externa: sus cambios de este cuadro
@@ -2442,6 +2451,19 @@ uint8_t CSpectrum::DebugBankPeek (unsigned nBank, uint16_t nOffset) const
 	return nBank < m_Mem.GetRAMBanks () ? m_Mem.Bank (nBank)[nOffset & 0x3FFF] : 0xFF;
 }
 
+// Spec256: el plano nPlane de una dirección (como la ve la CPU) o de un banco
+// de RAM (0-7); sin el motor, FF
+uint8_t CSpectrum::DebugPlanePeek (unsigned nPlane, int nBank, uint16_t nAddress) const
+{
+	uint64_t n;
+	if (m_pSpec256 == 0 || nBank >= 8)
+	{
+		return 0xFF;
+	}
+	n = nBank >= 0 ? GetSpec256BankPlanes ((unsigned) nBank, nAddress) : GetSpec256Planes (nAddress);
+	return (uint8_t) (n >> ((nPlane & 7) * 8));
+}
+
 // Lo propio del Spectrum en el estado del depurador: los bancos, los
 // puertos de paginación (7FFD, 1FFD, EFF7), la ROM del 48K (para los
 // nombres) y el AY (y el segundo de la TurboSound: 16 registros, el elegido)
@@ -2454,6 +2476,10 @@ unsigned CSpectrum::DebugJSON (char *pBuffer, unsigned nSize) const
 	// (con el turbo, la CPU va a 7 MHz pero los t-states son los de la ULA,
 	// a 3,5 MHz: la línea y la columna siguen valiendo)
 	DBG_ADD ("\"nb\":%u,\"tb\":%u,", DebugBankCount (), m_bCPUTurbo ? 1 : 0);
+	if (m_pSpec256 != 0)
+	{
+		DBG_ADD ("\"s256\":1,");	// (los planos de color, en la memoria)
+	}
 	if (Code == CodeModel128K || Code == CodeModelPlus3)
 	{
 		DBG_ADD ("\"p7\":%u,", m_Mem.GetPort7FFD ());
@@ -2824,6 +2850,40 @@ uint8_t CSpectrum::Spec256Read (uint16_t nAddress, void *pParam)
 	return ((const CSpectrum *) pParam)->m_Mem.Read (nAddress);
 }
 
+uint8_t CSpectrum::Spec256ReadPhys (uint32_t nPhys, void *pParam)
+{
+	return ((const CSpectrum *) pParam)->m_Mem.Bank ((nPhys >> 14) & 7)[nPhys & 0x3FFF];
+}
+
+// Los planos de lo que hay paginado en cada cuarto (las ROM, de solo
+// lectura); lo que no es ni ROM del modelo ni RAM (un periférico), con los
+// de la ROM
+void CSpectrum::Spec256MapSlots (void)
+{
+	if (m_pSpec256 == 0)
+	{
+		return;
+	}
+	for (unsigned nSlot = 0; nSlot < 4; nSlot++)
+	{
+		const u8 *pPage = m_Mem.ReadPage (nSlot);
+		unsigned nRegion = SPEC256_REGION_ROM1;
+		for (unsigned b = 0; b < 8; b++)
+		{
+			if (pPage == m_Mem.Bank (b))
+			{
+				nRegion = SPEC256_REGION_BANK0 + b;
+			}
+		}
+		if (   m_pTiming->CodeModel == CodeModel128K && pPage == m_Mem.GetROMBank (0)
+		    && m_Mem.GetROMBank (0) != m_Mem.GetROMBank (1))
+		{
+			nRegion = SPEC256_REGION_ROM0;
+		}
+		m_pSpec256->SetSlot (nSlot, m_pSpec256Planes + nRegion * 0x4000, nRegion < SPEC256_REGION_BANK0);
+	}
+}
+
 boolean CSpectrum::AttachSpec256 (boolean bOn)
 {
 	if (!bOn)
@@ -2838,6 +2898,8 @@ boolean CSpectrum::AttachSpec256 (boolean bOn)
 		}
 		delete m_pSpec256Video;		// (y el juego, si lo había)
 		m_pSpec256Video = 0;
+		delete m_pSpec256Game;
+		m_pSpec256Game = 0;
 		m_bSpec256Issue2 = FALSE;
 		m_nSpec256Master = 0;
 		delete [] m_pSpec256BGRules;
@@ -2850,7 +2912,7 @@ boolean CSpectrum::AttachSpec256 (boolean bOn)
 	if (m_pSpec256 == 0)
 	{
 		m_pSpec256 = new CSpec256;
-		m_pSpec256Planes = new u64[4 * 0x4000];
+		m_pSpec256Planes = new u64[SPEC256_REGIONS * 0x4000];
 		if (m_pSpec256 == 0 || m_pSpec256Planes == 0)
 		{
 			delete m_pSpec256;
@@ -2859,17 +2921,21 @@ boolean CSpectrum::AttachSpec256 (boolean bOn)
 			m_pSpec256Planes = 0;
 			return FALSE;
 		}
-		for (unsigned nSlot = 0; nSlot < 4; nSlot++)
-		{
-			m_pSpec256->SetSlot (nSlot, m_pSpec256Planes + nSlot * 0x4000, nSlot == 0);
-		}
 	}
 
-	// los planos, la memoria de ahora; los carriles, los registros
-	for (unsigned a = 0; a < 0x10000; a++)
+	// los planos, la memoria de ahora (las ROM y los 8 bancos); los
+	// carriles, los registros
+	for (unsigned r = 0; r < SPEC256_REGIONS; r++)
 	{
-		m_pSpec256->PokeMaster ((uint16_t) a, m_Mem.Read ((u16) a));
+		const u8 *pFrom =   r == SPEC256_REGION_ROM1 ? m_Mem.GetROMBank (1)
+				  : r == SPEC256_REGION_ROM0 ? m_Mem.GetROMBank (0) : m_Mem.Bank (r - SPEC256_REGION_BANK0);
+		u64 *pTo = m_pSpec256Planes + r * 0x4000;
+		for (unsigned a = 0; a < 0x4000; a++)
+		{
+			pTo[a] = TSpec256Swar::Rep (pFrom[a]);
+		}
 	}
+	Spec256MapSlots ();
 	m_pSpec256->SetFromMaster (Spec256State (), m_CPU.getRegAFx (), m_CPU.getRegBCx (),
 				   m_CPU.getRegDEx (), m_CPU.getRegHLx ());
 	m_bSpec256Begin = TRUE;
@@ -2879,22 +2945,31 @@ boolean CSpectrum::AttachSpec256 (boolean bOn)
 
 const char *CSpectrum::LoadSpec256 (const TSpec256Game *pGame)
 {
-	if (m_Model != ModelSpec256)
+	TModel Model = pGame->b128K ? ModelSpec256_128 : ModelSpec256;
+	if (m_Model != Model)
 	{
-		SetModel (ModelSpec256);
+		SetModel (Model);
 	}
 	Reset ();				// (quita el juego de antes)
 
 	CSpec256Video *pVideo = new CSpec256Video;
-	if (pVideo == 0)
+	TSpec256Game *pCopy = new TSpec256Game;
+	if (pVideo == 0 || pCopy == 0)
 	{
+		delete pVideo;
+		delete pCopy;
 		return N_("Spec256: no hay memoria");
 	}
+	*pCopy = *pGame;
 
-	// el Z80: la memoria y los registros
-	for (unsigned a = 0; a < 0xC000; a++)
+	// el Z80: la memoria, la paginación y los registros
+	for (unsigned b = 0; b < 8; b++)
 	{
-		m_Mem.Write ((u16) (0x4000 + a), pGame->Mem[a]);
+		memcpy (m_Mem.Bank (b), pGame->Mem[b], 0x4000);
+	}
+	if (pGame->b128K)
+	{
+		OutPort (0x7FFD, pGame->nPort7FFD);
 	}
 	m_CPU.setRegAF (pGame->AF);
 	m_CPU.setRegBC (pGame->BC);
@@ -2931,12 +3006,24 @@ const char *CSpectrum::LoadSpec256 (const TSpec256Game *pGame)
 	if (!AttachSpec256 (TRUE))
 	{
 		delete pVideo;
+		delete pCopy;
 		return N_("Spec256: no hay memoria");
 	}
-	memcpy (m_pSpec256Planes + 0x4000, pGame->Planes, sizeof pGame->Planes);
-	if (pGame->bROMFont)
+	for (unsigned b = 0; b < 8; b++)
 	{
-		memcpy (m_pSpec256Planes + 0x3D00, pGame->ROMFont, sizeof pGame->ROMFont);
+		memcpy (m_pSpec256Planes + (SPEC256_REGION_BANK0 + b) * 0x4000, pGame->Planes[b], 0x4000 * sizeof (u64));
+	}
+	for (unsigned r = 0; r < 2; r++)
+	{
+		// las ROM en color (la palabra a 0: sin color, la de la ROM)
+		u64 *pTo = m_pSpec256Planes + (r == 0 ? SPEC256_REGION_ROM1 : SPEC256_REGION_ROM0) * 0x4000;
+		for (unsigned a = 0; a < 0x4000 && pGame->bROM[r]; a++)
+		{
+			if (pGame->ROM[r][a] != 0)
+			{
+				pTo[a] = pGame->ROM[r][a];
+			}
+		}
 	}
 	m_pSpec256->SetMonoArith (pGame->bMono);
 	m_pSpec256->SetRules (pGame->Rules, pGame->nRules);
@@ -2959,7 +3046,51 @@ const char *CSpectrum::LoadSpec256 (const TSpec256Game *pGame)
 	pVideo->SetGame (pGame);
 	pVideo->SetMix (m_bSpec256Mix);
 	m_pSpec256Video = pVideo;
+	m_pSpec256Game = pCopy;
 	return 0;
+}
+
+boolean CSpectrum::SaveSpec256 (uint8_t *pOut)
+{
+	if (m_pSpec256Game == 0 || m_pSpec256 == 0)
+	{
+		return FALSE;
+	}
+	// lo de ahora: la memoria y sus planos, la paginación, los registros y
+	// el AY (las ROM en color y lo demás, como se cargó)
+	TSpec256Game *pGame = m_pSpec256Game;
+	for (unsigned b = 0; b < 8; b++)
+	{
+		memcpy (pGame->Mem[b], m_Mem.Bank (b), 0x4000);
+		memcpy (pGame->Planes[b], m_pSpec256Planes + (SPEC256_REGION_BANK0 + b) * 0x4000, 0x4000 * sizeof (u64));
+	}
+	pGame->nPort7FFD = pGame->b128K ? m_Mem.GetPort7FFD () : 0x30;
+	pGame->AF = m_CPU.getRegAF ();
+	pGame->BC = m_CPU.getRegBC ();
+	pGame->DE = m_CPU.getRegDE ();
+	pGame->HL = m_CPU.getRegHL ();
+	pGame->AF2 = m_CPU.getRegAFx ();
+	pGame->BC2 = m_CPU.getRegBCx ();
+	pGame->DE2 = m_CPU.getRegDEx ();
+	pGame->HL2 = m_CPU.getRegHLx ();
+	pGame->IX = m_CPU.getRegIX ();
+	pGame->IY = m_CPU.getRegIY ();
+	pGame->SP = m_CPU.getRegSP ();
+	pGame->PC = m_CPU.getRegPC ();
+	pGame->I = m_CPU.getRegI ();
+	pGame->R = m_CPU.getRegR ();
+	pGame->bIFF1 = m_CPU.isIFF1 ();
+	pGame->bIFF2 = m_CPU.isIFF2 ();
+	pGame->IM = (uint8_t) m_CPU.getIM ();
+	pGame->nBorder = m_nPortFE & 7;
+	pGame->bAY = TRUE;
+	pGame->nAYSelected = m_AY.GetAddressLatch ();
+	for (unsigned r = 0; r < 16; r++)
+	{
+		pGame->AYRegs[r] = m_AY.GetRegister (r);
+	}
+	Spec256Save256 (pGame, pOut);
+	return TRUE;
 }
 
 void CSpectrum::SetSpec256Mix (boolean bMix)

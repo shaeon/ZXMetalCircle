@@ -56,7 +56,7 @@ public:
 	static void Indices (uint64_t nPlanes, uint8_t *pIndex);
 
 private:
-	TPixel Pixel (uint8_t nIndex, uint8_t nAttr, unsigned nBG, TPixel nULA) const;
+	TPixel Pixel (uint8_t nIndex, uint8_t nAttr, unsigned nBG, TPixel nULA, bool *pPass) const;
 
 private:
 	TPixel m_Palette[256];
@@ -75,6 +75,7 @@ private:
 	{
 		uint64_t nPlanes;
 		uint32_t nKey;		// atributo, parpadeo y byte del Z80
+		uint8_t nPass;		// los píxeles que son los del Spectrum
 	};
 	TCell m_Cell[6144];
 	TPixel m_Out[6144][8];

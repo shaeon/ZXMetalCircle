@@ -1500,8 +1500,8 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 
 const char *CSpectrum::GetStateExt (unsigned nFormat) const
 {
-	static const char *Ext[3] = {"z80", "sna", "szx"};
-	return Ext[nFormat < 3 ? nFormat : 0];
+	static const char *Ext[4] = {"z80", "sna", "szx", "256"};
+	return Ext[nFormat < 4 ? nFormat : 0];
 }
 
 const char *CSpectrum::LoadState (const u8 *pData, unsigned nSize, const char *pFileName)
@@ -1524,6 +1524,8 @@ unsigned CSpectrum::SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBufferSi
 	{
 	case 1:  return CSnapshot::SaveSNA (this, pBuffer, nBufferSize);
 	case 2:  return CSnapshot::SaveSZX (this, pBuffer, nBufferSize);
+	case 3:  // Spec256: el juego con sus colores
+		return nBufferSize >= SPEC256_256_SIZE && SaveSpec256 (pBuffer) ? SPEC256_256_SIZE : 0;
 	default: return CSnapshot::SaveZ80 (this, pBuffer, nBufferSize);
 	}
 }

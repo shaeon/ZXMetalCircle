@@ -101,6 +101,7 @@ public:
 	// m_ROMSink (en los demás modelos se pierde)
 	const u8 *GetLowRAM (void) const		{ return m_ROMSink; }
 	const u8 *GetBasicROM (void) const		{ return m_pBasicROM; }	// la de LD-BYTES
+	const u8 *GetROMBank (unsigned n) const		{ return m_ROM[n & 3]; }	// (Spec256)
 	const u8 *GetScreenPage (void) const		{ return m_pScreenPage; }
 
 	// TC2068/TS2068: puerto F4 (HSR) y bit 7 del FF (EXROM en lugar de DOCK);

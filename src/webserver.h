@@ -29,11 +29,12 @@ bool WebDebug (void);				// el depurador en la web (debugweb=)
 
 // El depurador (debugweb=): lo que da el kernel (kerneldebug.cpp). pState: el
 // estado en JSON (FALSE: no es un Spectrum); pRead: memoria como la ve la CPU
-// (nBank < 0) o de un banco de RAM; pCommand: "pause", "run", "frame"
+// (nBank < 0) o de un banco de RAM, la del Z80 (nPlane < 0) o un plano de
+// color de Spectrum (0-7); pCommand: "pause", "run", "frame"
 struct TWebDebug
 {
 	boolean (*pState) (CString *pJSON, void *pParam);
-	unsigned (*pRead) (unsigned nAddress, int nBank, u8 *pBuffer, unsigned nCount, void *pParam);
+	unsigned (*pRead) (unsigned nAddress, int nBank, int nPlane, u8 *pBuffer, unsigned nCount, void *pParam);
 	void (*pCommand) (const char *pCommand, void *pParam);
 	unsigned (*pHeat) (u8 *pBuffer, unsigned nSize, void *pParam);	// el mapa de memoria
 	void *pParam;

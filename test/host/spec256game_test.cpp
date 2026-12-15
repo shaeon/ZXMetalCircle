@@ -2,13 +2,15 @@
 // y el modelo Spec256 con un juego cargado (CSpectrum::LoadSpec256). Con
 // juegos de mentira hechos aquí (los de verdad no se reparten):
 //
-//  - El paquete clásico: .SNA de 48K (PC en el RETN de la ROM), .GFX (cada
-//    byte, el color de un píxel; traspuesto a planos; sin color, el byte en
-//    los 8), .CFG (nombre=valor; sin él, los de DOS: renderizado DOS y
-//    aritmética mono), .B00 (el centro de los 320 x 200), .PAL.
+//  - El paquete clásico: .SNA de 48K (PC en el RETN de la ROM) y de 128K
+//    (con los .GF0-.GF7 y el .GFA), .GFX (cada byte, el color de un píxel;
+//    traspuesto a planos; sin color, el byte en los 8), .CFG (nombre=valor;
+//    sin él, los de DOS: renderizado DOS y aritmética mono), .B00 (el centro
+//    de los 320 x 200), .PAL.
 //  - El .256 de Alberto Conde: planos y bytes del Z80 por dirección, los
-//    registros, la mezcla, el fondo, GRX1, RUL1, AYS1, CRD1 y OPT1; los de
-//    128K, todavía no.
+//    registros, la mezcla, el fondo, GRX1, RUL1, AYS1, CRD1 y OPT1, de 48K y
+//    de 128K; y el que graba F8 (Spec256Save256), que vuelve a dar lo mismo.
+//  - El .ezx de EmuZWin, sin comprimir y comprimido (NRV2E).
 //  - La imagen: las reglas de EmuZWin y de DOS, BkOverFF, AttrHide, la mezcla
 //    con la tinta o el papel, y lo que se recuerda de cada celda.
 //  - El modelo: el juego arranca con sus colores, el motor mueve los colores
@@ -21,6 +23,9 @@
 #include "spec256video.h"
 
 static TSpec256Game G;
+// el byte y los planos de una dirección de las 48K (0 = 0x4000)
+#define M48(a)	Spec256Mem (&G, (uint16_t) (0x4000 + (a)))
+#define P48(a)	Spec256Planes (&G, (uint16_t) (0x4000 + (a)))
 
 static uint64_t Rep (uint8_t b)
 {
@@ -124,10 +129,10 @@ static void TestClassic (void)
 	     G.I == 0x3F && G.HL2 == 0x2211 && G.HL == 0x4433 && G.IY == 0x5C3A && G.R == 0x55
 	     && G.AF == 0x7766 && G.SP == 0xFF00 && G.IM == 1 && G.nBorder == 2 && G.PC == 0x0072
 	     && G.bIFF1 && G.bIFF2);
-	chk ("clásico: la memoria del Z80", G.Mem[0] == 0xAA && G.Mem[0x1800] == 0x47 && G.Mem[0x4000] == 0x0F);
-	chk ("clásico: el .GFX traspuesto a planos", G.Planes[0] == PlanesOf (Colors));
+	chk ("clásico: la memoria del Z80", M48 (0) == 0xAA && M48 (0x1800) == 0x47 && M48 (0x4000) == 0x0F);
+	chk ("clásico: el .GFX traspuesto a planos", P48 (0) == PlanesOf (Colors));
 	chk ("clásico: sin color (los 8 iguales), el byte del Z80 en los 8 planos",
-	     G.Planes[0x4000] == Rep (0x0F) && G.Planes[1] == Rep (0) && G.Planes[0x1800] == Rep (0x47));
+	     P48 (0x4000) == Rep (0x0F) && P48 (1) == Rep (0) && P48 (0x1800) == Rep (0x47));
 	chk ("clásico: el .CFG", G.nUp == 32 && G.nDown == 8 && G.bBrightInMix && G.bUpMixPaper && !G.bDownMixPaper
 				  && G.bBkOverFF && !G.bDOS && !G.bMono);
 	chk ("clásico: «01: 4000=12h»: los fondos B01... (el 01 no está: sin fondo; ni reglas)",
@@ -151,7 +156,7 @@ static void TestClassic (void)
 	     pError == 0 && G.bDOS && G.bMono && G.nUp == 64 && G.nDown == 0 && G.bBackground && G.nBGRules == 0
 	     && G.nBGDefault == 0 && G.Credit[0][0] == 0);
 	chk ("clásico de DOS: sin color solo si los planos son el byte del Z80 (si no, ese color)",
-	     G.Planes[0x4000] == Rep (0xAA) && G.Planes[0] == PlanesOf (Colors));
+	     P48 (0x4000) == Rep (0xAA) && P48 (0) == PlanesOf (Colors));
 	Parts.erase (".B00");
 
 	// .PAL: 6 bits por componente
@@ -165,7 +170,7 @@ static void TestClassic (void)
 
 	// errores
 	Parts[".SNA"] = std::vector<u8> (131103, 0);
-	chk ("clásico: el .SNA de 128K, todavía no", LoadClassic (GFX) != 0);
+	chk ("clásico: un .SNA de 128K vacío (el PC a 0) se carga", LoadClassic (GFX) == 0 && G.b128K);
 	Parts.erase (".SNA");
 	chk ("clásico: sin el .SNA, no", LoadClassic (GFX) != 0);
 	Parts[".SNA"] = SNA;
@@ -230,7 +235,8 @@ static void TestClassic (void)
 	pError = LoadClassic (GFX);
 	uint8_t Font[8];
 	for (unsigned k = 0; k < 8; k++) Font[k] = (u8) (0x20 + 7 - k);
-	chk ("el .GFB: el juego de caracteres (3D00-3FFF) en color", pError == 0 && G.bROMFont && G.ROMFont[8] == PlanesOf (Font));
+	chk ("el .GFB: la ROM en color (la «!» de 3D08; sin color, a 0)", pError == 0 && G.bROM[0]
+	     && G.ROM[0][0x3D08] == PlanesOf (Font) && G.ROM[0][0x3D09] == 0 && !G.bROM[1]);
 	Parts.clear ();
 }
 
@@ -312,8 +318,8 @@ static void Test256 (void)
 	uint64_t n0 = 0;
 	for (unsigned i = 0; i < 8; i++) n0 |= (uint64_t) (i + 1) << (i * 8);
 	chk (".256: los bancos 5, 2 y 0 en 0x4000, 0x8000 y 0xC000 (planos y Z80)",
-	     G.Planes[0] == n0 && G.Mem[0] == 0xA5 && G.Planes[0x4010] == Rep (0x3C) && G.Mem[0x4010] == 0x3C
-	     && G.Planes[0x8020] == Rep (0xC3) && G.Mem[0x8020] == 0xC3);
+	     P48 (0) == n0 && M48 (0) == 0xA5 && P48 (0x4010) == Rep (0x3C) && M48 (0x4010) == 0x3C
+	     && P48 (0x8020) == Rep (0xC3) && M48 (0x8020) == 0xC3);
 	chk (".256: los registros",
 	     G.AF == 0x2211 && G.AF2 == 0x4433 && G.I == 0x3F && G.R == 0x7E && G.SP == 0xFE00 && G.PC == 0x8000
 	     && G.BC == 0x0201 && G.DE == 0x0403 && G.HL == 0x0605 && G.IX == 0x0807 && G.BC2 == 0x0A09
@@ -335,7 +341,8 @@ static void Test256 (void)
 	     && G.Master[0].nTo == 0xD7FC && G.Master[0].nOp == 0 && G.Master[0].nValue == 0x2F);
 	chk (".256: RUL1, Issue 2 y el F de cada plano", G.bIssue2 && G.bKeepF && !G.bHoldData);
 	chk (".256: GRX1, el juego de caracteres en color",
-	     G.bROMFont && G.ROMFont[5] == 0x1716151413121110ULL && G.ROMFont[4] == 0);
+	     G.bROM[0] && G.ROM[0][0x3D05] == 0x1716151413121110ULL && G.ROM[0][0x3D04] == 0);
+	chk (".256: de 48K (bloqueado)", !G.b128K);
 	chk (".256: RUL1 (DOS, mono, AttrHide)", G.bDOS && G.bMono && G.bAttrHide);
 	chk (".256: AYS1", G.bAY && G.nAYSelected == 7 && G.AYRegs[0] == 0xA0 && G.AYRegs[15] == 0xAF);
 	chk (".256: CRD1, sin los espacios", strcmp (G.Credit[0], "Juego de prueba") == 0
@@ -348,11 +355,251 @@ static void Test256 (void)
 	std::vector<u8> Old (F.begin (), F.begin () + 1179680);
 	Old[MEM_BYTES + 31] = 0;				// sin el bit 7: los de EmuZWin
 	chk (".256 antiguo (sin fondo ni bloques): se carga, con la mezcla de EmuZWin",
-	     Spec256Load256 (Old.data (), Old.size (), &G) == 0 && !G.bBackground && !G.bROMFont && !G.bDOS
+	     Spec256Load256 (Old.data (), Old.size (), &G) == 0 && !G.bBackground && !G.bROM[0] && !G.bDOS
 	     && !G.bAY && G.Credit[0][0] == 0 && G.nUp == 64 && G.nDown == 0 && !G.bBkOverFF);
-	Old[MEM_BYTES + 28] = 0x00;				// sin bloquear: 128K
-	chk (".256 de 128K: todavía no", Spec256Load256 (Old.data (), Old.size (), &G) != 0);
+	Old[MEM_BYTES + 28] = 0x40 | 0x10 | 0x08 | 3;		// sin bloquear: 128K (el bit 6, una opción)
+	Old[(3 * 0x4000 + 0x123) * 9 + 8] = 0x77;		// el banco 3, en C000
+	Old[(7 * 0x4000 + 0x5) * 9 + 2] = 0x04;			// el 7, con color
+	chk (".256 de 128K: el 7FFD (sin los bits de opciones) y los 8 bancos",
+	     Spec256Load256 (Old.data (), Old.size (), &G) == 0 && G.b128K && G.nPort7FFD == 0x1B
+	     && G.Mem[3][0x123] == 0x77 && M48 (0x8123) == 0x77 && G.Planes[7][5] == 0x040000);
 	chk ("un fichero de otro tamaño, no", Spec256Load256 (Old.data (), 1000, &G) != 0);
+}
+
+// Un .SNA de 128K del paquete clásico: el banco 3 en C000, la ROM 1; .GF1 y
+// .GFA; los bancos sin .GFn, sin color
+static void Test128Classic (void)
+{
+	std::vector<u8> SNA (131103, 0);
+	SNA[23] = 0x00; SNA[24] = 0xC0;				// SP
+	SNA[27 + 0x0000] = 0x11;				// banco 5
+	SNA[27 + 0x8000] = 0x33;				// C000: el banco 3
+	SNA[49179] = 0x34; SNA[49180] = 0x12;			// PC
+	SNA[49181] = 0x10 | 3;					// 7FFD: ROM 1, banco 3
+	// los demás: 0, 1, 4, 6, 7
+	SNA[49183 + 1 * 0x4000 + 7] = 0x55;			// el 1, 7
+	SNA[49183 + 4 * 0x4000 + 9] = 0x99;			// el 7, 9
+	std::vector<u8> GFX (0xC000 * 8, 0);
+	for (unsigned a = 0; a < 0xC000; a++)			// sin color: el byte
+		for (unsigned k = 0; k < 8; k++)
+			GFX[a * 8 + k] = 0;
+	GFX[0x8000 * 8 + 0] = 5;				// C000 (banco 3), color 5 en el bit 0
+	std::vector<u8> GF1 (0x4000 * 8, 0);
+	for (unsigned k = 0; k < 8; k++) GF1[7 * 8 + k] = (k & 1) ? 0xFF : 0x00;	// 0x55 sin color
+	GF1[8 * 8 + 3] = 0x21;					// el 8, con color
+	std::vector<u8> GFA (0x4000 * 8, 0);
+	GFA[0x100 * 8 + 1] = 0x42;
+	Parts.clear ();
+	Parts[".SNA"] = SNA;
+	Parts[".GF1"] = GF1;
+	Parts[".GFA"] = GFA;
+	const char *pCFG = "UpColorsMixed=0\n";
+	Parts[".CFG"] = std::vector<u8> (pCFG, pCFG + strlen (pCFG));
+	const char *pError = LoadClassic (GFX, "ThreeWeeks128k.gfx");
+	uint8_t C5[8] = {0, 0, 0, 0, 0, 0, 0, 5}, C21[8] = {0, 0, 0, 0, 0x21, 0, 0, 0};
+	chk ("128K clásico: se carga, con el PC y el 7FFD", pError == 0 && G.b128K && G.PC == 0x1234 && G.nPort7FFD == 0x13);
+	chk ("128K clásico: los bancos del .SNA en su sitio",
+	     G.Mem[5][0] == 0x11 && G.Mem[3][0] == 0x33 && G.Mem[1][7] == 0x55 && G.Mem[7][9] == 0x99);
+	chk ("128K clásico: el .GFX en el banco de C000",
+	     G.Planes[3][0] == (PlanesOf (C5) | Rep (0)) && G.Planes[5][0] == Rep (0x11));
+	chk ("128K clásico: el .GF1 (sin color, el byte; con color, el suyo) y sin .GF7, el byte",
+	     G.Planes[1][7] == Rep (0x55) && G.Planes[1][8] == PlanesOf (C21) && G.Planes[7][9] == Rep (0x99));
+	uint8_t CA[8] = {0, 0, 0, 0, 0, 0, 0x42, 0};
+	chk ("128K clásico: el .GFA, la ROM 0 en color", G.bROM[1] && G.ROM[1][0x100] == PlanesOf (CA) && G.ROM[1][0x101] == 0);
+	chk ("128K clásico: no es de DOS (sin .CFG tampoco)", !G.bDOS);
+	Parts.erase (".CFG");
+	chk ("128K clásico: sin .CFG, no es de DOS", LoadClassic (GFX, "X.GFX") == 0 && !G.bDOS && !G.bMono);
+	Parts.clear ();
+}
+
+// Un .ezx de mentira (sin comprimir): «Emuz», las ROM, los bancos, el estado y
+// los trozos
+#define EZX_RAM		(4 + 2 * 0x4000)
+#define EZX_LOCK	(EZX_RAM + 8 * 0x4000)
+#define EZX_STATE	(EZX_LOCK + 1)
+#define EZX_SOUND	(EZX_STATE + 43)
+#define EZX_CHUNKS	(EZX_SOUND + 17 + 4 + 30)
+static void Chunk (std::vector<u8> &E, const char *pName, const std::vector<u8> &Data)
+{
+	E.insert (E.end (), pName, pName + 4);
+	for (unsigned i = 0; i < 4; i++) E.push_back ((u8) (Data.size () >> (8 * i)));
+	E.insert (E.end (), Data.begin (), Data.end ());
+}
+static std::vector<u8> MakeEZX (bool bLock)
+{
+	std::vector<u8> E (EZX_CHUNKS, 0);
+	memcpy (E.data (), "Emuz", 4);
+	E[EZX_RAM + 5 * 0x4000 + 0] = 0xFF;			// 4000
+	E[EZX_RAM + 7 * 0x4000 + 0x10] = 0x7E;			// el banco 7
+	E[EZX_RAM + 0 * 0x4000 + 0x10] = 0x01;			// el 0
+	E[EZX_LOCK] = bLock ? 1 : 0;
+	u8 *st = &E[EZX_STATE];
+	static const u8 Regs[24] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC,
+				    1, 2, 3, 4, 5, 6, 7, 8, 0x00, 0x80, 0x00, 0xFF};	// ..., PC 8000, SP FF00
+	memcpy (st, Regs, 24);
+	st[24] = 0x3F; st[25] = 0x12;				// I, R
+	st[27] = 1; st[28] = 1;					// IFF1, IFF2
+	st[30] = 2;						// IM 2
+	st[35] = 1;						// la ROM 1
+	st[36] = 7;						// el 7 en C000
+	st[37] = 1;						// la pantalla del 7
+	st[38] = 3;						// el borde
+	E[EZX_SOUND] = 8;					// AY: el registro 8 elegido
+	E[EZX_SOUND + 1 + 8] = 0x0F;
+	// GFXM del banco 5: 4000 con color
+	std::vector<u8> M (1 + 0x4000 * 8, 0);
+	M[0] = 5;
+	for (unsigned k = 0; k < 8; k++) M[1 + k] = (u8) (0x30 + k);
+	Chunk (E, "NAME", std::vector<u8> (3, 'x'));
+	Chunk (E, "GFXM", M);
+	// GFXM 17: la ROM 1, la «!»
+	std::vector<u8> R (1 + 0x4000 * 8, 0);
+	R[0] = 17;
+	for (unsigned k = 0; k < 8; k++) R[1 + 0x3D08 * 8 + k] = (u8) (0x20 + k);
+	Chunk (E, "GFXM", R);
+	// GFXB 0, de 256 x 192
+	std::vector<u8> B (6 + 256 * 192, 0);
+	B[2] = 0; B[3] = 1; B[4] = 192;				// 256 x 192
+	B[6 + 5] = 0x66;
+	Chunk (E, "GFXB", B);
+	const char *pCFG = "UpColorsMixed=12\r\nBkOverFF=1\r\n";
+	Chunk (E, "GFXC", std::vector<u8> (pCFG, pCFG + strlen (pCFG)));
+	return E;
+}
+
+// Un NRV2E de solo literales (el bloque se cierra con la marca del final)
+static void PutBit (std::vector<u8> &O, unsigned &nAt, unsigned &nLeft, unsigned b)
+{
+	if (nLeft == 0)
+	{
+		nAt = (unsigned) O.size ();
+		O.push_back (0);
+		nLeft = 8;
+	}
+	O[nAt] |= (u8) (b << --nLeft);
+}
+static std::vector<u8> PackNRV2E (const u8 *p, unsigned n)
+{
+	std::vector<u8> O;
+	unsigned nAt = 0, nLeft = 0;
+	for (unsigned i = 0; i < n; i++)
+	{
+		PutBit (O, nAt, nLeft, 1);
+		O.push_back (p[i]);
+	}
+	PutBit (O, nAt, nLeft, 0);
+	// el desplazamiento 0x1000002, en su código (de atrás adelante)
+	uint32_t o = 0x1000002;
+	unsigned nLast = o & 1;
+	o >>= 1;
+	std::vector<unsigned> Rounds;
+	while (o != 1)
+	{
+		uint32_t v = o + 2;
+		Rounds.push_back (v & 3);
+		o = v >> 2;
+	}
+	for (unsigned i = (unsigned) Rounds.size (); i-- > 0; )
+	{
+		PutBit (O, nAt, nLeft, Rounds[i] >> 1);
+		PutBit (O, nAt, nLeft, 0);
+		PutBit (O, nAt, nLeft, Rounds[i] & 1);
+	}
+	PutBit (O, nAt, nLeft, nLast);
+	PutBit (O, nAt, nLeft, 1);
+	O.push_back (0xFF);
+	return O;
+}
+
+static void TestEZX (void)
+{
+	std::vector<u8> E = MakeEZX (false);
+	chk ("Spec256IsEZX: «Emuz» y «EZX»", Spec256IsEZX (E.data (), (unsigned) E.size ())
+	     && Spec256IsEZX ((const u8 *) "EZX\1\0\0\0", 7) && !Spec256IsEZX ((const u8 *) "Emuz", 4));
+	Parts.clear ();
+	const char *pError = Spec256LoadEZX (E.data (), (unsigned) E.size (), "juego.ezx", ReadPart, 0, &G);
+	uint8_t C5[8] = {0x37, 0x36, 0x35, 0x34, 0x33, 0x32, 0x31, 0x30};
+	chk (".ezx de 128K: se carga, con el 7FFD (banco 7, su pantalla, la ROM 1)",
+	     pError == 0 && G.b128K && G.nPort7FFD == (7 | 0x08 | 0x10));
+	chk (".ezx: los registros (el PC, sin pila)",
+	     G.AF == 0x2211 && G.BC == 0x4433 && G.IY == 0xCCBB && G.AF2 == 0x0201 && G.HL2 == 0x0807
+	     && G.PC == 0x8000 && G.SP == 0xFF00 && G.I == 0x3F && G.R == 0x12 && G.bIFF1 && G.IM == 2 && G.nBorder == 3);
+	chk (".ezx: los colores (GFXM 5) y los bancos sin GFXM, sin color",
+	     G.Planes[5][0] == PlanesOf (C5) && G.Mem[5][0] == 0xFF && G.Planes[7][0x10] == Rep (0x7E)
+	     && G.Planes[0][0x10] == Rep (0x01));
+	uint8_t Font[8];
+	for (unsigned k = 0; k < 8; k++) Font[k] = (u8) (0x20 + 7 - k);
+	chk (".ezx: GFXM 17, la ROM 1 en color", G.bROM[0] && G.ROM[0][0x3D08] == PlanesOf (Font));
+	chk (".ezx: GFXB (de 256 x 192) y GFXC (el .CFG)", G.bBackground && G.Background[0][5] == 0x66
+	     && G.nUp == 12 && G.bBkOverFF);
+	chk (".ezx: el AY", G.bAY && G.nAYSelected == 8 && G.AYRegs[8] == 0x0F);
+	const char *pSide = "UpColorsMixed=3\n";
+	Parts[".CFG"] = std::vector<u8> (pSide, pSide + strlen (pSide));
+	chk (".ezx: un .CFG al lado manda", Spec256LoadEZX (E.data (), (unsigned) E.size (), "juego.ezx", ReadPart, 0, &G) == 0
+					      && G.nUp == 3);
+	Parts.clear ();
+
+	E = MakeEZX (true);
+	pError = Spec256LoadEZX (E.data (), (unsigned) E.size (), "juego.ezx", 0, 0, &G);
+	chk (".ezx de 48K con el banco 7 en C000: en el 0", pError == 0 && !G.b128K && G.Mem[0][0x10] == 0x7E
+	     && M48 (0x8010) == 0x7E);
+
+	// comprimido, en dos bloques
+	unsigned nHalf = 100000;
+	std::vector<u8> Z = {'E', 'Z', 'X'};
+	for (unsigned b = 0; b < 2; b++)
+	{
+		std::vector<u8> P = PackNRV2E (E.data () + b * nHalf, b == 0 ? nHalf : (unsigned) E.size () - nHalf);
+		for (unsigned i = 0; i < 4; i++) Z.push_back ((u8) (P.size () >> (8 * i)));
+		Z.insert (Z.end (), P.begin (), P.end ());
+	}
+	static TSpec256Game G2;
+	pError = Spec256LoadEZX (Z.data (), (unsigned) Z.size (), "juego.ezx", 0, 0, &G2);
+	chk (".ezx comprimido (NRV2E, dos bloques): lo mismo",
+	     pError == 0 && memcmp (G2.Mem, G.Mem, sizeof G.Mem) == 0 && memcmp (G2.Planes, G.Planes, sizeof G.Planes) == 0
+	     && G2.PC == G.PC && G2.nUp == G.nUp);
+	Z[Z.size () - 1] ^= 1;
+	chk (".ezx comprimido y roto: no", Spec256LoadEZX (Z.data (), (unsigned) Z.size (), "juego.ezx", 0, 0, &G2) != 0);
+	E[0] = 'X';
+	chk ("un .ezx sin «Emuz»: no", Spec256LoadEZX (E.data (), (unsigned) E.size (), "juego.ezx", 0, 0, &G2) != 0);
+}
+
+// F8: el .256 de un juego, y cargado otra vez, lo mismo
+static void TestSave (void)
+{
+	std::vector<u8> F = Make256 ();
+	F[MEM_BYTES + 28] = 0x80 | 0x10 | 6;			// 128K (y una opción del core)
+	Spec256Load256 (F.data (), F.size (), &G);
+	G.Planes[6][0x200] = 0x0102030405060708ULL;
+	G.Mem[6][0x200] = 0x99;
+	static TSpec256Game G2;
+	static u8 Out[SPEC256_256_SIZE];
+	Spec256Save256 (&G, Out);
+	const char *pError = Spec256Load256 (Out, sizeof Out, &G2);
+	bool bRules = G2.nBGRules == G.nBGRules && G2.nRules == G.nRules && G2.nMaster == G.nMaster;
+	for (unsigned i = 0; bRules && i < G.nBGRules; i++)
+		for (unsigned t = 0; t < 2; t++)
+			bRules =    bRules && G2.BGRules[i].nAction == G.BGRules[i].nAction
+				 && G2.BGRules[i].Test[t].nMode == G.BGRules[i].Test[t].nMode
+				 && (G.BGRules[i].Test[t].nMode == 0
+				     || (G2.BGRules[i].Test[t].nPhys == G.BGRules[i].Test[t].nPhys
+					 && G2.BGRules[i].Test[t].nExpected == G.BGRules[i].Test[t].nExpected));
+	chk ("F8: el .256 se vuelve a cargar igual (memoria, planos, registros, 7FFD)",
+	     pError == 0 && memcmp (G2.Mem, G.Mem, sizeof G.Mem) == 0 && memcmp (G2.Planes, G.Planes, sizeof G.Planes) == 0
+	     && G2.AF == G.AF && G2.PC == G.PC && G2.IY == G.IY && G2.IM == G.IM && G2.bIFF1 == G.bIFF1
+	     && G2.b128K && G2.nPort7FFD == 0x16);
+	chk ("F8: la mezcla, los fondos y sus reglas, RUL1, AYS1, CRD1",
+	     G2.nUp == G.nUp && G2.bBkOverFF == G.bBkOverFF && G2.nBackgrounds == 4
+	     && memcmp (G2.Background, G.Background, 4 * sizeof G.Background[0]) == 0 && G2.nBGDefault == G.nBGDefault
+	     && bRules && G2.Rules[0].nXor == G.Rules[0].nXor && G2.Master[0].nFrom == G.Master[0].nFrom
+	     && G2.Master[0].nTo == G.Master[0].nTo && G2.bDOS == G.bDOS && G2.bKeepF && G2.bIssue2 && G2.bAttrHide
+	     && G2.bAY && G2.AYRegs[3] == G.AYRegs[3] && strcmp (G2.Credit[0], G.Credit[0]) == 0 && !G2.bNewer);
+	chk ("F8: GRX1 (sin color, el byte de la ROM)", G2.bROM[0] && G2.ROM[0][0x3D05] == G.ROM[0][0x3D05]
+	     && G2.ROM[0][0x3D04] == Rep (0));
+	G.nPort7FFD = 0x30;
+	G.b128K = false;
+	Spec256Save256 (&G, Out);
+	chk ("F8: uno de 48K, bloqueado", Spec256Load256 (Out, sizeof Out, &G2) == 0 && !G2.b128K);
 }
 
 // La imagen de una celda: x0 = 0, y0 = 0, una imagen de 256 x 192
@@ -459,6 +706,11 @@ static void TestVideo (void)
 	Planes[0] = PlanesOf (C1);
 	V.Render (Screen, 256, 0, 0, Planes, RAM, false);
 	chk ("caché: otros planos, se dibuja otra vez", Screen[3] == Pal (0x10));
+	Screen[2] = 0x4321;					// el FF: la ULA lo pinta en otro cuadro
+	Screen[3] = 0;
+	V.Render (Screen, 256, 0, 0, Planes, RAM, false);
+	chk ("caché: el FF, el píxel de la ULA de ahora (Three Weeks: el menú escrito tras el haz)",
+	     Screen[2] == 0x4321 && Screen[3] == Pal (0x10));
 
 	// el fondo que se elige: otro, y ninguno
 	memset (&G, 0, sizeof G);
@@ -502,18 +754,18 @@ static void TestMachine (void)
 				  0xFB, 0x76, 0x18, 0xFC};	// EI / HALT / JR -4
 	for (unsigned i = 0; i < sizeof Prog; i++)
 	{
-		G.Mem[0x4000 + i] = Prog[i];
-		G.Planes[0x4000 + i] = Rep (Prog[i]);
+		M48 (0x4000 + i) = Prog[i];
+		P48 (0x4000 + i) = Rep (Prog[i]);
 	}
 	static const uint8_t C[8] = {0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17};
-	G.Mem[0x5000] = 0xFF;					// 0x9000, en el Z80
-	G.Planes[0x5000] = PlanesOf (C);			// y sus colores
-	G.Mem[0x1800] = 0x07;					// atributos
-	G.Mem[0x1801] = 0x07;
-	G.Planes[0x1800] = Rep (0x07);
-	G.Planes[0x1801] = Rep (0x07);
-	G.Planes[0] = PlanesOf (C);				// 0x4000, ya en color
-	G.Mem[0] = 0xFF;
+	M48 (0x5000) = 0xFF;					// 0x9000, en el Z80
+	P48 (0x5000) = PlanesOf (C);			// y sus colores
+	M48 (0x1800) = 0x07;					// atributos
+	M48 (0x1801) = 0x07;
+	P48 (0x1800) = Rep (0x07);
+	P48 (0x1801) = Rep (0x07);
+	P48 (0) = PlanesOf (C);				// 0x4000, ya en color
+	M48 (0) = 0xFF;
 	G.PC = 0x8000;
 	G.SP = 0xFF00;
 	G.IM = 1;
@@ -560,8 +812,8 @@ static void TestMachine (void)
 				   0xFB, 0x76, 0x18, 0xFC};	// EI / HALT / JR -4
 	for (unsigned i = 0; i < sizeof Prog2; i++)
 	{
-		G.Mem[0x4000 + i] = Prog2[i];
-		G.Planes[0x4000 + i] = Rep (Prog2[i]);
+		M48 (0x4000 + i) = Prog2[i];
+		P48 (0x4000 + i) = Rep (Prog2[i]);
 	}
 	G.PC = 0x8000;
 	G.SP = 0xFF00;
@@ -574,7 +826,7 @@ static void TestMachine (void)
 	G.nBGDefault = SPEC256_BG_HOLD;
 	G.nBGRules = 1;
 	G.BGRules[0].nAction = 1;
-	G.BGRules[0].Test[0] = {0x9000, true, 1, 1, 0xFF, 0x01, 0};
+	G.BGRules[0].Test[0] = {0x9000, 2 * 0x4000 + 0x1000, true, 1, 1, 0xFF, 0x01, 0};
 	S->SetIssue2 (FALSE);
 	S->LoadSpec256 (&G);
 	chk ("fondos: al empezar, el 0", S->GetSpec256Background () == 0);
@@ -588,12 +840,74 @@ static void TestMachine (void)
 	S->outPort (0x00FE, 0x08);
 	bool bIssue3 = (S->inPort (0x00FE) & 0x40) == 0;
 	chk ("RUL1: el puerto FE como un Issue 2 con el juego; sin él, el de la opción (3)", bIssue2 && bIssue3);
+
+	// un juego de 128K: el Spec256 128K; los planos siguen a la paginación
+	// (el banco de C000, la ROM 0 y la pantalla del banco 7)
+	memset (&G, 0, sizeof G);
+	G.nUp = 64;
+	G.b128K = true;
+	G.nPort7FFD = 0x10;
+	static const u8 Prog3[] = {0x01, 0xFD, 0x7F,		// LD BC,7FFDh
+				   0x3E, 0x13, 0xED, 0x79,	// LD A,13h / OUT (C),A: el banco 3
+				   0x3A, 0x00, 0xC0,		// LD A,(C000h)
+				   0x32, 0x00, 0x40,		// LD (4000h),A
+				   0x3E, 0x03, 0xED, 0x79,	// la ROM 0
+				   0x3A, 0x00, 0x01,		// LD A,(0100h)
+				   0x32, 0x01, 0x40,		// LD (4001h),A
+				   0x3E, 0x1F, 0xED, 0x79,	// la ROM 1, el banco 7 y su pantalla
+				   0x3A, 0x00, 0x40,		// LD A,(4000h)
+				   0x32, 0x00, 0xC0,		// LD (C000h),A: la pantalla del 7
+				   0xFB, 0x76, 0x18, 0xFC};	// EI / HALT / JR -4
+	for (unsigned i = 0; i < sizeof Prog3; i++)
+	{
+		G.Mem[2][i] = Prog3[i];
+		G.Planes[2][i] = Rep (Prog3[i]);
+	}
+	static const uint8_t C3[8] = {0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28};
+	G.Mem[3][0] = 0xFF;
+	G.Planes[3][0] = PlanesOf (C3);
+	G.Mem[7][0x1800] = 0x07;
+	G.Planes[7][0x1800] = Rep (0x07);
+	G.bROM[1] = true;
+	G.ROM[1][0x100] = 0x0102030405060708ULL;
+	G.PC = 0x8000;
+	G.SP = 0xBF00;
+	G.IM = 1;
+	S->SetModel (Model48K);
+	pError = S->LoadSpec256 (&G);
+	chk ("128K: el juego pasa al Spec256 128K", pError == 0 && S->GetModel () == ModelSpec256_128 && S->IsSpec256Game ());
+	run (2);
+	chk ("128K: el banco 3 en C000, con sus colores", S->GetSpec256BankPlanes (5, 0) == PlanesOf (C3));
+	chk ("128K: la ROM 0, con los suyos", S->GetSpec256BankPlanes (5, 1) == 0x0102030405060708ULL);
+	chk ("128K: el banco 7 en C000", S->GetSpec256BankPlanes (7, 0) == PlanesOf (C3) && S->GetSpec256Planes (0xC000) == PlanesOf (C3));
+	chk ("128K: la imagen, de la pantalla del banco 7", pPaper[0] == Pal (0x21) && pPaper[7] == Pal (0x28));
+	chk ("depurador: los planos de una dirección y de un banco",
+	     S->DebugPlanePeek (0, -1, 0xC000) == (uint8_t) PlanesOf (C3) && S->DebugPlanePeek (7, 7, 0) == (uint8_t) (PlanesOf (C3) >> 56)
+	     && S->DebugPlanePeek (3, 5, 1) == 0x05 && S->DebugPlanePeek (0, 8, 0) == 0xFF);
+	char Json[2048];
+	S->DebugJSON (Json, sizeof Json);
+	chk ("depurador: el estado dice que hay planos", strstr (Json, "\"s256\":1") != 0);
+
+	// F8: el .256 de ahora, y otra vez lo mismo
+	static u8 Out[SPEC256_256_SIZE];
+	static TSpec256Game G2;
+	chk ("F8: el .256 (SaveState 3)", S->SaveState (3, Out, sizeof Out) == SPEC256_256_SIZE);
+	pError = Spec256Load256 (Out, sizeof Out, &G2);
+	chk ("F8: con la paginación, los registros y los planos de ahora",
+	     pError == 0 && G2.b128K && G2.nPort7FFD == 0x1F && G2.Planes[7][0] == PlanesOf (C3) && G2.Mem[7][0] == 0xFF
+	     && G2.PC == S->m_CPU.getRegPC () && G2.SP == S->m_CPU.getRegSP () && G2.Planes[5][1] == 0x0102030405060708ULL);
+	chk ("F8: sin un juego, nada", (S->Reset (), S->SaveState (3, Out, sizeof Out) == 0));
+	S->DebugJSON (Json, sizeof Json);
+	chk ("depurador: sin el juego, ni planos", strstr (Json, "s256") == 0 && S->DebugPlanePeek (0, -1, 0x4000) == 0xFF);
 }
 
 int main (void)
 {
 	TestClassic ();
+	Test128Classic ();
 	Test256 ();
+	TestEZX ();
+	TestSave ();
 	TestVideo ();
 	S = new CSpectrum (&kb, &tape);
 	TestMachine ();
