@@ -4820,7 +4820,7 @@ void CKernel::SetupROMLists (void)
 			for (unsigned j = 0; j < nFound && j < 24; j++)
 			{
 				char UTF8[128];
-				CP850ToUTF8 (Names[j], UTF8, sizeof UTF8);
+				SDNameToUTF8 (Names[j], UTF8, sizeof UTF8);
 				m_ROMValues[i].Append ("|");
 				m_ROMValues[i].Append (Names[j]);
 				m_ROMNames[i].Append ("|");
@@ -4856,7 +4856,7 @@ void CKernel::SetupROMLists (void)
 				continue;
 			}
 			char UTF8[96];
-			CP850ToUTF8 (Info.fname, UTF8, sizeof UTF8);
+			SDNameToUTF8 (Info.fname, UTF8, sizeof UTF8);
 			m_EsxDirValues.Append ("|");
 			m_EsxDirValues.Append (Info.fname);
 			m_EsxDirNames.Append ("|");
@@ -4919,7 +4919,7 @@ void CKernel::SetupHardDiskList (void)
 			continue;
 		}
 		char UTF8[128];
-		CP850ToUTF8 (pName, UTF8, sizeof UTF8);
+		SDNameToUTF8 (pName, UTF8, sizeof UTF8);
 		m_HDDValues.Append ("|hdd/");
 		m_HDDValues.Append (pName);
 		m_HDDNames.Append ("|");

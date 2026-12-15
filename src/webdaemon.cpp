@@ -709,21 +709,42 @@ boolean CWebDaemon::StreamFile (CSocket *pClient)
 	}
 	FSIZE_t nSize = f_size (&File);
 
-	// (el nombre entre comillas, sin comillas ni barras dentro)
-	CString Name;
+	// el nombre entre comillas, sin comillas ni barras dentro y sin lo que no
+	// sea ASCII ('_'); y, si tiene letras de fuera (acentos, ruso...), también
+	// en UTF-8 con filename* (RFC 6266), que es el que usan los navegadores
+	CString Name, NameUTF8;
+	boolean bASCII = TRUE;
 	for (const char *p = m_StreamName; *p != '\0'; p++)
 	{
-		char c[2] = {*p == '"' || *p == '\\' || (u8) *p < ' ' ? '_' : *p, '\0'};
+		u8 b = (u8) *p;
+		char c[4] = {b == '"' || b == '\\' || b < ' ' || b >= 0x7F ? '_' : (char) b, '\0'};
 		Name.Append (c);
+		if (   (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+		    || b == '.' || b == '-' || b == '_')
+		{
+			NameUTF8.Append (c);
+		}
+		else
+		{
+			static const char Hex[] = "0123456789ABCDEF";
+			char e[4] = {'%', Hex[b >> 4], Hex[b & 15], '\0'};
+			NameUTF8.Append (e);
+			bASCII &= b < 0x80;
+		}
+	}
+	CString Extra;
+	if (!bASCII)
+	{
+		Extra.Format ("; filename*=UTF-8''%s", (const char *) NameUTF8);
 	}
 	CString Header;
 	Header.Format ("HTTP/1.1 200 OK\r\n"
 		       "Server: ZXMetalCircle\r\n"
 		       "Content-Type: application/octet-stream\r\n"
 		       "Content-Length: %llu\r\n"
-		       "Content-Disposition: attachment; filename=\"%s\"\r\n"
+		       "Content-Disposition: attachment; filename=\"%s\"%s\r\n"
 		       "Connection: close\r\n"
-		       "\r\n", (unsigned long long) nSize, (const char *) Name);
+		       "\r\n", (unsigned long long) nSize, (const char *) Name, (const char *) Extra);
 
 	const u8 *pIP = pClient->GetForeignIP ();
 	if (pIP != 0)

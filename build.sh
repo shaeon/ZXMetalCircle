@@ -107,6 +107,15 @@ if ! grep -q "define FF_USE_FASTSEEK.1" "$CSRC/addon/fatfs/ffconf.h"; then
 	sed -i 's/#define FF_USE_FASTSEEK\t0/#define FF_USE_FASTSEEK\t1/' "$CSRC/addon/fatfs/ffconf.h"
 fi
 
+# FatFs con los nombres largos en UTF-8 (FF_LFN_UNICODE 2): así se ven bien
+# los nombres con letras que no están en la página 850, como las rusas, y
+# los que llegan por la web (que ya vienen en UTF-8). Los ficheros de texto
+# que se leen con f_gets (excluir.txt...) también en UTF-8, sin convertir.
+if ! grep -q "define FF_LFN_UNICODE.2" "$CSRC/addon/fatfs/ffconf.h"; then
+	sed -i 's/#define FF_LFN_UNICODE\t0/#define FF_LFN_UNICODE\t2/' "$CSRC/addon/fatfs/ffconf.h"
+	sed -i 's/#define FF_STRF_ENCODE\t0/#define FF_STRF_ENCODE\t3/' "$CSRC/addon/fatfs/ffconf.h"
+fi
+
 # WiFi: wpa_supplicant (submódulo hostap) y firmware de los chips Broadcom
 if [ ! -f "$CSRC/addon/wlan/hostap/wpa_supplicant/Makefile.circle" ]; then
 	git -C "$CSRC" submodule update --init --depth 1 addon/wlan/hostap
@@ -156,12 +165,13 @@ for T in $TARGETS; do
 		USBFIQ=1
 	fi
 	# Se rehace todo si faltan las bibliotecas o si se compilaron con otro
-	# tamaño de kernel, con o sin el USB por FIQ o con otros bloques del heap
-	# (una compilación incremental de antes de cambiarlo)
+	# tamaño de kernel, con o sin el USB por FIQ, con otros bloques del heap
+	# o con FatFs sin UTF-8 (una compilación incremental de antes de cambiarlo)
 	if [ ! -f "$C/lib/libcircle.a" ] || [ ! -f "$S/install/$NL/lib/libc.a" ] \
 	   || ! grep -q "KERNEL_MAX_SIZE=$KERNEL_MAX_HEX\b" "$C/Config.mk" \
 	   || [ "$(grep -c -- "-DUSE_USB_FIQ" "$C/Config.mk")" != "$USBFIQ" ] \
-	   || ! grep -q -- "-DHEAP_BLOCK_BUCKET_SIZES=$HEAP_BUCKETS\b" "$C/Config.mk"; then
+	   || ! grep -q -- "-DHEAP_BLOCK_BUCKET_SIZES=$HEAP_BUCKETS\b" "$C/Config.mk" \
+	   || ! grep -q "define FF_LFN_UNICODE.2" "$C/addon/fatfs/ffconf.h"; then
 		rm -rf "$S"
 		cp -a "$SRC" "$S"
 		# Pi 2, 3 y 4: soporte multinúcleo de Circle (la imagen se amplía en

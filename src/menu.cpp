@@ -698,6 +698,34 @@ void CMenu::OpenText (const char *pTitle, const char *pHelp1, const char *pHelp2
 	m_nInputCursor = nCursor <= nLen ? nCursor : nLen;
 }
 
+// La letra de antes y la de después en un texto UTF-8 (posiciones en bytes)
+static unsigned PrevChar (const char *pText, unsigned nPos)
+{
+	while (nPos > 0)
+	{
+		nPos--;
+		if (((u8) pText[nPos] & 0xC0) != 0x80)
+		{
+			break;
+		}
+	}
+	return nPos;
+}
+
+static unsigned NextChar (const char *pText, unsigned nPos)
+{
+	if (pText[nPos] == '\0')
+	{
+		return nPos;
+	}
+	nPos++;
+	while (((u8) pText[nPos] & 0xC0) == 0x80)
+	{
+		nPos++;
+	}
+	return nPos;
+}
+
 // La letra o el símbolo de una tecla en la línea de texto libre (0 si no es
 // para escribir). Con Ctrl o SYMBOL SHIFT, los símbolos de las teclas del
 // Spectrum que valen en un nombre de fichero
@@ -1317,8 +1345,12 @@ boolean CMenu::ReadDirectory (void)
 			continue;
 		}
 
+		// (un nombre que no cabe, más de 255 bytes: unas 127 letras rusas;
+		// el corto 8.3, que también abre el fichero)
 		TEntry *pEntry = &m_pEntries[m_nEntries++];
-		strncpy (pEntry->Name, FileInfo.fname, MENU_NAME_LEN - 1);
+		const char *pName = strlen (FileInfo.fname) < MENU_NAME_LEN || FileInfo.altname[0] == '\0'
+				  ? FileInfo.fname : FileInfo.altname;
+		strncpy (pEntry->Name, pName, MENU_NAME_LEN - 1);
 		pEntry->Name[MENU_NAME_LEN - 1] = '\0';
 		pEntry->bDir = bDir;
 		pEntry->bRemoteRoot = FALSE;
@@ -1849,8 +1881,9 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		}
 		else switch (nKey)
 		{
-		case HID_KEY_LEFT:	if (m_nInputCursor > 0) m_nInputCursor--;	break;
-		case HID_KEY_RIGHT:	if (m_nInputCursor < nLen) m_nInputCursor++;	break;
+		// (el texto va en UTF-8: el cursor salta letras enteras, no bytes)
+		case HID_KEY_LEFT:	m_nInputCursor = PrevChar (m_InputBuf, m_nInputCursor);	break;
+		case HID_KEY_RIGHT:	m_nInputCursor = NextChar (m_InputBuf, m_nInputCursor);	break;
 		case HID_KEY_HOME:	m_nInputCursor = 0;				break;
 		case HID_KEY_END:	m_nInputCursor = nLen;				break;
 
@@ -1861,20 +1894,22 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 			}
 			break;
 
-		case HID_KEY_BACKSPACE:		// el de antes del cursor
+		case HID_KEY_BACKSPACE:		// la letra de antes del cursor
 			if (m_nInputCursor > 0)
 			{
-				memmove (m_InputBuf + m_nInputCursor - 1, m_InputBuf + m_nInputCursor,
+				unsigned nPrev = PrevChar (m_InputBuf, m_nInputCursor);
+				memmove (m_InputBuf + nPrev, m_InputBuf + m_nInputCursor,
 					 nLen - m_nInputCursor + 1);
-				m_nInputCursor--;
+				m_nInputCursor = nPrev;
 			}
 			break;
 
-		case 0x4C:			// SUPR: el del cursor
+		case 0x4C:			// SUPR: la letra del cursor
 			if (m_nInputCursor < nLen)
 			{
-				memmove (m_InputBuf + m_nInputCursor, m_InputBuf + m_nInputCursor + 1,
-					 nLen - m_nInputCursor);
+				unsigned nNext = NextChar (m_InputBuf, m_nInputCursor);
+				memmove (m_InputBuf + m_nInputCursor, m_InputBuf + nNext,
+					 nLen - nNext + 1);
 			}
 			break;
 
@@ -2710,7 +2745,7 @@ void CMenu::Draw (TPixel *pScreen)
 			{
 				Label.Format (T ("Microdrive %u"), i - UNIT_MICRODRIVE + 1);
 			}
-			// nombre sin la carpeta, en UTF-8 (la SD usa la página 850)
+			// nombre sin la carpeta, en UTF-8 (como en la SD)
 			const char *pName = m_UnitName[i];
 			for (const char *p = m_UnitName[i]; *p != '\0'; p++)
 			{
@@ -2727,7 +2762,7 @@ void CMenu::Draw (TPixel *pScreen)
 			}
 			else
 			{
-				CP850ToUTF8 (pName, Name, sizeof Name);
+				SDNameToUTF8 (pName, Name, sizeof Name);
 			}
 
 			CString Line (Label);
@@ -2756,7 +2791,7 @@ void CMenu::Draw (TPixel *pScreen)
 	if (m_Mode == ModeTape && m_pTape != 0)
 	{
 		char Name[MENU_PATH_LEN];
-		CP850ToUTF8 (m_pTape->GetName (), Name, sizeof Name);
+		SDNameToUTF8 (m_pTape->GetName (), Name, sizeof Name);
 		CString Title;
 		Title.Format (T ("Cinta: %s"), Name);
 		if (m_pTape->IsModified ())
@@ -2933,25 +2968,41 @@ void CMenu::Draw (TPixel *pScreen)
 		m_pVideo->FillRect (pScreen, tx - 2, ROW_Y (4) - 1, TEXT_COLS * 8 + 4, 10, COLOR_UI_HILITE);
 		if (m_bInputText)
 		{
-			// texto libre: se ve el trozo donde está el cursor (subrayado)
+			// texto libre: se ve el trozo donde está el cursor (subrayado);
+			// va en UTF-8, así que se cuentan letras, no bytes
 			const unsigned nCols = TEXT_COLS - 3;
-			unsigned nLen = strlen (m_InputBuf);
-			unsigned nFirst = m_nInputCursor >= nCols ? m_nInputCursor - nCols + 1 : 0;
-			char Visible[TEXT_COLS + 1];
-			unsigned n = 0;
-			for (unsigned i = nFirst; i < nLen && n < nCols; i++)
+			unsigned nCursorChar = 0;
+			for (unsigned i = 0; i < m_nInputCursor; i = NextChar (m_InputBuf, i))
 			{
-				Visible[n++] = m_bInputHidden ? '*' : m_InputBuf[i];
+				nCursorChar++;
 			}
-			Visible[n] = '\0';
-			char UTF8[TEXT_COLS * 3 + 8] = "> ";
-			CP850ToUTF8 (Visible, UTF8 + 2, sizeof UTF8 - 2);
+			unsigned nFirst = nCursorChar >= nCols ? nCursorChar - nCols + 1 : 0;
+			char UTF8[TEXT_COLS * 4 + 8] = "> ";
+			unsigned n = 2, nChar = 0;
+			for (unsigned i = 0; m_InputBuf[i] != '\0' && nChar < nFirst + nCols; nChar++)
+			{
+				unsigned nNext = NextChar (m_InputBuf, i);
+				if (nChar >= nFirst && n + (nNext - i) < sizeof UTF8)
+				{
+					if (m_bInputHidden)
+					{
+						UTF8[n++] = '*';
+					}
+					else
+					{
+						memcpy (UTF8 + n, m_InputBuf + i, nNext - i);
+						n += nNext - i;
+					}
+				}
+				i = nNext;
+			}
+			UTF8[n] = '\0';
 			m_pVideo->DrawText (pScreen, tx, ROW_Y (4), UTF8, COLOR_UI_PANEL, COLOR_UI_HILITE, TEXT_COLS);
 			if (nFirst > 0)
 			{
 				m_pVideo->DrawText (pScreen, tx, ROW_Y (4), "<", COLOR_UI_PANEL, COLOR_UI_HILITE, 1);
 			}
-			m_pVideo->FillRect (pScreen, tx + (2 + m_nInputCursor - nFirst) * 8, ROW_Y (4) + 7, 8, 2,
+			m_pVideo->FillRect (pScreen, tx + (2 + nCursorChar - nFirst) * 8, ROW_Y (4) + 7, 8, 2,
 					    COLOR_UI_PANEL);
 		}
 		else
@@ -3490,7 +3541,7 @@ void CMenu::Draw (TPixel *pScreen)
 	else
 	{
 		char DirUTF8[MENU_PATH_LEN * 2];
-		CP850ToUTF8 (pDir, DirUTF8, sizeof DirUTF8);
+		SDNameToUTF8 (pDir, DirUTF8, sizeof DirUTF8);
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (2), DirUTF8, COLOR_UI_DIM, COLOR_UI_PANEL, nDirCols);
 	}
 
@@ -3531,39 +3582,57 @@ void CMenu::Draw (TPixel *pScreen)
 		}
 		Full[nFull] = '\0';
 
-		// Si no cabe, la entrada seleccionada se desplaza poco a poco
-		unsigned nStart = 0;
-		if (bSelected && nFull > TEXT_COLS)
-		{
-			nStart = ScrollOffset (nFull - TEXT_COLS);
-		}
-
-		char Line[TEXT_COLS + 1];
-		unsigned n = 0;
-		for (const char *p = Full + nStart; *p != '\0' && n < TEXT_COLS; p++)
-		{
-			Line[n++] = *p;
-		}
-		if (!bSelected && nFull > TEXT_COLS)
-		{
-			Line[TEXT_COLS - 1] = '>';	// indica que el nombre sigue
-		}
-		while (n < TEXT_COLS)
-		{
-			Line[n++] = ' ';	// rellena para que la barra ocupe todo el ancho
-		}
-		Line[n] = '\0';
-
-		// los nombres de la SD vienen en la página de códigos 850 de FatFs
-		char UTF8[TEXT_COLS * 3 + 1];
+		// los nombres de la SD (y los de internet) vienen en UTF-8: se cuentan
+		// letras, no bytes
+		// (los de internet, tal cual: si alguno viene en Latin-1, DrawText lo
+		// pinta como tal)
+		char Valid[MENU_NAME_LEN + 3];
 		if (strncmp (m_CurrentDir, NET_ROOT, 4) != 0)
 		{
-			CP850ToUTF8 (Line, UTF8, sizeof UTF8);
+			SDNameToUTF8 (Full, Valid, sizeof Valid);
 		}
 		else
 		{
-			strcpy (UTF8, Line);
+			strcpy (Valid, Full);
 		}
+		unsigned nChars = UTF8Length (Valid);
+
+		// Si no cabe, la entrada seleccionada se desplaza poco a poco
+		const char *pFrom = Valid;
+		if (bSelected && nChars > TEXT_COLS)
+		{
+			for (unsigned nSkip = ScrollOffset (nChars - TEXT_COLS); nSkip > 0 && *pFrom != '\0'; nSkip--)
+			{
+				pFrom++;
+				while (((u8) *pFrom & 0xC0) == 0x80)	// sin partir una letra
+				{
+					pFrom++;
+				}
+			}
+		}
+
+		char UTF8[TEXT_COLS * 4 + 1];
+		unsigned n = 0, nCol = 0;
+		for (const char *p = pFrom; *p != '\0' && nCol < TEXT_COLS; nCol++)
+		{
+			if (!bSelected && nChars > TEXT_COLS && nCol == TEXT_COLS - 1)
+			{
+				UTF8[n++] = '>';	// indica que el nombre sigue
+				nCol++;
+				break;
+			}
+			do
+			{
+				UTF8[n++] = *p++;
+			}
+			while (((u8) *p & 0xC0) == 0x80);
+		}
+		while (nCol < TEXT_COLS)
+		{
+			UTF8[n++] = ' ';	// rellena para que la barra ocupe todo el ancho
+			nCol++;
+		}
+		UTF8[n] = '\0';
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (LIST_ROW + nLine), UTF8, nInk, nPaper);
 	}
 

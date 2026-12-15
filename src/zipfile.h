@@ -16,7 +16,7 @@
 #include <circle/types.h>
 
 #define ZIP_MAX_ENTRIES		512
-#define ZIP_NAME_LEN		96
+#define ZIP_NAME_LEN		192
 
 class CZipFile
 {
@@ -40,6 +40,9 @@ public:
 	int Extract (unsigned nEntry, u8 *pDest, unsigned nDestSize) const;
 
 	static u32 CRC32 (const u8 *pData, unsigned nLength);
+
+	// Nombre de una entrada en UTF-8 (bUTF8: bit 11; si no, página 437)
+	static void NameToUTF8 (const u8 *pName, unsigned nLen, boolean bUTF8, char *pOut, unsigned nSize);
 
 private:
 	struct TEntry

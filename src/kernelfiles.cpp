@@ -113,7 +113,7 @@ void CKernel::FileBack (const char *pSelect, const char *pFormat, const char *pN
 	if (pFormat != 0)
 	{
 		char UTF8[MENU_NAME_LEN * 2];
-		CP850ToUTF8 (pName != 0 ? pName : "", UTF8, sizeof UTF8);
+		SDNameToUTF8 (pName != 0 ? pName : "", UTF8, sizeof UTF8);
 		Message.Format (pFormat, UTF8);
 	}
 	m_Menu.ReturnToBrowser (pSelect, Message);
@@ -127,7 +127,7 @@ void CKernel::FileShowOptions (void)
 	m_bFileIsDir = bIsDir;
 
 	char UTF8[MENU_NAME_LEN * 2];
-	CP850ToUTF8 (m_bFileHasEntry ? m_FileName : m_FileDir, UTF8, sizeof UTF8);
+	SDNameToUTF8 (m_bFileHasEntry ? m_FileName : m_FileDir, UTF8, sizeof UTF8);
 
 	m_nFileStage = FileStageOptions;
 	m_Menu.OpenChoice (UTF8);
@@ -135,7 +135,7 @@ void CKernel::FileShowOptions (void)
 	if (m_ClipPath[0] != '\0')		// lo marcado: pegar u olvidarlo
 	{
 		char ClipUTF8[MENU_NAME_LEN * 2];
-		CP850ToUTF8 (FileBaseName (m_ClipPath), ClipUTF8, sizeof ClipUTF8);
+		SDNameToUTF8 (FileBaseName (m_ClipPath), ClipUTF8, sizeof ClipUTF8);
 		CString Item;
 		Item.Format (m_bClipMove ? T ("Mover aquí: %s") : T ("Pegar aquí: %s"), ClipUTF8);
 		m_FileOption[m_nFileOptions] = FileOptionPaste;
@@ -197,7 +197,7 @@ void CKernel::FileAskNewFolder (const char *pHelp, const char *pText)
 void CKernel::FileAskDelete (void)
 {
 	char UTF8[MENU_NAME_LEN * 2];
-	CP850ToUTF8 (m_FileName, UTF8, sizeof UTF8);
+	SDNameToUTF8 (m_FileName, UTF8, sizeof UTF8);
 	CString Title;
 	Title.Format (m_bFileIsDir ? T ("¿Borrar la carpeta %s?") : T ("¿Borrar %s?"), UTF8);
 	m_nFileStage = FileStageDelete;
@@ -347,7 +347,7 @@ void CKernel::FileUpdateClip (void)
 		pRel += 4;
 	}
 	char UTF8[MENU_PATH_LEN * 2];
-	CP850ToUTF8 (pRel, UTF8, sizeof UTF8);
+	SDNameToUTF8 (pRel, UTF8, sizeof UTF8);
 	CString Text;
 	Text.Format (m_bClipMove ? T ("Para mover: %s") : T ("Para copiar: %s"), UTF8);
 	m_Menu.SetBrowserClip (Text);
@@ -426,7 +426,7 @@ void CKernel::FilePasteAs (const char *pName, boolean bReplace)
 	m_PasteName[sizeof m_PasteName - 1] = '\0';
 
 	char Name[MENU_NAME_LEN * 2], From[MENU_PATH_LEN * 2], Dest[MENU_PATH_LEN * 2];
-	CP850ToUTF8 (pName, Name, sizeof Name);
+	SDNameToUTF8 (pName, Name, sizeof Name);
 	char Dir[MENU_PATH_LEN];
 	strncpy (Dir, m_ClipPath, sizeof Dir - 1);
 	Dir[sizeof Dir - 1] = '\0';
@@ -435,8 +435,8 @@ void CKernel::FilePasteAs (const char *pName, boolean bReplace)
 	{
 		pSlash[-1] = '\0';
 	}
-	CP850ToUTF8 (Dir, From, sizeof From);
-	CP850ToUTF8 (m_FileDir, Dest, sizeof Dest);
+	SDNameToUTF8 (Dir, From, sizeof From);
+	SDNameToUTF8 (m_FileDir, Dest, sizeof Dest);
 	CString Title, Line1, Line2;
 	Title.Format (T ("Copiando %s"), Name);
 	Line1.Format (T ("De: %s"), From);
@@ -526,7 +526,7 @@ void CKernel::FilePaste (void)
 	m_bPasteCanReplace =    !(Info.fattrib & AM_DIR) && !bSourceDir
 			     && FileCheckSource (To) == 0;
 	char UTF8[MENU_NAME_LEN * 2];
-	CP850ToUTF8 (pName, UTF8, sizeof UTF8);
+	SDNameToUTF8 (pName, UTF8, sizeof UTF8);
 	CString Title, Item;
 	Title.Format (T ("Ya hay un %s aquí"), UTF8);
 	m_nFileStage = FileStageExists;
@@ -536,7 +536,7 @@ void CKernel::FilePaste (void)
 	m_Menu.SetChoiceItem (n++, m_bClipMove ? T ("No moverlo") : T ("No copiarlo"));
 	if (m_PasteFree[0] != '\0')
 	{
-		CP850ToUTF8 (m_PasteFree, UTF8, sizeof UTF8);
+		SDNameToUTF8 (m_PasteFree, UTF8, sizeof UTF8);
 		Item.Format (m_bClipMove ? T ("Moverlo como %s") : T ("Copiarlo como %s"), UTF8);
 		m_FileOption[n] = ExistsOtherName;
 		m_Menu.SetChoiceItem (n++, Item);

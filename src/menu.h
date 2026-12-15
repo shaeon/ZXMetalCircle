@@ -17,7 +17,7 @@
 #include "tape.h"
 
 #define MENU_MAX_ENTRIES	2048
-#define MENU_NAME_LEN		128
+#define MENU_NAME_LEN		256
 #define MENU_PATH_LEN		512
 #define MENU_STATUS_LINES	10
 #define MENU_SYSTEM_LINES	27		// pantalla Sistema (S en la ayuda)
@@ -174,8 +174,8 @@ public:
 	// Línea de texto libre (nombres de fichero): minúsculas, mayúsculas con
 	// Mayúsculas o CAPS SHIFT, símbolos con Ctrl o SYMBOL SHIFT (como en el
 	// Spectrum: SS+8 '(', SS+0 '_', SS+J '-', SS+M '.'...), cursores, Inicio,
-	// Fin, retroceso y SUPR. Empieza con pInitial (bytes de la SD, CP850) y el
-	// cursor en nCursor. Mismos resultados que OpenInput.
+	// Fin, retroceso y SUPR. Empieza con pInitial (UTF-8, como en la SD) y el
+	// cursor en nCursor (en bytes, al principio de una letra). Mismos resultados que OpenInput.
 	// nMax: lo más largo (0 = lo que quepa)
 	void OpenText (const char *pTitle, const char *pHelp1, const char *pHelp2, const char *pFooter,
 		       const char *pInitial, unsigned nCursor, unsigned nMax = 0);

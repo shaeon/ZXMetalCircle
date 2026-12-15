@@ -3148,7 +3148,7 @@ if(fm.onsubmit&&fm.onsubmit()===false)return;send(fm,fs)})}
 
 struct TDirEntry
 {
-	char Name[128];
+	char Name[256];
 	boolean bDir;
 	unsigned nSize;
 };
@@ -3292,7 +3292,10 @@ THTTPStatus CZXWebServer::SendDirectory (const char *pDir, const char *pMessage,
 			{
 				continue;
 			}
-			strncpy (pEntries[nEntries].Name, Info.fname, sizeof pEntries[0].Name - 1);
+			// (un nombre que no cabe: el corto 8.3, que también vale)
+			const char *pName =    strlen (Info.fname) < sizeof pEntries[0].Name || Info.altname[0] == '\0'
+					    ? Info.fname : Info.altname;
+			strncpy (pEntries[nEntries].Name, pName, sizeof pEntries[0].Name - 1);
 			pEntries[nEntries].Name[sizeof pEntries[0].Name - 1] = '\0';
 			pEntries[nEntries].bDir = (Info.fattrib & AM_DIR) != 0;
 			pEntries[nEntries].nSize = Info.fsize;

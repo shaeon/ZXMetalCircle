@@ -397,37 +397,42 @@ const char *CI18n::Translate (const char *pSpanish) const
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static unsigned PutUTF8 (unsigned u, char *pOut)
-{
-	if (u < 0x80)
-	{
-		pOut[0] = (char) u;
-		return 1;
-	}
-	if (u < 0x800)
-	{
-		pOut[0] = (char) (0xC0 | (u >> 6));
-		pOut[1] = (char) (0x80 | (u & 0x3F));
-		return 2;
-	}
-	pOut[0] = (char) (0xE0 | (u >> 12));
-	pOut[1] = (char) (0x80 | ((u >> 6) & 0x3F));
-	pOut[2] = (char) (0x80 | (u & 0x3F));
-	return 3;
-}
-
-void CP850ToUTF8 (const char *pIn, char *pOut, unsigned nSize)
+// Los nombres de la SD ya vienen en UTF-8 (FatFs con FF_LFN_UNICODE = 2):
+// se copian sin cortar una letra por la mitad, y lo que no sea UTF-8 válido
+// (un nombre que vino de fuera mal puesto) sale como '?'
+void SDNameToUTF8 (const char *pIn, char *pOut, unsigned nSize)
 {
 	unsigned n = 0;
-	for (; *pIn != '\0' && n + 4 < nSize; pIn++)
+	const u8 *p = (const u8 *) pIn;
+	while (*p != '\0')
 	{
-		u8 c = (u8) *pIn;
-		unsigned u = c < 0x80 ? c : ff_oem2uni (c, FF_CODE_PAGE);
-		if (u == 0)
+		unsigned nSeq =   *p < 0x80 ? 1
+				: (*p & 0xE0) == 0xC0 && *p >= 0xC2 ? 2
+				: (*p & 0xF0) == 0xE0 ? 3
+				: (*p & 0xF8) == 0xF0 && *p <= 0xF4 ? 4 : 0;
+		for (unsigned i = 1; i < nSeq; i++)
 		{
-			u = '?';
+			if ((p[i] & 0xC0) != 0x80)
+			{
+				nSeq = 0;
+				break;
+			}
 		}
-		n += PutUTF8 (u, pOut + n);
+		unsigned nOut = nSeq != 0 ? nSeq : 1;
+		if (n + nOut >= nSize)
+		{
+			break;
+		}
+		if (nSeq == 0)
+		{
+			pOut[n++] = '?';
+			p++;
+			continue;
+		}
+		for (unsigned i = 0; i < nSeq; i++)
+		{
+			pOut[n++] = (char) *p++;
+		}
 	}
 	pOut[n] = '\0';
 }

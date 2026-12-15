@@ -816,7 +816,7 @@ private:
 	// F2 en el navegador (kernelfiles.cpp)
 	unsigned		m_nFileStage;
 	char			m_FileDir[MENU_PATH_LEN];	// la carpeta del navegador
-	char			m_FileName[MENU_NAME_LEN];	// lo elegido (CP850, como en la SD)
+	char			m_FileName[MENU_NAME_LEN];	// lo elegido (UTF-8, como en la SD)
 	boolean			m_bFileHasEntry;	// hay algo elegido (no "..")
 	boolean			m_bFileIsDir;
 	unsigned		m_FileOption[8];	// línea de la lista -> opción
