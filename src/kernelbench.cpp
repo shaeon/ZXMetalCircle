@@ -167,6 +167,9 @@ void CKernel::RunBenchmark (void)
 			Report.Append (Line);
 			continue;
 		}
+		// en ese modelo (con el Inves, el 48ES o el TC2048 puestos, un .Z80
+		// de 48K se cargaría en ellos; y desde el ZX81, vuelta al Spectrum)
+		SetModel (Tests[t].Model);
 		unsigned nSize = MakeSnapshot (pSnapshot, Tests[t].nHardware);
 		const char *pError = m_pMachine->LoadState (pSnapshot, nSize, "bench.z80");
 		if (pError != 0)
@@ -202,7 +205,7 @@ void CKernel::RunBenchmark (void)
 	Report.Append ("\r\n");
 	WriteFile ("SD:/medida.txt", (const u8 *) (const char *) Report, Report.GetLength (), TRUE);
 
-	m_pSpectrum->SetModel (SavedModel);		// y vuelta a empezar, como al arrancar
+	SetModel (SavedModel);		// y vuelta a empezar, como al arrancar
 
 	strncpy (m_OptionWarning, Summary, sizeof m_OptionWarning - 1);
 	m_OptionWarning[sizeof m_OptionWarning - 1] = '\0';
@@ -298,6 +301,7 @@ void CKernel::RunSpec256Benchmark (void)
 		unsigned Avg[2];
 		for (unsigned e = 0; e < 2; e++)
 		{
+			SetModel (Model48K);		// (el 48K de verdad: ver RunBenchmark)
 			unsigned nSize = MakeSnapshot (pSnapshot, 0);
 			const char *pError = m_pMachine->LoadState (pSnapshot, nSize, "bench.z80");
 			if (pError != 0)
@@ -362,6 +366,7 @@ void CKernel::RunSpec256Benchmark (void)
 	static const char *Sounds[] = {"programa + S256 + AY", "programa + S256 + TS", "programa + S256 + TSFM"};
 	for (unsigned n = 0; n < 3; n++)
 	{
+		SetModel (Model48K);
 		unsigned nSize = MakeSnapshot (pSnapshot, 0);
 		if (m_pMachine->LoadState (pSnapshot, nSize, "bench.z80") != 0)
 		{
@@ -410,7 +415,7 @@ void CKernel::RunSpec256Benchmark (void)
 	Report.Append ("\r\n");
 	WriteFile ("SD:/spec256.txt", (const u8 *) (const char *) Report, Report.GetLength (), TRUE);
 
-	m_pSpectrum->SetModel (SavedModel);
+	SetModel (SavedModel);
 
 	strncpy (m_OptionWarning, Summary, sizeof m_OptionWarning - 1);
 	m_OptionWarning[sizeof m_OptionWarning - 1] = '\0';
