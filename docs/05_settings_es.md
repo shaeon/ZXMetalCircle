@@ -65,7 +65,7 @@ Todas las opciones van en una sola línea:
 | `speed=` | `1`, `2`, `4`, `10` | `1` |
 | `ulaplus=` | `1` (ULAplus disponible), `0` (desactivado) | `1` |
 | `snow=` | `1` (efecto nieve del 16K, 48K, 128K y +2, como la máquina real), `0` (sin nieve) | `1` |
-| `lang=` | `es` (español), `en` (inglés), `pt` (portugués de Portugal), `pt-br` (portugués de Brasil) o cualquier otro idioma de `locales/` | `es` |
+| `lang=` | `es` (español), `en` (inglés), `pt` (portugués de Portugal), `pt-br` (portugués de Brasil), `ru` (ruso) o cualquier otro idioma de `locales/` | `es` |
 | `net=` | `auto` (WiFi si hay alguna red guardada en `wpa_supplicant.conf`, si no cable), `wifi`, `eth`, `0` | `auto` |
 | `tz=` | diferencia horaria en minutos (60 = España peninsular, 0 = Canarias) | `60` |
 | `dst=` | `1` (automático: el horario de verano europeo, de finales de marzo a finales de octubre), `on` (siempre, una hora más) o `0` (nunca) | `1` |
@@ -97,11 +97,12 @@ Si falla el dispositivo de sonido elegido, el emulador prueba automáticamente e
 
 ## Idiomas
 
-El emulador está en **español** (el idioma principal, que va dentro del programa), **inglés** y **portugués**, de Brasil y de Portugal. Se elige con `lang=en` en `cmdline.txt` o en «Idioma del emulador», en la página 1 de la configuración (F1, C), donde el cambio se ve al momento y se guarda con G. Es el idioma de los menús del emulador; el de la ROM del TK90X y del TK95 va aparte, en sus opciones del modelo (`tklang=`). También cambia la página web.
+El emulador está en **español** (el idioma principal, que va dentro del programa), **inglés**, **portugués** (de Brasil y de Portugal) y **ruso**. Se elige con `lang=en` en `cmdline.txt` o en «Idioma del emulador», en la página 1 de la configuración (F1, C), donde el cambio se ve al momento y se guarda con G. Es el idioma de los menús del emulador; el de la ROM del TK90X y del TK95 va aparte, en sus opciones del modelo (`tklang=`). También cambia la página web.
 
 - Las traducciones están en la carpeta `locales/` de la SD (se ve en la web para poder bajarlas y subirlas): un fichero por idioma, `en.json`, con el texto en español como clave y su traducción como valor. Si falta una traducción (o está vacía, `""`), se ve el español.
 - `es.json` es solo de referencia: la lista completa de textos, para quien quiera traducir a otro idioma. Para añadir uno, copia `en.json` a, por ejemplo, `fr.json`, cambia `"_idioma"` por `"Français"` y traduce los valores: el emulador lo encuentra solo y aparece en la configuración.
-- Los menús tienen las letras de Europa: acentos, diéresis, ñ, ç, ¡¿, «», €, æ, ø, ß y las más usadas de Europa central (č, š, ž, ł, ő…).
+- Los menús tienen las letras de Europa: acentos, diéresis, ñ, ç, ¡¿, «», €, æ, ø, ß, las más usadas de Europa central (č, š, ž, ł, ő…) y el **cirílico** del ruso (А-Я, а-я, Ё, ё): las que son iguales que una latina salen de la ROM y las demás están dibujadas al estilo de la ROM.
+- **Ruso**: es una primera traducción hecha con ayuda de una IA; si hablas ruso y ves algo raro, cambia `ru.json` y mándanoslo. Con el menú en ruso, el TK90X con la ROM v3 y `tklang=auto` arranca con su ROM rusa, y el país de la WiFi, si no se ha elegido, es Rusia. Los nombres de fichero con letras rusas no se ven bien: la tarjeta se lee con la página de códigos de Europa occidental.
 - La documentación está en español e inglés: `README_es.md` / `README.md`, `cmdline.hlp` / `cmdline-en.hlp` y los `LEEME.txt` / `README.txt`. El registro (`logdev=`) sigue en español.
 
 **Mantener las traducciones al día** (para quien programa): todo texto que se vea en pantalla se escribe en español dentro de `T ("…")`, o de `N_ ("…")` en las tablas (y se traduce con `T ()` al usarlo). `build.sh` ejecuta `tools/i18n/actualizar.py`, que:

@@ -723,7 +723,7 @@ private:
 	boolean			m_bRescueDone;		// y si ya no hay que mirarla
 	boolean			m_bRescueShift;		// con mayúsculas
 	u8			m_KeyMatrix[8];		// la matriz de los teclados de GPIO y Recreated
-	char			m_OptionWarning[44];	// aviso de cmdline.txt al arrancar
+	char			m_OptionWarning[96];	// aviso de cmdline.txt al arrancar
 	unsigned		m_nWarningFrames;	// cuadros que le quedan al aviso
 	CEarSource		*m_pEarSource;
 	CSoundBaseDevice	*m_pUSBInput;		// tarjeta USB solo para la entrada

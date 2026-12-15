@@ -65,7 +65,7 @@ All the options go on a single line:
 | `speed=` | `1`, `2`, `4`, `10` | `1` |
 | `ulaplus=` | `1` (ULAplus available), `0` (disabled) | `1` |
 | `snow=` | `1` (16K, 48K, 128K and +2 snow effect, like the real machine), `0` (no snow) | `1` |
-| `lang=` | `es` (Spanish), `en` (English), `pt` (European Portuguese), `pt-br` (Brazilian Portuguese) or any other language in `locales/` | `es` |
+| `lang=` | `es` (Spanish), `en` (English), `pt` (European Portuguese), `pt-br` (Brazilian Portuguese), `ru` (Russian) or any other language in `locales/` | `es` |
 | `net=` | `auto` (WiFi if there is any network saved in `wpa_supplicant.conf`, otherwise cable), `wifi`, `eth`, `0` | `auto` |
 | `tz=` | time offset in minutes (60 = mainland Spain, 0 = UK and Canary Islands) | `60` |
 | `dst=` | `1` (automatic: European summer time, from late March to late October), `on` (always, one hour ahead) or `0` (never) | `1` |
@@ -97,11 +97,12 @@ If the chosen sound device fails, the emulator automatically tries the other one
 
 ## Languages
 
-The emulator is in **Spanish** (the main language, built into the program), **English** and **Portuguese**, Brazilian and European. Choose it with `lang=en` in `cmdline.txt` or in "Emulator language" on page 1 of the settings (F1, C), where the change is seen at once and saved with G. It is the language of the emulator's menus; the language of the TK90X and TK95 ROM is separate, in their model options (`tklang=`). The web page changes too.
+The emulator is in **Spanish** (the main language, built into the program), **English**, **Portuguese** (Brazilian and European) and **Russian**. Choose it with `lang=en` in `cmdline.txt` or in "Emulator language" on page 1 of the settings (F1, C), where the change is seen at once and saved with G. It is the language of the emulator's menus; the language of the TK90X and TK95 ROM is separate, in their model options (`tklang=`). The web page changes too.
 
 - The translations are in the `locales/` folder of the SD card (visible in the web page, so they can be downloaded and uploaded): one file per language, `en.json`, with the Spanish text as the key and its translation as the value. If a translation is missing (or empty, `""`), the Spanish text is shown.
 - `es.json` is only a reference: the full list of texts, for anyone who wants to translate into another language. To add one, copy `en.json` to, for example, `fr.json`, change `"_idioma"` to `"Français"` and translate the values: the emulator finds it by itself and it appears in the settings.
-- The menus have the European letters: accents, diaeresis, ñ, ç, ¡¿, «», €, æ, ø, ß and the most common Central European ones (č, š, ž, ł, ő…).
+- The menus have the European letters: accents, diaeresis, ñ, ç, ¡¿, «», €, æ, ø, ß, the most common Central European ones (č, š, ž, ł, ő…) and the Russian **Cyrillic** (А-Я, а-я, Ё, ё): those that look like a Latin letter come from the ROM and the rest are drawn in the ROM's style.
+- **Russian**: it is a first translation made with the help of an AI; if you speak Russian and see something odd, change `ru.json` and send it to us. With the menu in Russian, the TK90X with the v3 ROM and `tklang=auto` starts with its Russian ROM, and the WiFi country, if none was chosen, is Russia. File names with Russian letters do not show properly: the card is read with the Western European code page.
 - The documentation is in Spanish and English: `README_es.md` / `README.md`, `cmdline.hlp` / `cmdline-en.hlp`, and the `LEEME.txt` / `README.txt` files. The log (`logdev=`) stays in Spanish.
 
 **Keeping the translations up to date** (for developers): every text shown on screen is written in Spanish inside `T ("…")`, or inside `N_ ("…")` in tables (and translated with `T ()` when used). `build.sh` runs `tools/i18n/actualizar.py`, which:

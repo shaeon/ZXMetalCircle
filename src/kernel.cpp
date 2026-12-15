@@ -5382,7 +5382,9 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 		const char *pLang = pTKLang;
 		if (strcasecmp (pLang, "auto") == 0)
 		{
-			pLang = strcasecmp (pMenu, "en") == 0 ? "en" : strncasecmp (pMenu, "pt", 2) == 0 ? "pt" : "es";	// pt y pt-br
+			pLang = strcasecmp (pMenu, "en") == 0 ? "en" : strncasecmp (pMenu, "pt", 2) == 0 ? "pt"	// pt y pt-br
+			      : strcasecmp (pMenu, "ru") == 0 && strcasecmp (pTKROM, "v1") != 0 && strcasecmp (pTKROM, "v2") != 0 ? "ru"
+			      : "es";			// (la v3 también tiene el ruso)
 		}
 		boolean bPT = strcasecmp (pLang, "pt") == 0;
 

@@ -134,7 +134,7 @@ CMenu::~CMenu (void)
 void CMenu::DrawMarked (TPixel *pScreen, int x, int y, const char *pText,
 			u8 nLabel, u8 nValue, u8 nBack, unsigned nMaxCols)
 {
-	char Part[64];
+	char Part[128];
 	unsigned nCol = 0;
 	char chOpen = '\0';		// marca abierta: | valor, ~ aviso, ^ alerta
 	const char *p = pText;
@@ -2873,9 +2873,12 @@ void CMenu::Draw (TPixel *pScreen)
 		{
 			const char *pLine = T (AboutLines[m_nAboutTop + i]);
 			boolean bHeading = pLine[0] != '\0';	// títulos: todo en mayúsculas
-			for (const char *p = pLine; *p != '\0'; p++)
+			for (const u8 *p = (const u8 *) pLine; *p != '\0'; p++)
 			{
-				if (*p >= 'a' && *p <= 'z')
+				if (   (*p >= 'a' && *p <= 'z')
+				    || (*p == 0xC3 && p[1] >= 0x9F)			// ß à-ÿ
+				    || (*p == 0xD0 && p[1] >= 0xB0)			// а-п
+				    || (*p == 0xD1 && p[1] >= 0x80 && p[1] <= 0x9F))	// р-я ё
 				{
 					bHeading = FALSE;
 				}
@@ -3605,7 +3608,7 @@ void CMenu::Draw (TPixel *pScreen)
 	// tamaño, fecha y hora del fichero seleccionado (en lugar de lo que se va a copiar)
 	if ((!bF2 || m_BrowserClip[0] == '\0') && m_nSelected < m_nEntries)
 	{
-		char Info[40];
+		char Info[64];
 		if (FormatFileInfo (&m_pEntries[m_Order[m_nSelected]], Info, sizeof Info))
 		{
 			m_pVideo->DrawText (pScreen, tx, ROW_Y (PANEL_ROWS - 5), Info, COLOR_UI_DIM,

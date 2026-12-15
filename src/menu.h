@@ -260,8 +260,8 @@ private:
 	enum TMode { ModeClosed, ModeBrowser, ModeHelp, ModeKeyHelp, ModeSettings, ModeChoice, ModeUnits,
 		     ModeAbout, ModeTape, ModeInput, ModeList, ModeKeyList, ModeProgress,
 		     ModeSystem, ModeCustom };
-	char m_CustomTitle[64];
-	char m_CustomFooter[64];
+	char m_CustomTitle[128];
+	char m_CustomFooter[128];
 	TMenuCustomDraw *m_pCustomDraw;
 	void *m_pCustomParam;
 	unsigned SettingsOnPage (unsigned *pIndex, unsigned nMax) const;
@@ -308,7 +308,7 @@ private:
 	unsigned m_nModelCurrent;
 	int m_nModelSetting;			// -1: F7
 	u32 m_nModelAvailable;
-	char m_ModelTitle[60];
+	char m_ModelTitle[120];
 	unsigned m_ModelRow[MENU_CHOICE_ITEMS > 32 ? 32 : MENU_CHOICE_ITEMS];	// opción -> fila
 	boolean m_bSettingsTitle;	// la barra en el título: las flechas cambian de página
 	boolean m_bSettingsPageChoice;	// ENTER en el título: la lista de páginas
@@ -318,17 +318,17 @@ private:
 
 	char m_CurrentDir[MENU_PATH_LEN];
 	char m_SelectedPath[MENU_PATH_LEN];
-	char m_Error[64];
+	char m_Error[128];
 
-	char m_Status[MENU_STATUS_LINES][64];		// con los valores entre |
-	char m_System[MENU_SYSTEM_LINES][64];		// pantalla Sistema
+	char m_Status[MENU_STATUS_LINES][128];		// con los valores entre |
+	char m_System[MENU_SYSTEM_LINES][128];		// pantalla Sistema
 	static boolean FormatFileInfo (const TEntry *pEntry, char *pBuffer, unsigned nSize);
-	char m_Help[MENU_HELP_LINES][48];
+	char m_Help[MENU_HELP_LINES][96];
 	#define MENU_KEYLIST_PAGES	4
 	#define MENU_KEYLIST_LINES	28
-	char m_KeyListTitle[MENU_KEYLIST_PAGES][48];
-	char m_KeyListKey[MENU_KEYLIST_PAGES][MENU_KEYLIST_LINES][16];	// \x01: título de grupo
-	char m_KeyListText[MENU_KEYLIST_PAGES][MENU_KEYLIST_LINES][48];
+	char m_KeyListTitle[MENU_KEYLIST_PAGES][96];
+	char m_KeyListKey[MENU_KEYLIST_PAGES][MENU_KEYLIST_LINES][32];	// \x01: título de grupo
+	char m_KeyListText[MENU_KEYLIST_PAGES][MENU_KEYLIST_LINES][96];
 	unsigned m_nKeyListLines[MENU_KEYLIST_PAGES];
 	unsigned m_nKeyListPages;
 	unsigned m_nKeyListPage;
@@ -337,26 +337,26 @@ private:
 	unsigned m_nSettingsRow;
 	unsigned m_nModelOptionsRow;	// la fila de «Opciones del modelo» (para volver a ella)
 	unsigned m_nChangedSetting;
-	char m_ChoiceTitle[48];
+	char m_ChoiceTitle[96];
 	#define MENU_LIST_MAX	40
 	#define MENU_LIST_ROWS	13		// las que caben
-	char m_ListTitle[64];
-	char m_ListHelp[2][48];
-	char m_ListNote[48];
-	char m_ListLabel[MENU_LIST_MAX][24];
-	char m_ListValue[MENU_LIST_MAX][48];
+	char m_ListTitle[128];
+	char m_ListHelp[2][96];
+	char m_ListNote[96];
+	char m_ListLabel[MENU_LIST_MAX][48];
+	char m_ListValue[MENU_LIST_MAX][96];
 	unsigned m_nListCount;
 	unsigned m_nListSelected;
 	unsigned m_nListTop;
 	u8 m_nListKey;
-	char m_InputTitle[48];
+	char m_InputTitle[96];
 	boolean m_bUnitsFromShortcut;	// unidades abiertas con Alt+U
 	boolean m_bFourDrives;		// C: y D: en la pantalla de unidades
 	// Las unidades en el orden de la pantalla (C: y D: tras B:, si están)
 	unsigned UnitOrder (unsigned *pOrder) const;
 	boolean m_bSettingsFromShortcut;	// configuración abierta con Alt+F1
-	char m_InputHelp[2][48];
-	char m_InputFooter[48];
+	char m_InputHelp[2][96];
+	char m_InputFooter[96];
 	char m_InputBuf[MENU_NAME_LEN];	// lo escrito en la línea de texto
 	unsigned m_nInputMax;		// lo más que cabe (19 en OpenInput)
 	boolean m_bInputText;		// OpenText: texto libre con cursor
@@ -373,7 +373,7 @@ private:
 	unsigned m_nChoiceSelected;
 	unsigned m_nChoiceTop;			// la primera que se ve (listas largas)
 	boolean m_bChoiceInfo;
-	char m_ChoiceNote[48];
+	char m_ChoiceNote[96];
 	boolean m_bChoiceMarked;
 	unsigned ChoiceRows (void) const	{ return m_ChoiceNote[0] != '\0' ? MENU_CHOICE_ROWS - 1 : MENU_CHOICE_ROWS; }
 	unsigned m_nAboutTop;		// primera línea visible de los créditos
@@ -385,7 +385,7 @@ private:
 	unsigned m_nTapeTop;
 	boolean m_bTapeLeaveSeek;
 	char m_TapeClip[64];		// "Marcados: bloques 3-4"
-	char m_TapeMessage[64];		// aviso arriba (tras una edición)
+	char m_TapeMessage[128];		// aviso arriba (tras una edición)
 	boolean m_bEditing;		// escribiendo una opción (IP) de la configuración
 	boolean m_bEditBad;		// lo escrito no es una IP válida
 	char m_EditBuf[SETTING_HOST_LEN + 1];

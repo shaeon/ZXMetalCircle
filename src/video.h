@@ -161,13 +161,14 @@ private:
 	const u8 *m_pFont;
 
 	// Letras acentuadas y signos (Latin-1 y parte de Latin Extended-A),
-	// hechos a partir de las letras de la ROM
+	// hechos a partir de las letras de la ROM, y el cirílico del ruso
 	void BuildExtFont (void);
 	const u8 *GetGlyph (unsigned nCode) const;
 	void DrawGlyph (TPixel *pScreen, int x, int y, const u8 *pGlyph, u8 nInk, u8 nPaper);
-	enum { EXT_GLYPHS = 160 };
+	enum { EXT_GLYPHS = 255 };
 	u16 m_ExtCode[EXT_GLYPHS];
 	u8 m_ExtGlyph[EXT_GLYPHS][8];
+	u8 m_CyrIndex[0x60];		// 0400-045F: el glifo (0xFF: ninguno)
 	unsigned m_nExtGlyphs;
 };
 

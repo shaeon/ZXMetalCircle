@@ -288,7 +288,7 @@ unsigned CheckOptions (const char *pCmdLine, char *pMessage, unsigned nSize, TOp
 		const char *pValue = pEq < p ? pEq + 1 : p;
 		unsigned nValue = p - pValue;
 
-		char Problem[80];
+		char Problem[128];
 		Problem[0] = '\0';
 
 		const TOptionDef *pDef = 0;

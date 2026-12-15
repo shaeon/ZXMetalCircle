@@ -449,7 +449,7 @@ boolean CSettings::IsValidIP (const char *p)
 
 const char *CSettings::GetValueName (unsigned nIndex) const
 {
-	static char Name[64];
+	static char Name[128];
 	if (IsPassword (nIndex) && m_Value[nIndex][0] != '\0')
 	{
 		return "********";		// la contraseña no se ve en pantalla
