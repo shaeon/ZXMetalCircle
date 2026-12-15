@@ -258,7 +258,8 @@ unsigned CKernel::MeasureFrames (const char *pName, unsigned nWarmup, unsigned *
 // juego: los planos, copia de la memoria). En el 48K, dos cargas: el programa
 // de bench=1 (mucho LDIR, OUT e IX) y la ROM esperando una tecla (lo normal
 // de un programa en BASIC o un juego en su menú), cada una sin el motor y con
-// él. El resultado, abajo y en SD:/spec256.txt
+// él; y el programa con el motor y el sonido encima (AY, TurboSound y
+// TurboSound FM). El resultado, abajo y en SD:/spec256.txt
 void CKernel::RunSpec256Benchmark (void)
 {
 	if (!m_pSpectrum->IsModelAvailable (Model48K))
@@ -283,6 +284,14 @@ void CKernel::RunSpec256Benchmark (void)
 		       GetCPUMHz (), GetCelsius ());
 	CString Summary;
 
+	// sin sonido del AY en las cuatro primeras (como se tenga puesto, al final)
+	boolean bAYInterface = m_pSpectrum->GetAYInterface ();
+	unsigned nTSModels = m_pSpectrum->GetTurboSoundModels ();
+	unsigned nTSFMModels = m_pSpectrum->GetTSFMModels ();
+	m_pSpectrum->SetAYInterface (FALSE);
+	m_pSpectrum->SetTurboSoundModels (0);
+	m_pSpectrum->SetTSFMModels (0);
+
 	static const char *Loads[] = {"programa", "ROM"};
 	for (unsigned w = 0; w < 2; w++)
 	{
@@ -295,6 +304,9 @@ void CKernel::RunSpec256Benchmark (void)
 			{
 				m_Logger.Write (FromBench, LogError, "%s", pError);
 				delete [] pSnapshot;
+				m_pSpectrum->SetAYInterface (bAYInterface);
+				m_pSpectrum->SetTurboSoundModels (nTSModels);
+				m_pSpectrum->SetTSFMModels (nTSFMModels);
 				return;
 			}
 			unsigned nWarmup = BENCH_WARMUP;
@@ -312,6 +324,9 @@ void CKernel::RunSpec256Benchmark (void)
 			{
 				m_Logger.Write (FromBench, LogError, "sin memoria para el motor");
 				delete [] pSnapshot;
+				m_pSpectrum->SetAYInterface (bAYInterface);
+				m_pSpectrum->SetTurboSoundModels (nTSModels);
+				m_pSpectrum->SetTSFMModels (nTSFMModels);
 				return;
 			}
 
@@ -340,6 +355,56 @@ void CKernel::RunSpec256Benchmark (void)
 			     Avg[0] / 1000, Avg[0] % 1000 / 100, Avg[1] / 1000, Avg[1] % 1000 / 100);
 		Summary.Append (Part);
 	}
+	// el sonido encima (los juegos con música AY en el .256, o TurboSound):
+	// el programa, que escribe los 14 registros del AY 16 veces por cuadro,
+	// con el motor y el interfaz AY, la TurboSound y la TurboSound FM (con el
+	// FM encendido en los dos chips)
+	static const char *Sounds[] = {"programa + S256 + AY", "programa + S256 + TS", "programa + S256 + TSFM"};
+	for (unsigned n = 0; n < 3; n++)
+	{
+		unsigned nSize = MakeSnapshot (pSnapshot, 0);
+		if (m_pMachine->LoadState (pSnapshot, nSize, "bench.z80") != 0)
+		{
+			break;
+		}
+		m_pSpectrum->SetAYInterface (TRUE);
+		m_pSpectrum->SetTurboSound (n >= 1);
+		m_pSpectrum->SetTSFM (n >= 2);
+		if (n >= 2)
+		{
+			// 11111FSC: FM encendido en cada chip (C = 0, el 2.º), y un
+			// registro del FM escrito (el FM de un chip solo trabaja desde
+			// que se usa)
+			static const u8 Chips[] = {0xFA, 0xFB};
+			for (u8 nChip : Chips)
+			{
+				m_pSpectrum->OutPort (0xFFFD, nChip);
+				m_pSpectrum->OutPort (0xFFFD, 0x27);
+				m_pSpectrum->OutPort (0xBFFD, 0x00);
+			}
+		}
+		if (!m_pSpectrum->AttachSpec256 (TRUE))
+		{
+			break;
+		}
+		unsigned nMin, nMax;
+		unsigned nAvg = MeasureFrames (Sounds[n], BENCH_WARMUP, &nMin, &nMax);
+		m_pSpectrum->AttachSpec256 (FALSE);
+
+		unsigned nFrameUs = m_pMachine->GetFrameUs ();
+		unsigned nPercent10 = nAvg * 1000 / nFrameUs;
+		CString Line;
+		Line.Format ("%-22s media %5u us  min %5u  max %5u  (%u,%u %% de %u us)  [AY %u TS %u FM %u]\r\n",
+			     Sounds[n], nAvg, nMin, nMax, nPercent10 / 10, nPercent10 % 10, nFrameUs,
+			     m_pSpectrum->HasAY () ? 1 : 0, m_pSpectrum->HasTurboSound () ? 1 : 0,
+			     m_pSpectrum->HasTSFM () ? 1 : 0);
+		Report.Append (Line);
+		m_Logger.Write (FromBench, LogNotice, "%s", (const char *) Line);
+	}
+	m_pSpectrum->SetAYInterface (bAYInterface);
+	m_pSpectrum->SetTurboSoundModels (nTSModels);
+	m_pSpectrum->SetTSFMModels (nTSFMModels);
+
 	delete [] pSnapshot;
 
 	Report.Append ("\r\n");
