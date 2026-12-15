@@ -845,6 +845,10 @@ void CSpectrum::DockChanged (void)
 		m_Snet.SetEnabled (m_bSnetWanted && m_bPeripherals);
 	}
 	UpdateDivActive ();
+	// y el Beta 128 (también depende de m_bPeripherals): del UK2086 o el
+	// TC2068 al Scorpion o al Pentagon, se quedaba desconectado (SetModel lo
+	// mira antes que esto) y su ROM no arrancaba
+	UpdateBeta128 ();
 }
 
 boolean CSpectrum::InsertCartridge (const u8 *pROM, unsigned nSize)
