@@ -143,6 +143,8 @@ jobs:
           ./floatbus_test
           g++ $FLAGS -o multiface_test multiface_test.cpp $CORE roms_host.S
           ./multiface_test
+          g++ $FLAGS -o debugports_test debugports_test.cpp $CORE roms_host.S
+          ./debugports_test
           g++ $FLAGS -o lec_test lec_test.cpp $CORE roms_host.S
           ./lec_test
           g++ $FLAGS -o cartridge_test cartridge_test.cpp $CORE roms_host.S

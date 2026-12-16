@@ -143,6 +143,7 @@ public:
 	// Qué contesta en un puerto ahora (código para la página; ver PortDevice)
 	static const char *DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam);
 	const char *PortDevice (uint16_t nPort, boolean bIn, uint8_t nValue) const;
+	const char *PortDeviceOne (uint16_t nPort, boolean bIn, uint8_t nValue) const;	// (el primero)
 private:
 	void DebugPart (unsigned nPart, TDebugRegion *pR) const;
 public:

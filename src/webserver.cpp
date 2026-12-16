@@ -2128,7 +2128,7 @@ function ayShow(){var b=$('ayp');if(!S.ay){b.innerHTML='<span class="hint">'+esc
  b.innerHTML=h}
 // los puertos usados: [puerto, entradas, salidas, último valor, PC, último (4 E / 8 S)]
 var DEVS={0x00FE:'ULA',0x001F:'Kempston',0xFFFD:'AY (registro)',0xBFFD:'AY (dato)',0x7FFD:'128K (páginas)',0x1FFD:'+3 (páginas)',0x00FF:'Timex SCLD',0x00F4:'Timex MMU',0x00FB:'ZX Printer',0x00E3:'divMMC',0x00E7:'divMMC (SD)',0x00EB:'divMMC (SD)',0xFADF:'ratón Kempston',0xFBDF:'ratón Kempston',0xFFDF:'ratón Kempston',0xBF3B:'ULAplus',0xFF3B:'ULAplus',0x00DF:'SpecDrum'};
-function dev(p,c){if(c)return D['dv'+c]||c;if(DEVS[p])return DEVS[p];if(!(p&1))return 'ULA';var l=p&255;if(l==0x1F)return 'Kempston';if(DEVS[l]&&l>=0xE0)return DEVS[l];
+function dev(p,c){if(c)return c.split(',').map(function(x){return D['dv'+x]||x}).join(' + ');if(DEVS[p])return DEVS[p];if(!(p&1))return 'ULA';var l=p&255;if(l==0x1F)return 'Kempston';if(DEVS[l]&&l>=0xE0)return DEVS[l];
  if((p&0xC002)==0xC000)return 'AY (registro)';if((p&0xC002)==0x8000)return 'AY (dato)';if((p&0xF002)==0x1000)return '+3 (páginas)';if((p&0x8002)==0)return '128K (páginas)';return ''}
 function ports(){$('ptc').checked=!!S.pl;var b=$('ptw');if(!S.pl&&!S.ports.length){b.innerHTML='<span class="hint">'+esc(D.npl)+'</span>';return}
  var l=S.ports.slice().sort(function(a,b){return a[0]-b[0]}),h='<table><tr><th>'+esc(D.pto)+'</th><th>'+esc(D.ent)+'</th><th>'+esc(D.sal)+'</th><th>'+esc(D.val)+'</th><th>'+esc(D.hpc)+'</th><th>'+esc(D.nor)+'</th><th></th></tr>';
@@ -2281,7 +2281,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		"dvdivide", "dvzxmmc", "dvfdc3", "dvif1", "dvscld", "dvhsr", "dvulaplus", "dvcovox", "dvspecdrum",
 		"dvsdrive", "dvattr", "dvturbo", "dvfloat", "dvnone", "dvzxula", "dvnmion", "dvnmioff", "dvvsyncend",
 		"dvzxprn", "dvchroma", "dvzonxd", "dvzonxr", "zrom", "zromm", "zram", "zramm", "zlow", "qsudg", "dfx",
-		"slow", "fast", "tb", "zpl", "pla"
+		"slow", "fast", "tb", "zpl", "pla", "dvulaout"
 	};
 	const char *Texts[] =
 	{
@@ -2304,7 +2304,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		T ("Márcalo para ir apuntando los puertos que usa el programa."), T ("puerto"), T ("entradas"), T ("salidas"),
 		T ("último"), T ("qué es"), T ("Vigilar este puerto"), T ("Hay más de 64 puertos distintos: los demás no se apuntan."),
 		T ("ejecutado"), T ("nada"),
-		T ("ULA (teclado, EAR, borde)"), T ("Kempston"), T ("Kempston del Scorpion (y estado del Beta 128)"),
+		T ("ULA (teclado, EAR)"), T ("Kempston"), T ("Kempston del Scorpion (y estado del Beta 128)"),
 		T ("ratón Kempston"), T ("Fuller"), T ("AY (registro)"), T ("AY (dato)"), T ("AY del Timex"),
 		T ("paginación (7FFD)"), T ("paginación (1FFD)"), T ("Pentagon 1024 (EFF7)"), T ("reloj CMOS (Gluk)"),
 		T ("Beta 128 (WD1793)"), T ("Beta 128 (sistema)"), T ("SMUC"), T ("General Sound"), T ("LEC"),
@@ -2317,7 +2317,8 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		T ("Chroma 81"), T ("ZON X (AY, dato)"), T ("ZON X (AY, registro)"), T ("ROM"), T ("eco de la ROM"),
 		T ("RAM"), T ("eco de la RAM"), T ("RAM baja"), T ("RAM del QS UDG"),
 		T ("ejecutando la pantalla (la ULA le da NOP)"), T ("SLOW (NMI en cada línea)"),
-		T ("FAST"), T ("CPU a 7 MHz (los T, a 3,5 MHz)"), T ("Z80 (sin colores)"), T ("plano")
+		T ("FAST"), T ("CPU a 7 MHz (los T, a 3,5 MHz)"), T ("Z80 (sin colores)"), T ("plano"),
+		T ("ULA (borde, MIC y altavoz)")
 	};
 	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
 	Html.Append (PageStyle);

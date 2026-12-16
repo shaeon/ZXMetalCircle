@@ -2522,6 +2522,113 @@ const char *CSpectrum::DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nV
 // atiende, aunque a veces lo vean varios (un OUT llega a todos)
 const char *CSpectrum::PortDevice (uint16_t port, boolean bIn, uint8_t value) const
 {
+	// Una entrada la da uno solo (el primero, como en InPort). Una salida
+	// puede ir a varios a la vez, como en OutPort (salvo los que se la
+	// quedan: SMUC, General Sound, Beta 128 y LEC): p. ej. OUT a 0x7FFC en
+	// el 128K cambia el borde y la paginación (scroll17). Van todos, con
+	// comas
+	const char *pFirst = PortDeviceOne (port, bIn, value);
+	if (   bIn
+	    || strcmp (pFirst, "smuc") == 0 || strcmp (pFirst, "gs") == 0 || strcmp (pFirst, "fdc") == 0
+	    || strcmp (pFirst, "betasys") == 0 || strcmp (pFirst, "lec") == 0)
+	{
+		return pFirst;
+	}
+
+	static char List[128];
+	List[0] = '\0';
+	auto Add = [] (const char *pCode)
+	{
+		if (strlen (List) + strlen (pCode) + 2 < sizeof List)
+		{
+			if (List[0] != '\0')
+			{
+				strcat (List, ",");
+			}
+			strcat (List, pCode);
+		}
+	};
+	u8 nLow = port & 0xFF;
+	boolean bScorpion = ModelHas (m_Model, MODEL_SCORPION);
+	if (IsMultifaceAvailable () && m_MF.IsPort (port, FALSE))			Add ("mf");
+	if (port == 0x7C3B && m_Div.IsActive ())					Add ("rtc");
+	if (m_Snet.IsEnabled () && m_Snet.IsPort (port))				Add ("snet");
+	if (HasDivMMCPorts ())
+	{
+		if (m_Div.IsIDE ())
+		{
+			if (CDivMMC::IsIDEPort (nLow) || nLow == 0xE3)			Add ("divide");
+		}
+		else if (nLow == 0xEB || nLow == 0xE3 || nLow == 0xE7)			Add ("divmmc");
+	}
+	if (HasZXMMC () && (nLow == 0x3F || nLow == 0x1F))				Add ("zxmmc");
+	if (IF1Active () && (nLow == 0xE7 || nLow == 0xEF || nLow == 0xF7))		Add ("if1");
+	if (m_bTimex)
+	{
+		if (nLow == 0xFF)							Add ("scld");
+		else if (nLow == 0xF4)							Add ("hsr");
+		else if (m_bTimexDock && (nLow == 0xF5 || nLow == 0xF6))		Add ("tay");
+	}
+	if ((port & 0x0001) == 0 && (!m_bTimex || nLow == 0xFE))			Add ("ulaout");
+	if (m_ULA.IsULAplusPort (port))							Add ("ulaplus");
+	if (m_bAY && !m_bTimexDock && (port & 0x8002) == 0x8000)			Add (port & 0x4000 ? "ayr" : "ayd");
+	if (ModelHas (m_Model, MODEL_P1024) && (port & 0xF008) == 0xE000)		Add ("peff7");
+	if (   m_bCovox
+	    && (   (ModelHas (m_Model, MODEL_PENTAGON) && nLow == 0xFB)
+		|| (bScorpion && nLow == 0xDD)))					Add ("covox");
+	if (IsSpecDrumOn () && nLow == 0xDF)						Add ("specdrum");
+	if (IsSoundriveOn () && ((m_nSoundriveMode == 1 && (port & 0x21) == 0x01) || (m_nSoundriveMode == 2 && (port & 0x05) == 0x01)))
+											Add ("sdrive");
+	if (HasCMOS () && (m_Mem.GetPortEFF7 () & 0x80) && ((port & 0xF008) == 0xD000 || (port & 0xF008) == 0xB000))	Add ("cmos");
+	if (bScorpion && (port & 0xD027) == 0x1025)					Add ("p1ffd");
+	if (m_Mem.IsTKMEM ())
+	{
+		if ((port & 0x8003) == 0x0001)						Add ("p7ffd");
+	}
+	else if (bScorpion)
+	{
+		if ((port & 0xD027) == 0x5025)						Add ("p7ffd");
+	}
+	else if (m_pTiming->CodeModel == CodeModel128K)
+	{
+		if ((port & 0x8002) == 0)						Add ("p7ffd");
+	}
+	else if (m_pTiming->CodeModel == CodeModelPlus3)
+	{
+		if ((port & 0xC002) == 0x4000)						Add ("p7ffd");
+		if ((port & 0xF002) == 0x1000)						Add ("p1ffd");
+		if (HasDiskDrive () && (port & 0xF002) == 0x3000)			Add ("fdc3");
+	}
+	if (List[0] == '\0')
+	{
+		return "none";
+	}
+	if (strchr (List, ',') == 0)
+	{
+		return PortDeviceOne (port, FALSE, value);	// (uno: su texto fijo)
+	}
+
+	// el depurador guarda el puntero (lo que contestó la última vez): las
+	// combinaciones van a una tabla que no cambia (pocas: caben 32)
+	static char Combos[32][sizeof List];
+	static unsigned nCombos = 0;
+	for (unsigned i = 0; i < nCombos; i++)
+	{
+		if (strcmp (Combos[i], List) == 0)
+		{
+			return Combos[i];
+		}
+	}
+	if (nCombos == sizeof Combos / sizeof Combos[0])
+	{
+		return pFirst;
+	}
+	strcpy (Combos[nCombos], List);
+	return Combos[nCombos++];
+}
+
+const char *CSpectrum::PortDeviceOne (uint16_t port, boolean bIn, uint8_t value) const
+{
 	u8 nLow = port & 0xFF;
 	boolean bScorpion = ModelHas (m_Model, MODEL_SCORPION);
 	if (m_Beta.IsPaged () && CSMUC::IsPort (port) && IsSMUCActive ())		return "smuc";
@@ -2557,7 +2664,7 @@ const char *CSpectrum::PortDevice (uint16_t port, boolean bIn, uint8_t value) co
 						      || (port & 0x0521) == 0x0501))	return "mouse";
 		if (m_pKeyboard->GetJoystickMode () == JoystickFuller && nLow == 0x7F)	return "fuller";
 	}
-	if ((port & 0x0001) == 0 && (!m_bTimex || nLow == 0xFE))		return "ula";
+	if ((port & 0x0001) == 0 && (!m_bTimex || nLow == 0xFE))		return bIn ? "ula" : "ulaout";
 	if (m_ULA.IsULAplusPort (port) && (!bIn || (port & 0x4000)))		return "ulaplus";
 	if (m_bAY && !m_bTimexDock)
 	{
