@@ -95,6 +95,32 @@ int main (void)
 	chk ("borrar: otra que empieza igual se queda", Del ("hdmi_mode_x=1\n", "hdmi_mode") == "hdmi_mode_x=1\n");
 	chk ("borrar sin sitio: false", !ConfigTxtDelete (Boot, "hdmi_mode", Small, sizeof Small));
 
+	// «Modo HDMI»: leer y poner el modo (teles, grupo 1; monitores, grupo 2)
+	auto Mode = [] (const char *pText) -> std::string { return ConfigTxtHDMIMode (pText); };
+	auto SetMode = [] (const char *pText, const char *pMode, bool bSafe) -> std::string
+	{
+		static char Out[CONFIG_TXT_HDMI_MAX];
+		if (!ConfigTxtSetHDMI (pText, pMode, bSafe, Out, sizeof Out)) return "(no cabe)";
+		return Out;
+	};
+	chk ("HDMI: sin config.txt, automático", Mode (0) == "auto");
+	chk ("HDMI: el de fábrica, automático", Mode (Boot) == "auto");
+	chk ("HDMI: 1080p 50", Mode ("hdmi_group=1\nhdmi_mode=31\n") == "31");
+	chk ("HDMI: 576p 4:3", Mode ("hdmi_group=1\nhdmi_mode=17\n") == "17");
+	chk ("HDMI: 480p 4:3", Mode ("hdmi_group=1\nhdmi_mode=2\n") == "2");
+	chk ("HDMI: 1024x768 (DMT 16)", Mode ("hdmi_group=2\nhdmi_mode=16\n") == "dmt16");
+	chk ("HDMI: el 16 de las teles no es el de los monitores", Mode ("hdmi_group=1\nhdmi_mode=16\n") == "16");
+	chk ("HDMI: uno que no está en la lista, automático", Mode ("hdmi_group=1\nhdmi_mode=95\n") == "auto");
+	chk ("HDMI: sin grupo, automático", Mode ("hdmi_mode=17\n") == "auto");
+	chk ("HDMI: seguro", Mode ("hdmi_safe=1\nhdmi_group=1\nhdmi_mode=31\n") == "safe");
+	chk ("HDMI: poner 576p 4:3", SetMode ("a=1\n[pi4]\nb=2\n", "17", false) == "a=1\nhdmi_group=1\nhdmi_mode=17\n[pi4]\nb=2\n");
+	chk ("HDMI: poner 1280x1024", SetMode ("hdmi_group=1\nhdmi_mode=31\n", "dmt35", false) == "hdmi_group=2\nhdmi_mode=35\n");
+	chk ("HDMI: y se vuelve a leer", Mode (SetMode ("hdmi_group=1\nhdmi_mode=31\n", "dmt35", false).c_str ()) == "dmt35");
+	chk ("HDMI: automático quita las dos", SetMode ("hdmi_group=2\nhdmi_mode=9\nc=3\n", "auto", false) == "c=3\n");
+	chk ("HDMI: seguro quita el modo", SetMode ("hdmi_group=1\nhdmi_mode=2\n", "auto", true) == "hdmi_safe=1\n");
+	chk ("HDMI: del de fábrica a 480p y vuelta", Mode (SetMode (Boot, "2", false).c_str ()) == "2"
+	     && SetMode (SetMode (Boot, "2", false).c_str (), "auto", false) == SetMode (Boot, "auto", false));
+
 	printf ("%s\n", fails ? "FALLOS" : "todo bien");
 	return fails != 0;
 }

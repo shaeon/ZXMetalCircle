@@ -4,8 +4,9 @@
 // El modo HDMI (página 2 de la configuración, «Modo HDMI») y la
 // recuperación de la imagen al arrancar.
 //
-// «Modo HDMI» va en config.txt (hdmi_group=1 y hdmi_mode=N, o nada en
-// automático). Al guardar uno nuevo, el config.txt de antes se copia en
+// «Modo HDMI» va en config.txt (hdmi_group=1 y hdmi_mode=N para las teles,
+// hdmi_group=2 para los monitores de PC, o nada en automático; ver
+// ConfigTxtSetHDMI). Al guardar uno nuevo, el config.txt de antes se copia en
 // config.hdmi y se deja la marca hdmi-pendiente.txt; en el siguiente arranque
 // sale una cuenta atrás de 15 s: con cualquier tecla se queda el modo nuevo,
 // y si no se pulsa nada (porque no se ve) vuelve el config.txt de antes y la
@@ -63,6 +64,13 @@ const char *CKernel::HDMIModeName (const char *pMode)
 		{"19",		N_("720p 50 Hz")},
 		{"16",		N_("1080p 60 Hz")},
 		{"4",		N_("720p 60 Hz")},
+		{"17",		N_("576p 50 Hz 4:3")},
+		{"18",		N_("576p 50 Hz 16:9")},
+		{"2",		N_("480p 60 Hz 4:3")},
+		{"3",		N_("480p 60 Hz 16:9")},
+		{"dmt9",	N_("800x600 60 Hz")},
+		{"dmt16",	N_("1024x768 60 Hz")},
+		{"dmt35",	N_("1280x1024 60 Hz")},
 		{"safe",	N_("seguro, 640x480")},
 	};
 	for (unsigned i = 0; i < sizeof Names / sizeof Names[0]; i++)
@@ -75,65 +83,10 @@ const char *CKernel::HDMIModeName (const char *pMode)
 	return pMode;
 }
 
-// Lo que dice config.txt del modo: «safe» con hdmi_safe=1, el hdmi_mode con
-// hdmi_group=1 (si es uno de la lista) y si no, «auto»
+// Lo que dice config.txt del modo (ver ConfigTxtHDMIMode)
 void CKernel::LoadHDMIConfig (const char *pConfig)
 {
-	m_ConfigHDMI = "auto";
-	char Value[8];
-	if (pConfig == 0)
-	{
-		return;
-	}
-	if (ConfigTxtGet (pConfig, "hdmi_safe", Value, sizeof Value) && strcmp (Value, "1") == 0)
-	{
-		m_ConfigHDMI = "safe";
-		return;
-	}
-	if (   ConfigTxtGet (pConfig, "hdmi_group", Value, sizeof Value) && strcmp (Value, "1") == 0
-	    && ConfigTxtGet (pConfig, "hdmi_mode", Value, sizeof Value))
-	{
-		static const char *Modes[] = {"31", "19", "16", "4"};
-		for (unsigned i = 0; i < sizeof Modes / sizeof Modes[0]; i++)
-		{
-			if (strcmp (Value, Modes[i]) == 0)
-			{
-				m_ConfigHDMI = Modes[i];
-			}
-		}
-	}
-}
-
-// pText con el modo HDMI pMode («auto» o el número) y hdmi_safe=1 si bSafe,
-// en pOut. FALSE si no cabe
-static boolean SetHDMIText (const char *pText, const char *pMode, boolean bSafe, char *pOut, unsigned nSize)
-{
-	static char A[CONFIG_TXT_MAX + 64];
-	static char B[CONFIG_TXT_MAX + 64];
-	if (   !ConfigTxtDelete (pText, "hdmi_safe", A, sizeof A)
-	    || !ConfigTxtDelete (A, "hdmi_mode", B, sizeof B)
-	    || !ConfigTxtDelete (B, "hdmi_group", A, sizeof A))
-	{
-		return FALSE;
-	}
-	if (strcmp (pMode, "auto") != 0)
-	{
-		if (   !ConfigTxtSet (A, "hdmi_group", "1", B, sizeof B)
-		    || !ConfigTxtSet (B, "hdmi_mode", pMode, A, sizeof A))
-		{
-			return FALSE;
-		}
-	}
-	if (bSafe)
-	{
-		return ConfigTxtSet (A, "hdmi_safe", "1", pOut, nSize);
-	}
-	if (strlen (A) + 1 > nSize)
-	{
-		return FALSE;
-	}
-	strcpy (pOut, A);
-	return TRUE;
+	m_ConfigHDMI = ConfigTxtHDMIMode (pConfig);
 }
 
 // «Modo HDMI» guardado (desde SaveSettings, después del escalado): copia de
@@ -144,7 +97,7 @@ boolean CKernel::SaveHDMIMode (const char *pMode)
 	static char New[CONFIG_TXT_MAX + 64];
 	if (   !m_bSDMounted
 	    || !ReadTextFile ("SD:/config.txt", Old, sizeof Old)
-	    || !SetHDMIText (Old, pMode, FALSE, New, sizeof New))
+	    || !ConfigTxtSetHDMI (Old, pMode, FALSE, New, sizeof New))
 	{
 		return FALSE;
 	}
@@ -338,7 +291,7 @@ void CKernel::HDMIPoll (void)
 		static char New[CONFIG_TXT_MAX + 64];
 		const char *pPrev = m_HDMIPrev;
 		if (   ReadTextFile ("SD:/config.txt", Now, sizeof Now)
-		    && SetHDMIText (Now, strcmp (pPrev, "safe") == 0 ? "auto" : pPrev,
+		    && ConfigTxtSetHDMI (Now, strcmp (pPrev, "safe") == 0 ? "auto" : pPrev,
 				    strcmp (pPrev, "safe") == 0, New, sizeof New))
 		{
 			WriteConfigTxtText (New);
@@ -428,7 +381,7 @@ void CKernel::DoRescue (boolean bFactory)
 	if (bFactory)
 	{
 		CopyTextFile ("SD:/cmdline.txt", "SD:/cmdline.rescate", CmdLine, sizeof CmdLine);
-		bOK = SetHDMIText (factory_config_txt, "auto", TRUE, New, sizeof New);
+		bOK = ConfigTxtSetHDMI (factory_config_txt, "auto", TRUE, New, sizeof New);
 		if (bOK)
 		{
 			f_chmod ("SD:/cmdline.txt", 0, AM_RDO);
@@ -438,7 +391,7 @@ void CKernel::DoRescue (boolean bFactory)
 	}
 	else
 	{
-		bOK = bOK && SetHDMIText (Old, "auto", TRUE, New, sizeof New);
+		bOK = bOK && ConfigTxtSetHDMI (Old, "auto", TRUE, New, sizeof New);
 	}
 	if (bOK)
 	{

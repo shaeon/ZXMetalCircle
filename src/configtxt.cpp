@@ -170,3 +170,81 @@ bool ConfigTxtDelete (const char *pText, const char *pKey, char *pOut, unsigned 
 	*q = '\0';
 	return true;
 }
+
+// Los modos de «Modo HDMI»: el valor de la opción, el grupo y el número
+// (1 = CEA, de teles; 2 = DMT, de monitores de PC)
+static const struct { const char *pValue; const char *pGroup; const char *pMode; } HDMIModes[] =
+{
+	{"31", "1", "31"},	// 1080p 50 Hz 16:9
+	{"19", "1", "19"},	// 720p 50 Hz 16:9
+	{"16", "1", "16"},	// 1080p 60 Hz 16:9
+	{"4", "1", "4"},	// 720p 60 Hz 16:9
+	{"17", "1", "17"},	// 576p 50 Hz 4:3
+	{"18", "1", "18"},	// 576p 50 Hz 16:9
+	{"2", "1", "2"},	// 480p 60 Hz 4:3
+	{"3", "1", "3"},	// 480p 60 Hz 16:9
+	{"dmt9", "2", "9"},	// 800x600 60 Hz
+	{"dmt16", "2", "16"},	// 1024x768 60 Hz
+	{"dmt35", "2", "35"},	// 1280x1024 60 Hz
+};
+
+const char *ConfigTxtHDMIMode (const char *pText)
+{
+	char Value[8];
+	if (pText == 0)
+	{
+		return "auto";
+	}
+	if (ConfigTxtGet (pText, "hdmi_safe", Value, sizeof Value) && strcmp (Value, "1") == 0)
+	{
+		return "safe";
+	}
+	char Group[8];
+	if (   !ConfigTxtGet (pText, "hdmi_group", Group, sizeof Group)
+	    || !ConfigTxtGet (pText, "hdmi_mode", Value, sizeof Value))
+	{
+		return "auto";
+	}
+	for (unsigned i = 0; i < sizeof HDMIModes / sizeof HDMIModes[0]; i++)
+	{
+		if (strcmp (Group, HDMIModes[i].pGroup) == 0 && strcmp (Value, HDMIModes[i].pMode) == 0)
+		{
+			return HDMIModes[i].pValue;
+		}
+	}
+	return "auto";
+}
+
+bool ConfigTxtSetHDMI (const char *pText, const char *pMode, bool bSafe, char *pOut, unsigned nOutSize)
+{
+	static char A[CONFIG_TXT_HDMI_MAX];
+	static char B[CONFIG_TXT_HDMI_MAX];
+	if (   !ConfigTxtDelete (pText, "hdmi_safe", A, sizeof A)
+	    || !ConfigTxtDelete (A, "hdmi_mode", B, sizeof B)
+	    || !ConfigTxtDelete (B, "hdmi_group", A, sizeof A))
+	{
+		return false;
+	}
+	for (unsigned i = 0; i < sizeof HDMIModes / sizeof HDMIModes[0]; i++)
+	{
+		if (strcmp (pMode, HDMIModes[i].pValue) == 0)
+		{
+			if (   !ConfigTxtSet (A, "hdmi_group", HDMIModes[i].pGroup, B, sizeof B)
+			    || !ConfigTxtSet (B, "hdmi_mode", HDMIModes[i].pMode, A, sizeof A))
+			{
+				return false;
+			}
+			break;
+		}
+	}
+	if (bSafe)
+	{
+		return ConfigTxtSet (A, "hdmi_safe", "1", pOut, nOutSize);
+	}
+	if (strlen (A) + 1 > nOutSize)
+	{
+		return false;
+	}
+	strcpy (pOut, A);
+	return true;
+}

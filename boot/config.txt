@@ -41,6 +41,12 @@ boot_delay=0
 #hdmi_mode=16
 # 720p 60 Hz 16:9
 #hdmi_mode=4
+# 576p 50 Hz 4:3 (18 en 16:9)
+#hdmi_mode=17
+# 480p 60 Hz 4:3 (3 en 16:9)
+#hdmi_mode=2
+# Monitores de PC 4:3 (con hdmi_group=2): 9 = 800x600, 16 = 1024x768 y
+# 35 = 1280x1024, a 60 Hz
 
 # Filtro de escalado de la GPU: 8 = vecino más próximo, píxeles nítidos. Sin
 # esta línea la GPU suaviza la imagen al ampliarla y las letras se ven borrosas.

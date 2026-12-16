@@ -109,7 +109,8 @@ static TSettingDef Settings[] =
 	{"intscale",	N_("Píxeles iguales"),	1, "0|1", N_("no (llenar)|sí (entero)"),		"0",	TRUE},
 	// (en config.txt, no en cmdline.txt: ver IsConfigTxt)
 	{"scaling_kernel", N_("Escalado de la GPU"), 1, "8|6|3", N_("nítido (8)|suave (6)|muy suave (3)"), "8",	FALSE},
-	{"hdmi_mode",	N_("Modo HDMI"),	1, "auto|31|19|16|4", N_("automático|1080p 50 Hz|720p 50 Hz|1080p 60 Hz|720p 60 Hz"), "auto", FALSE},
+	{"hdmi_mode",	N_("Modo HDMI"),	1, "auto|31|19|16|4|17|18|2|3|dmt9|dmt16|dmt35",
+					   N_("automático|1080p 50 Hz|720p 50 Hz|1080p 60 Hz|720p 60 Hz|576p 50 Hz 4:3|576p 50 Hz 16:9|480p 60 Hz 4:3|480p 60 Hz 16:9|800x600 60 Hz|1024x768 60 Hz|1280x1024 60 Hz"), "auto", FALSE},
 	{"refresh",	N_("Frecuencia pantalla"), 1, "0|auto|50|60", N_("sin cambiar|según la máquina|50 Hz|60 Hz"), "0", TRUE},
 	{"genlock",	N_("Frecuencia exacta"), 1, "0|1", N_("no|sí"), "0", TRUE},
 	{"pureblack",	N_("Negro puro (48K)"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},

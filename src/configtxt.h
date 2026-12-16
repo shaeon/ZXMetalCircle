@@ -28,4 +28,15 @@ bool ConfigTxtSet (const char *pText, const char *pKey, const char *pValue, char
 // y las de las secciones se quedan). false si no cabe en pOut
 bool ConfigTxtDelete (const char *pText, const char *pKey, char *pOut, unsigned nOutSize);
 
+// «Modo HDMI»: lo que dice pText (0 = no hay config.txt): «safe» con
+// hdmi_safe=1; el valor de la opción si hdmi_group y hdmi_mode son de la
+// lista (31, 19, 16, 4, 17, 18, 2, 3 de teles; dmt9, dmt16, dmt35 de
+// monitores); si no, «auto»
+const char *ConfigTxtHDMIMode (const char *pText);
+
+// pText con el modo pMode («auto», sin hdmi_group ni hdmi_mode, o uno de la
+// lista) y hdmi_safe=1 si bSafe. false si no cabe en pOut
+#define CONFIG_TXT_HDMI_MAX	(16384 + 64)	// lo más grande de pText
+bool ConfigTxtSetHDMI (const char *pText, const char *pMode, bool bSafe, char *pOut, unsigned nOutSize);
+
 #endif
