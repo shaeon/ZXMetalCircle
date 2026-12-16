@@ -1,8 +1,8 @@
 //
 // kernelhdmi.cpp
 //
-// El modo HDMI (página 2 de la configuración, «Modo HDMI») y la
-// recuperación de la imagen al arrancar.
+// El modo HDMI y la salida de vídeo (página 2 de la configuración, «Modo
+// HDMI» y «Salida de vídeo») y la recuperación de la imagen al arrancar.
 //
 // «Modo HDMI» va en config.txt (hdmi_group=1 y hdmi_mode=N para las teles,
 // hdmi_group=2 para los monitores de PC, o nada en automático; ver
@@ -12,9 +12,14 @@
 // y si no se pulsa nada (porque no se ve) vuelve el config.txt de antes y la
 // Pi se reinicia.
 //
+// «Salida de vídeo» va igual (con la misma copia, marca y cuenta atrás):
+// con compuesto, sdtv_mode, sdtv_aspect=1, hdmi_ignore_hotplug=1 y
+// enable_tvout=1, y disable_overscan detrás; al volver al HDMI se quita todo
+// eso (ConfigTxtSetVideo).
+//
 // Si no se ve la imagen, al arrancar con la R pulsada (2 s, en los primeros
-// segundos) se quitan hdmi_group y hdmi_mode y se pone hdmi_safe=1 (640x480,
-// copia en config.rescate); con mayúsculas + R, además, config.txt y
+// segundos) se quitan hdmi_group, hdmi_mode y lo del compuesto y se pone
+// hdmi_safe=1 (HDMI a 640x480, copia en config.rescate); con mayúsculas + R, además, config.txt y
 // cmdline.txt vuelven a los de fábrica (copias en config.rescate y
 // cmdline.rescate). El LED parpadea y la Pi se reinicia; en el arranque
 // siguiente, una pantalla cuenta lo que se ha hecho (ENTER, a la
@@ -87,17 +92,42 @@ const char *CKernel::HDMIModeName (const char *pMode)
 void CKernel::LoadHDMIConfig (const char *pConfig)
 {
 	m_ConfigHDMI = ConfigTxtHDMIMode (pConfig);
+	m_ConfigVideo = ConfigTxtVideo (pConfig);
 }
 
-// «Modo HDMI» guardado (desde SaveSettings, después del escalado): copia de
-// config.txt en config.hdmi, el modo nuevo y la marca para la cuenta atrás
-boolean CKernel::SaveHDMIMode (const char *pMode)
+// El nombre de un valor de «Salida de vídeo» (los de settings.cpp)
+const char *CKernel::VideoName (const char *pVideo)
+{
+	static const char *Names[][2] =
+	{
+		{"hdmi",	"HDMI"},
+		{"pal",		N_("compuesto PAL 288p")},
+		{"pali",	N_("compuesto PAL 576i")},
+		{"ntsc",	N_("compuesto NTSC 240p")},
+		{"ntsci",	N_("compuesto NTSC 480i")},
+	};
+	for (unsigned i = 0; i < sizeof Names / sizeof Names[0]; i++)
+	{
+		if (strcmp (pVideo, Names[i][0]) == 0)
+		{
+			return T (Names[i][1]);
+		}
+	}
+	return pVideo;
+}
+
+// «Modo HDMI» o «Salida de vídeo» guardados (desde SaveSettings, después
+// del escalado): copia de config.txt en config.hdmi, el modo y la salida
+// nuevos y la marca para la cuenta atrás
+boolean CKernel::SaveDisplay (const char *pMode, const char *pVideo)
 {
 	static char Old[CONFIG_TXT_MAX] CACHE_ALIGN;
-	static char New[CONFIG_TXT_MAX + 64];
+	static char Mid[CONFIG_TXT_MAX + 64];
+	static char New[CONFIG_TXT_MAX + 256];
 	if (   !m_bSDMounted
 	    || !ReadTextFile ("SD:/config.txt", Old, sizeof Old)
-	    || !ConfigTxtSetHDMI (Old, pMode, FALSE, New, sizeof New))
+	    || !ConfigTxtSetHDMI (Old, pMode, FALSE, Mid, sizeof Mid)
+	    || !ConfigTxtSetVideo (Mid, pVideo, New, sizeof New))
 	{
 		return FALSE;
 	}
@@ -111,10 +141,12 @@ boolean CKernel::SaveHDMIMode (const char *pMode)
 		return FALSE;
 	}
 	CString Mark;
-	Mark.Format ("modo %s %s\n", pMode, (const char *) m_ConfigHDMI);
+	Mark.Format ("modo %s %s %s %s\n", pMode, (const char *) m_ConfigHDMI, pVideo, (const char *) m_ConfigVideo);
 	WriteFile (HDMI_MARK, (const u8 *) (const char *) Mark, Mark.GetLength (), FALSE);
-	m_Logger.Write (FromKernel, LogNotice, "config.txt: HDMI mode %s (was %s)", pMode, (const char *) m_ConfigHDMI);
+	m_Logger.Write (FromKernel, LogNotice, "config.txt: HDMI mode %s (was %s), video %s (was %s)",
+			pMode, (const char *) m_ConfigHDMI, pVideo, (const char *) m_ConfigVideo);
 	m_ConfigHDMI = pMode;
+	m_ConfigVideo = pVideo;
 	return TRUE;
 }
 
@@ -128,7 +160,7 @@ void CKernel::HDMIBootCheck (void)
 	m_bRescueDone = !m_bSDMounted;
 	memset (m_KeyMatrix, 0, sizeof m_KeyMatrix);
 
-	char Mark[64];
+	char Mark[96];
 	if (!m_bSDMounted || !ReadTextFile (HDMI_MARK, Mark, sizeof Mark))
 	{
 		return;
@@ -143,19 +175,25 @@ void CKernel::HDMIBootCheck (void)
 	const char *pFooter = T ("ENTER configuración   ESC volver");
 	if (strncmp (Mark, "modo ", 5) == 0)
 	{
-		// «modo nuevo anterior»
-		char *pNew = Mark + 5;
-		char *pPrev = strchr (pNew, ' ');
-		if (pPrev != 0)
+		// «modo nuevo anterior [salida nueva salida anterior]» (sin las
+		// salidas, de antes de «Salida de vídeo»: HDMI)
+		char *Word[4] = {Mark + 5, 0, 0, 0};
+		for (unsigned i = 1; i < 4 && Word[i - 1] != 0; i++)
 		{
-			*pPrev++ = '\0';
+			Word[i] = strchr (Word[i - 1], ' ');
+			if (Word[i] != 0)
+			{
+				*Word[i]++ = '\0';
+			}
 		}
-		m_HDMINew = pNew;
-		m_HDMIPrev = pPrev != 0 ? pPrev : "auto";
+		m_HDMINew = Word[0];
+		m_HDMIPrev = Word[1] != 0 ? Word[1] : "auto";
+		m_VideoNew = Word[2] != 0 ? Word[2] : "hdmi";
+		m_VideoPrev = Word[3] != 0 ? Word[3] : "hdmi";
 		m_nHDMIStart = CTimer::GetClockTicks ();
 		m_nHDMILeft = HDMI_CONFIRM_SECS;
 		m_nHDMIScreen = HDMIScreenConfirm;
-		pTitle = T ("Modo HDMI");
+		pTitle = 0;
 		pFooter = 0;
 	}
 	else if (strcmp (Mark, "r") == 0)
@@ -195,7 +233,8 @@ void CKernel::HDMIConfirmFooter (void)
 {
 	CString Footer;
 	Footer.Format ("%-30s%2u s", T ("Cualquier tecla: quedarse"), m_nHDMILeft);
-	m_Menu.OpenCustom (T ("Modo HDMI"), Footer, HDMIDrawHook, this);
+	m_Menu.OpenCustom (strcmp (m_VideoNew, m_VideoPrev) != 0 ? T ("Salida de vídeo") : T ("Modo HDMI"),
+			   Footer, HDMIDrawHook, this);
 }
 
 // Antes de pasar una tecla al menú: en la cuenta atrás, cualquiera vale;
@@ -223,10 +262,11 @@ boolean CKernel::HDMIKeyEvent (const TKeyEvent &rEvent)
 		f_unlink (HDMI_MARK);
 		f_chmod ("SD:/config.hdmi", 0, AM_RDO);
 		f_unlink ("SD:/config.hdmi");
-		m_Logger.Write (FromKernel, LogNotice, "HDMI mode %s confirmed", (const char *) m_HDMINew);
+		m_Logger.Write (FromKernel, LogNotice, "HDMI mode %s, video %s confirmed",
+				(const char *) m_HDMINew, (const char *) m_VideoNew);
 		m_nHDMIScreen = HDMIScreenNone;
 		m_Menu.Close ();
-		ShowMessage (T ("Modo HDMI guardado"));
+		ShowMessage (strcmp (m_VideoNew, m_VideoPrev) != 0 ? T ("Salida de vídeo guardada") : T ("Modo HDMI guardado"));
 		return TRUE;
 	}
 
@@ -278,8 +318,9 @@ void CKernel::HDMIPoll (void)
 	}
 
 	// no se ha pulsado nada: vuelve el config.txt de antes
-	m_Logger.Write (FromKernel, LogNotice, "HDMI mode %s not confirmed: back to %s",
-			(const char *) m_HDMINew, (const char *) m_HDMIPrev);
+	m_Logger.Write (FromKernel, LogNotice, "HDMI mode %s, video %s not confirmed: back to %s, %s",
+			(const char *) m_HDMINew, (const char *) m_VideoNew,
+			(const char *) m_HDMIPrev, (const char *) m_VideoPrev);
 	static char Old[CONFIG_TXT_MAX] CACHE_ALIGN;
 	if (ReadTextFile ("SD:/config.hdmi", Old, sizeof Old) && Old[0] != '\0')
 	{
@@ -288,11 +329,13 @@ void CKernel::HDMIPoll (void)
 	else
 	{
 		static char Now[CONFIG_TXT_MAX] CACHE_ALIGN;
-		static char New[CONFIG_TXT_MAX + 64];
+		static char Mid[CONFIG_TXT_MAX + 64];
+		static char New[CONFIG_TXT_MAX + 256];
 		const char *pPrev = m_HDMIPrev;
 		if (   ReadTextFile ("SD:/config.txt", Now, sizeof Now)
 		    && ConfigTxtSetHDMI (Now, strcmp (pPrev, "safe") == 0 ? "auto" : pPrev,
-				    strcmp (pPrev, "safe") == 0, New, sizeof New))
+				    strcmp (pPrev, "safe") == 0, Mid, sizeof Mid)
+		    && ConfigTxtSetVideo (Mid, m_VideoPrev, New, sizeof New))
 		{
 			WriteConfigTxtText (New);
 		}
@@ -371,17 +414,19 @@ boolean CKernel::CopyTextFile (const char *pFrom, const char *pTo, char *pBuffer
 void CKernel::DoRescue (boolean bFactory)
 {
 	m_Logger.Write (FromKernel, LogNotice, "Boot with %s: %s", bFactory ? "Shift+R" : "R",
-			bFactory ? "factory config.txt and cmdline.txt" : "safe HDMI mode");
+			bFactory ? "factory config.txt and cmdline.txt" : "safe HDMI mode, no composite video");
 
 	static char Old[CONFIG_TXT_MAX] CACHE_ALIGN;
-	static char New[CONFIG_TXT_MAX + 64];
+	static char Mid[CONFIG_TXT_MAX + 64];
+	static char New[CONFIG_TXT_MAX + 256];
 	static char CmdLine[CMDLINE_TXT_MAX] CACHE_ALIGN;
 
 	boolean bOK = CopyTextFile ("SD:/config.txt", "SD:/config.rescate", Old, sizeof Old);
 	if (bFactory)
 	{
 		CopyTextFile ("SD:/cmdline.txt", "SD:/cmdline.rescate", CmdLine, sizeof CmdLine);
-		bOK = ConfigTxtSetHDMI (factory_config_txt, "auto", TRUE, New, sizeof New);
+		bOK =    ConfigTxtSetHDMI (factory_config_txt, "auto", TRUE, Mid, sizeof Mid)
+		      && ConfigTxtSetVideo (Mid, "hdmi", New, sizeof New);
 		if (bOK)
 		{
 			f_chmod ("SD:/cmdline.txt", 0, AM_RDO);
@@ -391,7 +436,9 @@ void CKernel::DoRescue (boolean bFactory)
 	}
 	else
 	{
-		bOK = bOK && ConfigTxtSetHDMI (Old, "auto", TRUE, New, sizeof New);
+		bOK =    bOK
+		      && ConfigTxtSetHDMI (Old, "auto", TRUE, Mid, sizeof Mid)
+		      && ConfigTxtSetVideo (Mid, "hdmi", New, sizeof New);
 	}
 	if (bOK)
 	{
@@ -479,6 +526,19 @@ void CKernel::HDMIDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned 
 	switch (m_nHDMIScreen)
 	{
 	case HDMIScreenConfirm:
+		if (strcmp (m_VideoNew, m_VideoPrev) != 0)
+		{
+			// la salida de vídeo (y quizá también el modo HDMI)
+			Text.Format (T ("Salida nueva: %s"), VideoName (m_VideoNew));
+			nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, Text, COLOR_UI_VALUE) + 1;
+			nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, T ("¿Se ve bien?"), COLOR_UI_TITLE) + 1;
+			nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols,
+					    T ("Pulsa cualquier tecla para quedarte con esta salida."), COLOR_UI_TEXT) + 1;
+			Text.Format (T ("Si no pulsas nada, en %u s se vuelve a la salida anterior (%s) y la Pi se reinicia."),
+				     m_nHDMILeft, VideoName (m_VideoPrev));
+			DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, Text, COLOR_UI_TEXT);
+			break;
+		}
 		Text.Format (T ("Modo nuevo: %s"), HDMIModeName (m_HDMINew));
 		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, Text, COLOR_UI_VALUE) + 1;
 		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, T ("¿Se ve bien?"), COLOR_UI_TITLE) + 1;
@@ -492,7 +552,7 @@ void CKernel::HDMIDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned 
 	case HDMIScreenRescue:
 		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, T ("Arranque con la tecla R."), COLOR_UI_TITLE) + 1;
 		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols,
-				    T ("La imagen está en modo seguro (640x480): se han quitado hdmi_group y hdmi_mode de config.txt."),
+				    T ("La imagen está en modo seguro (HDMI a 640x480): se han quitado de config.txt hdmi_group, hdmi_mode y las líneas del vídeo compuesto."),
 				    COLOR_UI_TEXT) + 1;
 		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, T ("La copia anterior: config.rescate."), COLOR_UI_VALUE) + 1;
 		DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols,
@@ -504,7 +564,7 @@ void CKernel::HDMIDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned 
 		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, T ("Se ha vuelto a la configuración de fábrica:"), COLOR_UI_TEXT);
 		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, " config.txt  -> config.rescate", COLOR_UI_VALUE);
 		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, " cmdline.txt -> cmdline.rescate", COLOR_UI_VALUE) + 1;
-		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, T ("La imagen está en modo seguro (640x480)."), COLOR_UI_TEXT) + 1;
+		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, T ("La imagen está en modo seguro (HDMI a 640x480)."), COLOR_UI_TEXT) + 1;
 		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols,
 				    T ("Para recuperar algo tuyo, cópialo de los .rescate (desde la web o el PC)."), COLOR_UI_TEXT) + 1;
 		DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols,

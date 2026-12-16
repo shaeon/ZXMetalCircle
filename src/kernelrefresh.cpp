@@ -245,7 +245,7 @@ void CKernel::RefreshPoll (void)
 	{
 		return;				// (lo normal: nada que mirar)
 	}
-	if (m_bHDMISafeBoot || m_nHDMIScreen != 0 || m_bHzTest)
+	if (m_bHDMISafeBoot || m_bCompositeBoot || m_nHDMIScreen != 0 || m_bHzTest)
 	{
 		return;
 	}
@@ -358,7 +358,7 @@ void CKernel::GenlockPoll (void)
 	{
 		return;				// (lo normal: nada que mirar)
 	}
-	if (m_bHDMISafeBoot || m_nHDMIScreen != 0 || m_bHzTest)
+	if (m_bHDMISafeBoot || m_bCompositeBoot || m_nHDMIScreen != 0 || m_bHzTest)
 	{
 		return;
 	}

@@ -16,7 +16,7 @@ Numbers are always **GPIO (BCM)**; in brackets, the **physical pin** on the head
 | Extended mode button (48K/128 keyboard only) | comes with `gpiokbd=48` | — |
 | NMI button (48K/128 keyboard only) | comes with `gpiokbd=48` | — |
 | Reset button: GPIO10 (pin 19), or GPIO14 (pin 8) with the +2A/+3 keyboard | `resetbtn=1` (default); `resetbtn=0` removes it | 3 Keyboard: "Reset button" |
-| Copy of the PWM sound on GPIO12 (Pi 1, 2, 3 and Zero) | `sounddev=sndpwm gpioaudio=1` | 2 Picture and sound: "Sound via GPIO12" |
+| Copy of the PWM sound on GPIO12 (Pi 1, 2, 3 and Zero) | `sounddev=sndpwm gpioaudio=1` | 4 Keyboard: "Sound via GPIO12" |
 | PWM sound on the Pi 5 (it has no jack) | `sounddev=sndpwm` | "Sound output" = jack (PWM) |
 | Input from a real cassette player (with a comparator, e.g. LM393) | `ear=gpio earpin=...` | 6 Peripherals: "Real cassette" = GPIO, "Cassette GPIO" |
 | Logging through the serial port | `logdev=ttyS1` | — |

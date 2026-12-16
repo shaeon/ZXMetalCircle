@@ -435,6 +435,8 @@ CKernel::CKernel (void)
 	m_bConfigRebootChoice = FALSE;
 	m_bConfigTxtSaved = FALSE;
 	m_bHDMISaved = FALSE;
+	m_bVideoSaved = FALSE;
+	m_bJackChoice = FALSE;
 	m_nHDMIScreen = 0;
 	m_nRefreshMode = 0;
 	m_bGenlock = FALSE;
@@ -450,6 +452,7 @@ CKernel::CKernel (void)
 	m_bRefreshReady = FALSE;
 	m_bRefreshChanged = FALSE;
 	m_bHDMISafeBoot = FALSE;
+	m_bCompositeBoot = FALSE;
 	m_bHDMIBootKnown = FALSE;
 	memset (&m_RefreshBoot, 0, sizeof m_RefreshBoot);
 	memset (&m_RefreshEDID, 0, sizeof m_RefreshEDID);
@@ -3598,6 +3601,18 @@ void CKernel::LoadSettings (void)
 	}
 	m_Settings.SetGPIO26Pins (HasGPIO26Pins ());
 	m_Settings.SetTV (m_Video.IsTV ());
+	switch (CMachineInfo::Get ()->GetMachineModel ())	// (sin compuesto sin Linux)
+	{
+	case MachineModel400:
+	case MachineModel5:
+	case MachineModel500:
+	case MachineModelCM5:
+	case MachineModelCM5Lite:
+		m_Settings.SetComposite (FALSE);
+		break;
+	default:
+		break;
+	}
 
 	// el escalado de la GPU, de config.txt (sin la línea, la GPU usa el 6;
 	// con otro valor, sale el parecido, pero solo se escribe si se cambia)
@@ -3623,8 +3638,10 @@ void CKernel::LoadSettings (void)
 	{
 		m_bHDMIBootKnown = TRUE;
 		m_bHDMISafeBoot = strcmp (m_ConfigHDMI, "safe") == 0;
+		m_bCompositeBoot = strcmp (m_ConfigVideo, "hdmi") != 0;
 	}
 	m_Settings.SetValue ("hdmi_mode", strcmp (m_ConfigHDMI, "safe") == 0 ? "auto" : (const char *) m_ConfigHDMI);
+	m_Settings.SetValue ("video", m_ConfigVideo);
 
 	m_Settings.ClearDirty ();
 	m_bSettingsLoaded = TRUE;
@@ -4435,19 +4452,26 @@ void CKernel::SaveSettings (void)
 		m_bConfigTxtSaved = TRUE;
 		ApplyHvsScaling ();
 	}
-	// el modo HDMI, el último (su copia de config.txt ya lleva el escalado):
-	// en el arranque siguiente hay que confirmarlo (ver kernelhdmi.cpp)
+	// el modo HDMI y la salida de vídeo, los últimos (su copia de config.txt
+	// ya lleva el escalado): en el arranque siguiente hay que confirmarlos
+	// (ver kernelhdmi.cpp)
 	m_bHDMISaved = FALSE;
+	m_bVideoSaved = FALSE;
 	int nHDMI = m_Settings.Find ("hdmi_mode");
-	if (nHDMI >= 0 && strcmp (m_Settings.GetValue (nHDMI), m_ConfigHDMI) != 0)
+	int nVideo = m_Settings.Find ("video");
+	if (   nHDMI >= 0 && nVideo >= 0
+	    && (   strcmp (m_Settings.GetValue (nHDMI), m_ConfigHDMI) != 0
+		|| strcmp (m_Settings.GetValue (nVideo), m_ConfigVideo) != 0))
 	{
-		if (!SaveHDMIMode (m_Settings.GetValue (nHDMI)))
+		boolean bVideo = strcmp (m_Settings.GetValue (nVideo), m_ConfigVideo) != 0;
+		if (!SaveDisplay (m_Settings.GetValue (nHDMI), m_Settings.GetValue (nVideo)))
 		{
 			ShowMessage (T ("No se ha podido cambiar config.txt"));
 			return;
 		}
 		m_bConfigTxtSaved = TRUE;
-		m_bHDMISaved = TRUE;
+		m_bHDMISaved = !bVideo;
+		m_bVideoSaved = bVideo;
 	}
 	ShowMessage (m_bConfigTxtSaved ? T ("Guardado en cmdline.txt y config.txt")
 				       : T ("Guardado en cmdline.txt (copia: cmdline.bak)"));
@@ -7647,6 +7671,12 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 			{
 				RebootPi (FALSE);		// (ya está todo guardado)
 			}
+			else if (Result == MenuResultChoice && m_Menu.GetChoice () == 2 && m_bJackChoice)
+			{
+				m_Settings.SetValue ("sounddev", "sndpwm");	// (en cmdline.txt)
+				SaveSettings ();
+				RebootPi (FALSE);
+			}
 			else
 			{
 				m_Menu.OpenSettings ();
@@ -7728,11 +7758,20 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 				// lo de config.txt (el escalado), al reiniciar: se pregunta
 				m_bConfigTxtSaved = FALSE;
 				m_bConfigRebootChoice = TRUE;
-				m_Menu.OpenChoice (m_bHDMISaved ? T ("Modo HDMI guardado en config.txt")
-							       : T ("Escalado guardado en config.txt"));
+				m_Menu.OpenChoice (  m_bVideoSaved ? T ("Salida de vídeo guardada en config.txt")
+						   : m_bHDMISaved ? T ("Modo HDMI guardado en config.txt")
+						   : T ("Escalado guardado en config.txt"));
 				m_Menu.SetChoiceNote (T ("Se aplica al reiniciar la Pi"));
 				m_Menu.SetChoiceItem (0, T ("Reiniciar ahora"));
 				m_Menu.SetChoiceItem (1, T ("Más tarde"));
+				// al compuesto: el sonido por el mismo jack, si se quiere
+				int nSound = m_Settings.Find ("sounddev");
+				m_bJackChoice =    m_bVideoSaved && strcmp (m_ConfigVideo, "hdmi") != 0
+						&& nSound >= 0 && strcmp (m_Settings.GetValue (nSound), "sndpwm") != 0;
+				if (m_bJackChoice)
+				{
+					m_Menu.SetChoiceItem (2, T ("Sonido por el jack y reiniciar"));
+				}
 			}
 		}
 

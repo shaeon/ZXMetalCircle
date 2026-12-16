@@ -136,6 +136,7 @@ public:
 	void SetWiFiPresent (boolean bPresent)		{ m_bWiFiPresent = bPresent; }	// ídem
 	void SetGPIO26Pins (boolean b26)		{ m_bGPIO26Pins = b26; }	// ídem
 	void SetTV (boolean bTV)			{ m_bTV = bTV; }		// compuesto o 576p/480p
+	void SetComposite (boolean bComposite)		{ m_bComposite = bComposite; }	// la Pi tiene compuesto
 	void ClearDirty (void)				{ m_bDirty = FALSE; }
 
 	// Línea nueva de cmdline.txt a partir de la que hay (pOld): cambia o
@@ -150,6 +151,7 @@ private:
 	boolean m_bWiFiPresent;
 	boolean m_bGPIO26Pins;		// Pi 1 A/B: sin teclado por GPIO
 	boolean m_bTV;			// una tele (CVideo::IsTV): sin scanlines ni escalado entero
+	boolean m_bComposite;		// la Pi tiene vídeo compuesto (no la 400, la 5 ni la 500)
 	unsigned m_nModelAvailable;	// los modelos con su ROM (bit i: ModelList; luego OtherModelList)
 	char m_RunningModel[SETTING_VALUE_LEN];	// la máquina de ahora (SetRunningModel)
 	char m_RunningFrom[SETTING_VALUE_LEN];

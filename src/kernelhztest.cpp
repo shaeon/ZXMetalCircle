@@ -157,6 +157,11 @@ void CKernel::HzTestDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigne
 
 void CKernel::HzTestOpen (void)
 {
+	if (m_bCompositeBoot)			// (por el jack: el modo es fijo)
+	{
+		ShowMessage (T ("Con vídeo compuesto no hay prueba de 50/60 Hz"));
+		return;
+	}
 	m_Menu.OpenCustom (T ("Prueba 50/60 Hz"), T ("ENTER o ESPACIO: salir"), HzTestHook, this);
 	m_bHzTest = TRUE;
 	RefreshInit ();

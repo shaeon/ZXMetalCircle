@@ -39,4 +39,16 @@ const char *ConfigTxtHDMIMode (const char *pText);
 #define CONFIG_TXT_HDMI_MAX	(16384 + 64)	// lo más grande de pText
 bool ConfigTxtSetHDMI (const char *pText, const char *pMode, bool bSafe, char *pOut, unsigned nOutSize);
 
+// «Salida de vídeo»: «hdmi», o el compuesto si pText tiene sdtv_mode (18, 2,
+// 16 o 0) con hdmi_ignore_hotplug=1 o enable_tvout=1: «pal», «pali»,
+// «ntsc» o «ntsci»
+const char *ConfigTxtVideo (const char *pText);
+
+// pText con la salida pVideo: quita sdtv_mode, sdtv_aspect,
+// hdmi_ignore_hotplug y enable_tvout y, con compuesto, los vuelve a poner
+// (con sdtv_aspect=1); disable_overscan, detrás de ellas (con compuesto,
+// =1 si no estaba). Con «hdmi» queda sin nada del compuesto. false si no
+// cabe en pOut
+bool ConfigTxtSetVideo (const char *pText, const char *pVideo, char *pOut, unsigned nOutSize);
+
 #endif

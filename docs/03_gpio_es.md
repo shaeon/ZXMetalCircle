@@ -26,7 +26,7 @@ otra cosa, se respeta.
 | Pulsador de modo extendido (solo con el teclado 48K/128) | va con `gpiokbd=48` | — |
 | Pulsador de NMI (solo con el teclado 48K/128) | va con `gpiokbd=48` | — |
 | Pulsador de reset: GPIO10 (pin 19), o GPIO14 (pin 8) con el teclado +2A/+3 | `resetbtn=1` (por defecto); `resetbtn=0` lo quita | 3 Teclado: "Pulsador de reset" |
-| Copia del sonido PWM por el GPIO12 (Pi 1, 2, 3 y Zero) | `sounddev=sndpwm gpioaudio=1` | 2 Imagen y sonido: "Sonido por GPIO12" |
+| Copia del sonido PWM por el GPIO12 (Pi 1, 2, 3 y Zero) | `sounddev=sndpwm gpioaudio=1` | 4 Teclado: "Sonido por GPIO12" |
 | Sonido PWM en la Pi 5 (no tiene jack) | `sounddev=sndpwm` | "Salida de sonido" = jack (PWM) |
 | Entrada de un casete real (con un comparador, p. ej. LM393) | `ear=gpio earpin=...` | 6 Periféricos: "Casete real" = GPIO, "GPIO del casete" |
 | Registro por el puerto serie | `logdev=ttyS1` | — |

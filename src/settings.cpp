@@ -111,6 +111,9 @@ static TSettingDef Settings[] =
 	{"scaling_kernel", N_("Escalado de la GPU"), 1, "8|6|3", N_("nítido (8)|suave (6)|muy suave (3)"), "8",	FALSE},
 	{"hdmi_mode",	N_("Modo HDMI"),	1, "auto|31|19|16|4|17|18|2|3|dmt9|dmt16|dmt35",
 					   N_("automático|1080p 50 Hz|720p 50 Hz|1080p 60 Hz|720p 60 Hz|576p 50 Hz 4:3|576p 50 Hz 16:9|480p 60 Hz 4:3|480p 60 Hz 16:9|800x600 60 Hz|1024x768 60 Hz|1280x1024 60 Hz"), "auto", FALSE},
+	// (también en config.txt; con compuesto, el HDMI no se usa)
+	{"video",	N_("Salida de vídeo"),	1, "hdmi|pal|pali|ntsc|ntsci",
+					   N_("HDMI|PAL 288p|PAL 576i|NTSC 240p|NTSC 480i"), "hdmi", FALSE},
 	{"refresh",	N_("Frecuencia pantalla"), 1, "0|auto|50|60", N_("sin cambiar|según la máquina|50 Hz|60 Hz"), "0", TRUE},
 	{"genlock",	N_("Frecuencia exacta"), 1, "0|1", N_("no|sí"), "0", TRUE},
 	{"pureblack",	N_("Negro puro (48K)"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
@@ -121,7 +124,6 @@ static TSettingDef Settings[] =
 	{"speaker",	N_("Altavoz"),		1, "auto|beeper|tv|off", N_("automático|el del 48K|televisor|sin modelo"), "auto", TRUE},
 	{"beeperfilter", N_("Quitar pitido 1 bit"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"sounddev",	N_("Salida de sonido"),	1, "sndhdmi|sndpwm|sndusb|none", N_("HDMI|jack (PWM)|USB|ninguna"), "sndhdmi", FALSE},
-	{"gpioaudio",	N_("Sonido por GPIO12"), 1, "1|0", N_("sí|no"),				"1",	FALSE},
 
 	// 2 Cintas y grabación
 	{"tape",	N_("Carga de cintas"),	2, "flash|fast|normal", N_("instantánea|rápida|real"), "flash", TRUE},
@@ -154,6 +156,7 @@ static TSettingDef Settings[] =
 	{"logifn",	N_("Teclas F K400 Plus"),	3, "0|1", N_("con Fn|sin Fn"),			"0",	TRUE},
 	{"gpiokbd",	N_("Teclado por GPIO"),	3, "48|plus3|0", N_("48K/128|+2A/+3|ninguno"),		"48",	FALSE},
 	{"resetbtn",	N_("Pulsador de reset"),	3, "1|0", N_("sí|no"),					"1",	FALSE},
+	{"gpioaudio",	N_("Sonido por GPIO12"), 3, "1|0", N_("sí|no"),				"1",	FALSE},
 	{"zx81kbd",	N_("Teclado del ZX81"),	3, "zx81|128", N_("el del ZX81|el del 128"),		"zx81",	TRUE},
 	{"mousesens",	N_("Sensibilidad ratón"), 3, "10|20|30|40|50|60|70|80|90|100|110|120|130|140|150|160|170|180|190|200",
 			"10 %|20 %|30 %|40 %|50 %|60 %|70 %|80 %|90 %|100 %|110 %|120 %|130 %|140 %|150 %|160 %|170 %|180 %|190 %|200 %", "100", TRUE},
@@ -267,6 +270,7 @@ CSettings::CSettings (void)
 	m_bWiFiPresent (TRUE),
 	m_bGPIO26Pins (FALSE),
 	m_bTV (FALSE),
+	m_bComposite (TRUE),
 	m_nModelAvailable (~0U),
 	m_RunningModel {0},
 	m_RunningFrom {0},
@@ -399,7 +403,8 @@ boolean CSettings::IsConfigTxt (unsigned nIndex)
 {
 	return    nIndex < NUM_SETTINGS
 	       && (   strcmp (Settings[nIndex].pKey, "scaling_kernel") == 0
-		   || strcmp (Settings[nIndex].pKey, "hdmi_mode") == 0);
+		   || strcmp (Settings[nIndex].pKey, "hdmi_mode") == 0
+		   || strcmp (Settings[nIndex].pKey, "video") == 0);
 }
 
 boolean CSettings::IsAction (unsigned nIndex)
@@ -1064,6 +1069,17 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "scanlines") == 0 || strcmp (pKey, "intscale") == 0)
 	{
 		return !m_bTV;
+	}
+
+	// la salida de vídeo compuesto, en las Pi que la tienen sin Linux (no la
+	// 400, la 5 ni la 500); con ella, lo del HDMI no se usa
+	if (strcmp (pKey, "video") == 0)
+	{
+		return m_bComposite;
+	}
+	if (strcmp (pKey, "hdmi_mode") == 0 || strcmp (pKey, "refresh") == 0 || strcmp (pKey, "genlock") == 0)
+	{
+		return Is ("video", "hdmi");
 	}
 
 	// el General Sound, de momento solo en la versión de 64 bits

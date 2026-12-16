@@ -121,6 +121,45 @@ int main (void)
 	chk ("HDMI: del de fábrica a 480p y vuelta", Mode (SetMode (Boot, "2", false).c_str ()) == "2"
 	     && SetMode (SetMode (Boot, "2", false).c_str (), "auto", false) == SetMode (Boot, "auto", false));
 
+	// «Salida de vídeo»: compuesto por el jack y vuelta al HDMI sin dejar nada
+	auto Video = [] (const char *pText) -> std::string { return ConfigTxtVideo (pText); };
+	auto SetVideo = [] (const char *pText, const char *pVideo) -> std::string
+	{
+		static char Out[CONFIG_TXT_HDMI_MAX];
+		if (!ConfigTxtSetVideo (pText, pVideo, Out, sizeof Out)) return "(no cabe)";
+		return Out;
+	};
+	chk ("vídeo: sin config.txt, HDMI", Video (0) == "hdmi");
+	chk ("vídeo: el de fábrica, HDMI", Video (Boot) == "hdmi");
+	chk ("vídeo: sdtv_mode sin forzar (compuesto solo sin HDMI), HDMI", Video ("sdtv_mode=18\n") == "hdmi");
+	chk ("vídeo: PAL 288p (Pi 0-3)", Video ("sdtv_mode=18\nhdmi_ignore_hotplug=1\n") == "pal");
+	chk ("vídeo: NTSC entrelazado (Pi 4)", Video ("sdtv_mode=0\nenable_tvout=1\n") == "ntsci");
+	chk ("vídeo: un sdtv_mode raro, HDMI", Video ("sdtv_mode=3\nhdmi_ignore_hotplug=1\n") == "hdmi");
+	chk ("vídeo: poner PAL 288p, disable_overscan detrás",
+	     SetVideo ("a=1\ndisable_overscan=1\nb=2\n[pi4]\nc=3\n", "pal")
+	     == "a=1\nb=2\nsdtv_mode=18\nsdtv_aspect=1\nhdmi_ignore_hotplug=1\nenable_tvout=1\ndisable_overscan=1\n[pi4]\nc=3\n");
+	chk ("vídeo: compuesto sin disable_overscan lo pone a 1",
+	     SetVideo ("a=1\n", "ntsc") == "a=1\nsdtv_mode=16\nsdtv_aspect=1\nhdmi_ignore_hotplug=1\nenable_tvout=1\ndisable_overscan=1\n");
+	chk ("vídeo: cambiar de PAL a NTSC entrelazado", Video (SetVideo (SetVideo (Boot, "pal").c_str (), "ntsci").c_str ()) == "ntsci");
+	chk ("vídeo: vuelta al HDMI, nada del compuesto",
+	     SetVideo ("a=1\nsdtv_mode=2\nsdtv_aspect=1\nhdmi_ignore_hotplug=1\nenable_tvout=1\ndisable_overscan=1\n[pi4]\nenable_tvout=1\n", "hdmi")
+	     == "a=1\ndisable_overscan=1\n[pi4]\nenable_tvout=1\n");
+	{
+		std::string Back = SetVideo (SetVideo (Boot, "pali").c_str (), "hdmi");
+		chk ("vídeo: del de fábrica al compuesto y vuelta, HDMI", Video (Back.c_str ()) == "hdmi");
+		chk ("vídeo: y sin sdtv_, hotplug ni tvout",
+		     Back.find ("\nsdtv_") == std::string::npos && Back.find ("\nhdmi_ignore_hotplug") == std::string::npos
+		     && Back.find ("\nenable_tvout") == std::string::npos);
+		chk ("vídeo: y disable_overscan sigue a 1", Back.find ("\ndisable_overscan=1\n") != std::string::npos);
+		chk ("vídeo: la vuelta no deja nada de más", SetVideo (Back.c_str (), "hdmi") == Back);
+	}
+	chk ("vídeo: R (HDMI seguro y sin compuesto)",
+	     [&] { static char A[CONFIG_TXT_HDMI_MAX], B[CONFIG_TXT_HDMI_MAX];
+		   std::string Comp = SetVideo (SetMode (Boot, "17", false).c_str (), "pal");
+		   return ConfigTxtSetHDMI (Comp.c_str (), "auto", true, A, sizeof A)
+			  && ConfigTxtSetVideo (A, "hdmi", B, sizeof B)
+			  && Video (B) == "hdmi" && Mode (B) == "safe"; } ());
+
 	printf ("%s\n", fails ? "FALLOS" : "todo bien");
 	return fails != 0;
 }

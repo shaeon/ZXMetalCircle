@@ -248,3 +248,100 @@ bool ConfigTxtSetHDMI (const char *pText, const char *pMode, bool bSafe, char *p
 	strcpy (pOut, A);
 	return true;
 }
+
+// Los valores de «Salida de vídeo» con compuesto y su sdtv_mode
+static const struct { const char *pValue; const char *pMode; } VideoModes[] =
+{
+	{"pal",		"18"},		// PAL progresivo (288 líneas)
+	{"pali",	"2"},		// PAL entrelazado
+	{"ntsc",	"16"},		// NTSC progresivo (240 líneas)
+	{"ntsci",	"0"},		// NTSC entrelazado
+};
+
+const char *ConfigTxtVideo (const char *pText)
+{
+	char Value[8];
+	if (   pText == 0
+	    || !(   (ConfigTxtGet (pText, "hdmi_ignore_hotplug", Value, sizeof Value) && strcmp (Value, "1") == 0)
+		 || (ConfigTxtGet (pText, "enable_tvout", Value, sizeof Value) && strcmp (Value, "1") == 0))
+	    || !ConfigTxtGet (pText, "sdtv_mode", Value, sizeof Value))
+	{
+		return "hdmi";
+	}
+	for (unsigned i = 0; i < sizeof VideoModes / sizeof VideoModes[0]; i++)
+	{
+		if (strcmp (Value, VideoModes[i].pMode) == 0)
+		{
+			return VideoModes[i].pValue;
+		}
+	}
+	return "hdmi";
+}
+
+bool ConfigTxtSetVideo (const char *pText, const char *pVideo, char *pOut, unsigned nOutSize)
+{
+	static char A[CONFIG_TXT_HDMI_MAX];
+	static char B[CONFIG_TXT_HDMI_MAX];
+
+	// disable_overscan, si está, se vuelve a poner detrás (con las sdtv_
+	// delante no hace efecto); con compuesto, siempre
+	char Overscan[8];
+	bool bOverscan = ConfigTxtGet (pText, "disable_overscan", Overscan, sizeof Overscan);
+
+	// fuera todo lo del compuesto (también lo de antes, si cambia de modo)
+	static const char *Keys[] = {"sdtv_mode", "sdtv_aspect", "hdmi_ignore_hotplug", "enable_tvout", "disable_overscan"};
+	const char *pFrom = pText;
+	char *pTo = A;
+	for (unsigned i = 0; i < sizeof Keys / sizeof Keys[0]; i++)
+	{
+		if (!ConfigTxtDelete (pFrom, Keys[i], pTo, CONFIG_TXT_HDMI_MAX))
+		{
+			return false;
+		}
+		pFrom = pTo;
+		pTo = pTo == A ? B : A;
+	}
+
+	const char *pMode = 0;
+	for (unsigned i = 0; i < sizeof VideoModes / sizeof VideoModes[0]; i++)
+	{
+		if (strcmp (pVideo, VideoModes[i].pValue) == 0)
+		{
+			pMode = VideoModes[i].pMode;
+		}
+	}
+	if (pMode != 0)
+	{
+		// el compuesto: el modo, 4:3, aunque haya un HDMI enchufado (Pi 0-3)
+		// y encendido (la Pi 4 lo necesita y apaga el HDMI; en las demás ya
+		// es lo de siempre)
+		const char *Set[][2] =
+		{
+			{"sdtv_mode", pMode}, {"sdtv_aspect", "1"}, {"hdmi_ignore_hotplug", "1"}, {"enable_tvout", "1"}
+		};
+		for (unsigned i = 0; i < sizeof Set / sizeof Set[0]; i++)
+		{
+			if (!ConfigTxtSet (pFrom, Set[i][0], Set[i][1], pTo, CONFIG_TXT_HDMI_MAX))
+			{
+				return false;
+			}
+			pFrom = pTo;
+			pTo = pTo == A ? B : A;
+		}
+		if (!bOverscan)
+		{
+			strcpy (Overscan, "1");
+			bOverscan = true;
+		}
+	}
+	if (bOverscan)
+	{
+		return ConfigTxtSet (pFrom, "disable_overscan", Overscan, pOut, nOutSize);
+	}
+	if (strlen (pFrom) + 1 > nOutSize)
+	{
+		return false;
+	}
+	strcpy (pOut, pFrom);
+	return true;
+}

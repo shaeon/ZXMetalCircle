@@ -382,7 +382,8 @@ private:
 	// arrancar (kernelhdmi.cpp)
 	static const char *HDMIModeName (const char *pMode);
 	void LoadHDMIConfig (const char *pConfig);
-	boolean SaveHDMIMode (const char *pMode);
+	boolean SaveDisplay (const char *pMode, const char *pVideo);
+	static const char *VideoName (const char *pVideo);
 	void HDMIBootCheck (void);
 	void HDMIConfirmFooter (void);
 	boolean HDMIKeyEvent (const TKeyEvent &rEvent);
@@ -694,7 +695,10 @@ private:
 	boolean			m_bConfigTxtSaved;	// el último guardado cambió config.txt
 	CString			m_ConfigScaling;	// scaling_kernel= de config.txt (8, 6 o 3)
 	CString			m_ConfigHDMI;		// el modo HDMI de config.txt (auto, 31... o safe)
+	CString			m_ConfigVideo;		// la salida de vídeo de config.txt (hdmi, pal...)
 	boolean			m_bHDMISaved;		// el último guardado cambió el modo HDMI
+	boolean			m_bVideoSaved;		// o la salida de vídeo (a compuesto: m_bJackChoice)
+	boolean			m_bJackChoice;		// en la pregunta de reiniciar, «sonido por el jack»
 	CDisplayMode		m_DisplayMode;		// el modo HDMI al vuelo (kernelrefresh.cpp)
 	// «Frecuencia de la pantalla» (kernelrefresh.cpp)
 	unsigned		m_nRefreshMode;		// 0 sin cambiar, 1 auto, 50, 60
@@ -703,6 +707,7 @@ private:
 	boolean			m_bRefreshReady;	// hay servicio de TV
 	boolean			m_bRefreshChanged;	// la pantalla no está en el modo del arranque
 	boolean			m_bHDMISafeBoot;	// este arranque, con hdmi_safe=1: nunca
+	boolean			m_bCompositeBoot;	// este arranque, por el compuesto: tampoco
 	boolean			m_bHDMIBootKnown;
 	TDisplayState		m_RefreshBoot;
 	TEDIDInfo		m_RefreshEDID;
@@ -721,6 +726,8 @@ private:
 	unsigned		m_nHDMIScreen;		// pantalla de kernelhdmi.cpp abierta (o 0)
 	CString			m_HDMINew;		// la cuenta atrás: el modo nuevo y el de antes
 	CString			m_HDMIPrev;
+	CString			m_VideoNew;		// ídem, la salida de vídeo
+	CString			m_VideoPrev;
 	unsigned		m_nHDMIStart;
 	unsigned		m_nHDMILeft;		// segundos que le quedan
 	unsigned		m_nRescueStart;		// R al arrancar: desde cuándo se mira,
