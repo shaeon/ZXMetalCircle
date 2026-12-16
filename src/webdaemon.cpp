@@ -10,6 +10,7 @@
 #include <circle/logger.h>
 #include <circle/net/in.h>
 #include <circle/sched/scheduler.h>
+#include <circle/timer.h>
 #include <circle/util.h>
 #include <fatfs/ff.h>
 #include <stdio.h>
@@ -456,7 +457,12 @@ boolean CWebDaemon::FillWindow (CSocket *pClient)
 		return FALSE;
 	}
 	unsigned nWant = m_nBodyLeft < nRoom ? (unsigned) m_nBodyLeft : nRoom;
+	u64 nWaitStart = CTimer::GetClockTicks64 ();
 	int n = Receive (pClient, m_pWindow + m_nWindow, nWant);
+	if (m_NetStats.IsActive ())
+	{
+		m_NetStats.AddWait ((unsigned) (CTimer::GetClockTicks64 () - nWaitStart));
+	}
 	if (n <= 0)
 	{
 		return FALSE;
@@ -756,21 +762,49 @@ boolean CWebDaemon::StreamFile (CSocket *pClient)
 	if (SendAll (pClient, (const char *) Header, Header.GetLength ()) && m_Method != HTTPRequestMethodHead)
 	{
 		FSIZE_t nSent = 0;
+		m_NetStats.Begin ("download", m_StreamName, CTimer::GetClockTicks64 ());
 		while (nSent < nSize)
 		{
 			UINT nRead = 0;
-			if (   f_read (&File, m_pChunk, WEB_CHUNK_SIZE, &nRead) != FR_OK || nRead == 0
-			    || !SendAll (pClient, m_pChunk, nRead))
+			u64 nT0 = CTimer::GetClockTicks64 ();
+			FRESULT Result = f_read (&File, m_pChunk, WEB_CHUNK_SIZE, &nRead);
+			u64 nT1 = CTimer::GetClockTicks64 ();
+			m_NetStats.AddSD ((unsigned) (nT1 - nT0));
+			if (Result != FR_OK || nRead == 0)
 			{
 				break;
 			}
+			boolean bSent = SendAll (pClient, m_pChunk, nRead);
+			m_NetStats.AddWait ((unsigned) (CTimer::GetClockTicks64 () - nT1));
+			if (!bSent)
+			{
+				break;
+			}
+			m_NetStats.AddBytes (nRead);
 			if ((nSent >> 20) != ((nSent + nRead) >> 20))
 			{
 				SendProgress (m_StreamName, nSent + nRead, nSize);
 			}
 			nSent += nRead;
 		}
+		NetStatsEnd (nSent == nSize);
 	}
 	f_close (&File);
 	return TRUE;
+}
+
+// La línea de la copia en el registro (netstats.h)
+void CWebDaemon::NetStatsEnd (boolean bComplete)
+{
+	if (!m_NetStats.IsActive ())
+	{
+		return;
+	}
+	CString Context, Line;
+	if (CNetStats::s_pContext != 0)
+	{
+		(*CNetStats::s_pContext) (&Context);
+	}
+	m_NetStats.End (CTimer::GetClockTicks64 (), bComplete, Context, &Line);
+	CLogger::Get ()->Write ("web", LogNotice, "%s", (const char *) Line);
 }

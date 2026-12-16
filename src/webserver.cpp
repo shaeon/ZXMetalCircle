@@ -1299,6 +1299,7 @@ boolean CZXWebServer::UploadBegin (const char *pPath, const char *pParams, const
 	}
 	m_bUploadOpen = TRUE;
 	m_nUploadBytes = 0;
+	m_NetStats.Begin ("upload", pBase, CTimer::GetClockTicks64 ());
 	BusyProgress (T ("Red: guardando %s (%u de %u KB)"), pBase, 0, GetContentLength ());
 	return TRUE;
 }
@@ -1317,11 +1318,18 @@ boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
 		return TRUE;
 	}
 	UINT nWritten = 0;
-	if (   !m_bUploadOpen
-	    || f_write (&m_UploadFile, pData, nLength, &nWritten) != FR_OK || nWritten != nLength)
+	if (!m_bUploadOpen)
 	{
 		return FALSE;
 	}
+	u64 nT0 = CTimer::GetClockTicks64 ();
+	FRESULT Result = f_write (&m_UploadFile, pData, nLength, &nWritten);
+	m_NetStats.AddSD ((unsigned) (CTimer::GetClockTicks64 () - nT0));
+	if (Result != FR_OK || nWritten != nLength)
+	{
+		return FALSE;
+	}
+	m_NetStats.AddBytes (nLength);
 	// (el aviso en pantalla, cada MB)
 	if ((m_nUploadBytes >> 20) != ((m_nUploadBytes + nLength) >> 20))
 	{
@@ -1345,6 +1353,7 @@ void CZXWebServer::UploadEnd (boolean bComplete)
 		return;
 	}
 	m_bUploadOpen = FALSE;
+	u64 nT0 = CTimer::GetClockTicks64 ();
 	boolean bOK = f_close (&m_UploadFile) == FR_OK && bComplete;
 	if (bOK && m_bUploadExists)
 	{
@@ -1354,6 +1363,8 @@ void CZXWebServer::UploadEnd (boolean bComplete)
 	{
 		bOK = f_rename (m_UploadTemp, m_UploadPath) == FR_OK;
 	}
+	m_NetStats.AddSD ((unsigned) (CTimer::GetClockTicks64 () - nT0));	// (cerrar y renombrar)
+	NetStatsEnd (bOK);
 	if (!bOK)
 	{
 		f_unlink (m_UploadTemp);

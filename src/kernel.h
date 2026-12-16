@@ -196,6 +196,7 @@ private:
 	void LoadAnyFileNow (const char *pPath);
 	// la máquina de ahora y el fichero que la ha puesto (CSettings::SetRunningModel)
 	const char *CurrentModelKey (void);
+	static void NetStatsContext (CString *pContext);	// (netstats: el modelo y la red)
 	void NoteModelFrom (const char *pBefore, const char *pPath);
 	void UpdateRunningModel (void);
 	// Búsqueda en ZXDB desde el navegador (la línea de la raíz o F3)

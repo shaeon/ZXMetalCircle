@@ -9,6 +9,7 @@
 #include "kernel.h"
 #include <circle/usb/usbmidi.h>
 #include "configtxt.h"
+#include "netstats.h"
 
 extern "C" const u8 rom_48[];		// roms.S (su letra, para el aviso del USB)
 
@@ -532,6 +533,7 @@ CKernel::CKernel (void)
 	m_bMute = FALSE;
 	memset (m_PrevGPIOMatrix, 0, sizeof m_PrevGPIOMatrix);
 	s_pThis = this;
+	CNetStats::s_pContext = NetStatsContext;
 
 	for (unsigned i = 0; i < MAX_KEYBOARDS; i++)
 	{
@@ -2866,6 +2868,15 @@ void CKernel::MountUnit (unsigned nUnit, const char *pPath)
 }
 
 // El modelo que va ahora, como en cmdline.txt (model=)
+// Para la línea de cada copia por la red (netstats.h)
+void CKernel::NetStatsContext (CString *pContext)
+{
+	CKernel *pThis = s_pThis;
+	pContext->Format ("%s, model %s, %s, %u MHz", CMachineInfo::Get ()->GetMachineName (),
+			  pThis->CurrentModelKey (), pThis->m_Network.IsWiFi () ? "WiFi" : "cable",
+			  CMachineInfo::Get ()->GetClockRate (CLOCK_ID_ARM) / 1000000);
+}
+
 const char *CKernel::CurrentModelKey (void)
 {
 	if (IsRealZX81Active ())
@@ -8789,6 +8800,11 @@ void CKernel::WaitFrame (void)
 	}
 
 	m_nNextFrameTime += nFrameNs;
+	u64 nWaitStart = CTimer::GetClockTicks64 ();
+	if (nWaitStart * 1000 > m_nNextFrameTime + 1000000)	// (netstats: el cuadro empieza tarde)
+	{
+		CNetStats::FrameLate ((unsigned) ((nWaitStart * 1000 - m_nNextFrameTime) / 1000));
+	}
 	while (CTimer::GetClockTicks64 () * 1000 < m_nNextFrameTime)
 	{
 		// mientras se espera, avanzan las tareas de red (si no hay, vuelve
@@ -8797,6 +8813,7 @@ void CKernel::WaitFrame (void)
 		PollVideo ();
 	}
 	m_nFrameStart = CTimer::GetClockTicks64 ();
+	CNetStats::s_Frames.nIdleUs += m_nFrameStart - nWaitStart;
 
 	// Medida de la velocidad real (cuadros emulados por segundo)
 	u64 nNowUs = CTimer::GetClockTicks64 ();
@@ -8998,6 +9015,7 @@ TShutdownMode CKernel::Run (void)
 
 			ShowFrame (Overlay);
 			YieldDelay (20);
+			CNetStats::s_Frames.nMenuFrames++;
 
 			// las medidas empiezan de nuevo al volver: si no, el tiempo con el
 			// menú abierto (sin emular) contaba como cuadros perdidos (c/s muy
@@ -9014,6 +9032,7 @@ TShutdownMode CKernel::Run (void)
 		}
 
 		// A velocidad xN se emulan N cuadros por cada cuadro real, sin sonido
+		u64 nEmuStart = CTimer::GetClockTicks64 ();	// (netstats)
 		unsigned nSpeed = bDebugFrame ? 1 : GetEffectiveSpeed ();
 		for (unsigned nFrame = 0; nFrame < nSpeed; nFrame++)
 		{
@@ -9062,7 +9081,12 @@ TShutdownMode CKernel::Run (void)
 
 		// Al menos una vez por cuadro se cede el control a las tareas de red,
 		// aunque la emulación vaya justa y WaitFrame no llegue a esperar
+		u64 nYieldStart = CTimer::GetClockTicks64 ();
 		m_Scheduler.Yield ();
+		u64 nYieldEnd = CTimer::GetClockTicks64 ();
+		CNetStats::s_Frames.nFrames++;
+		CNetStats::s_Frames.nEmuUs += nYieldStart - nEmuStart;
+		CNetStats::s_Frames.nYieldAfterUs += nYieldEnd - nYieldStart;
 
 		// Red: servicios al conectar, avisos de la WiFi
 		NetworkHousekeeping ();

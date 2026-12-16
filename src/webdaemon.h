@@ -34,6 +34,7 @@
 #include <circle/sched/synchronizationevent.h>
 #include <circle/string.h>
 #include <circle/types.h>
+#include "netstats.h"
 
 #define WEB_CHUNK_SIZE		(16 * 1024)	// los trozos entre el socket y la tarjeta
 #define WEB_MAX_HEADER		(8 * 1024)	// la petición sin el cuerpo
@@ -66,6 +67,10 @@ public:
 protected:
 	virtual CWebDaemon *CreateWorker (unsigned nWorker) = 0;
 	unsigned GetWorker (void) const { return m_nWorker; }	// 1..WEB_WORKERS
+
+	// Medidas de la copia en curso (netstats.h); NetStatsEnd la apunta en el registro
+	CNetStats m_NetStats;
+	void NetStatsEnd (boolean bComplete);
 
 	// Desde GetContent (que devuelve HTTPOK): la respuesta es este fichero de
 	// la tarjeta, que se manda a trozos. pName: el nombre para el navegador

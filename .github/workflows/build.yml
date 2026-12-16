@@ -215,6 +215,8 @@ jobs:
           ./webfiles_test
           g++ -O2 -std=c++17 -I. -I$S -o logring_test logring_test.cpp $S/logring.cpp
           ./logring_test
+          g++ -O2 -std=c++17 -I. -Iweb/shim -I$S -o netstats_test netstats_test.cpp $S/netstats.cpp
+          ./netstats_test
           g++ -O2 -std=c++17 -I. -I$S -o debugctl_test debugctl_test.cpp $S/debugctl.cpp
           ./debugctl_test
           g++ -O2 -std=c++17 -I. -I$S -o padprofile_test padprofile_test.cpp $S/padprofile.cpp
