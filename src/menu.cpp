@@ -3284,10 +3284,10 @@ void CMenu::Draw (TPixel *pScreen)
 		}
 
 		// Las líneas de estado, cada una en su sitio (cada dos filas desde la
-		// segunda libre); si no caben así, solo las que salen, una tras otra
-		// (y si tampoco, desde la primera libre y, si hace falta, sin hueco);
-		// las que no quepan encima del pie (o de la ayuda de lo que se
-		// escribe), fuera
+		// segunda libre); si no caben así, solo las que salen, cada dos filas
+		// tras una libre; y si tampoco, repartidas entre la lista y el pie (o
+		// la ayuda de lo que se escribe) con el mismo hueco encima, entre
+		// ellas y debajo, al píxel (las que no quepan sin pisarse, fuera)
 		struct { boolean bShow; const char *pText; u32 nColor; } Status[] =
 		{
 			{bRestart,				T ("* se aplica al reiniciar la Pi"),	COLOR_UI_TEXT},
@@ -3302,24 +3302,44 @@ void CMenu::Draw (TPixel *pScreen)
 		{
 			nShown += Status[i].bShow ? 1 : 0;
 		}
-		unsigned nLast = m_bEditing ? PANEL_ROWS - 8 : PANEL_ROWS - 5;
-		unsigned nRow = 4 + 2 * nRows, nStep = 2;
-		boolean bFixed = nRow + 2 * (nStatus - 1) <= nLast;	// cada una en su sitio
-		if (!bFixed && nShown > 0 && nRow + 2 * (nShown - 1) > nLast)
+		unsigned nFoot = m_bEditing ? PANEL_ROWS - 6 : PANEL_ROWS - 4;	// la primera fila del pie
+		unsigned nLast = nFoot - 2;			// (con una libre antes del pie)
+		unsigned nFree = 3 + 2 * nRows;			// (la lista acaba en 1 + 2 * nRows)
+		int y = ROW_Y (nFree + 1);
+		int nStep = 16;
+		boolean bFixed = nFree + 1 + 2 * (nStatus - 1) <= nLast;	// cada una en su sitio
+		unsigned nFit = nStatus;
+		if (!bFixed && nShown > 0)
 		{
-			nRow = 2 + 2 * nRows;
-			nStep = nRow + 2 * (nShown - 1) > nLast ? 1 : 2;
+			if (nFree + 2 * (nShown - 1) <= nLast)
+			{
+				y = ROW_Y (nFree);		// cada dos filas, tras una libre
+			}
+			else
+			{
+				// entre el final de la lista y el pie, con huecos iguales
+				int nTop = ROW_Y (2 + 2 * nRows), nBottom = ROW_Y (nFoot);
+				nFit = nShown;
+				while (nFit > 0 && (int) (8 * nFit) > nBottom - nTop)
+				{
+					nFit--;
+				}
+				int nGap = nFit > 0 ? (nBottom - nTop - 8 * (int) nFit) / (int) (nFit + 1) : 0;
+				y = nTop + nGap;
+				nStep = 8 + nGap;
+			}
 		}
-		for (unsigned i = 0; i < nStatus; i++)
+		for (unsigned i = 0, nDrawn = 0; i < nStatus; i++)
 		{
 			if (bFixed || Status[i].bShow)		// si no, seguidas: sin huecos
 			{
-				if (Status[i].bShow && nRow <= nLast)
+				if (Status[i].bShow && nDrawn < nFit && (bFixed || y + 8 <= (int) ROW_Y (nFoot)))
 				{
-					m_pVideo->DrawText (pScreen, tx, ROW_Y (nRow), Status[i].pText,
+					m_pVideo->DrawText (pScreen, tx, y, Status[i].pText,
 							    Status[i].nColor, COLOR_UI_PANEL, TEXT_COLS);
+					nDrawn++;
 				}
-				nRow += nStep;
+				y += nStep;
 			}
 		}
 
