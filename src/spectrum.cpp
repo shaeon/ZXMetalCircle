@@ -2528,8 +2528,7 @@ const char *CSpectrum::PortDevice (uint16_t port, boolean bIn, uint8_t value) co
 	if ((CGeneralSound::IsPort (port) || (!bIn && nLow == 0x33)) && IsGeneralSoundActive ())	return "gs";
 	if (m_Beta.IsPort (port))							return nLow == 0xFF ? "betasys" : "fdc";
 	if (!bIn && m_bPeripherals && m_LEC.IsActive () && m_LEC.IsPort (port, value))	return "lec";
-	if (IsMultifaceAvailable () && (nLow == 0x9F || nLow == 0xBF || nLow == 0x3F || nLow == 0x1F)
-	    && (bIn || nLow != 0x1F))							return "mf";
+	if (IsMultifaceAvailable () && m_MF.IsPort (port, bIn))			return "mf";
 	if (port == 0x7C3B && m_Div.IsActive ())					return "rtc";
 	if (m_Snet.IsEnabled () && m_Snet.IsPort (port))				return "snet";
 	if (HasDivMMCPorts ())

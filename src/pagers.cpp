@@ -271,6 +271,33 @@ boolean CMultiface::In (u16 nPort, u8 *pValue, boolean *pbPaging)
 	return FALSE;
 }
 
+boolean CMultiface::IsPort (u16 nPort, boolean bIn) const
+{
+	u8 nLow = nPort & 0xFF;
+	switch (m_rMem.GetCodeModel ())
+	{
+	case CodeModel48K:
+		return bIn && nLow == 0x9F;
+
+	case CodeModel128K:
+		if (!bIn)
+		{
+			return m_bPaged && (nLow == 0x3F || nLow == 0xBF);
+		}
+		return (nLow == 0xBF && !m_bLocked) || (nLow == 0x3F && m_bPaged);
+
+	case CodeModelPlus3:
+		if (!bIn)
+		{
+			return m_bPaged && (nLow == 0x3F || nLow == 0xBF);
+		}
+		return (nLow == 0xBF && m_bPaged) || nLow == 0x3F;
+
+	default:
+		return FALSE;
+	}
+}
+
 void CMultiface::Out (u16 nPort, u16 nPC)
 {
 	if (   !m_bPaged

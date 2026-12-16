@@ -184,6 +184,12 @@ public:
 	boolean In (u16 nPort, u8 *pValue, boolean *pbPaging);
 	void Out (u16 nPort, u16 nPC);
 
+	// Para el depurador: TRUE si el MF hace algo con ese puerto ahora (los
+	// mismos casos que In y Out). En el 48K, IN 1F con el MF paginado lo
+	// quita, pero el dato es del Kempston (el MF1 también tenía uno): eso
+	// no cuenta como suyo
+	boolean IsPort (u16 nPort, boolean bIn) const;
+
 	u8 Read (u16 nAddress) const		{ return m_Page[nAddress]; }
 	// Para el depurador: 1 si el puntero es de su ROM, 2 de su RAM, 0 nada
 	unsigned PartOf (const u8 *p) const

@@ -90,6 +90,25 @@ int main (void)
 		     || S->ReadMemory (0x0067) != MF[(int) MachineTiming[M.Model].CodeModel][0x0067]);
 	}
 
+	// el depurador (puertos usados): el 0x1F es del Kempston, no del MF
+	// (aunque el MF1 lo use para quitarse estando dentro); el MF1 solo
+	// pagina con 0x9F, y el MF128 y el MF3 no usan ni 0x1F ni 0x9F
+	for (auto &M : Models)
+	{
+		char Text[80];
+		S->SetModel (M.Model);
+		run (50);
+		auto Is = [] (const char *p, const char *q) { return p != 0 && strcmp (p, q) == 0; };
+		chk ((snprintf (Text, sizeof Text, "%s: IN 0x1F no es el MF", M.pName), Text), !Is (S->PortDevice (0x001F, TRUE, 0), "mf"));
+		chk ((snprintf (Text, sizeof Text, "%s: OUT 0x1F no es el MF", M.pName), Text), !Is (S->PortDevice (0x001F, FALSE, 0), "mf"));
+		bool b9F = Is (S->PortDevice (0x009F, TRUE, 0), "mf");
+		chk ((snprintf (Text, sizeof Text, "%s: IN 0x9F, solo en el MF1", M.pName), Text), b9F == (M.Model == Model48K));
+		if (M.Model == ModelPlus2A)
+		{
+			chk ("MF3 (+2A): IN 0x3F es el MF", Is (S->PortDevice (0x003F, TRUE, 0), "mf"));
+		}
+	}
+
 	// multiface=0
 	S->SetMultifaceEnabled (FALSE);
 	S->SetModel (Model48K);
