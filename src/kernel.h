@@ -384,6 +384,10 @@ private:
 	void LoadHDMIConfig (const char *pConfig);
 	boolean SaveDisplay (const char *pMode, const char *pVideo);
 	static const char *VideoName (const char *pVideo);
+	void PiAction (const char *pKey);		// página 10: reiniciar, apagar, imagen segura, fábrica
+	boolean PiChoiceResult (TMenuResult Result);
+	void PowerOffPi (boolean bSaveSettings);
+	void WebPiPoll (void);
 	void HDMIBootCheck (void);
 	void HDMIConfirmFooter (void);
 	boolean HDMIKeyEvent (const TKeyEvent &rEvent);
@@ -698,7 +702,10 @@ private:
 	CString			m_ConfigVideo;		// la salida de vídeo de config.txt (hdmi, pal...)
 	boolean			m_bHDMISaved;		// el último guardado cambió el modo HDMI
 	boolean			m_bVideoSaved;		// o la salida de vídeo (a compuesto: m_bJackChoice)
-	boolean			m_bJackChoice;		// en la pregunta de reiniciar, «sonido por el jack»
+	boolean			m_bJackChoice;
+	unsigned		m_nPiChoice;
+	unsigned		m_nWebPiAction;		// desde la web: 1 reiniciar, 2 apagar, 3 imagen segura, 4 fábrica (+8: guardar antes)
+	unsigned		m_nWebPiTicks;		// cuándo se pidió (se hace un poco después: la página ya ha contestado)		// la pregunta de reiniciar/apagar/imagen segura/fábrica (0: ninguna)		// en la pregunta de reiniciar, «sonido por el jack»
 	CDisplayMode		m_DisplayMode;		// el modo HDMI al vuelo (kernelrefresh.cpp)
 	// «Frecuencia de la pantalla» (kernelrefresh.cpp)
 	unsigned		m_nRefreshMode;		// 0 sin cambiar, 1 auto, 50, 60

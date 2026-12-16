@@ -221,7 +221,13 @@ static TSettingDef Settings[] =
 	{"_updlocal",	N_("Paquete guardado"),		9, "*accion", N_("ENTER: elegir"),		"",	TRUE},
 	{"updboot",	N_("Buscar al arrancar"),	9, "0|1", N_("no|sí"),				"0",	TRUE},
 	{"updkeep",	N_("Paquetes guardados"),	9, "2|all", N_("actual y anterior|todos"),	"2",	TRUE},
-	{"updconfig",	N_("Config. al actualizar"),	9, "keep|new", N_("conservar la mía|poner la nueva"), "keep", TRUE}
+	{"updconfig",	N_("Config. al actualizar"),	9, "keep|new", N_("conservar la mía|poner la nueva"), "keep", TRUE},
+	// la Pi: reiniciar, apagar (con la tarjeta cerrada) y lo de la R al
+	// arrancar sin tener que arrancar con ella
+	{"_reboot",	N_("Reiniciar la Pi"),		9, "*accion", N_("ENTER: reiniciar"),		"",	TRUE},
+	{"_poweroff",	N_("Apagar la Pi"),		9, "*accion", N_("ENTER: apagar"),		"",	TRUE},
+	{"_safehdmi",	N_("Imagen segura"),		9, "*accion", N_("ENTER: reiniciar"),		"",	TRUE},
+	{"_factory",	N_("Config. de fábrica"),	9, "*accion", N_("ENTER: volver"),	"",	TRUE}
 };
 
 #define NUM_SETTINGS	(sizeof Settings / sizeof Settings[0])

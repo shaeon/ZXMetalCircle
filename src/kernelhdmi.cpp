@@ -36,6 +36,9 @@
 #include <circle/string.h>
 #include <circle/util.h>
 #include <circle/startup.h>
+#include <circle/synchronize.h>
+#include <circle/timer.h>
+#include <circle/sched/scheduler.h>
 #include <string.h>
 
 static const char FromKernel[] = "zxcircle";
@@ -56,7 +59,8 @@ enum
 	HDMIScreenNone,
 	HDMIScreenConfirm,		// cuenta atrás tras cambiar el modo
 	HDMIScreenRescue,		// arranque con R
-	HDMIScreenFactory		// arranque con mayúsculas + R
+	HDMIScreenFactory,		// arranque con mayúsculas + R
+	HDMIScreenOff			// la Pi parada (Apagar la Pi)
 };
 
 // El nombre de un valor de «Modo HDMI» (los de settings.cpp, y «seguro»)
@@ -570,6 +574,176 @@ void CKernel::HDMIDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned 
 		DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols,
 			     T ("Elige el modo de la pantalla en la configuración, página 2, «Modo HDMI»."), COLOR_UI_TEXT);
 		break;
+
+	case HDMIScreenOff:
+		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols, T ("La Pi está parada."), COLOR_UI_TITLE) + 1;
+		nRow = DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols,
+				    T ("Todo está guardado y la tarjeta, cerrada: ya puedes desenchufarla."), COLOR_UI_TEXT) + 1;
+#if RASPPI >= 5
+		DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols,
+			     T ("Para encenderla otra vez, pulsa su botón de encendido."), COLOR_UI_VALUE);
+#else
+		DrawWrapped (&m_Video, pScreen, x, y, nRow, nCols,
+			     T ("Para encenderla otra vez, desenchúfala y vuelve a enchufarla."), COLOR_UI_VALUE);
+#endif
+		break;
 	}
 	(void) nRows;
+}
+
+// Página 10: reiniciar la Pi, apagarla, reiniciar con la imagen segura (lo de
+// la R al arrancar) y volver a la configuración de fábrica (mayúsculas + R).
+// Todo con una pregunta antes, que vale con el teclado GPIO
+void CKernel::PiAction (const char *pKey)
+{
+	static const struct { const char *pKey; const char *pTitle; const char *pNote; const char *pYes; } Actions[] =
+	{
+		{"_reboot",   N_("¿Reiniciar la Pi?"), 0, N_("Sí, reiniciar")},
+		{"_poweroff", N_("¿Apagar la Pi?"), N_("Antes se guarda todo en la tarjeta"), N_("Sí, apagar")},
+		{"_safehdmi", N_("¿Reiniciar con la imagen segura?"), N_("HDMI a 640x480, como la R al arrancar"), N_("Sí, reiniciar")},
+		{"_factory",  N_("¿Volver a la configuración de fábrica?"), N_("Copia: config/cmdline.rescate"), N_("Sí, volver a ella")},
+	};
+	for (unsigned i = 0; i < sizeof Actions / sizeof Actions[0]; i++)
+	{
+		if (strcmp (pKey, Actions[i].pKey) != 0)
+		{
+			continue;
+		}
+		m_nPiChoice = i + 1;
+		m_Menu.OpenChoice (T (Actions[i].pTitle));
+		if (Actions[i].pNote != 0)
+		{
+			m_Menu.SetChoiceNote (T (Actions[i].pNote));
+		}
+		m_Menu.SetChoiceItem (0, T ("No"));
+		m_Menu.SetChoiceItem (1, T (Actions[i].pYes));
+		if (m_nPiChoice <= 2 && m_Settings.IsDirty ())		// (reiniciar o apagar)
+		{
+			m_Menu.SetChoiceItem (2, T ("Sí, y guardar antes los cambios"));
+		}
+		return;
+	}
+}
+
+boolean CKernel::PiChoiceResult (TMenuResult Result)
+{
+	if (Result != MenuResultChoice && Result != MenuResultChoiceCancel)
+	{
+		return FALSE;
+	}
+	unsigned nAction = m_nPiChoice;
+	m_nPiChoice = 0;
+	unsigned nChoice = Result == MenuResultChoice ? m_Menu.GetChoice () : 0;
+	if (nChoice == 0)
+	{
+		m_Menu.OpenSettings ();
+		return TRUE;
+	}
+	switch (nAction)
+	{
+	case 1:
+		RebootPi (nChoice == 2);
+		break;
+
+	case 2:
+		PowerOffPi (nChoice == 2);
+		break;
+
+	case 3:
+	case 4:
+		DoRescue (nAction == 4);		// (y reinicia)
+		m_Menu.OpenSettings ();			// (si no se pudo)
+		break;
+	}
+	return TRUE;
+}
+
+// Apagar: lo pendiente a la SD y la tarjeta cerrada, como al reiniciar; sin
+// sonido; un aviso en la pantalla y, en la Pi 5 y la 500, el firmware la
+// apaga de verdad (se enciende con su botón). En las demás no se puede
+// cortar la corriente: cada núcleo se queda en un bucle de WFE con las
+// interrupciones apagadas (idea de José Luis Sánchez: así casi no consume,
+// y ninguna interrupción pendiente lo despierta, como pasaría con WFI). El
+// núcleo 1 se queda en su pausa (también WFE) y los 2 y 3 ya estaban
+// parados. La imagen se queda como está, con el aviso
+void CKernel::PowerOffPi (boolean bSaveSettings)
+{
+	if (bSaveSettings)
+	{
+		SaveSettings ();
+	}
+	m_Logger.Write (FromKernel, LogNotice, "Power off requested from the settings");
+	ShowMessage (T ("Apagando..."));
+
+	FlushToSD ();
+	m_HardDisk.Close ();
+	f_mount (0, "SD:", 1);			// cierra la SD con todo escrito
+
+	if (m_pSound != 0)
+	{
+		m_pSound->Cancel ();
+		unsigned nStart = CTimer::GetClockTicks ();
+		while (m_pSound->IsActive () && CTimer::GetClockTicks () - nStart < 200000)
+		{
+			CScheduler::Get ()->Yield ();
+		}
+	}
+
+	if (!m_Menu.IsOpen ())			// (desde la web, con el Spectrum en marcha)
+	{
+		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		OpenMenu ();
+	}
+	m_nHDMIScreen = HDMIScreenOff;
+	m_Menu.OpenCustom (T ("Apagar la Pi"), "", HDMIDrawHook, this);
+	memcpy (m_pOverlay, m_pFrozen, SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+	m_Menu.Draw (m_pOverlay);
+	ShowFrameNow (m_pOverlay);
+	CTimer::Get ()->MsDelay (200);
+
+#if RASPPI >= 5
+	poweroff ();
+#else
+#ifdef ARM_ALLOW_MULTI_CORE
+	if (m_pVideoCore != 0)
+	{
+		m_pVideoCore->Pause ();
+	}
+#endif
+	DisableIRQs ();
+	DisableFIQs ();
+	for (;;)
+	{
+		asm volatile ("wfe");
+	}
+#endif
+}
+
+// Desde la web («La Pi», página 10): un segundo después de pedirlo, para que
+// la página ya haya contestado (después de apagar, ya no contesta nadie)
+void CKernel::WebPiPoll (void)
+{
+	if (   m_nWebPiAction == 0
+	    || CTimer::GetClockTicks () - m_nWebPiTicks < CLOCKHZ)
+	{
+		return;
+	}
+	unsigned nAction = m_nWebPiAction;
+	m_nWebPiAction = 0;
+	boolean bSave = (nAction & 8) && m_Settings.IsDirty ();
+	switch (nAction & 7)
+	{
+	case 1:
+		RebootPi (bSave);
+		break;
+
+	case 2:
+		PowerOffPi (bSave);
+		break;
+
+	case 3:
+	case 4:
+		DoRescue ((nAction & 7) == 4);		// (y reinicia)
+		break;
+	}
 }

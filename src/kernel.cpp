@@ -437,6 +437,9 @@ CKernel::CKernel (void)
 	m_bHDMISaved = FALSE;
 	m_bVideoSaved = FALSE;
 	m_bJackChoice = FALSE;
+	m_nPiChoice = 0;
+	m_nWebPiAction = 0;
+	m_nWebPiTicks = 0;
 	m_nHDMIScreen = 0;
 	m_nRefreshMode = 0;
 	m_bGenlock = FALSE;
@@ -4283,6 +4286,20 @@ void CKernel::WebConfigPoll (void)
 			bSave = TRUE;
 			continue;
 		}
+		if (strncmp (Line, "!pi=", 4) == 0)	// reiniciar, apagar... (ver WebPiPoll)
+		{
+			static const char *Actions[] = {"reboot", "poweroff", "safe", "factory"};
+			for (unsigned i = 0; i < sizeof Actions / sizeof Actions[0]; i++)
+			{
+				if (strncmp (Line + 4, Actions[i], strlen (Actions[i])) == 0)
+				{
+					m_nWebPiAction = (i + 1) | (strstr (Line, ",save") != 0 ? 8 : 0);
+					m_nWebPiTicks = CTimer::GetClockTicks ();
+					m_Logger.Write (FromKernel, LogNotice, "Web: %s", Line + 4);
+				}
+			}
+			continue;
+		}
 		char *pValue = strchr (Line, '=');
 		if (pValue == 0)
 		{
@@ -4320,6 +4337,11 @@ void CKernel::WebConfigPoll (void)
 	}
 
 	CString Result, Part;
+	if (m_nWebPiAction != 0)
+	{
+		WebConfigDone ("");			// (lo hace WebPiPoll dentro de un momento)
+		return;
+	}
 	if (bSave && (nChanged > 0 || m_Settings.IsDirty ()))
 	{
 		SaveSettings ();
@@ -8926,6 +8948,7 @@ TShutdownMode CKernel::Run (void)
 		RefreshPoll ();		// «Frecuencia de la pantalla»
 		GenlockPoll ();		// «Frecuencia exacta»
 		WebConfigPoll ();	// cambios de la configuración desde la web
+		WebPiPoll ();		// y reiniciar o apagar la Pi desde ella
 		UpdateRunningModel ();	// la máquina de ahora, para la configuración
 
 		TKeyEvent Event;

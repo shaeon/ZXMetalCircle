@@ -100,6 +100,7 @@ private:
 	void EditEnd (boolean bComplete);
 	CString EditResult (void);
 	// la configuración (/config)
+	THTTPStatus SendPi (const char *pFormData, u8 *pBuffer, unsigned *pLength);
 	THTTPStatus SendConfig (unsigned nPage, const char *pMessage, u8 *pBuffer, unsigned *pLength);
 	// el registro (/log y /logdata)
 	THTTPStatus SendLog (u8 *pBuffer, unsigned *pLength);

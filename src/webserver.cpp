@@ -582,7 +582,7 @@ THTTPStatus CZXWebServer::GetContent (const char *pPath, const char *pParams, co
 			   || strcmp (pPath, "/ren") == 0 || strcmp (pPath, "/mv") == 0
 			   || strcmp (pPath, "/cp") == 0 || strcmp (pPath, "/edsave") == 0
 			   || (strcmp (pPath, "/config") == 0 && pFormData != 0 && *pFormData != '\0')
-			   || strcmp (pPath, "/dbgcmd") == 0;
+			   || strcmp (pPath, "/pi") == 0 || strcmp (pPath, "/dbgcmd") == 0;
 	if ((bChanges || strcmp (pPath, "/load") == 0) && !ValidCSRF (pParams, pFormData))
 	{
 		Message = T ("Petición caducada: vuelve a cargar la página");
@@ -682,6 +682,17 @@ THTTPStatus CZXWebServer::GetContent (const char *pPath, const char *pParams, co
 				ConfigRequest ("", &Message);		// cmdline.txt, otra vez (o el aviso)
 			}
 			return SendConfig (nPage, Message, pBuffer, pLength);
+		}
+	}
+	else if (strcmp (pPath, "/pi") == 0)
+	{
+		if (!WebConfig () || !HaveSettings ())
+		{
+			Message = T ("La configuración desde la web está apagada («Configuración por web», página 9, en la Pi)");
+		}
+		else
+		{
+			return SendPi (pFormData, pBuffer, pLength);
 		}
 	}
 	else if (strcmp (pPath, "/edit") == 0 || strcmp (pPath, "/edsave") == 0)
@@ -2890,6 +2901,137 @@ form.pend span{flex:1;min-width:14em}form.pend button{font:inherit;padding:4px 1
 .now{background:#1c1f55;border-left:4px solid #36efde;padding:8px;margin:8px 0}.now b{color:#36efde}
 </style>)";
 
+// «La Pi» (en la página de Actualización): reiniciar, apagar, imagen segura y
+// configuración de fábrica, en tarjetas; cada una pregunta antes en una
+// ventana de la página, y lo hace el bucle del emulador (WebPiPoll)
+static const char PiStyle[] = R"(<style>
+.pi{margin:18px 0 8px}.pi h2{font-size:1em;color:#eeeb46;margin:0 0 4px}.pi .sub{color:#8a8ca0;font-size:.9em;margin:0 0 10px}
+.pig{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:820px}@media(max-width:640px){.pig{grid-template-columns:1fr}}
+.pc{display:flex;flex-direction:column;gap:8px;background:#181b4c;border:1px solid #2a2e6e;border-radius:8px;padding:12px 14px}
+.pc .t{display:flex;align-items:center;gap:10px;font-weight:600}
+.pc .i{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#23276a;color:#7fd6ff;font-size:16px;flex:none}
+.pc p{margin:0;color:#a9abbd;font-size:.88em;line-height:1.35;flex:1}
+.pc button,.dlg button{font:inherit;font-size:.92em;padding:6px 14px;border-radius:6px;cursor:pointer;border:1px solid #3a3f8a;background:#23276a;color:#e8e8e8}
+.pc button{align-self:flex-start}.pc button:hover,.dlg button:hover{border-color:#7fd6ff}
+.pc.main .i{background:#36efde;color:#10123a}.pc.main button,.dlg button.y{background:#36efde;border-color:#36efde;color:#10123a;font-weight:600}
+.pc.danger{border-color:#5a2a3a}.pc.danger .i{background:#3a1c2c;color:#ff5a50}
+.pc.danger button{background:transparent;border-color:#ff5a50;color:#ff5a50}.pc.danger button:hover{background:#ff5a50;color:#10123a}
+.dlg button.y.d{background:#ff5a50;border-color:#ff5a50}
+.ov{position:fixed;inset:0;background:rgba(5,6,25,.72);display:flex;align-items:center;justify-content:center;padding:16px}.ov[hidden]{display:none}
+.dlg{background:#181b4c;border:1px solid #2a2e6e;border-radius:10px;max-width:420px;width:100%;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.dlg h3{margin:0 0 8px;color:#eeeb46;font-size:1.05em}.dlg p{margin:0 0 16px;color:#a9abbd;font-size:.92em;line-height:1.4}
+.dlg .b{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.dlg label{display:flex;gap:8px;align-items:center;font-size:.9em;margin:-6px 0 14px}.dlg label[hidden]{display:none}
+.off{display:flex;justify-content:center;padding:40px 0}.off .dlg{text-align:center}
+.off .ic{width:56px;height:56px;border-radius:50%;background:#36efde;color:#10123a;font-size:28px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+</style>)";
+
+static void AppendPiSection (CString *pHtml, boolean bDirty)
+{
+	struct { const char *pDo; const char *pClass; const char *pIcon; const char *pTitle; const char *pText;
+		 const char *pButton; const char *pAsk; const char *pAskText; } Cards[] =
+	{
+		{"reboot", "", "&#8635;", T ("Reiniciar"), T ("Vuelve a arrancar la Pi."), T ("Reiniciar"),
+		 T ("¿Reiniciar la Pi?"), T ("La Pi vuelve a arrancar; esta página volverá a contestar en unos segundos.")},
+		{"poweroff", " main", "&#9211;", T ("Apagar"), T ("Guarda lo pendiente y cierra la tarjeta. Después ya puedes desenchufarla."),
+		 T ("Apagar la Pi"), T ("¿Apagar la Pi?"),
+		 T ("Se guarda lo pendiente y se cierra la tarjeta. Para encenderla otra vez, desenchúfala y vuelve a enchufarla (en la Pi 5 y la 500, con su botón).")},
+		{"safe", "", "&#9635;", T ("Imagen segura"),
+		 T ("Reinicia con el HDMI a 640x480, sin modos ni compuesto: para cuando la tele no ve nada."),
+		 T ("Reiniciar en modo seguro"), T ("¿Reiniciar con la imagen segura?"),
+		 T ("Como la R al arrancar: se quitan de config.txt el modo HDMI y lo del compuesto (la copia, en config.rescate).")},
+		{"factory", " danger", "&#9888;", T ("Configuración de fábrica"),
+		 T ("Pone config.txt y cmdline.txt como vienen. Los tuyos quedan en los .rescate."),
+		 T ("Volver a la de fábrica"), T ("¿Volver a la configuración de fábrica?"),
+		 T ("Como mayúsculas + R al arrancar: config.txt y cmdline.txt de fábrica; los tuyos, en config.rescate y cmdline.rescate.")},
+	};
+	CString Line, A, B, C, D;
+	pHtml->Append (PiStyle);
+	Line.Format ("<section class=\"pi\"><h2>%s</h2><div class=\"sub\">%s</div><div class=\"pig\">",
+		     T ("La Pi"), T ("Reiniciar, apagar o recuperar la imagen sin tener que estar delante de la Pi."));
+	pHtml->Append (Line);
+	for (unsigned i = 0; i < sizeof Cards / sizeof Cards[0]; i++)
+	{
+		HTMLEscape (Cards[i].pTitle, &A);
+		HTMLEscape (Cards[i].pText, &B);
+		HTMLEscape (Cards[i].pAsk, &C);
+		HTMLEscape (Cards[i].pAskText, &D);
+		Line.Format ("<div class=\"pc%s\"><div class=\"t\"><span class=\"i\">%s</span>%s</div><p>%s</p>"
+			     "<button type=\"button\" data-do=\"%s\" data-q=\"%s\" data-t=\"%s\" data-s=\"%u\">",
+			     Cards[i].pClass, Cards[i].pIcon, (const char *) A, (const char *) B, Cards[i].pDo,
+			     (const char *) C, (const char *) D, i < 2 && bDirty ? 1 : 0);
+		pHtml->Append (Line);
+		HTMLEscape (Cards[i].pButton, &A);
+		pHtml->Append (A);
+		pHtml->Append ("</button></div>");
+	}
+	HTMLEscape (T ("Guardar antes los cambios sin guardar"), &A);
+	HTMLEscape (T ("Cancelar"), &B);
+	Line.Format ("</div></section><div class=\"ov\" id=\"piov\" hidden><form class=\"dlg\" method=\"post\" action=\"/pi\">"
+		     "<h3 id=\"piq\"></h3><p id=\"pit\"></p><label id=\"pil\"><input type=\"checkbox\" name=\"save\" value=\"1\" checked> %s</label>"
+		     "<input type=\"hidden\" name=\"do\" id=\"pido\"><div class=\"b\"><button type=\"button\" id=\"pino\">%s</button>"
+		     "<button type=\"submit\" class=\"y\" id=\"piyes\"></button></div></form></div>",
+		     (const char *) A, (const char *) B);
+	pHtml->Append (Line);
+	pHtml->Append ("<script>(function(){var o=document.getElementById('piov');function $(i){return document.getElementById(i)}"
+		       "document.querySelectorAll('.pc button').forEach(function(b){b.onclick=function(){"
+		       "$('piq').textContent=b.dataset.q;$('pit').textContent=b.dataset.t;$('pido').value=b.dataset.do;"
+		       "$('piyes').textContent=b.textContent;$('piyes').className=b.closest('.danger')?'y d':'y';$('pil').hidden=b.dataset.s!='1';o.hidden=false}});"
+		       "$('pino').onclick=function(){o.hidden=true};o.onclick=function(e){if(e.target==o)o.hidden=true};"
+		       "document.addEventListener('keydown',function(e){if(e.key=='Escape')o.hidden=true})})();</script>");
+}
+
+// POST /pi (do=reboot|poweroff|safe|factory, save=1): lo pide al bucle del
+// emulador y contesta ya, antes de que la Pi se reinicie o se pare
+THTTPStatus CZXWebServer::SendPi (const char *pFormData, u8 *pBuffer, unsigned *pLength)
+{
+	char Do[16], Save[4];
+	GetParam (pFormData, "do", Do, sizeof Do);
+	GetParam (pFormData, "save", Save, sizeof Save);
+	int nUpd = s_pSettings->Find ("updboot");
+	unsigned nPage = nUpd >= 0 ? s_pSettings->GetDef (nUpd).nPage : 0;
+	if (   strcmp (Do, "reboot") != 0 && strcmp (Do, "poweroff") != 0
+	    && strcmp (Do, "safe") != 0 && strcmp (Do, "factory") != 0)
+	{
+		return SendConfig (nPage, "", pBuffer, pLength);
+	}
+	CString Request, Result;
+	Request.Format ("!pi=%s%s", Do, strcmp (Save, "1") == 0 ? ",save" : "");
+	if (!ConfigRequest (Request, &Result) || Result.GetLength () > 0)
+	{
+		return SendConfig (nPage, Result, pBuffer, pLength);
+	}
+
+	boolean bOff = strcmp (Do, "poweroff") == 0;
+	CString Html, Line, A, B, C;
+	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
+	if (!bOff)
+	{
+		Html.Append ("<meta http-equiv=\"refresh\" content=\"25;url=/\">");	// (después de arrancar, con contraseña, se vuelve a entrar)
+	}
+	Html.Append (PageStyle);
+	Html.Append (PiStyle);
+	Line.Format ("<h1>ZXMetalCircle %s</h1>", ZXCIRCLE_VERSION);
+	Html.Append (Line);
+	HTMLEscape (bOff ? T ("La Pi está parada") : T ("La Pi se está reiniciando"), &A);
+	HTMLEscape (bOff ? T ("Todo está guardado y la tarjeta, cerrada: ya puedes desenchufarla. Para encenderla otra vez, desenchúfala y vuelve a enchufarla (en la Pi 5 y la 500, con su botón de encendido).")
+			 : T ("Esta página se vuelve a cargar sola cuando la Pi haya arrancado."), &B);
+	HTMLEscape (bOff ? T ("Esta página ya no contesta.") : T ("Si no vuelve, recárgala tú en unos segundos."), &C);
+	Line.Format ("<div class=\"off\"><div class=\"dlg\"><div class=\"ic\">%s</div><h3>%s</h3><p>%s</p>"
+		     "<p style=\"margin:0;font-size:.82em;color:#8a8ca0\">%s</p></div></div></body></html>",
+		     bOff ? "&#9211;" : "&#8635;", (const char *) A, (const char *) B, (const char *) C);
+	Html.Append (Line);
+	AddToken (&Html);
+	unsigned nLen = Html.GetLength ();
+	if (nLen > *pLength)
+	{
+		return HTTPInternalServerError;
+	}
+	memcpy (pBuffer, (const char *) Html, nLen);
+	*pLength = nLen;
+	return HTTPOK;
+}
+
 THTTPStatus CZXWebServer::SendConfig (unsigned nPage, const char *pMessage, u8 *pBuffer, unsigned *pLength)
 {
 	unsigned nPages = CSettings::GetPageCount ();
@@ -3081,6 +3223,12 @@ THTTPStatus CZXWebServer::SendConfig (unsigned nPage, const char *pMessage, u8 *
 		Line.Format ("<div class=\"note\">%s</div>",
 			     T ("Lo de la propia web (si está encendida, su contraseña y lo que deja hacer) solo se cambia en la Pi: así nadie puede abrirla desde la red."));
 		Html.Append (Line);
+	}
+	// «La Pi», en la página de Actualización
+	int nUpd = s_pSettings->Find ("updboot");
+	if (!bReadOnly && nUpd >= 0 && s_pSettings->GetDef (nUpd).nPage == nPage)
+	{
+		AppendPiSection (&Html, s_pSettings->IsDirty ());
 	}
 	// el menú ☰ se cierra al tocar fuera
 	Html.Append ("<script>document.addEventListener('click',function(e){if(!e.target.closest('.secs'))"
