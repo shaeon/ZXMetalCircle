@@ -4831,7 +4831,26 @@ void CKernel::SetupROMLists (void)
 				if (   (Info.fattrib & AM_DIR) || Info.fsize != ROMs[i].nSize
 				    || strchr (Info.fname, ' ') != 0 || strlen (Info.fname) > 60
 				    || strcasecmp (Info.fname, ZX81_ROM_NAME) == 0	// el ZX81 va por F7
-				    || strcasecmp (Info.fname, ROMs[i].pDefaultName) == 0)	// ya es la primera
+				    || strcasecmp (Info.fname, ROMs[i].pDefaultName) == 0	// ya es la primera
+				    || strncasecmp (Info.fname, "tk90x-", 6) == 0		// las de los TK (por
+				    || strncasecmp (Info.fname, "tk95-", 5) == 0)		// versión e idioma)
+				{
+					continue;
+				}
+
+				// ni las de otros modelos o periféricos (inves.rom, trdos.rom,
+				// gluk.rom...): con ellas la de 48K pasaba de 24 y las últimas
+				// (zx48k_hsp.rom) no salían
+				boolean bOther = FALSE;
+				for (unsigned k = 0; k < sizeof ROMs / sizeof ROMs[0]; k++)
+				{
+					if (   k != i && strchr (ROMs[k].pDefaultName, '.') != 0
+					    && strcasecmp (Info.fname, ROMs[k].pDefaultName) == 0)
+					{
+						bOther = TRUE;
+					}
+				}
+				if (bOther)
 				{
 					continue;
 				}
