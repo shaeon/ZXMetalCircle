@@ -223,6 +223,8 @@ jobs:
           ./netstats_test
           g++ -O2 -std=c++17 -I. -I$S -o summertime_test summertime_test.cpp $S/summertime.cpp
           ./summertime_test
+          g++ -O2 -std=c++17 -I. -I$S -o romlabels_test romlabels_test.cpp $S/romlabels.cpp $S/romlabels81.cpp
+          ./romlabels_test
           g++ -O2 -std=c++17 -I. -I$S -o debugctl_test debugctl_test.cpp $S/debugctl.cpp
           ./debugctl_test
           g++ -O2 -std=c++17 -I. -I$S -o padprofile_test padprofile_test.cpp $S/padprofile.cpp

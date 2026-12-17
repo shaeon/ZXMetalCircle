@@ -39,6 +39,38 @@ static boolean IsROM48 (const CDebugTarget *pTarget)
 	return TRUE;
 }
 
+// La ROM «mejorada» del ZX81 (ediciones 2 y 3, y la de la ZX81+, que cambia
+// unos saltos pero deja las rutinas donde estaban): los nombres de
+// romlabels81.cpp. La primera edición tiene casi todo corrido.
+static boolean IsROM81 (const CDebugTarget *pTarget)
+{
+	static const struct
+	{
+		u16 nAddress;
+		u8 Bytes[6];
+		unsigned nCount;
+	}
+	Check[] =
+	{
+		{0x0002, {0x01, 0xFF, 0x7F, 0xC3}, 4},		// START: LD BC,$7FFF / JP (RAM-CHECK)
+		{0x0029, {0x9D, 0x19}, 2},				// JP CALCULATE ($199D; en la 1.ª, $199C)
+		{0x0300, {0x46, 0x0F}, 2},
+		{0x03A9, {0x55, 0x0F}, 2},
+		{0x1915, {0x00, 0xB0, 0x00, 0x31, 0x00, 0x30}, 6},	// stk-zero, stk-one...
+	};
+	for (const auto &C : Check)
+	{
+		for (unsigned i = 0; i < C.nCount; i++)
+		{
+			if (pTarget->DebugPeek ((u16) (C.nAddress + i)) != C.Bytes[i])
+			{
+				return FALSE;
+			}
+		}
+	}
+	return TRUE;
+}
+
 static void AppendHex (CString *pOut, const CDebugTarget *pTarget, u16 nAddress, unsigned nCount)	// (como la CPU)
 {
 	static const char Digits[] = "0123456789ABCDEF";
@@ -77,9 +109,9 @@ boolean CKernel::DebugState (CString *pJSON)
 		     pCPU->getRegIX (), pCPU->getRegIY (), pCPU->getRegSP (), pCPU->getRegPC (),
 		     pCPU->getRegI (), pCPU->getRegR ());
 	pJSON->Append (Part);
-	Part.Format ("\"im\":%u,\"iff1\":%u,\"iff2\":%u,\"halt\":%u,\"wz\":%u,\"rom48\":%u,",
+	Part.Format ("\"im\":%u,\"iff1\":%u,\"iff2\":%u,\"halt\":%u,\"wz\":%u,\"rom48\":%u,\"rom81\":%u,",
 		     (unsigned) pCPU->getIM (), pCPU->isIFF1 () ? 1 : 0, pCPU->isIFF2 () ? 1 : 0,
-		     pCPU->isHalted () ? 1 : 0, pCPU->getMemPtr (), IsROM48 (pTarget) ? 1 : 0);
+		     pCPU->isHalted () ? 1 : 0, pCPU->getMemPtr (), IsROM48 (pTarget) ? 1 : 0, IsROM81 (pTarget) ? 1 : 0);
 	pJSON->Append (Part);
 
 	// por qué ha parado (1 punto de parada, 2 paso, 3 hasta aquí, 4
