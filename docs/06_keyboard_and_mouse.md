@@ -64,7 +64,7 @@ The first time the firmware detects under-voltage, a warning is also shown at th
 
 ## SD card files from the file browser (F2)
 
-In the file browser (Alt+F5, or F1 and ENTER), **F2** opens a list of what can be done with the selected entry: **Copy**, **Move**, **Rename...**, **Delete...** and **New folder...** (on `[..]`, only the new folder; folders are not copied, but they can be moved). With the GPIO keyboard, F2 is extended mode + 2.
+In the file browser (Alt+F5, or F1 and ENTER), **F2** opens a list of what can be done with the selected entry: **Copy**, **Move**, **Rename...**, **Delete...**, **Load at startup** (or **Don't load it at startup**; see guide 5) and **New folder...** (on `[..]`, only the new folder; folders are not copied, but they can be moved). With the GPIO keyboard, F2 is extended mode + 2.
 
 - **Rename** opens a line with the current name and the cursor before the extension. It types lowercase; capitals with Shift or CAPS SHIFT + letter; symbols with Ctrl or SYMBOL SHIFT + the key, as on the Spectrum: SS+8 `(`, SS+9 `)`, SS+0 `_`, SS+J `-`, SS+M `.`, SS+N `,`, SS+K `+`, SS+L `=`, SS+1 `!`, SS+2 `@`, SS+3 `#`, SS+4 `$`, SS+5 `%`, SS+6 `&`, SS+7 `'`, SS+Y `[`, SS+U `]`. The dot and hyphen of a USB keyboard work too. The cursor keys move the cursor, Home and End (CAPS SHIFT + 1 and 2) go to the ends, DELETE (CAPS SHIFT + 0) deletes the character on the left and Del (CAPS SHIFT + 9) the one under the cursor.
 - **Delete** always asks, with "No, keep it" selected on entry. Folders only if they are empty.

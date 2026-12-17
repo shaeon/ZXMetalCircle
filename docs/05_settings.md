@@ -11,6 +11,9 @@ All the options go on a single line:
 | Option | Values | Default |
 | --- | --- | --- |
 | `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, with its 4K ROM or with the 8K one), `zx81` (Sinclair ZX81), `zx81plus` (Paul Farrow's ZX81+, on the 128K) | `128k` |
+| `autorun=` | A file on the SD loaded at power-on (path from the root; with spaces, in quotes); see «Loading something at power-on and kiosk mode» | (nothing) |
+| `kiosk=` | `1`: kiosk mode (no menus; see below), `0` | `0` |
+| `kioskidle=` | In kiosk mode, idle minutes before loading the autorun again: `0` (no), `2`, `5`, `10`, `30` | `0` |
 | `tkula=` | TK90X and TK95 ULA: `50` (Microdigital at 50 Hz: Uruguay), `60` (Microdigital at 60 Hz: Brazil) or `ferranti` (the first export units; 48K timings) | `50` |
 | `tkrom=` | TK90X ROM: `v3` (Rodolfo Guerra's, the most compatible), `v1` (original, the most widespread) or `v2` (original; the TK95 always has it). Applied at once: with a TK, it restarts with the new ROM | `v3` |
 | `tkturbo=` | `1` (with the TK90X and the v3 ROM: standard tape blocks play with the v3 turbo timings, about 4000 baud, and load about 2.6 times faster with fast or real loading; v1 and v2 cannot read them), `0` (the usual timings) | `0` |
@@ -151,6 +154,16 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 - **G** saves the values in `cmdline.txt`. It keeps the file's other options (`hdd=`, `ip=`, `logdev=`…) and their order, changes the ones already there and adds those that are not at their default value. It leaves a copy in `cmdline.bak` first.
 - **R** restarts the Raspberry Pi. It asks for confirmation ("No" is the highlighted option) and, if there are unsaved changes, offers to save them first. Before restarting, everything pending is saved: +3 disks, microdrive cartridges, the Spectranet flash, what esxDOS wrote and the RS232 output.
 - The settings show what is in `cmdline.txt` (read again when opened if there are no pending changes, in case it was changed from the web page), plus whatever is changed with the keys: F4, F6, F7, F9, F10, Alt+B, Alt+S and the peripherals (Alt+T/X/L). So G also saves those changes. What changes by itself, such as the model when loading a 128K snapshot, does not go into the settings, so it is not saved by accident. If something is unsaved, the screen says so.
+
+## Loading something at power-on and kiosk mode
+
+- **Load at startup** (`autorun=`, page 1): a file on the SD (the path from the root: `autorun=juegos/manic.z80`; if it has spaces, in quotes: `autorun="juegos/Manic Miner.tap"`) loaded by itself at power-on, after 2 seconds, as if chosen in the browser. Choose it in the browser: **F2** on the file, «Load at startup»; it is saved to `cmdline.txt` at once (with quotes if needed) if there were no other changes. **To remove it**: F2 on that same file, «Don't load it at startup», or F2 on any other one, «Don't load anything at startup»; in the settings, ENTER or DEL on «Load at startup»; on the web, leave it empty.
+  - A **snapshot** or a **program** (`.z80`, `.sna`, `.szx`, `.p`, `.z81`, `.256`…): loaded as is, with its model.
+  - A **Spectrum tape** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.wav`): inserted, the machine is reset and the load is typed by itself: `LOAD ""` on the 48K ones (also the Timex, TK and Inves); ENTER in the menu of the 128K, +2, +2A, +3 and +3e (the loader is the first entry); on the Spanish 128K, which has no menu, a key and `load ""` in its editor. On the Pentagons and the Scorpion it is only inserted (their menu is different). It follows «Tape loading» as set (instant, fast or real).
+  - If the file is not there, a warning is shown and it starts as usual. **Holding K** at power-on (when it is about to load, after 2 seconds) skips it.
+- **Kiosk mode** (`kiosk=1`, page 1, on restart): to leave the emulator at an exhibition or in a cabinet. No menus or emulator keys: only **reset** (F12, Alt+R or the button; it loads «Load at startup» again, or resets if there is nothing), **pause** and the **volume** remain. The web becomes read-only, without the settings or the debugger, and no messages appear on screen.
+  - **Leaving it**: holding **K for 2 seconds** in the first seconds after power-on turns it off until restart (and, if nothing has loaded yet, nothing loads); or remove `kiosk=1` from `cmdline.txt` on the PC. Shift + R at power-on (factory settings) also removes it.
+  - **Idle: reload** (`kioskidle=`, 2, 5, 10 or 30 minutes; kiosk only): if nobody touches the keyboard, the gamepads or the joystick for that long, «Load at startup» is loaded again, ready for the next person.
 
 ## Hiding files: excluir.txt
 

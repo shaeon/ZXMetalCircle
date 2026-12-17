@@ -2304,14 +2304,14 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		{
 			// RePág/AvPág: no es una página más
 		}
-		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58)
-			 && CSettings::IsAction (Index[m_nSettingsRow]))
+		else if (   (nKey == HID_KEY_ENTER || nKey == 0x58 || (nKey == 0x4C && CSettings::IsFile (Index[m_nSettingsRow])))
+			 && (CSettings::IsAction (Index[m_nSettingsRow]) || CSettings::IsFile (Index[m_nSettingsRow])))
 		{
-			m_nChangedSetting = Index[m_nSettingsRow];	// fila de acción: la hace el kernel
+			m_nChangedSetting = Index[m_nSettingsRow];	// fila de acción (o un fichero: ENTER o SUPR): la hace el kernel
 			Result = MenuResultSettingAction;
 		}
 		else if (   (nKey == HID_KEY_LEFT || nKey == HID_KEY_RIGHT)
-			 && CSettings::IsAction (Index[m_nSettingsRow]))
+			 && (CSettings::IsAction (Index[m_nSettingsRow]) || CSettings::IsFile (Index[m_nSettingsRow])))
 		{
 			// las flechas no hacen nada en una fila de acción (el resto de
 			// teclas, RePág, AvPág, G, R, ESC..., siguen más abajo)

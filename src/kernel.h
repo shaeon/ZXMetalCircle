@@ -162,6 +162,16 @@ private:
 	void StopRealZX81 (void);			// vuelve al Spectrum (si no lo estaba)
 	boolean IsRealZX81Active (void) const		{ return m_pMachine == m_pZX81Machine && m_pZX81Machine != 0; }
 	boolean IsRealZX81ROMPresent (TOtherModel Model = OtherZX81);
+	// Cargar algo al encender y el modo kiosco (kernelautorun.cpp)
+	void AutorunInit (void);
+	void AutorunFrame (void);			// tras cada cuadro emulado
+	void AutorunLoad (void);			// el fichero de autorun= (y su carga tecleada)
+	void KioskEscapeCheck (void);			// la K al arrancar
+	boolean IsKioskKeyHeld (void);
+	void KioskReset (void);
+	void TypistAdd (u8 nKey1, u8 nKey2);
+	void TypistAddText (const char *pText);
+	boolean AutorunMenuResult (TMenuResult Result);	// la fila de la configuración
 	boolean IsSpectrumActive (void) const		{ return m_pMachine == m_pSpectrum; }
 	boolean SpectrumOnly (void);			// con otra máquina, avisa y da FALSE
 	void SetMachine (CMachine *pMachine);
@@ -788,6 +798,16 @@ private:
 	const u8		*m_pZX81EdROM[3];	// roms/zx81-ed1.rom, -ed2 y -ed3 (al usarlas)
 	unsigned		m_nStartOther;		// model=zx81 (o zx80...): arrancarlo al empezar
 	const u8		*m_pZX80ROM;		// roms/zx80.rom (al usarla)
+	// autorun= y el modo kiosco (kernelautorun.cpp)
+	boolean			m_bKiosk;		// kiosk=1 (y sin quitar con la K)
+	unsigned		m_nKioskIdleFrames;	// kioskidle= (0: no)
+	unsigned		m_nIdleFrames;		// cuadros sin tocar nada
+	int			m_nAutorunWait;		// cuadros hasta cargar el autorun (-1: ya)
+	unsigned		m_nKioskEscapeStart, m_nKioskEscapeHeld;
+	boolean			m_bKioskEscapeDone;
+	u8			m_Typist[48][2];	// lo que se teclea solo (matriz: fila * 8 + bit)
+	unsigned		m_nTypistCount, m_nTypistPos, m_nTypistFrame;
+	int			m_nTypistDelay;
 	// LOAD y SAVE del ZX81 y el ZX80 (kernelzx81.cpp): la «cinta» es el
 	// último programa cargado desde el navegador o la web
 	class CZX8xSD : public CZX8xFiles
@@ -843,7 +863,7 @@ private:
 	char			m_FileName[MENU_NAME_LEN];	// lo elegido (UTF-8, como en la SD)
 	boolean			m_bFileHasEntry;	// hay algo elegido (no "..")
 	boolean			m_bFileIsDir;
-	unsigned		m_FileOption[8];	// línea de la lista -> opción
+	unsigned		m_FileOption[10];	// línea de la lista -> opción
 	char			m_ClipPath[MENU_PATH_LEN];	// marcado para copiar o mover ("" = nada)
 	boolean			m_bClipMove;
 	char			m_PasteName[MENU_NAME_LEN];	// con qué nombre se copia

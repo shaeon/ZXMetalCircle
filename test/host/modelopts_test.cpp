@@ -7,6 +7,7 @@
 //
 //   g++ -O2 -std=c++17 -I. -I$S -o modelopts_test modelopts_test.cpp $S/settings.cpp t_stub.cpp
 #include "settings.h"
+#include "cmdlinetok.h"
 #include <initializer_list>
 #include <stdio.h>
 #include <string.h>
@@ -329,6 +330,31 @@ int main (void)
 		chk ("guardar: tabkey= y altgrkey= por defecto, no se escriben",
 		     strstr (Out, "tabkey") == 0 && strstr (Out, "altgrkey") == 0);
 		chk ("guardar: lo que no es de la tabla, igual", strstr (Out, "logdev=ttyS1") != 0);
+	}
+
+	// autorun= con espacios: entre comillas en cmdline.txt, como una sola opción
+	{
+		chk ("autorun: ruta con espacios válida", CSettings::IsValidPath ("juegos/Manic Miner.tap"));
+		chk ("autorun: con comillas, \\ o |, no", !CSettings::IsValidPath ("a\"b.tap") && !CSettings::IsValidPath ("a\\b.tap")
+		     && !CSettings::IsValidPath ("a|b.tap"));
+		const char *pLine = "tape=fast autorun=\"juegos/Manic Miner.tap\" logdev=ttyS1\n";
+		const char *pEnd = CmdLineTokenEnd (pLine + 10);
+		chk ("cmdline: entre comillas, los espacios no separan", strncmp (pEnd, " logdev", 7) == 0);
+		char Value[128];
+		CmdLineUnquote (pLine + 18, pEnd - pLine - 18, Value, sizeof Value);
+		chk ("cmdline: el valor sin las comillas", strcmp (Value, "juegos/Manic Miner.tap") == 0);
+		S.SetValue ("autorun", "juegos/Manic Miner.tap");
+		char Out[512];
+		S.Merge (pLine, Out, sizeof Out);
+		chk ("guardar: autorun con comillas, una vez y en su sitio",
+		     strstr (Out, " autorun=\"juegos/Manic Miner.tap\" logdev=ttyS1") != 0 && strstr (Out, "Miner.tap\"\"") == 0);
+		S.SetValue ("autorun", "juegos/manic.z80");
+		S.Merge (pLine, Out, sizeof Out);
+		chk ("guardar: sin espacios, sin comillas", strstr (Out, "autorun=juegos/manic.z80 logdev") != 0);
+		chk ("web: se quitan las comillas que se escriban",
+		     S.SetFromWeb ((unsigned) S.Find ("autorun"), "\"SD:/juegos/Manic Miner.tap\"")
+		     && strcmp (S.GetValue ((unsigned) S.Find ("autorun")), "juegos/Manic Miner.tap") == 0);
+		S.SetValue ("autorun", "");
 	}
 
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);

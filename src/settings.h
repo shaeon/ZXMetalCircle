@@ -28,7 +28,7 @@ struct TSettingDef
 	boolean bLive;			// se aplica al momento (si no, al reiniciar)
 };
 
-#define SETTINGS_MAX		160
+#define SETTINGS_MAX		170
 // Página de las opciones propias del modelo elegido (Issue, nieve, ULA y ROM
 // del TK...): no es una página más (RePág/AvPág no llegan), se abre con ENTER
 // en «Opciones del modelo» de la página 1 y solo enseña las de ese modelo
@@ -83,6 +83,10 @@ public:
 	// se ejecutan con ENTER y nunca se escriben en cmdline.txt. Lo que se ve
 	// a la derecha lo pone el kernel con SetActionText.
 	static boolean IsAction (unsigned nIndex);
+	// Una ruta de la SD (pValues = "*fichero": autorun=); se elige en el
+	// navegador y en la Pi ENTER la quita; en la web se escribe
+	static boolean IsFile (unsigned nIndex);
+	static boolean IsValidPath (const char *p);
 	// Opciones que van en config.txt (las lee el firmware al arrancar), no
 	// en cmdline.txt: scaling_kernel=. Las lee y las escribe el kernel
 	static boolean IsConfigTxt (unsigned nIndex);
@@ -142,6 +146,7 @@ public:
 	// Línea nueva de cmdline.txt a partir de la que hay (pOld): cambia o
 	// añade las opciones de la tabla y conserva todo lo demás.
 	void Merge (const char *pOld, char *pOut, unsigned nOutSize) const;
+	void MergeItem (unsigned nIndex, char *pItem) const;	// clave=valor (con espacios, entre comillas)
 
 private:
 	char m_PadId[SETTING_MAX_PADS][SETTING_PAD_ID];	// mandos conectados

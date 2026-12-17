@@ -49,6 +49,9 @@ static const TOptionDef Options[] =
 	{"zx81hz",	"50|60"},
 	{"zx81fps",	"smooth|exact"},
 	{"zx81vhold",	"fixed|auto"},
+	{"autorun",	0},
+	{"kiosk",	"0|1"},
+	{"kioskidle",	"0|2|5|10|30"},
 	{"zx81savesd",	"0|1"},
 	{"gpioaudio",	"0|1"},
 	{"ulaplus",	"0|1"},
@@ -278,10 +281,7 @@ unsigned CheckOptions (const char *pCmdLine, char *pMessage, unsigned nSize, TOp
 		}
 
 		const char *pToken = p;
-		while (*p != '\0' && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n')
-		{
-			p++;
-		}
+		p = CmdLineTokenEnd (p);		// (entre comillas, con espacios)
 		unsigned nToken = p - pToken;
 
 		const char *pEq = pToken;

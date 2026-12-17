@@ -61,7 +61,9 @@ enum				// las líneas de la lista de F2
 	FileOptionCopy,
 	FileOptionMove,
 	FileOptionPaste,
-	FileOptionForget
+	FileOptionForget,
+	FileOptionAutorun,
+	FileOptionAutorunOff
 };
 
 enum				// ya hay uno con ese nombre: las líneas
@@ -157,6 +159,25 @@ void CKernel::FileShowOptions (void)
 		m_Menu.SetChoiceItem (m_nFileOptions++, T ("Renombrar..."));
 		m_FileOption[m_nFileOptions] = FileOptionDelete;
 		m_Menu.SetChoiceItem (m_nFileOptions++, T ("Borrar..."));
+		if (!m_bFileIsDir && strncmp (m_FileDir, "SD:", 3) == 0)	// (autorun=: un fichero de la SD)
+		{
+			CString Path;
+			JoinPath (m_FileDir, m_FileName, &Path);
+			m_FileOption[m_nFileOptions] = FileOptionAutorun;
+			m_Menu.SetChoiceItem (m_nFileOptions++, strcasecmp ((const char *) Path + 4, CurrentOption ("autorun", "")) == 0
+								 ? T ("No cargarlo al arrancar") : T ("Cargar al arrancar"));
+		}
+	}
+	if (*CurrentOption ("autorun", "") != '\0')	// (si hay otro: quitarlo desde aquí)
+	{
+		CString Path;
+		JoinPath (m_FileDir, m_FileName, &Path);
+		if (   m_bFileIsDir || !m_bFileHasEntry || strncmp (m_FileDir, "SD:", 3) != 0
+		    || strcasecmp ((const char *) Path + 4, CurrentOption ("autorun", "")) != 0)
+		{
+			m_FileOption[m_nFileOptions] = FileOptionAutorunOff;
+			m_Menu.SetChoiceItem (m_nFileOptions++, T ("No cargar nada al arrancar"));
+		}
 	}
 	m_FileOption[m_nFileOptions] = FileOptionNewFolder;
 	m_Menu.SetChoiceItem (m_nFileOptions++, T ("Nueva carpeta..."));
@@ -633,6 +654,44 @@ boolean CKernel::FileMenuResult (TMenuResult Result)
 			case FileOptionForget:
 				FileForgetClip ();
 				FileBack (m_bFileHasEntry ? m_FileName : 0, 0, 0);
+				break;
+
+			case FileOptionAutorun:
+				{
+					// autorun= (sin «SD:/»): se guarda ya en cmdline.txt, si no
+					// había otros cambios sin guardar (si los había, con ellos, G)
+					CString Path;
+					JoinPath (m_FileDir, m_FileName, &Path);
+					const char *pRel = (const char *) Path + 4;
+					if (!CSettings::IsValidPath (pRel))	// (con comillas, o muy larga)
+					{
+						FileBack (m_FileName, T ("%s: no puede cargarse al arrancar"), m_FileName);
+						break;
+					}
+					boolean bOff = strcasecmp (pRel, CurrentOption ("autorun", "")) == 0;
+					boolean bWasDirty = m_Settings.IsDirty ();
+					m_Settings.SetValue ("autorun", bOff ? "" : pRel);
+					if (!bWasDirty)
+					{
+						SaveSettings ();
+					}
+					FileBack (m_FileName, bOff ? T ("Ya no se carga al arrancar: %s")
+								  : bWasDirty ? T ("Se cargará al arrancar (G en la configuración): %s")
+								  : T ("Se cargará al arrancar: %s"), m_FileName);
+				}
+				break;
+
+			case FileOptionAutorunOff:
+				{
+					boolean bWasDirty = m_Settings.IsDirty ();
+					m_Settings.SetValue ("autorun", "");
+					if (!bWasDirty)
+					{
+						SaveSettings ();
+					}
+					FileBack (m_bFileHasEntry ? m_FileName : 0, bWasDirty ? T ("Ya no se carga nada al arrancar (G en la configuración)")
+										      : T ("Ya no se carga nada al arrancar"), 0);
+				}
 				break;
 
 			default:

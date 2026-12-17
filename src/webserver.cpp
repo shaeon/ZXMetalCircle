@@ -3257,7 +3257,19 @@ THTTPStatus CZXWebServer::SendConfig (unsigned nPage, const char *pMessage, u8 *
 
 			CString Field;
 			Field.Format ("o_%s", Def.pKey);
-			if (CSettings::IsEditable (i))
+			if (CSettings::IsFile (i))
+			{
+				// una ruta de la SD (autorun=)
+				CString Value;
+				HTMLEscape (s_pSettings->GetValue (i), &Value);
+				HTMLEscape (T (Def.pNames), &Esc);
+				Line.Format ("<input name=\"%s\" value=\"%s\" placeholder=\"%s\" maxlength=\"%u\" "
+					     "autocapitalize=\"off\" spellcheck=\"false\"%s>",
+					     (const char *) Field, (const char *) Value, (const char *) Esc,
+					     SETTING_VALUE_LEN - 9, bOff ? " disabled" : "");
+				Html.Append (Line);
+			}
+			else if (CSettings::IsEditable (i))
 			{
 				// se escriben: la IP, el servidor de hora (la contraseña, en la Pi)
 				CString Value;

@@ -23,6 +23,8 @@
 // Tras emular cada cuadro (también a velocidad xN)
 void CKernel::MachineFrame (void)
 {
+	AutorunFrame ();			// autorun=, su carga tecleada y el kiosco
+
 	if (!IsSpectrumActive ())
 	{
 		// el ZX81 y el ZX80: el papel de la impresora, si se acaba

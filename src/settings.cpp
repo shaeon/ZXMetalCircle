@@ -7,6 +7,7 @@
 // (at your option) any later version.
 //
 #include "settings.h"
+#include "cmdlinetok.h"
 #include "i18n.h"
 #include "machine.h"
 #include "gsavail.h"
@@ -85,6 +86,10 @@ static TSettingDef Settings[] =
 	{"sdmode",	N_("Puertos del Soundrive"), SETTINGS_MODEL_PAGE, "1|2", N_("0F 1F 4F 5F|F1 F3 F9 FB"),	"1",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
+	// lo que se carga al encender (una ruta de la SD; ver kernelautorun.cpp) y el modo kiosco
+	{"autorun",	N_("Cargar al arrancar"),	0, "*fichero", N_("nada (F2 en el navegador)"),	"",	TRUE},
+	{"kiosk",	N_("Modo kiosco"),	0, "0|1", N_("no|sí (sin menús)"),			"0",	FALSE},
+	{"kioskidle",	N_("Sin jugar, recargar"), 0, "0|2|5|10|30", N_("no|a los 2 min|a los 5 min|a los 10 min|a los 30 min"), "0", TRUE},
 	{"snow",	N_("Efecto nieve"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"p3elang",	N_("Idioma del +3e"),	SETTINGS_MODEL_PAGE, "es|en", N_("español|inglés"),		"es",	TRUE},
 	{"tkula",	N_("ULA del TK"),		SETTINGS_MODEL_PAGE, "50|60|ferranti", N_("Microdigital 50Hz|Microdigital 60Hz|Ferranti"), "50", TRUE},
@@ -417,6 +422,28 @@ boolean CSettings::IsConfigTxt (unsigned nIndex)
 		   || strcmp (Settings[nIndex].pKey, "video") == 0);
 }
 
+// Un fichero de la SD (autorun=): se ve la ruta; en la Pi, ENTER la quita (se
+// elige en el navegador, F2); en la web, se escribe
+boolean CSettings::IsFile (unsigned nIndex)
+{
+	return nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pValues, "*fichero") == 0;
+}
+
+// Una ruta para autorun=, desde la raíz de la SD: puede llevar espacios (en
+// cmdline.txt va entonces entre comillas: ver MergeItem), pero no comillas
+boolean CSettings::IsValidPath (const char *p)
+{
+	unsigned n = 0;
+	for (; *p != '\0'; p++, n++)
+	{
+		if ((u8) *p < ' ' || *p == '"' || *p == '\\' || *p == '|' || (u8) *p == 0x7F)
+		{
+			return FALSE;
+		}
+	}
+	return n < SETTING_VALUE_LEN - 8;
+}
+
 boolean CSettings::IsAction (unsigned nIndex)
 {
 	return nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pValues, "*accion") == 0;
@@ -508,7 +535,7 @@ const char *CSettings::GetValueName (unsigned nIndex) const
 		snprintf (Name, sizeof Name, T ("ENTER: %s"), pInfo != 0 ? pInfo->pLabel : OtherModelList[nOther].pLabel);
 		return Name;
 	}
-	if (IsEditable (nIndex) || IsAction (nIndex))
+	if (IsEditable (nIndex) || IsAction (nIndex) || IsFile (nIndex))
 	{
 		return m_Value[nIndex][0] != '\0' ? m_Value[nIndex] : T (Settings[nIndex].pNames);
 	}
@@ -714,7 +741,7 @@ void CSettings::SetPerModel (unsigned nIndex, boolean bOn)
 
 unsigned CSettings::GetValueCount (unsigned nIndex)
 {
-	if (nIndex >= NUM_SETTINGS || IsEditable (nIndex) || IsAction (nIndex) || IsPad (nIndex))
+	if (nIndex >= NUM_SETTINGS || IsEditable (nIndex) || IsAction (nIndex) || IsFile (nIndex) || IsPad (nIndex))
 	{
 		return 0;
 	}
@@ -809,7 +836,7 @@ void CSettings::Step (unsigned nIndex, int nDirection)
 		StepModel (strcmp (pStepKey, "_marca") == 0, nDirection);
 		return;
 	}
-	if (IsEditable (nIndex) || IsAction (nIndex))
+	if (IsEditable (nIndex) || IsAction (nIndex) || IsFile (nIndex))
 	{
 		return;				// se escriben (ver CMenu)
 	}
@@ -854,6 +881,19 @@ void CSettings::Step (unsigned nIndex, int nDirection)
 	m_bDirty = TRUE;
 }
 
+// «clave=valor» para cmdline.txt; con espacios (una ruta de autorun=), el
+// valor entre comillas
+void CSettings::MergeItem (unsigned nIndex, char *pItem) const
+{
+	strcpy (pItem, Settings[nIndex].pKey);
+	strcat (pItem, strchr (m_Value[nIndex], ' ') != 0 ? "=\"" : "=");
+	strcat (pItem, m_Value[nIndex]);
+	if (strchr (m_Value[nIndex], ' ') != 0)
+	{
+		strcat (pItem, "\"");
+	}
+}
+
 void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 {
 	boolean Done[NUM_SETTINGS];
@@ -878,10 +918,7 @@ void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 			break;
 		}
 		const char *pToken = p;
-		while (*p != '\0' && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n')
-		{
-			p++;
-		}
+		p = CmdLineTokenEnd (p);		// (entre comillas, con espacios)
 		unsigned nToken = p - pToken;
 
 		const char *pEq = pToken;
@@ -906,9 +943,7 @@ void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 			{
 				if (!Done[i] && !IsConfigTxt (i))	// (las de config.txt, fuera)
 				{
-					strcpy (Item, Settings[i].pKey);
-					strcat (Item, "=");
-					strcat (Item, m_Value[i]);
+					MergeItem (i, Item);
 					Done[i] = TRUE;
 				}
 				nToken = 0;		// (repetida: se quita)
@@ -940,9 +975,7 @@ void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 			continue;
 		}
 		char Item[160];
-		strcpy (Item, Settings[i].pKey);
-		strcat (Item, "=");
-		strcat (Item, m_Value[i]);
+		MergeItem (i, Item);
 		if (n + strlen (Item) + 2 < nOutSize)
 		{
 			if (n > 0)
@@ -1474,7 +1507,7 @@ static void WebModel (unsigned nItem, const char **ppKey, const char **ppLabel, 
 
 unsigned CSettings::GetChoiceCount (unsigned nIndex) const
 {
-	if (nIndex >= NUM_SETTINGS || IsEditable (nIndex) || !IsWebRow (nIndex))
+	if (nIndex >= NUM_SETTINGS || IsEditable (nIndex) || IsFile (nIndex) || !IsWebRow (nIndex))
 	{
 		return 0;
 	}
@@ -1603,6 +1636,20 @@ boolean CSettings::SetFromWeb (unsigned nIndex, const char *pValue)
 	if (nIndex >= NUM_SETTINGS || !IsWebRow (nIndex) || IsWebLocked (nIndex))
 	{
 		return FALSE;
+	}
+	if (IsFile (nIndex))
+	{
+		// (sin «SD:/» delante: desde la raíz; sin comillas, si se ponen)
+		char Path[SETTING_VALUE_LEN];
+		CmdLineUnquote (pValue, strlen (pValue), Path, sizeof Path);
+		const char *p = strncasecmp (Path, "SD:/", 4) == 0 ? Path + 4 : *Path == '/' ? Path + 1 : Path;
+		if (!IsValidPath (p))
+		{
+			return FALSE;
+		}
+		SetValue (nIndex, p);
+		m_bDirty = TRUE;
+		return TRUE;
 	}
 	if (IsEditable (nIndex))
 	{

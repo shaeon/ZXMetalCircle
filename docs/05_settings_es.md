@@ -11,6 +11,9 @@ Todas las opciones van en una sola línea:
 | Opción | Valores | Por defecto |
 | --- | --- | --- |
 | `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, con su ROM de 4K o con la de 8K), `zx81` (Sinclair ZX81), `zx81plus` (la ZX81+ de Paul Farrow, en el 128K) | `128k` |
+| `autorun=` | Un fichero de la SD que se carga al encender (la ruta desde la raíz; con espacios, entre comillas); ver «Cargar algo al encender y modo kiosco» | (nada) |
+| `kiosk=` | `1`: modo kiosco (sin menús; ver abajo), `0` | `0` |
+| `kioskidle=` | Con el kiosco, minutos sin tocar nada para volver a cargar el autorun: `0` (no), `2`, `5`, `10`, `30` | `0` |
 | `tkula=` | ULA del TK90X y el TK95: `50` (Microdigital a 50 Hz: Uruguay), `60` (Microdigital a 60 Hz: Brasil) o `ferranti` (los primeros de exportación; los tiempos del 48K) | `50` |
 | `tkrom=` | ROM del TK90X: `v3` (la de Rodolfo Guerra, la más compatible), `v1` (original, la más difundida) o `v2` (original; el TK95 siempre la lleva). Se aplica al momento: con un TK, se reinicia con la ROM nueva | `v3` |
 | `tkturbo=` | `1` (con el TK90X y la ROM v3: los bloques estándar de las cintas suenan con los tiempos turbo de la v3, unos 4000 baudios, y cargan unas 2,6 veces más deprisa en carga rápida o real; la v1 y la v2 no los leen), `0` (los tiempos de siempre) | `0` |
@@ -151,6 +154,16 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 - **G** guarda los valores en `cmdline.txt`. Conserva el resto de opciones del fichero (`hdd=`, `ip=`, `logdev=`…) y su orden, cambia las que ya estaban y añade las que no tienen su valor por defecto. Antes deja una copia en `cmdline.bak`.
 - **R** reinicia la Raspberry Pi. Pide confirmación ("No" es la opción marcada) y, si hay cambios sin guardar, ofrece guardarlos antes. Antes de reiniciar se guarda todo lo pendiente: discos del +3, cartuchos de microdrive, la flash de la Spectranet, lo grabado por esxDOS y la salida del RS232.
 - La configuración muestra lo que hay en `cmdline.txt` (se vuelve a leer al abrirla si no hay cambios pendientes, por si se ha cambiado desde la web), más lo que se cambie con las teclas: F4, F6, F7, F9, F10, Alt+B, Alt+S y los periféricos (Alt+T/X/L). Así G también sirve para guardar esos cambios. Lo que cambia solo, como el modelo al cargar un snapshot de 128K, no pasa a la configuración, para no guardarlo sin querer. Si hay algo sin guardar, se avisa en la pantalla.
+
+## Cargar algo al encender y modo kiosco
+
+- **Cargar al arrancar** (`autorun=`, página 1): un fichero de la SD (la ruta desde la raíz: `autorun=juegos/manic.z80`; si tiene espacios, entre comillas: `autorun="juegos/Manic Miner.tap"`) que se carga solo al encender, a los 2 segundos, como si se eligiera en el navegador. Se elige en el navegador: **F2** sobre el fichero, «Cargar al arrancar»; se guarda ya en `cmdline.txt` (con las comillas si hacen falta) si no había otros cambios. **Para quitarlo**: F2 sobre ese mismo fichero, «No cargarlo al arrancar», o F2 sobre cualquier otro, «No cargar nada al arrancar»; en la configuración, ENTER o SUPR en «Cargar al arrancar»; en la web, dejarlo vacío.
+  - Un **snapshot** o un **programa** (`.z80`, `.sna`, `.szx`, `.p`, `.z81`, `.256`…): se carga tal cual, con su modelo.
+  - Una **cinta del Spectrum** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.wav`): se pone, se hace un reset y se teclea sola la carga: `LOAD ""` en los de 48K (también los Timex, TK e Inves); ENTER en el menú de los 128K, +2, +2A, +3 y +3e (el cargador es el primero); en el 128K español, que no tiene menú, una tecla y `load ""` en su editor. En los Pentagon y el Scorpion solo se pone (su menú es otro). Va con «Carga de cintas» como esté (instantánea, rápida o real).
+  - Si el fichero no está, se avisa y se arranca como siempre. **Manteniendo la K** al encender (cuando se va a cargar, a los 2 segundos), no se carga.
+- **Modo kiosco** (`kiosk=1`, página 1, al reiniciar): para dejar el emulador en una exposición o un mueble. Sin menús ni teclas del emulador: solo quedan **reset** (F12, Alt+R o el pulsador; vuelve a cargar lo de «Cargar al arrancar», o un reset si no hay nada), **pausa** y el **volumen**. La web queda en solo lectura, sin la configuración ni el depurador, y no salen avisos en la pantalla.
+  - **Salir**: mantener la **K 2 segundos** en los primeros segundos tras encender lo quita hasta reiniciar (y, si aún no se ha cargado, tampoco carga nada); o quitar `kiosk=1` de `cmdline.txt` en el PC. Mayúsculas + R al encender (la configuración de fábrica) también lo quita.
+  - **Sin jugar, recargar** (`kioskidle=`, 2, 5, 10 o 30 minutos; solo con el kiosco): si nadie toca el teclado, los mandos ni el joystick en ese tiempo, vuelve a cargar lo de «Cargar al arrancar», para que quede listo para el siguiente.
 
 ## Ocultar ficheros: excluir.txt
 

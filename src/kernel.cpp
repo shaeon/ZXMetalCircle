@@ -354,6 +354,13 @@ CKernel::CKernel (void)
 	m_bZX81 = FALSE;
 	m_bStartZX81 = FALSE;
 	m_pZX81Machine = 0;
+	m_bKiosk = FALSE;
+	m_nKioskIdleFrames = m_nIdleFrames = 0;
+	m_nAutorunWait = -1;
+	m_nKioskEscapeStart = m_nKioskEscapeHeld = 0;
+	m_bKioskEscapeDone = TRUE;
+	m_nTypistCount = m_nTypistPos = m_nTypistFrame = 0;
+	m_nTypistDelay = 0;
 	m_pZX81EdROM[0] = m_pZX81EdROM[1] = m_pZX81EdROM[2] = 0;
 	m_nStartOther = OtherModelCount;
 	m_pZX80ROM = 0;
@@ -938,6 +945,7 @@ void CKernel::ParseOptions (void)
 	{
 		m_nStartOther = FindOtherModel (pModel);	// el ZX81 o el ZX80, al empezar (Run)
 	}
+	m_bKiosk = m_Options.GetAppOptionDecimal ("kiosk", 0) == 1;	// (modo kiosco: kernelautorun.cpp)
 
 	// Idioma (lang=, SD:/locales): antes de los avisos de las opciones
 	SetupLanguages ();
@@ -2038,6 +2046,10 @@ static void CopyMessage (char *pOut, unsigned nSize, const char *pText)
 
 void CKernel::ShowMessage (const char *pMessage)
 {
+	if (m_bKiosk)
+	{
+		return;				// (el modo kiosco: sin avisos)
+	}
 	CopyMessage (m_Message, sizeof m_Message, pMessage);
 	m_nMessageFrames = MESSAGE_FRAMES;
 }
@@ -2761,14 +2773,18 @@ void CKernel::StartNetwork (void)
 	// web=1 (completa), ro (solo lectura) o 0 (apagada); webpass= contraseña
 	const char *pWeb = m_Options.GetAppOptionString ("web", "1");
 	WebSetInUseCheck (WebInUse, this);
-	m_Network.SetWebOptions (strcmp (pWeb, "0") == 0 ? 0 : (strcasecmp (pWeb, "ro") == 0 ? 2 : 1),
-				 m_Options.GetAppOptionString ("webpass", ""));
+	unsigned nWebMode = strcmp (pWeb, "0") == 0 ? 0 : (strcasecmp (pWeb, "ro") == 0 ? 2 : 1);
+	if (m_bKiosk && nWebMode == 1)
+	{
+		nWebMode = 2;			// (el kiosco: la web, en solo lectura)
+	}
+	m_Network.SetWebOptions (nWebMode, m_Options.GetAppOptionString ("webpass", ""));
 	m_Network.SetWebProtect (strcmp (m_Options.GetAppOptionString ("webprotect", "1"), "0") != 0);
 	m_Network.SetWebEdit (WebEditValue (m_Options.GetAppOptionString ("webedit", "1")));
-	m_Network.SetWebConfig (strcmp (m_Options.GetAppOptionString ("webconfig", "1"), "0") != 0);
+	m_Network.SetWebConfig (!m_bKiosk && strcmp (m_Options.GetAppOptionString ("webconfig", "1"), "0") != 0);
 	m_Network.SetWebLog (strcmp (m_Options.GetAppOptionString ("weblog", "0"), "1") == 0);
 	WebSetSettings (&m_Settings);
-	m_Network.SetWebDebug (strcmp (m_Options.GetAppOptionString ("debugweb", "0"), "1") == 0);
+	m_Network.SetWebDebug (!m_bKiosk && strcmp (m_Options.GetAppOptionString ("debugweb", "0"), "1") == 0);
 	static const TWebDebug Debug = {WebDebugState, WebDebugRead, WebDebugCommand, WebDebugHeat, WebDebugScreen, 0};
 	static TWebDebug DebugHere;
 	DebugHere = Debug;
@@ -3677,20 +3693,11 @@ boolean CKernel::FindCmdLineOption (const char *pCmdLine, const char *pKey, char
 			p++;
 		}
 		const char *pToken = p;
-		while (*p != '\0' && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n')
-		{
-			p++;
-		}
+		p = CmdLineTokenEnd (p);		// (autorun="a b.tap": una sola)
 		if (   (unsigned) (p - pToken) > nKey && strncmp (pToken, pKey, nKey) == 0
 		    && pToken[nKey] == '=')
 		{
-			unsigned n = p - pToken - nKey - 1;
-			if (n > nSize - 1)
-			{
-				n = nSize - 1;
-			}
-			memcpy (pValue, pToken + nKey + 1, n);
-			pValue[n] = '\0';
+			CmdLineUnquote (pToken + nKey + 1, p - pToken - nKey - 1, pValue, nSize);
 			bFound = TRUE;
 		}
 	}
@@ -7523,6 +7530,10 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		{
 			// pokes (Alt+C, Alt+O, P en la ayuda): su lista y sus líneas de texto
 		}
+		else if (AutorunMenuResult (Result))
+		{
+			// «Cargar al arrancar»: quitarlo
+		}
 		else if (FileMenuResult (Result))
 		{
 			// F2 en el navegador: renombrar, borrar, carpeta nueva
@@ -7899,6 +7910,22 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	if (rEvent.nKey == HID_KEY_F1 + 4)
 	{
 		Action = (bAlt != m_bF5Files || !IsSpectrumActive ()) ? ActionFiles : ActionNMI;
+	}
+
+	// el modo kiosco: solo reset (que vuelve a cargar el autorun), pausa y
+	// volumen
+	if (m_bKiosk)
+	{
+		if (Action == ActionReset)
+		{
+			KioskReset ();
+			return;
+		}
+		if (   Action != ActionPause && Action != ActionVolumeUp && Action != ActionVolumeDown
+		    && Action != ActionMute)
+		{
+			return;
+		}
 	}
 
 	// F11 con el ZX81 o el ZX80: arrancar el papel de la impresora
@@ -8382,7 +8409,14 @@ void CKernel::HandleGPIOKeyboard (void)
 	{
 		if (m_nResetReleased >= 3 && !m_Menu.IsOpen () && !m_bPaused)
 		{
-			ResetMachine ();
+			if (m_bKiosk)
+			{
+				KioskReset ();		// (el kiosco: vuelve a cargar el autorun)
+			}
+			else
+			{
+				ResetMachine ();
+			}
 		}
 		m_nResetReleased = 0;
 	}
@@ -8924,6 +8958,7 @@ TShutdownMode CKernel::Run (void)
 	{
 		StartRealZX81 ((TOtherModel) m_nStartOther);	// model=zx81, zx80...
 	}
+	AutorunInit ();				// autorun= y el kiosco (kernelautorun.cpp)
 
 	if (UpdateInit ())
 	{
@@ -8991,6 +9026,7 @@ TShutdownMode CKernel::Run (void)
 		FlushLogSD ();			// el registro, a la web y a la SD (logsd=)
 		HandleGPIOKeyboard ();
 		RescueCheck ();		// R al arrancar (los primeros segundos)
+		KioskEscapeCheck ();	// y la K, que quita el modo kiosco
 		RefreshPoll ();		// «Frecuencia de la pantalla»
 		GenlockPoll ();		// «Frecuencia exacta»
 		WebConfigPoll ();	// cambios de la configuración desde la web

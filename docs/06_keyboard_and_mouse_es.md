@@ -64,7 +64,7 @@ La primera vez que el firmware detecta bajo voltaje, además, sale un aviso abaj
 
 ## Ficheros de la SD desde el navegador (F2)
 
-En el navegador de ficheros (Alt+F5, o F1 y ENTER), **F2** abre una lista con lo que se puede hacer con lo elegido: **Copiar**, **Mover**, **Renombrar...**, **Borrar...** y **Nueva carpeta...** (en `[..]`, solo la carpeta nueva; las carpetas no se copian, pero sí se mueven). Con el teclado GPIO, F2 es modo extendido + 2.
+En el navegador de ficheros (Alt+F5, o F1 y ENTER), **F2** abre una lista con lo que se puede hacer con lo elegido: **Copiar**, **Mover**, **Renombrar...**, **Borrar...**, **Cargar al arrancar** (o **No cargarlo al arrancar**; ver la guía 5) y **Nueva carpeta...** (en `[..]`, solo la carpeta nueva; las carpetas no se copian, pero sí se mueven). Con el teclado GPIO, F2 es modo extendido + 2.
 
 - **Renombrar** abre una línea con el nombre de ahora y el cursor delante de la extensión. Se escribe en minúsculas; las mayúsculas, con Mayúsculas o CAPS SHIFT + letra; los símbolos, con Ctrl o SYMBOL SHIFT + la tecla, como en el Spectrum: SS+8 `(`, SS+9 `)`, SS+0 `_`, SS+J `-`, SS+M `.`, SS+N `,`, SS+K `+`, SS+L `=`, SS+1 `!`, SS+2 `@`, SS+3 `#`, SS+4 `$`, SS+5 `%`, SS+6 `&`, SS+7 `'`, SS+Y `[`, SS+U `]`. El punto y el guion de un teclado USB también valen. Los cursores mueven el cursor, Inicio y Fin (CAPS SHIFT + 1 y 2) van a los extremos, BORRAR (CAPS SHIFT + 0) borra el de la izquierda y SUPR (CAPS SHIFT + 9) el del cursor.
 - **Borrar** siempre pregunta, con «No, dejarlo» elegido al entrar. Las carpetas, solo si están vacías.
