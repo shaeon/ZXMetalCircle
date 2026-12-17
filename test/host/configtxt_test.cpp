@@ -48,8 +48,21 @@ int main (void)
 	// sin la opción: antes de la primera sección
 	const char *pNo = "arm_64bit=0\ndisable_overscan=1\n\n[pi4]\narm_64bit=1\n";
 	chk ("sin ella, no está (y la GPU usa la 6)", Get (pNo) == "(no)");
-	chk ("sin ella: se añade antes de la primera sección",
-	     Set (pNo, "6") == "arm_64bit=0\ndisable_overscan=1\n\nscaling_kernel=6\n[pi4]\narm_64bit=1\n");
+	chk ("sin ella: se añade tras la última de arriba (el blanco sigue antes de la sección)",
+	     Set (pNo, "6") == "arm_64bit=0\ndisable_overscan=1\nscaling_kernel=6\n\n[pi4]\narm_64bit=1\n");
+
+	// comentarios pegados a la sección: van con ella
+	const char *pTail = "enable_uart=1\n\n# Pi 3 y Zero 2 W: 64 bits\n[pi3]\narm_64bit=1\n";
+	chk ("con un comentario encima de la sección: la nueva, antes del blanco y del comentario",
+	     Set (pTail, "6") == "enable_uart=1\nscaling_kernel=6\n\n# Pi 3 y Zero 2 W: 64 bits\n[pi3]\narm_64bit=1\n");
+	chk ("comentario pegado sin blanco: antes de él",
+	     Set ("a=1\n# de la sección\n[pi4]\n", "6") == "a=1\nscaling_kernel=6\n# de la sección\n[pi4]\n");
+	chk ("un comentario con un blanco detrás no va con la sección",
+	     Set ("# config\n\n# Pi 4\n[pi4]\n", "6") == "# config\nscaling_kernel=6\n\n# Pi 4\n[pi4]\n");
+	chk ("la que dejaban mal las versiones de antes se sube",
+	     Set ("enable_uart=1\n\n# Pi 3\nscaling_kernel=8\n[pi3]\nb=2\n", "6") == "enable_uart=1\nscaling_kernel=6\n\n# Pi 3\n[pi3]\nb=2\n");
+	chk ("sin secciones, los comentarios del final se quedan antes",
+	     Set ("a=1\n# fin\n", "6") == "a=1\n# fin\nscaling_kernel=6\n");
 
 	// comentada: no cuenta
 	const char *pComment = "#scaling_kernel=8\nenable_uart=1\n";
