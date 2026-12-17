@@ -533,7 +533,14 @@ void CKernel::DebugCommand (const char *pCommand)
 
 	if (strcmp (pCommand, "pause") == 0)
 	{
-		m_bPaused = TRUE;
+		if (!m_bPaused)
+		{
+			m_bPaused = TRUE;
+			if (!DebugFrameOpen ())
+			{
+				DebugPauseAfterInterrupt ();	// (entre dos cuadros: justo en la INT)
+			}
+		}
 		return;
 	}
 	if (strcmp (pCommand, "frame") == 0)
@@ -692,6 +699,33 @@ void CKernel::DebugCommand (const char *pCommand)
 	m_Debug.Start (Mode, pCPU->getRegPC (), pCPU->getRegSP (), nTarget, CDebugTarget::Peek, pTarget);
 	m_bPaused = FALSE;
 	m_nNextFrameTime = 0;
+}
+
+// «Paso sin interrupciones» también al pausar y al avanzar un cuadro: los dos
+// paran entre dos cuadros, que es justo cuando se acepta la INT del cuadro
+// siguiente (en un 48K esperando en un HALT, siempre en 0038). Si la CPU
+// está en la primera instrucción de la rutina, sigue hasta que vuelve y para
+// allí (si no vuelve en dos cuadros, para donde esté)
+boolean CKernel::DebugPauseAfterInterrupt (void)
+{
+	CDebugTarget *pTarget = DebugTarget ();
+	if (pTarget == 0 || !m_Debug.IsSkipInterrupts ())
+	{
+		return FALSE;
+	}
+	const Z80 *pCPU = pTarget->DebugCPU ();
+	u16 nReturn;
+	if (!CDebugControl::JustInterrupted (pCPU->getRegPC (), pCPU->getRegSP (), pCPU->isIFF1 (), pCPU->isIFF2 (),
+					     pCPU->getIM () == Z80::IM2 ? 2 : 1, pCPU->getRegI (),
+					     CDebugTarget::Peek, pTarget, &nReturn))
+	{
+		return FALSE;
+	}
+	m_Debug.StartIntReturn (nReturn, pCPU->getRegSP (), CDebugTarget::Peek, pTarget);
+	m_bPaused = FALSE;
+	m_nNextFrameTime = 0;
+	m_nIntReturnFrames = 2;
+	return TRUE;
 }
 
 // Para la web (webserver.h)

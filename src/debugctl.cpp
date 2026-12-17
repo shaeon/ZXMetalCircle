@@ -32,6 +32,7 @@ CDebugControl::CDebugControl (void)
 	m_pPortNamer (0),
 	m_pNamerParam (0),
 	m_bSkipInts (true),
+	m_bFromPause (false),
 	m_bStepPushes (false),
 	m_nRasters (0),
 	m_nLastTstate (-1),
@@ -530,6 +531,7 @@ void CDebugControl::Start (TMode Mode, uint16_t nPC, uint16_t nSP, uint16_t nTar
 	m_nSP0 = nSP;
 	m_nTarget = nTarget;
 	m_Mode = Mode;
+	m_bFromPause = false;
 	if (Mode == ModeStep)
 	{
 		// (para ver si al paso le llega una interrupción: ver Check)
@@ -659,7 +661,7 @@ bool CDebugControl::Check (uint16_t nPC, uint16_t nSP, int nTstate, TDebugBankOf
 	}
 	if (bStop)
 	{
-		m_nReason = m_Mode == ModeTo ? 3 : 2;	// (ModeIntReturn: un paso)
+		m_nReason = m_Mode == ModeTo ? 3 : m_Mode == ModeIntReturn && m_bFromPause ? 6 : 2;	// (ModeIntReturn: un paso)
 		m_Mode = ModeNone;
 		return true;
 	}
@@ -676,6 +678,38 @@ bool CDebugControl::Check (uint16_t nPC, uint16_t nSP, int nTstate, TDebugBankOf
 		}
 	}
 	return false;
+}
+
+bool CDebugControl::JustInterrupted (uint16_t nPC, uint16_t nSP, bool bIFF1, bool bIFF2, unsigned nIM, uint8_t nI,
+				     TDebugRead *pRead, void *pParam, uint16_t *pReturn)
+{
+	if (bIFF1)
+	{
+		return false;			// (al aceptar una INT o una NMI, IFF1 queda a 0)
+	}
+	bool bEntry = nPC == 0x0066;		// la NMI (deja IFF2 como estaba)
+	if (!bEntry && !bIFF2)			// la INT pone los dos a 0
+	{
+		uint16_t nVector = 0x0038;	// IM 0 (con el bus a FF, un RST 38) e IM 1
+		if (nIM == 2)
+		{
+			uint16_t nTable = (uint16_t) ((nI << 8) | 0xFF);
+			nVector = pRead (nTable, pParam) | (pRead ((uint16_t) (nTable + 1), pParam) << 8);
+		}
+		bEntry = nPC == nVector;
+	}
+	if (!bEntry)
+	{
+		return false;
+	}
+	*pReturn = pRead (nSP, pParam) | (pRead ((uint16_t) (nSP + 1), pParam) << 8);
+	return true;
+}
+
+void CDebugControl::StartIntReturn (uint16_t nReturn, uint16_t nSP, TDebugRead *pRead, void *pParam)
+{
+	Start (ModeIntReturn, nReturn, (uint16_t) (nSP + 2), nReturn, pRead, pParam);
+	m_bFromPause = true;
 }
 
 unsigned CDebugControl::InstructionLength (uint16_t nAddress, TDebugRead *pRead, void *pParam)

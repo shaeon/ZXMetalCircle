@@ -248,6 +248,7 @@ private:
 	boolean DebugSetRegister (const char *p);
 	CDebugTarget *DebugTarget (void);		// la máquina que se depura (0: ninguna)
 	void UpdateDebugHooks (void);
+	boolean DebugPauseAfterInterrupt (void);	// (ver kerneldebug.cpp)
 	boolean DebugFrameOpen (void) const;
 	boolean DebugSetMemory (const char *p);
 	static boolean WebDebugState (CString *pJSON, void *pParam);
@@ -255,6 +256,7 @@ private:
 	static void WebDebugCommand (const char *pCommand, void *pParam);
 	static unsigned WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam);
 	boolean			m_bDebugFrame;		// avanzar un cuadro y volver a la pausa
+	unsigned		m_nIntReturnFrames;	// pausa tras la interrupción: cuadros que le quedan para volver
 	CDebugControl		m_Debug;		// puntos de parada y paso a paso (debugctl.h)
 	void SaveSettings (void);
 	boolean WriteConfigTxt (const char *pKey, const char *pValue);

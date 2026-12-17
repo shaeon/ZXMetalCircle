@@ -221,6 +221,39 @@ int main (void)
 	S->GetAudio ()->ClearBuffer ();
 	chk ("y sigue contando", S->GetFrameCount () == 1);
 
+	// pausa entre dos cuadros con el 48K esperando en el BASIC (en un HALT):
+	// la INT del cuadro siguiente ya está aceptada (PC en 0038); con «paso sin
+	// interrupciones», sigue hasta que vuelve (lo que hace el kernel al pausar)
+	S->SetModel (Model48K);
+	S->Reset ();
+	D.Stop ();
+	for (int i = 0; i < 100; i++)
+	{
+		S->RunFrame ();
+		S->GetAudio ()->ClearBuffer ();
+	}
+	uint16_t nRet = 0;
+	bool bJust = CDebugControl::JustInterrupted (PC (), SP (), S->m_CPU.isIFF1 (), S->m_CPU.isIFF2 (), 1,
+						      S->m_CPU.getRegI (), CSpectrum::DebugRead, S, &nRet);
+	chk ("pausa en el BASIC: en 0038, recién entrada la INT", !S->IsFrameOpen () && PC () == 0x0038 && bJust);
+	uint16_t nSPBefore = (uint16_t) (SP () + 2);
+	D.StartIntReturn (nRet, SP (), CSpectrum::DebugRead, S);
+	S->RunFrame ();
+	S->GetAudio ()->ClearBuffer ();
+	chk ("y sigue hasta la vuelta, con la pila como estaba (razón 6)",
+	     S->IsFrameOpen () && PC () == nRet && SP () == nSPBefore && D.GetReason () == 6 && S->m_CPU.isIFF1 ());
+	bJust = CDebugControl::JustInterrupted (PC (), SP (), S->m_CPU.isIFF1 (), S->m_CPU.isIFF2 (), 1,
+						 S->m_CPU.getRegI (), CSpectrum::DebugRead, S, &nRet);
+	chk ("fuera de la rutina no cuenta como recién interrumpida", !bJust);
+	chk ("IM 2: el vector de la tabla I*256+FF",
+	     [] { S->m_Mem.Write (0xBEFF, 0x34); S->m_Mem.Write (0xBF00, 0x12); uint16_t r;
+		  return CDebugControl::JustInterrupted (0x1234, 0x8000, false, false, 2, 0xBE, CSpectrum::DebugRead, S, &r)
+			 && !CDebugControl::JustInterrupted (0x0038, 0x8000, false, false, 2, 0xBE, CSpectrum::DebugRead, S, &r); } ());
+	chk ("NMI: en 0066 con IFF2 como estaba; con IFF1 a 1, no",
+	     [] { uint16_t r; return CDebugControl::JustInterrupted (0x0066, 0x8000, false, true, 1, 0, CSpectrum::DebugRead, S, &r)
+				    && !CDebugControl::JustInterrupted (0x0066, 0x8000, true, true, 1, 0, CSpectrum::DebugRead, S, &r); } ());
+	D.Stop ();
+
 	S->SetDebug (0);
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails ? 1 : 0;

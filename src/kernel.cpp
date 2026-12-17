@@ -345,6 +345,7 @@ CKernel::CKernel (void)
 	m_nLoadDepth = 0;
 	m_bModelNoted = FALSE;
 	m_bDebugFrame = FALSE;
+	m_nIntReturnFrames = 0;
 	m_nKeyLogOut = 0;
 	m_nKeyLogLost = 0;
 	m_bTKROMv3 = TRUE;
@@ -8078,6 +8079,10 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	case ActionPause:
 		m_bPaused = !m_bPaused;
 		m_nNextFrameTime = 0;
+		if (m_bPaused && m_Network.GetWebDebug () && !DebugFrameOpen ())
+		{
+			DebugPauseAfterInterrupt ();	// (con el depurador: como «Pausa» en la web)
+		}
 		break;
 
 	case ActionSaveSnapshot:
@@ -9057,7 +9062,25 @@ TShutdownMode CKernel::Run (void)
 			if (DebugFrameOpen ())
 			{
 				m_bPaused = TRUE;		// el depurador ha parado a mitad del cuadro
+				m_nIntReturnFrames = 0;
 				break;
+			}
+			if (m_nIntReturnFrames > 0)		// pausa tras la interrupción: si no ha vuelto
+			{
+				if (!m_Debug.IsIntReturning ())
+				{
+					m_nIntReturnFrames = 0;
+				}
+				else if (--m_nIntReturnFrames == 0)
+				{
+					m_Debug.Stop ();
+					m_Debug.SetReason (7);
+					m_bPaused = TRUE;
+				}
+			}
+			if (bDebugFrame)
+			{
+				DebugPauseAfterInterrupt ();	// «Avanzar un cuadro»: sin parar en la interrupción
 			}
 			m_Keyboard.TickHeld ();			// Alt+V: teclas mantenidas
 			MachineFrame ();			// lo propio de la máquina (kernelspectrum.cpp)

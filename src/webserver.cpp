@@ -2085,7 +2085,7 @@ function load(){if(busy)return;busy=true;get(urlS,function(t){busy=false;if(!t){
  if(s.p&&(!S||!S.p||S.f!=s.f||S.r.PC!=s.r.PC))base=prev;
  if(s.p)prev=s;S=s;lastKey=key;show()})}
 function show(){var s=S,r=s.r;
- $('stt').textContent=!s.p?D.rn:s.why==1?D.sbp+' '+hx(r.PC,4):s.why==3?D.sto+' '+hx(r.PC,4):s.why==2?D.sst:s.why==4&&s.hit?hitText(s.hit):s.why==5?D.sln+' '+Math.floor(s.rh/s.lw)+', '+D.cl+' '+(s.rh%s.lw)+' (T '+s.rh+')':D.ps;
+ $('stt').textContent=!s.p?D.rn:s.why==1?D.sbp+' '+hx(r.PC,4):s.why==3?D.sto+' '+hx(r.PC,4):s.why==2?D.sst:s.why==4&&s.hit?hitText(s.hit):s.why==5?D.sln+' '+Math.floor(s.rh/s.lw)+', '+D.cl+' '+(s.rh%s.lw)+' (T '+s.rh+')':s.why==6?D.pir:s.why==7?D.pinr:D.ps;
  document.body.classList.toggle('ed',!!s.p&&D.ro!='1');$('stt').className='stt'+(s.p?'':' run');
  ['run','pause'].forEach(function(i){$(i).hidden=(i=='run')!=!!s.p});
  ['frame','step','over','out'].forEach(function(i){$(i).disabled=!s.p||D.ro=='1'});
@@ -2303,7 +2303,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		"dvdivide", "dvzxmmc", "dvfdc3", "dvif1", "dvscld", "dvhsr", "dvulaplus", "dvcovox", "dvspecdrum",
 		"dvsdrive", "dvattr", "dvturbo", "dvfloat", "dvnone", "dvzxula", "dvnmion", "dvnmioff", "dvvsyncend",
 		"dvzxprn", "dvchroma", "dvzonxd", "dvzonxr", "zrom", "zromm", "zram", "zramm", "zlow", "qsudg", "dfx",
-		"slow", "fast", "tb", "zpl", "pla", "dvulaout"
+		"slow", "fast", "tb", "zpl", "pla", "dvulaout", "pir", "pinr"
 	};
 	const char *Texts[] =
 	{
@@ -2340,7 +2340,8 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		T ("RAM"), T ("eco de la RAM"), T ("RAM baja"), T ("RAM del QS UDG"),
 		T ("ejecutando la pantalla (la ULA le da NOP)"), T ("SLOW (NMI en cada línea)"),
 		T ("FAST"), T ("CPU a 7 MHz (los T, a 3,5 MHz)"), T ("Z80 (sin colores)"), T ("plano"),
-		T ("ULA (borde, MIC y altavoz)")
+		T ("ULA (borde, MIC y altavoz)"),
+		T ("En pausa, tras volver de la interrupción"), T ("En pausa: la interrupción no ha vuelto (dos cuadros)")
 	};
 	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
 	Html.Append (PageStyle);
@@ -2368,7 +2369,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		     "<button id=\"syb\" title=\"%s\">%s</button><span class=\"syms\" id=\"syn\"></span>"
 		     "<input type=\"file\" id=\"syf\" accept=\".sym,.map,.lbl,.txt,.def,.equ\" hidden>"
 		     "<span class=\"stt\" id=\"stt\"></span></div>", T ("Salir de la rutina"), T ("Avanzar un cuadro"),
-		     T ("Si en un paso llega una interrupción (INT o NMI), sigue hasta que vuelve en vez de parar en ella (en el ZX81 en modo SLOW hay una NMI en cada línea)"),
+		     T ("Si en un paso llega una interrupción (INT o NMI), sigue hasta que vuelve en vez de parar en ella (en el ZX81 en modo SLOW hay una NMI en cada línea). También al pausar y al avanzar un cuadro, que paran justo cuando entra la del cuadro siguiente"),
 		     pDis, T ("Paso sin interrupciones"),
 		     T ("Fichero de símbolos (.sym, .map…) con los nombres de tu programa; se queda en este navegador"), T ("Símbolos…"));
 	Html.Append (Line);

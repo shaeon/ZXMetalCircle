@@ -223,6 +223,19 @@ public:
 	void SetSkipInterrupts (bool bOn)	{ m_bSkipInts = bOn; }
 	bool IsSkipInterrupts (void) const	{ return m_bSkipInts; }
 
+	// Lo mismo al pausar o al avanzar un cuadro: se para entre dos cuadros,
+	// justo cuando se acaba de aceptar la INT del cuadro siguiente (y en el
+	// ZX81 en SLOW, la NMI). JustInterrupted: si la CPU está en la primera
+	// instrucción de la rutina (PC en 0038, en la de IM 2 con el bus a FF o
+	// en 0066, con IFF1 a 0) y adónde volverá; StartIntReturn: seguir hasta
+	// que vuelva allí con la pila como estaba (GetReason 6); si no vuelve,
+	// quien lo llamó para al cabo de un rato con SetReason (7)
+	static bool JustInterrupted (uint16_t nPC, uint16_t nSP, bool bIFF1, bool bIFF2, unsigned nIM, uint8_t nI,
+				     TDebugRead *pRead, void *pParam, uint16_t *pReturn);
+	void StartIntReturn (uint16_t nReturn, uint16_t nSP, TDebugRead *pRead, void *pParam);
+	bool IsIntReturning (void) const	{ return m_Mode == ModeIntReturn; }
+	void SetReason (unsigned nReason)	{ m_nReason = nReason; }
+
 	bool IsArmed (void) const
 	{
 		return m_Mode != ModeNone || m_nBreaks > 0 || m_nWatches > 0 || m_nRasters > 0 || m_bTrace || m_bPortLog;
@@ -233,7 +246,8 @@ public:
 	bool Check (uint16_t nPC, uint16_t nSP, int nTstate, TDebugBankOf *pBankOf, void *pParam);
 
 	// Por qué ha parado: 0 nada, 1 punto de parada, 2 paso, 3 seguir hasta
-	// aquí, 4 vigilancia, 5 línea del cuadro (GetRasterHit: cuál)
+	// aquí, 4 vigilancia, 5 línea del cuadro (GetRasterHit: cuál), 6 pausa
+	// tras volver de la interrupción, 7 pausa: la interrupción no ha vuelto
 	unsigned GetReason (void) const		{ return m_nReason; }
 	void ClearReason (void)			{ m_nReason = 0; }
 	unsigned GetRasterHit (void) const	{ return m_nRasterHit; }
@@ -298,6 +312,7 @@ private:
 	void *m_pNamerParam;
 
 	bool m_bSkipInts;
+	bool m_bFromPause;		// (ModeIntReturn desde la pausa: GetReason 6)
 	bool m_bStepPushes;		// y toca el SP (CALL, RST, PUSH, POP, RET, LD SP...)
 
 	unsigned m_Raster[DEBUG_MAX_RASTERS];
