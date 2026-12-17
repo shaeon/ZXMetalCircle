@@ -84,7 +84,7 @@ Todas las opciones van en una sola línea:
 | `specdrum=` | los modelos que llevan el **SpecDrum** de Cheetah (un DAC de 8 bits en el puerto DF), con los mismos nombres que `turbosound=`, `1` (todos los que pueden: los de Sinclair y el TC2048) o `0`. En la configuración, «SpecDrum» en las opciones de cada modelo | `0` |
 | `savefmt=` | `tap`, `tzx` (formato de las grabaciones con SAVE) | `tap` |
 | `snapformat=` | `z80`, `sna`, `szx` (formato de F8) | `z80` |
-| `savetrap=` | `1` (SAVE graba en `saves/` de la SD), `0` (desactivado; en el ZX80/ZX81, el SAVE lo hace la ROM, con sus rayas, y se guarda igual: ver la guía 12) | `1` |
+| `savetrap=` | `1` (SAVE graba en `saves/` de la SD), `0` (desactivado; en el ZX80/ZX81, el SAVE lo hace la ROM, con sus rayas, y solo se guarda con `zx81savesd=1`: ver la guía 12) | `1` |
 | `multiface=` | `1` (activo si está su ROM en la SD), `0` (desactivado) | `1` |
 | `gpioaudio=` | `1` (con `sounddev=sndpwm`, el audio sale también por GPIO12, en mono), `0` | `1` |
 | `gpiokbd=` | `48`, `plus3` (tipo de teclado por GPIO), `0` (ninguno) | `48` (`0` en las Pi 1 A y B, de 26 pines) |

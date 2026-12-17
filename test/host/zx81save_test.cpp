@@ -1,8 +1,10 @@
 // El SAVE de verdad del ZX81 (zx8xtapeout.cpp): con «SAVE a la SD» en «no»
-// (SetSaveTrap (FALSE)) el SAVE lo hace la ROM, la tele enseña las rayas (la
-// señal de la cinta sale por la sincronía) y lo que sale se oye y se guarda
-// en .P, igual que con el SAVE al momento. Antes, con savetrap=0, el ZX81
-// grababa igual al momento (lo avisó Pedro Gimeno).
+// (SetSaveTrap (FALSE)) el SAVE lo hace la ROM y la tele enseña las rayas (la
+// señal de la cinta sale por la sincronía); no se guarda nada, como en el
+// Spectrum, salvo con «SAVE de verdad, también a la SD» (SetSaveTrap (FALSE,
+// TRUE)): lo que sale se oye y se guarda en .P, igual que con el SAVE al
+// momento. Antes, con savetrap=0, el ZX81 grababa igual al momento (lo avisó
+// Pedro Gimeno).
 //
 //   (con las mismas FLAGS y CORE que las demás pruebas de la Action, y
 //   zx81machine.cpp)
@@ -130,8 +132,20 @@ int main (void)
 	chk ("al momento: grabado ab.p", Files.nSaves == 1 && Files.Name == "ab.p" && Files.Data.size () > 100);
 	std::vector<u8> Instant = Files.Data;
 
-	// SAVE "AB" de verdad
+	// SAVE "AB" de verdad, sin guardarlo: las rayas, y nada en la SD
 	Z->SetSaveTrap (FALSE);
+	TypeSave ();
+	int nNoSD = 0;
+	for (int i = 0; i < 1600; i++)
+	{
+		zrun (1);
+		int n = BlackRows ();
+		nNoSD = n > nNoSD ? n : nNoSD;
+	}
+	chk ("de verdad, sin la SD: las rayas, y no se guarda nada", nNoSD > 20 && Files.nSaves == 1);
+
+	// SAVE "AB" de verdad y también a la SD
+	Z->SetSaveTrap (FALSE, TRUE);
 	TypeSave ();
 	zrun (100);					// (los 5 segundos de silencio del principio)
 	chk ("de verdad: todavía nada", Files.nSaves == 1);

@@ -101,6 +101,7 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 :	m_pKeyboard (pKeyboard),
 	m_pFiles (0),
 	m_bSaveTrap (TRUE),
+	m_bSaveAlsoSD (FALSE),
 	m_bRealLoad (FALSE),
 	m_bTapePlaying (FALSE),
 	m_CPU (this),
@@ -624,7 +625,7 @@ void CZX81Machine::RunFrame (void)
 	m_nDone -= nFrame;
 	m_nFrames++;
 
-	if (!m_bSaveTrap && m_pFiles != 0 && m_TapeOut.Poll (Now ()))
+	if (!m_bSaveTrap && m_bSaveAlsoSD && m_pFiles != 0 && m_TapeOut.Poll (Now ()))
 	{
 		TapeOutSave ();			// (ha acabado un SAVE de verdad)
 	}
@@ -882,7 +883,7 @@ void CZX81Machine::outPort (uint16_t port, uint8_t value)
 	}
 	m_nTstates += 4;
 	TVSound (1);				// (acaba la VSYNC)
-	if (!m_bSaveTrap && m_pFiles != 0)
+	if (!m_bSaveTrap && m_bSaveAlsoSD && m_pFiles != 0)
 	{
 		m_TapeOut.Pulse (Now ());	// (el SAVE de verdad: un pulso por la cinta)
 	}

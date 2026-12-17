@@ -164,10 +164,17 @@ public:
 	// LOAD y SAVE al instante, con trampas en la ROM (como picozx81): con
 	// pFiles = 0, la ROM sigue a lo suyo (la cinta de verdad)
 	void SetFiles (CZX8xFiles *pFiles)	{ m_pFiles = pFiles; }
-	// TRUE (por defecto): el SAVE de la ROM, a la SD al momento; FALSE
-	// (savetrap=0): lo hace la ROM (con las rayas en la tele) y lo que sale
-	// por la cinta se oye (zx8xtapeout.h) y se guarda igual, en .P (.O)
-	void SetSaveTrap (boolean bTrap)	{ m_bSaveTrap = bTrap; m_TapeOut.Reset (); }
+	// bTrap TRUE (por defecto): el SAVE de la ROM, a la SD al momento;
+	// FALSE (savetrap=0): lo hace la ROM, con las rayas en la tele, y no se
+	// guarda (como en el Spectrum: sale por el sonido, para un casete de
+	// verdad), salvo con bAlsoSD (zx81savesd=1): lo que sale se oye
+	// (zx8xtapeout.h) y se guarda en .P (.O)
+	void SetSaveTrap (boolean bTrap, boolean bAlsoSD = FALSE)
+	{
+		m_bSaveTrap = bTrap;
+		m_bSaveAlsoSD = bAlsoSD;
+		m_TapeOut.Reset ();
+	}
 	// Un programa cargado desde fuera (el navegador, la web): como si se
 	// acabara de encender la máquina y de hacer LOAD, como en picozx81 (sus
 	// registros y variables del sistema). bP81: con su nombre delante. Con
@@ -292,6 +299,7 @@ private:
 	CZXKeyboard *m_pKeyboard;
 	CZX8xFiles *m_pFiles;
 	boolean m_bSaveTrap;
+	boolean m_bSaveAlsoSD;
 	CZX8xTapeOut m_TapeOut;		// (el SAVE de verdad)
 	void TapeOutSave (void);
 	void ZX80SaveName (char *Name, unsigned nSize);

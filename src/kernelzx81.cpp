@@ -79,6 +79,8 @@ void CKernel::SetMachine (CMachine *pMachine)
 	m_Input.SetMachineInput (m_pMachine->GetInput ());
 	m_Keyboard.ReleaseAll ();
 	m_nNextFrameTime = 0;
+	ApplySpeaker ();		// (el ZX80/ZX81, por el televisor)
+	m_pMachine->GetAudio ()->SetBeeperFilter (strcmp (CurrentOption ("beeperfilter", "1"), "0") != 0);
 }
 
 // Sus opciones (las del modelo en la configuración o cmdline.txt): la
@@ -109,11 +111,19 @@ void CKernel::ConfigureZX81 (void)
 	m_pZX81Machine->SetNTSC (strcmp (CurrentOption ("zx81hz", "50"), "60") == 0);
 	m_pZX81Machine->SetExactSpeed (strcmp (CurrentOption ("zx81fps", "smooth"), "exact") == 0);
 	m_pZX81Machine->SetVHoldAuto (strcmp (CurrentOption ("zx81vhold", "fixed"), "auto") == 0);
-	m_pZX81Machine->SetSaveTrap (strcmp (CurrentOption ("savetrap", "1"), "0") != 0);	// (con «no», el SAVE de la ROM)
+	ConfigureZX81Save ();
 	ConfigureZX81Sound ();
 	m_pZX81Machine->SetRealLoad (m_pSpectrum->GetTapeMode () == TapeModeNormal);	// (F6)
 	m_pZX81Machine->GetAudio ()->SetTapeSound (strcmp (CurrentOption ("tapesound", "1"), "0") != 0);
 	m_nNextFrameTime = 0;
+}
+
+// SAVE: a la SD al momento (savetrap=1) o el de la ROM, que no se guarda
+// salvo con zx81savesd=1 (sin reset)
+void CKernel::ConfigureZX81Save (void)
+{
+	m_pZX81Machine->SetSaveTrap (strcmp (CurrentOption ("savetrap", "1"), "0") != 0,
+				     strcmp (CurrentOption ("zx81savesd", "0"), "1") == 0);
 }
 
 // La tarjeta de sonido y el del televisor (sin reset)

@@ -4075,6 +4075,13 @@ void CKernel::ApplySetting (unsigned nIndex)
 		const char *pLang = strcmp (pKey, "tklang") == 0 ? pValue : m_Settings.GetValue (m_Settings.Find ("tklang"));
 		LoadTKROMs (pROM, pLang, m_Settings.GetValue (m_Settings.Find ("lang")), TRUE);
 	}
+	else if (strcmp (pKey, "zx81savesd") == 0)
+	{
+		if (m_pZX81Machine != 0)
+		{
+			ConfigureZX81Save ();
+		}
+	}
 	else if (strcmp (pKey, "zx81vhold") == 0)
 	{
 		if (m_pZX81Machine != 0)
@@ -4127,7 +4134,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 		m_pSpectrum->SetSaveHandler (m_bSDMounted && strcmp (pValue, "1") == 0 ? this : 0);
 		if (m_pZX81Machine != 0)
 		{
-			m_pZX81Machine->SetSaveTrap (strcmp (pValue, "0") != 0);	// (el ZX80/ZX81 de verdad)
+			ConfigureZX81Save ();	// (el ZX80/ZX81 de verdad)
 		}
 	}
 	else if (strcmp (pKey, "savefmt") == 0)		m_bSaveTZX = strcmp (pValue, "tzx") == 0;
@@ -7349,13 +7356,19 @@ void CKernel::CheckTapeModel (void)
 
 // Modelo del altavoz (ver CAudioMixer::TSpeaker). Automático, como en Fuse:
 // el 16K y el 48K suenan por su altavoz interno; el 128K, el +2 y el +3, por
-// el televisor
+// el televisor. El ZX80 y el ZX81 no tienen altavoz: todo lo suyo (el
+// zumbido de la sincronía, la carga, el SAVE) suena por el televisor; con el
+// del 48K (paso alto de 750 Hz) el zumbido de 50 Hz se quedaba en chasquidos
 void CKernel::ApplySpeaker (void)
 {
 	CAudioMixer::TSpeaker Speaker;
 	if (strcmp (m_Speaker, "beeper") == 0)		Speaker = CAudioMixer::SpeakerBeeper;
 	else if (strcmp (m_Speaker, "tv") == 0)		Speaker = CAudioMixer::SpeakerTV;
 	else if (strcmp (m_Speaker, "off") == 0)	Speaker = CAudioMixer::SpeakerOff;
+	else if (m_pZX81Machine != 0 && m_pMachine == m_pZX81Machine)
+	{
+		Speaker = CAudioMixer::SpeakerTV;
+	}
 	else
 	{
 		TModel Model = m_pSpectrum->GetModel ();
