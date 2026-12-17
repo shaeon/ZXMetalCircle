@@ -62,7 +62,7 @@ public:
 	// Arranca la red sin esperar a que conecte (la conexión sigue en segundo plano)
 	// pIP == 0: DHCP; si no, IP fija (máscara, puerta de enlace y DNS)
 	// Horario de verano (dst=): no, el europeo automático o siempre (+1 hora)
-	enum TSummerTime { SummerTimeOff, SummerTimeEU, SummerTimeAlways };
+	enum TSummerTime { SummerTimeOff, SummerTimeEU, SummerTimeAlways, SummerTimeUS };
 	static TSummerTime ParseSummerTime (const char *pValue);
 
 	// Las redes WiFi guardadas (SD:/wpa_supplicant.conf, ver wificonfig.h).

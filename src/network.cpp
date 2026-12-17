@@ -7,6 +7,7 @@
 // (at your option) any later version.
 //
 #include "network.h"
+#include "summertime.h"
 #include "i18n.h"
 #include "webserver.h"
 #include "version.h"
@@ -405,12 +406,16 @@ void CNetworkManager::SetTimeZone (int nMinutes, TSummerTime SummerTime)
 	}
 }
 
-// dst=: 0 no, on siempre; 1 (y auto), el europeo automático, como hasta ahora
+// dst=: 0 no, on siempre, us el de EE. UU. y Canadá; 1 (y auto), el europeo automático, como hasta ahora
 CNetworkManager::TSummerTime CNetworkManager::ParseSummerTime (const char *pValue)
 {
 	if (strcmp (pValue, "0") == 0 || strcasecmp (pValue, "off") == 0)
 	{
 		return SummerTimeOff;
+	}
+	if (strcasecmp (pValue, "us") == 0)
+	{
+		return SummerTimeUS;
 	}
 	return strcasecmp (pValue, "on") == 0 ? SummerTimeAlways : SummerTimeEU;
 }
@@ -420,11 +425,10 @@ boolean CNetworkManager::HasTime (void) const
 	return CTimer::Get ()->GetUniversalTime () > 1600000000;	// después de 2020
 }
 
-// Horario de verano europeo: del último domingo de marzo al último domingo de
-// octubre, a la 01:00 UTC
+// Horario de verano automático (summertime.cpp): europeo o de EE. UU. y Canadá
 void CNetworkManager::UpdateSummerTime (void)
 {
-	if (m_SummerTime != SummerTimeEU || !HasTime ())
+	if ((m_SummerTime != SummerTimeEU && m_SummerTime != SummerTimeUS) || !HasTime ())
 	{
 		return;
 	}
@@ -436,34 +440,8 @@ void CNetworkManager::UpdateSummerTime (void)
 	}
 	m_nLastDSTCheck = nUTC;
 
-	unsigned nDays = nUTC / 86400;
-	unsigned nYear = 1970;
-	while (nDays >= (unsigned) (CTimer::IsLeapYear (nYear) ? 366 : 365))
-	{
-		nDays -= CTimer::IsLeapYear (nYear) ? 366 : 365;
-		nYear++;
-	}
-
-	// días desde 1970 hasta el 1 de enero de nYear
-	unsigned nYearStart = (nUTC / 86400) - nDays;
-
-	// día del año (desde 0) del último domingo de un mes
-	auto LastSunday = [nYear, nYearStart] (unsigned nMonth) -> unsigned
-	{
-		unsigned nDay = 0;
-		for (unsigned m = 0; m <= nMonth; m++)
-		{
-			nDay += CTimer::GetDaysOfMonth (m, nYear);
-		}
-		nDay--;					// último día del mes
-		unsigned nWeekday = (nYearStart + nDay + 4) % 7;	// 1/1/1970 fue jueves; 0 = domingo
-		return nDay - nWeekday;
-	};
-
-	unsigned nStart = (nYearStart + LastSunday (2)) * 86400 + 3600;	// marzo
-	unsigned nEnd = (nYearStart + LastSunday (9)) * 86400 + 3600;	// octubre
-
-	int nZone = m_nTimeZone + ((nUTC >= nStart && nUTC < nEnd) ? 60 : 0);
+	int nZone = m_nTimeZone + SummerTimeMinutes (nUTC, m_nTimeZone,
+						     m_SummerTime == SummerTimeUS ? SummerRuleUS : SummerRuleEU);
 	if (CTimer::Get ()->GetTimeZone () != nZone)
 	{
 		CTimer::Get ()->SetTimeZone (nZone);

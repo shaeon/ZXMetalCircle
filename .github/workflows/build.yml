@@ -217,6 +217,8 @@ jobs:
           ./logring_test
           g++ -O2 -std=c++17 -I. -Iweb/shim -I$S -o netstats_test netstats_test.cpp $S/netstats.cpp
           ./netstats_test
+          g++ -O2 -std=c++17 -I. -I$S -o summertime_test summertime_test.cpp $S/summertime.cpp
+          ./summertime_test
           g++ -O2 -std=c++17 -I. -I$S -o debugctl_test debugctl_test.cpp $S/debugctl.cpp
           ./debugctl_test
           g++ -O2 -std=c++17 -I. -I$S -o padprofile_test padprofile_test.cpp $S/padprofile.cpp

@@ -187,9 +187,11 @@ static TSettingDef Settings[] =
 	// el registro (el del puerto serie) en SD:/registro.txt, para quien no
 	// tiene un adaptador serie; detallado: con las teclas de los teclados USB
 	{"logsd",	N_("Registro en la SD"),	6, "0|1|2", N_("no|sí|con las teclas"),			"0",	TRUE},
-	{"tz",		N_("Zona horaria"),	6, "-480|-300|-240|-180|0|60|120|180|240|330|480|540|600",
-				   "UTC-8|UTC-5|UTC-4|UTC-3|UTC|UTC+1|UTC+2|UTC+3|UTC+4|UTC+5:30|UTC+8|UTC+9|UTC+10", "60", TRUE},
-	{"dst",		N_("Horario de verano"), 6, "1|on|0", N_("automático|sí|no"),		"1",	TRUE},
+	// todas las zonas que se usan (las de media hora y de 45 minutos, también)
+	{"tz",		N_("Zona horaria"),	6, "-720|-660|-600|-570|-540|-480|-420|-360|-300|-240|-210|-180|-120|-60|0|60|120|180|210|240|270|300|330|345|360|390|420|480|525|540|570|600|630|660|720|765|780|840",
+				   "UTC-12|UTC-11|UTC-10|UTC-9:30|UTC-9|UTC-8|UTC-7|UTC-6|UTC-5|UTC-4|UTC-3:30|UTC-3|UTC-2|UTC-1|UTC|UTC+1|UTC+2|UTC+3|UTC+3:30|UTC+4|UTC+4:30|UTC+5|UTC+5:30|UTC+5:45|UTC+6|UTC+6:30|UTC+7|UTC+8|UTC+8:45|UTC+9|UTC+9:30|UTC+10|UTC+10:30|UTC+11|UTC+12|UTC+12:45|UTC+13|UTC+14", "60", TRUE},
+	// automático: el europeo (1) o el de EE. UU. y Canadá (us)
+	{"dst",		N_("Horario de verano"), 6, "1|us|on|0", N_("Europa|EE. UU./Canadá|siempre|no"),	"1",	TRUE},
 	{"ip",		N_("IP fija"),		6, "*ip", N_("no (DHCP)"),				"",	FALSE},
 	{"mask",	N_("Máscara de red"),	6, "*ip", "255.255.255.0",				"",	FALSE},
 	{"gw",		N_("Puerta de enlace"),	6, "*ip", N_("automática"),			"",	FALSE},
@@ -575,6 +577,7 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			if (strcasecmp (pValue, "auto") == 0)		pValue = "1";	// (1 = automático)
 			else if (strcasecmp (pValue, "off") == 0)	pValue = "0";
 			else if (strcasecmp (pValue, "on") == 0)	pValue = "on";	// (ON, On...)
+			else if (strcasecmp (pValue, "us") == 0)	pValue = "us";
 		}
 		else if (strcmp (Settings[nIndex].pKey, "hdd") == 0 && (*pValue == '\0' || strcmp (pValue, "0") == 0))
 		{

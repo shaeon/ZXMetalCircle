@@ -67,8 +67,8 @@ Todas las opciones van en una sola línea:
 | `snow=` | `1` (efecto nieve del 16K, 48K, 128K y +2, como la máquina real), `0` (sin nieve) | `1` |
 | `lang=` | `es` (español), `en` (inglés), `pt` (portugués de Portugal), `pt-br` (portugués de Brasil), `ru` (ruso) o cualquier otro idioma de `locales/` | `es` |
 | `net=` | `auto` (WiFi si hay alguna red guardada en `wpa_supplicant.conf`, si no cable), `wifi`, `eth`, `0` | `auto` |
-| `tz=` | diferencia horaria en minutos (60 = España peninsular, 0 = Canarias) | `60` |
-| `dst=` | `1` (automático: el horario de verano europeo, de finales de marzo a finales de octubre), `on` (siempre, una hora más) o `0` (nunca) | `1` |
+| `tz=` | diferencia horaria en minutos (60 = España peninsular, 0 = Canarias, -360 = Dallas o Chicago, -300 = Nueva York); en el menú, todas las zonas que se usan, de UTC-12 a UTC+14, también las de media hora y de 45 minutos | `60` |
+| `dst=` | `1` (automático, el horario de verano europeo: del último domingo de marzo al último de octubre), `us` (automático, el de EE. UU. y Canadá: del segundo domingo de marzo al primero de noviembre, a las 2:00 de allí), `on` (siempre, una hora más) o `0` (nunca) | `1` |
 | `ip=`, `mask=`, `gw=`, `dns=` | IP fija (si no se pone `ip=`, se usa DHCP) | — |
 | `ntp=` | servidor de hora: un nombre o una IP (p. ej. el de tu router o tu red) | `pool.ntp.org` |
 | `lec=` | `1` (memoria LEC conectada; en los 128K se usa desde 48 BASIC), `0` | `0` |

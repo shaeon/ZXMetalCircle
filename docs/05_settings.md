@@ -67,8 +67,8 @@ All the options go on a single line:
 | `snow=` | `1` (16K, 48K, 128K and +2 snow effect, like the real machine), `0` (no snow) | `1` |
 | `lang=` | `es` (Spanish), `en` (English), `pt` (European Portuguese), `pt-br` (Brazilian Portuguese), `ru` (Russian) or any other language in `locales/` | `es` |
 | `net=` | `auto` (WiFi if there is any network saved in `wpa_supplicant.conf`, otherwise cable), `wifi`, `eth`, `0` | `auto` |
-| `tz=` | time offset in minutes (60 = mainland Spain, 0 = UK and Canary Islands) | `60` |
-| `dst=` | `1` (automatic: European summer time, from late March to late October), `on` (always, one hour ahead) or `0` (never) | `1` |
+| `tz=` | time offset in minutes (60 = mainland Spain, 0 = UK and Canary Islands, -360 = Dallas or Chicago, -300 = New York); in the menu, every zone in use from UTC-12 to UTC+14, also the half-hour and 45-minute ones | `60` |
+| `dst=` | `1` (automatic, European summer time: from the last Sunday of March to the last Sunday of October), `us` (automatic, United States and Canada: from the second Sunday of March to the first Sunday of November, at 2:00 local time), `on` (always, one hour ahead) or `0` (never) | `1` |
 | `ip=`, `mask=`, `gw=`, `dns=` | fixed IP (without `ip=`, DHCP is used) | — |
 | `ntp=` | time server: a name or an IP (for example your router or one on your network) | `pool.ntp.org` |
 | `lec=` | `1` (LEC memory connected; on the 128K models it is used from 48 BASIC), `0` | `0` |
