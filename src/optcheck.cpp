@@ -48,6 +48,7 @@ static const TOptionDef Options[] =
 	{"zx81ram",	"16|1|2|3|4|32|48"},
 	{"zx81hz",	"50|60"},
 	{"zx81fps",	"smooth|exact"},
+	{"zx81vhold",	"fixed|auto"},
 	{"gpioaudio",	"0|1"},
 	{"ulaplus",	"0|1"},
 	{"snow",	"0|1"},

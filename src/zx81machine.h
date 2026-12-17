@@ -27,6 +27,7 @@
 #ifndef _zx_zx81machine_h
 #define _zx_zx81machine_h
 
+#include "zx8xtapeout.h"
 #include "machinebase.h"
 #include "machine.h"
 #include "audiomixer.h"
@@ -99,6 +100,14 @@ public:
 	// verdad (50,65 o 59,93 cuadros por segundo)
 	void SetExactSpeed (boolean bExact);
 	boolean IsExactSpeed (void) const	{ return m_bExactSpeed; }
+	// La retención vertical del televisor (el mando V-HOLD): FALSE (por
+	// defecto), fija: engancha con cuadros de 310 (o 262) líneas ±25, de
+	// 46,5 a 55 Hz; TRUE, automática: si llegan sincronías verticales
+	// regulares fuera de ese margen (QS Defenda: 354 líneas, 44 Hz), lo
+	// centra en ellas, como quien gira el mando, y vuelve al de siempre
+	// cuando el programa vuelve a 50 Hz. Sin reset
+	void SetVHoldAuto (boolean bAuto);
+	int GetVHoldLines (void) const		{ return m_nVHoldCenter; }	// (el centro del margen)
 
 	// Alta resolución y gráficos (fase Z4a; como picozx81, que viene de sz81
 	// y EightyOne). Todo con reset:
@@ -155,6 +164,10 @@ public:
 	// LOAD y SAVE al instante, con trampas en la ROM (como picozx81): con
 	// pFiles = 0, la ROM sigue a lo suyo (la cinta de verdad)
 	void SetFiles (CZX8xFiles *pFiles)	{ m_pFiles = pFiles; }
+	// TRUE (por defecto): el SAVE de la ROM, a la SD al momento; FALSE
+	// (savetrap=0): lo hace la ROM (con las rayas en la tele) y lo que sale
+	// por la cinta se oye (zx8xtapeout.h) y se guarda igual, en .P (.O)
+	void SetSaveTrap (boolean bTrap)	{ m_bSaveTrap = bTrap; m_TapeOut.Reset (); }
 	// Un programa cargado desde fuera (el navegador, la web): como si se
 	// acabara de encender la máquina y de hacer LOAD, como en picozx81 (sus
 	// registros y variables del sistema). bP81: con su nombre delante. Con
@@ -278,6 +291,10 @@ private:
 private:
 	CZXKeyboard *m_pKeyboard;
 	CZX8xFiles *m_pFiles;
+	boolean m_bSaveTrap;
+	CZX8xTapeOut m_TapeOut;		// (el SAVE de verdad)
+	void TapeOutSave (void);
+	void ZX80SaveName (char *Name, unsigned nSize);
 
 	// la cinta de la carga real (picozx81: loadp.c)
 	boolean m_bRealLoad;
@@ -323,6 +340,14 @@ private:
 	boolean m_bExactSpeed;
 	int m_nLines;			// 310 o 262: lo que espera el televisor
 	int m_nVSyncTolMin, m_nVSyncTolMax;
+	boolean m_bVHoldAuto;		// (SetVHoldAuto)
+	int m_nVHoldCenter;		// el centro del margen (m_nLines si no se ha movido)
+	int m_nVHoldCandidate;		// el periodo que se repite (líneas)
+	unsigned m_nVHoldCount;		// cuántas veces seguidas
+	u64 m_nVHoldClock;		// t-states desde el arranque (para medir el periodo)
+	u64 m_nVHoldLast;		// los de la última sincronía vertical
+	void VHoldObserve (int nLines);	// una sincronía vertical tras nLines líneas
+	void VHoldCenter (int nLines);
 	unsigned m_nResets;
 	u64 m_nFrames;
 

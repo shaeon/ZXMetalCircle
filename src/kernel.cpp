@@ -4075,6 +4075,13 @@ void CKernel::ApplySetting (unsigned nIndex)
 		const char *pLang = strcmp (pKey, "tklang") == 0 ? pValue : m_Settings.GetValue (m_Settings.Find ("tklang"));
 		LoadTKROMs (pROM, pLang, m_Settings.GetValue (m_Settings.Find ("lang")), TRUE);
 	}
+	else if (strcmp (pKey, "zx81vhold") == 0)
+	{
+		if (m_pZX81Machine != 0)
+		{
+			m_pZX81Machine->SetVHoldAuto (strcmp (pValue, "auto") == 0);	// (el mando de la tele: sin reset)
+		}
+	}
 	else if (strcmp (pKey, "zx81sound") == 0 || strcmp (pKey, "zx81tv") == 0 || strcmp (pKey, "zx81printer") == 0)
 	{
 		if (m_pZX81Machine != 0)
@@ -4118,6 +4125,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "savetrap") == 0)
 	{
 		m_pSpectrum->SetSaveHandler (m_bSDMounted && strcmp (pValue, "1") == 0 ? this : 0);
+		if (m_pZX81Machine != 0)
+		{
+			m_pZX81Machine->SetSaveTrap (strcmp (pValue, "0") != 0);	// (el ZX80/ZX81 de verdad)
+		}
 	}
 	else if (strcmp (pKey, "savefmt") == 0)		m_bSaveTZX = strcmp (pValue, "tzx") == 0;
 	else if (strcmp (pKey, "snapformat") == 0)

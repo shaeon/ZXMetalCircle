@@ -11,7 +11,7 @@
 //
 //   (con las mismas FLAGS y CORE que las demás pruebas de la Action, y
 //   zx81machine.cpp)
-//   g++ $FLAGS -o zx81debug_test zx81debug_test.cpp $CORE $S/zx81machine.cpp $S/zxprinter.cpp roms_host.S
+//   g++ $FLAGS -o zx81debug_test zx81debug_test.cpp $CORE $S/zx81machine.cpp $S/zx8xtapeout.cpp $S/zxprinter.cpp roms_host.S
 #include "testutil.h"
 #include "zx81machine.h"
 #include "debugctl.h"

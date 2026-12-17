@@ -71,6 +71,7 @@ static TSettingDef Settings[] =
 	{"zx81chr",	N_("Gráficos"),		SETTINGS_MODEL_PAGE, "none|chr128|qsudg", N_("ninguno|CHR$128|QS UDG"), "none", TRUE},
 	{"zx81sound",	N_("Sonido"),		SETTINGS_MODEL_PAGE, "none|zonx|qs", N_("ninguno|ZON X-81|Quicksilva"), "none", TRUE},
 	{"zx81tv",	N_("Sonido del televisor"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"zx81vhold",	N_("Retención vertical"), SETTINGS_MODEL_PAGE, "fixed|auto", N_("fija|automática"), "fixed", TRUE},
 	{"zx81printer",	N_("Impresora ZX Printer"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"zx81chroma",	N_("Color (Chroma)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
@@ -1226,6 +1227,10 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return !Is ("tape", "normal");
 	}
 	// el formato de SAVE solo importa si SAVE va a la SD
+	if (strcmp (pKey, "savefmt") == 0 && (Is ("model", "zx81") || Is ("model", "zx80") || Is ("model", "zx80-8k")))
+	{
+		return FALSE;			// (el ZX80/ZX81 graba siempre en .P o .O)
+	}
 	if (strcmp (pKey, "savefmt") == 0)
 	{
 		return Is ("savetrap", "1");

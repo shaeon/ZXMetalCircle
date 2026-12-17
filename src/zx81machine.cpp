@@ -100,6 +100,7 @@ static u8 s_Buffer[0x10000];		// lo que se carga o se graba
 CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 :	m_pKeyboard (pKeyboard),
 	m_pFiles (0),
+	m_bSaveTrap (TRUE),
 	m_bRealLoad (FALSE),
 	m_bTapePlaying (FALSE),
 	m_CPU (this),
@@ -122,6 +123,12 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 	m_nLines (ZX81_LINES_PAL),
 	m_nVSyncTolMin (ZX81_LINES_PAL - VTOL),
 	m_nVSyncTolMax (ZX81_LINES_PAL + VTOL),
+	m_bVHoldAuto (FALSE),
+	m_nVHoldCenter (ZX81_LINES_PAL),
+	m_nVHoldCandidate (0),
+	m_nVHoldCount (0),
+	m_nVHoldClock (0),
+	m_nVHoldLast (0),
 	m_nResets (0),
 	m_nFrames (0),
 	m_WRXOption (WRXAuto),
@@ -185,12 +192,68 @@ void CZX81Machine::SetROM (const u8 *pROM)
 	Reset ();
 }
 
+// La retención vertical (ver zx81machine.h)
+void CZX81Machine::SetVHoldAuto (boolean bAuto)
+{
+	m_bVHoldAuto = bAuto;
+	m_nVHoldCount = 0;
+	if (!bAuto)
+	{
+		VHoldCenter (m_nLines);
+	}
+}
+
+void CZX81Machine::VHoldCenter (int nLines)
+{
+	m_nVHoldCenter = nLines;
+	m_nVSyncTolMin = nLines - VTOL;
+	m_nVSyncTolMax = nLines + VTOL;
+}
+
+// Una sincronía vertical tras nLines líneas (por el tiempo, no por las que
+// ha contado el televisor). Con la automática: tres seguidas con el mismo
+// periodo (±2 líneas) fuera del margen, de 40 a 62 Hz, lo centran en él;
+// tres a su sitio (el de la placa ±25), lo devuelven
+#define VHOLD_SAME		2
+#define VHOLD_FRAMES		3
+void CZX81Machine::VHoldObserve (int nLines)
+{
+	if (!m_bVHoldAuto)
+	{
+		return;
+	}
+	int nMin = m_nLines * 4 / 5, nMax = m_nLines * 5 / 4;	// (de 40 a 62 Hz)
+	if (nLines < nMin || nLines > nMax)
+	{
+		m_nVHoldCount = 0;			// (una sincronía suelta o ninguna: el mando no se toca)
+		return;
+	}
+	int nTarget = nLines >= m_nLines - VTOL && nLines <= m_nLines + VTOL ? m_nLines : nLines;
+	if (nTarget == m_nVHoldCenter || (nTarget != m_nLines && nLines >= m_nVSyncTolMin && nLines <= m_nVSyncTolMax))
+	{
+		m_nVHoldCount = 0;			// ya engancha
+		return;
+	}
+	if (m_nVHoldCount > 0 && nLines >= m_nVHoldCandidate - VHOLD_SAME && nLines <= m_nVHoldCandidate + VHOLD_SAME)
+	{
+		if (++m_nVHoldCount >= VHOLD_FRAMES)
+		{
+			VHoldCenter (nTarget);
+			m_nVHoldCount = 0;
+		}
+	}
+	else
+	{
+		m_nVHoldCandidate = nLines;
+		m_nVHoldCount = 1;
+	}
+}
+
 void CZX81Machine::SetNTSC (boolean bNTSC)
 {
 	m_bNTSC = bNTSC;
 	m_nLines = bNTSC ? ZX81_LINES_NTSC : ZX81_LINES_PAL;
-	m_nVSyncTolMin = m_nLines - VTOL;
-	m_nVSyncTolMax = m_nLines + VTOL;
+	VHoldCenter (m_nLines);
 	ConfigureAudio ();
 	Reset ();
 }
@@ -560,6 +623,50 @@ void CZX81Machine::RunFrame (void)
 	m_nTstates -= nFrame;
 	m_nDone -= nFrame;
 	m_nFrames++;
+
+	if (!m_bSaveTrap && m_pFiles != 0 && m_TapeOut.Poll (Now ()))
+	{
+		TapeOutSave ();			// (ha acabado un SAVE de verdad)
+	}
+}
+
+// Lo que ha salido por la cinta, a un fichero: en el ZX81, el nombre (hasta
+// el carácter con el bit 7) y el programa, en .P; en el ZX80, todo, en .O
+// con el nombre como lo pone TrapSave (el de un REM SAVE "..." o zx80prog.o)
+void CZX81Machine::TapeOutSave (void)
+{
+	const u8 *pData = m_TapeOut.GetData ();
+	unsigned nSize = m_TapeOut.GetSize ();
+	char Name[64];
+	if (m_Board == BoardZX80)
+	{
+		ZX80SaveName (Name, sizeof Name);
+	}
+	else
+	{
+		unsigned n = 0, i = 0;
+		while (i < nSize && n < sizeof Name - 5)
+		{
+			u8 c = pData[i++];
+			Name[n++] = ZX2ASCII[c & 63];
+			if (c & 0x80)
+			{
+				break;
+			}
+		}
+		Name[n] = '\0';
+		if (i >= nSize || n == 0)
+		{
+			return;			// (solo un nombre, o nada: no era un SAVE)
+		}
+		if (strchr (Name, '.') == 0)
+		{
+			strcat (Name, ".p");
+		}
+		pData += i;
+		nSize -= i;
+	}
+	m_pFiles->Save (Name, pData, nSize);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -775,6 +882,10 @@ void CZX81Machine::outPort (uint16_t port, uint8_t value)
 	}
 	m_nTstates += 4;
 	TVSound (1);				// (acaba la VSYNC)
+	if (!m_bSaveTrap && m_pFiles != 0)
+	{
+		m_TapeOut.Pulse (Now ());	// (el SAVE de verdad: un pulso por la cinta)
+	}
 	if (m_bPrinter && !(port & 4))
 	{
 		m_Printer.Write (value, Now ());
@@ -900,6 +1011,7 @@ void CZX81Machine::Advance (int nTstates, boolean bFourStates)
 	{
 		int nInc = nRemaining > MAX_JMP ? MAX_JMP : nRemaining;
 		nRemaining -= nInc;
+		m_nVHoldClock += nInc;
 
 		m_nHSyncCounter += nInc;
 		m_nRasterX += nInc << 1;
@@ -1017,6 +1129,12 @@ void CZX81Machine::CheckHSync (boolean bTolerance)
 
 void CZX81Machine::CheckVSync (boolean bTolerance)
 {
+	if (!bTolerance && m_nSyncLen >= VSYNC_MINLEN)
+	{
+		// (una sincronía vertical de verdad: cuánto ha pasado desde la otra)
+		VHoldObserve ((int) ((m_nVHoldClock - m_nVHoldLast) / HLEN));
+		m_nVHoldLast = m_nVHoldClock;
+	}
 	if (   (!bTolerance && m_nSyncLen >= VSYNC_MINLEN && m_nRasterY >= m_nVSyncTolMin)
 	    || (bTolerance && m_nRasterY >= m_nVSyncTolMax))
 	{
@@ -1312,6 +1430,7 @@ void CZX81Machine::ZX80Step (int nTstates, unsigned nM1Cycles, boolean bInt)
 	{
 		if (m_nSyncType == SYNC_V)
 		{
+			VHoldObserve (m_nScanlineCounter);	// (la retención vertical)
 			// cuadros en sincronía tras la segunda VSYNC a su tiempo
 			if (m_bVSyncFound)
 			{
@@ -1455,7 +1574,7 @@ uint8_t CZX81Machine::breakpoint (uint16_t address, uint8_t opcode)
 				return opcode;		// carga real: la ROM sigue
 			}
 		}
-		else if (address == SAVE_TRAP_4K)
+		else if (address == SAVE_TRAP_4K && m_bSaveTrap)
 		{
 			TrapSave (0);
 		}
@@ -1480,7 +1599,7 @@ uint8_t CZX81Machine::breakpoint (uint16_t address, uint8_t opcode)
 			m_CPU.setRegHL (nName);
 			TrapLoad (nName);
 		}
-		else if (address == SAVE_TRAP_8K)
+		else if (address == SAVE_TRAP_8K && m_bSaveTrap)
 		{
 			TrapSave (m_CPU.getRegHL ());
 		}
@@ -1610,6 +1729,40 @@ void CZX81Machine::TrapLoad (u16 nName)
 	PutProgram (s_Buffer, (unsigned) nSize, bP81);
 }
 
+// El nombre del SAVE del ZX80 (que no tiene): el de un REM SAVE "..." en el
+// programa o, si no, zx80prog.o
+void CZX81Machine::ZX80SaveName (char *Name, unsigned nSize)
+{
+	strcpy (Name, "zx80prog.o");
+	unsigned nVars = ReadMemory (0x4008) | (ReadMemory (0x4009) << 8);
+	for (unsigned i = 0x4028; i + 3 < nVars; i++)
+	{
+		// REM (0xFE) SAVE (0xEA) " (0x01)
+		if (ReadMemory (i) == 0xFE && ReadMemory (i + 1) == 0xEA && ReadMemory (i + 2) == 0x01)
+		{
+			unsigned n = 0;
+			for (unsigned j = i + 3; j < nVars && n < nSize - 3; j++)
+			{
+				u8 c = ReadMemory (j);
+				if (c == 0x01 || c >= 0x80 || c == 0x76)
+				{
+					break;
+				}
+				Name[n++] = ZX2ASCII[c & 63];
+			}
+			if (n > 0)
+			{
+				Name[n] = '\0';
+				if (strchr (Name, '.') == 0)
+				{
+					strcat (Name, ".o");
+				}
+			}
+			break;
+		}
+	}
+}
+
 // SAVE: el programa (ZX81: de 0x4009 a E_LINE; ZX80: de 0x4000 a E_LINE) o,
 // con «nombre;dirección,longitud», esos bytes. El ZX80 de 4K no tiene
 // nombres: el de un «REM SAVE "nombre"» del programa, o zx80prog.o
@@ -1619,34 +1772,7 @@ void CZX81Machine::TrapSave (u16 nName)
 	unsigned nStart, nLength;
 	if (m_Board == BoardZX80)
 	{
-		strcpy (Name, "zx80prog.o");
-		unsigned nVars = ReadMemory (0x4008) | (ReadMemory (0x4009) << 8);
-		for (unsigned i = 0x4028; i + 3 < nVars; i++)
-		{
-			// REM (0xFE) SAVE (0xEA) " (0x01)
-			if (ReadMemory (i) == 0xFE && ReadMemory (i + 1) == 0xEA && ReadMemory (i + 2) == 0x01)
-			{
-				unsigned n = 0;
-				for (unsigned j = i + 3; j < nVars && n < sizeof Name - 3; j++)
-				{
-					u8 c = ReadMemory (j);
-					if (c == 0x01 || c >= 0x80 || c == 0x76)
-					{
-						break;
-					}
-					Name[n++] = ZX2ASCII[c & 63];
-				}
-				if (n > 0)
-				{
-					Name[n] = '\0';
-					if (strchr (Name, '.') == 0)
-					{
-						strcat (Name, ".o");
-					}
-				}
-				break;
-			}
-		}
+		ZX80SaveName (Name, sizeof Name);
 		nStart = 0x4000;
 		nLength = (ReadMemory (0x400A) | (ReadMemory (0x400B) << 8)) - 0x4000;
 	}
