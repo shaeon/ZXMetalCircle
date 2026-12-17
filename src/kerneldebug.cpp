@@ -739,6 +739,17 @@ unsigned CKernel::WebDebugRead (unsigned nAddress, int nBank, int nPlane, u8 *pB
 	return ((CKernel *) pParam)->DebugRead (nAddress, nBank, nPlane, pBuffer, nCount);
 }
 
+unsigned CKernel::WebDebugScreen (u8 *pBuffer, unsigned nSize, void *pParam)
+{
+	CKernel *pThis = (CKernel *) pParam;
+	CDebugTarget *pTarget = pThis->DebugTarget ();
+	if (pTarget == 0 || !pThis->m_bPaused)		// (solo en pausa: con la emulación en marcha cambia sola)
+	{
+		return 0;
+	}
+	return pTarget->DebugScreen (pBuffer, nSize);
+}
+
 unsigned CKernel::WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam)
 {
 	return ((CKernel *) pParam)->m_Debug.GetHeat (pBuffer, nSize);

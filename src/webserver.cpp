@@ -1990,6 +1990,15 @@ kbd{font:11px ui-monospace,monospace;border:1px solid #3a3d8a;padding:0 3px;colo
 #blk{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 6px;font:12px sans-serif}#blk input{width:6em}
 #dbg~* [hidden],#blk[hidden]{display:none!important}
 .dg2{display:grid;grid-template-columns:minmax(0,22em) minmax(0,1fr) minmax(0,590px);gap:10px;margin-top:10px}
+.scpn{margin-top:10px}.vt{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font:12px sans-serif;margin:0 0 8px;color:#c8c8d8}
+.seg{display:inline-flex;border:1px solid #3a3d8a;border-radius:4px;overflow:hidden}
+.seg button{font:12px sans-serif;background:#10123a;color:#c8c8d8;border:0;padding:3px 9px;cursor:pointer}
+.seg button+button{border-left:1px solid #3a3d8a}.seg button.on{background:#3a3d8a;color:#fff}
+.vt label{display:flex;gap:4px;align-items:center}.vw{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.cvw{position:relative;cursor:crosshair;line-height:0}#scc{image-rendering:pixelated;border:1px solid #3a3d8a}
+#sco{position:absolute;left:1px;top:1px;image-rendering:pixelated;pointer-events:none}
+#sci{min-width:20em;flex:1}#sci div{white-space:pre-wrap}#sci b{color:#8a8ca0;font-weight:normal;display:inline-block;min-width:7em}
+.bm{color:#36efde}.sw{display:inline-block;width:.9em;height:.9em;border:1px solid #666;vertical-align:-1px}
 #ayp table,#ptp table{border-collapse:collapse;width:auto}#ayp td,#ayp th,#ptp td,#ptp th{padding:0 6px 0 0;text-align:left;font-weight:normal;white-space:nowrap}
 #ayp th,#ptp th{color:#8a8ca0}#ayp .rg span{display:inline-block;width:2.2em}#ayp .rg .sel{background:#3a3d8a;color:#fff}.ay2{margin-top:8px}
 .pn h3 label{font:12px sans-serif;color:#c8c8d8}.pn h3 label input{width:auto}#ptw{max-height:24em;overflow:auto}#ptp .wb{cursor:pointer;color:#ffd27f}
@@ -2091,7 +2100,7 @@ function show(){var s=S,r=s.r;
  ['frame','step','over','out'].forEach(function(i){$(i).disabled=!s.p||D.ro=='1'});
  var t=s.t;$('info').textContent=s.m+' · '+D.fr+' '+s.f+' · T '+t+' / '+s.ft+' ('+D.ln+' '+Math.floor(t/s.lw)+', '+D.cl+' '+(t%s.lw)+')'+(s.open?' '+D.mid:'')+' · IM '+s.im+' · '+D.ints+' '+(s.iff1?D.y:D.n)+(s.halt?' · HALT':'')+' · MEMPTR '+hx(s.wz,4)+(s.zrom8?' · '+(s.slow?D.slow:D.fast):'')+(s.tb?' · '+D.tb:'')+(dfx(s)?' · '+D.dfx:'');
  $('sik').checked=!!s.si2;
- bps();wps();rss();trace();ayShow();ports();heatTick(!!s.p);
+ bps();wps();rss();trace();ayShow();ports();heatTick(!!s.p);scTick();
  var names=['AF',"AF'",'BC',"BC'",'DE',"DE'",'HL',"HL'",'IX','IY','SP','PC','I','R'],h='';
  names.forEach(function(n){var w=n=='I'||n=='R'?2:4,c=base&&base.r[n]!==r[n]&&s.p?' class="ch"':'';h+='<b>'+n+'</b><span'+c+' data-r="'+n+'">'+hx(r[n],w)+'</span>'});
  $('regs').innerHTML=h;var f=r.AF&255,fl='';
@@ -2283,6 +2292,64 @@ document.addEventListener('keydown',function(e){if(e.ctrlKey||e.altKey||e.metaKe
  if(e.key.toLowerCase()=='b'){e.preventDefault();toggle(S.r.PC);return}
  if(!k)return;e.preventDefault();if(k=='run'||k=='pause'||S.p)go(k)});
 var s=document.createElement('script');s.src=urlL;s.onload=function(){L=window.ZXL||{};if(S)show()};document.head.appendChild(s);
+// el visor de la pantalla: la VRAM (o lo que ha dibujado la ULA) cada vez que para
+var SC={w:'mem',m:'a',z:2,ray:1,dim:1,grid:0,brd:0,fl:0,src:'v'},scM=null,scU=null,scKey='',scHov=null,scBusy=0;
+(function(){try{var o=JSON.parse(localStorage.getItem('zxdbg.scr')||'{}');for(var k in o)SC[k]=o[k]}catch(e){}})();
+function scSave(){try{localStorage.setItem('zxdbg.scr',JSON.stringify(SC))}catch(e){}}
+var SCP=[[0,0,0],[0,0,215],[215,0,0],[215,0,215],[0,215,0],[0,215,215],[215,215,0],[215,215,215],
+ [0,0,0],[0,0,255],[255,0,0],[255,0,255],[0,255,0],[0,255,255],[255,255,0],[255,255,255]];
+function scAd(x,y){return((y&0xC0)<<5)|((y&7)<<8)|((y&0x38)<<2)|(x>>3)}
+function getBin(u,f){var x=new XMLHttpRequest();x.open('GET',u);x.responseType='arraybuffer';x.onload=function(){f(x.status==200?new Uint8Array(x.response):null)};x.onerror=function(){f(null)};x.send()}
+function scBank(){if(!S)return -1;if(SC.src=='5')return 5;if(SC.src=='7')return 7;if(SC.src=='v'&&S.nb)return S.p7!==undefined&&(S.p7&8)?7:5;return -1}
+function scAddr(){if(SC.src=='a'){var v=parseInt($('sca').value,16);return isNaN(v)?0x4000:v&65535}return scBank()>=0?0:0x4000}
+function scBeam(){var s=S;if(!s||!s.lw)return null;var l0=Math.floor(s.fsb/s.lw),l=Math.floor(s.t/s.lw);
+ return {y:l-l0,x:((s.t%s.lw)-(s.fsb%s.lw))*2,line:l,t:s.t}}
+function scTick(){if(S)$('scp').hidden=!!S.zx;if(!S||!S.p||S.zx)return;var key=S.f+':'+S.t+':'+S.r.PC+':'+SC.src+':'+SC.w+':'+$('sca').value+':'+(S.p7||0);
+ if(key==scKey||scBusy)return;scKey=key;scBusy=1;var b=scBank();
+ getBin(q(urlS,'mem='+scAddr()+'&n=6912&raw=1'+(b>=0?'&bank='+b:'')),function(m){scM=m&&m.length>=6912?m:null;
+  if(SC.w!='ula'){scBusy=0;scDraw();return}
+  getBin(q(urlS,'scr=1'),function(u){scBusy=0;scU=u&&u.length>8?u:null;scDraw()})})}
+function scDraw(){var B=SC.brd?32:0,W=256+2*B,H=192+2*B,cv=$('scc'),ov=$('sco');
+ [cv,ov].forEach(function(c){c.width=W;c.height=H;c.style.width=W*SC.z+'px';c.style.height=H*SC.z+'px'});
+ var c=cv.getContext('2d'),im=c.createImageData(W,H),d=im.data,bm=scBeam(),M=scM,U=null,uw=0,ux=0,uy=0;
+ $('scn').textContent='';
+ if(SC.w=='ula'){if(scU){var h=new Uint16Array(scU.buffer,0,4);uw=h[0];ux=h[2];uy=h[3];U=new Uint16Array(scU.buffer,8)}else $('scn').textContent=D.scnu}
+ for(var y=0;y<H;y++)for(var x=0;x<W;x++){var o=(y*W+x)*4,sx=x-B,sy=y-B,col=[16,18,58],paper=sx>=0&&sy>=0&&sx<256&&sy<192;
+  if(U){var p=U[(sy+uy)*uw+sx+ux];col=[(p>>11)*255/31,((p>>5)&63)*255/63,(p&31)*255/31]}
+  else if(M&&paper){var a=M[6144+(sy>>3)*32+(sx>>3)],bt=(M[scAd(sx,sy)]>>(7-(sx&7)))&1,br=a&64?8:0,ink=(a&7)+br,pap=((a>>3)&7)+br;
+   if(SC.fl&&(a&128))bt^=1;
+   col=SC.m=='p'?(bt?[232,232,232]:[16,18,58]):SC.m=='tp'?SCP[pap]:SC.m=='ti'?SCP[ink]:SCP[bt?ink:pap]}
+  if(SC.dim&&bm&&(sy>bm.y||(sy==bm.y&&sx>=bm.x)))col=[col[0]*.45+9,col[1]*.45+10,col[2]*.45+24];
+  if(SC.grid&&paper&&((sx&7)==0||(sy&7)==0))col=[col[0]*.7+38,col[1]*.7+38,col[2]*.7+58];
+  d[o]=col[0];d[o+1]=col[1];d[o+2]=col[2];d[o+3]=255}
+ c.putImageData(im,0,0);scOver();scInfo()}
+// la capa de encima: el rayo y la celda del ratón (sin volver a pintar la imagen)
+function scOver(){var B=SC.brd?32:0,ov=$('sco'),c=ov.getContext('2d'),bm=scBeam();c.clearRect(0,0,ov.width,ov.height);
+ if(SC.ray&&bm){var y=bm.y+B+.5;c.strokeStyle='#36efde';c.lineWidth=1;c.beginPath();c.moveTo(0,y);c.lineTo(ov.width,y);c.stroke();
+  c.fillStyle='#36efde';c.fillRect(bm.x+B-1,y-2.5,3,5)}
+ if(scHov){c.strokeStyle='#ffd27f';c.strokeRect(B+(scHov.x&~7)+.5,B+(scHov.y&~7)+.5,7,7)}}
+function scInfo(){var bm=scBeam(),h='';
+ if(scHov&&scM){var x=scHov.x,y=scHov.y,o=scAd(x,y),oa=6144+(y>>3)*32+(x>>3),base=scAddr(),b=scM[o],a=scM[oa],bit=7-(x&7),
+  ink=a&7,pap=(a>>3)&7,br=a&64?8:0,cn=D.scc.split('|'),sw=function(i){return '<span class="sw" style="background:rgb('+SCP[i+br]+')'+'"></span>'},
+  bk=scBank(),pa=(bk>=0?0x4000:base)+o,aa=(bk>=0?0x4000:base)+oa,tc=S.fsb+y*S.lw+(x>>3)*4;
+  h+='<div><b>'+D.scpx+'</b> '+x+', '+y+' · '+D.scch+' '+(y>>3)+', '+(x>>3)+'</div>'+
+   '<div><b>'+D.scby+'</b> '+link(pa&65535)+' = '+hx(b,2)+' '+('0000000'+b.toString(2)).slice(-8)+' (bit '+bit+': '+((b>>bit)&1)+')</div>'+
+   '<div><b>'+D.scat+'</b> '+link(aa&65535)+' = '+hx(a,2)+' · '+D.scin+' '+sw(ink)+' '+cn[ink]+', '+D.scpa+' '+sw(pap)+' '+cn[pap]+(br?', '+D.scbr:'')+(a&128?', FLASH':'')+'</div>'+
+   '<div><b>'+D.scul+'</b> '+D.ln+' '+Math.floor(tc/S.lw)+', T '+tc+'</div>'}
+ if(bm)h+='<div style="margin-top:8px"><b>'+D.scry+'</b> <span class="bm">'+D.ln+' '+bm.line+(bm.y>=0&&bm.y<192?' ('+D.scfp+' '+bm.y+')':bm.y<0?' ('+D.scab+')':' ('+D.scbe+')')+', T '+bm.t+'</span></div>';
+ h+='<div class="hint">'+esc(D.sch)+'</div>';$('sci').innerHTML=h}
+function scSeg(id,k){document.querySelectorAll('#'+id+' button').forEach(function(b){b.classList.toggle('on',''+SC[k]==b.dataset.v);b.onclick=function(){
+ SC[k]=k=='z'?+b.dataset.v:b.dataset.v;scSave();document.querySelectorAll('#'+id+' button').forEach(function(z){z.classList.toggle('on',z==b)});
+ if(k=='w'){scKey='';scTick()}scDraw()}})}
+scSeg('scw','w');scSeg('scm','m');scSeg('scz','z');
+['ray','dim','grid','brd','fl'].forEach(function(k){var e=$('sc'+k);e.checked=!!SC[k];e.onchange=function(){SC[k]=e.checked?1:0;scSave();if(k=='ray')scOver();else scDraw()}});
+$('scs').value=SC.src;$('sca').hidden=SC.src!='a';
+$('scs').onchange=function(){SC.src=this.value;scSave();$('sca').hidden=SC.src!='a';scKey='';scTick()};
+$('sca').onchange=function(){scKey='';scTick()};
+$('scc').parentNode.onmousemove=function(e){var r=$('scc').getBoundingClientRect(),B=SC.brd?32:0,x=Math.floor((e.clientX-r.left)/SC.z)-B,y=Math.floor((e.clientY-r.top)/SC.z)-B;
+ if(x>=0&&y>=0&&x<256&&y<192&&(!scHov||scHov.x!=x||scHov.y!=y)){scHov={x:x,y:y};scOver();scInfo()}};
+$('scc').parentNode.onclick=function(){if(!scHov||!scM)return;var bk=scBank(),o=scAd(scHov.x,scHov.y),a=((bk>=0?0x4000:scAddr())+o)&65535;
+ if(bk>=0){memBank=bk;$('bank').value=bk}memAt=a;$('ma').value=hx(a,4);mem()};
 load();setInterval(load,700);})();
 </script>)";
 
@@ -2303,7 +2370,8 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		"dvdivide", "dvzxmmc", "dvfdc3", "dvif1", "dvscld", "dvhsr", "dvulaplus", "dvcovox", "dvspecdrum",
 		"dvsdrive", "dvattr", "dvturbo", "dvfloat", "dvnone", "dvzxula", "dvnmion", "dvnmioff", "dvvsyncend",
 		"dvzxprn", "dvchroma", "dvzonxd", "dvzonxr", "zrom", "zromm", "zram", "zramm", "zlow", "qsudg", "dfx",
-		"slow", "fast", "tb", "zpl", "pla", "dvulaout", "pir", "pinr"
+		"slow", "fast", "tb", "zpl", "pla", "dvulaout", "pir", "pinr",
+		"scnu", "scc", "scpx", "scch", "scby", "scat", "scin", "scpa", "scbr", "scul", "scry", "scfp", "scab", "scbe", "sch"
 	};
 	const char *Texts[] =
 	{
@@ -2341,7 +2409,12 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		T ("ejecutando la pantalla (la ULA le da NOP)"), T ("SLOW (NMI en cada línea)"),
 		T ("FAST"), T ("CPU a 7 MHz (los T, a 3,5 MHz)"), T ("Z80 (sin colores)"), T ("plano"),
 		T ("ULA (borde, MIC y altavoz)"),
-		T ("En pausa, tras volver de la interrupción"), T ("En pausa: la interrupción no ha vuelto (dos cuadros)")
+		T ("En pausa, tras volver de la interrupción"), T ("En pausa: la interrupción no ha vuelto (dos cuadros)"),
+		T ("Lo que ha dibujado la ULA solo se ve en pausa, con un Spectrum."),
+		T ("negro|azul|rojo|magenta|verde|cian|amarillo|blanco"), T ("Píxel"), T ("carácter: fila y columna"),
+		T ("Píxeles"), T ("Atributo"), T ("tinta"), T ("papel"), T ("brillo"), T ("La ULA lo lee"), T ("Rayo"),
+		T ("fila del papel"), T ("encima del papel"), T ("debajo del papel"),
+		T ("Lo atenuado aún no lo ha dibujado la ULA en este cuadro: lo que escriba ahí el programa se verá en este mismo cuadro; lo de antes de la raya, en el siguiente. En «Lo que ha dibujado la ULA», lo atenuado es del cuadro anterior. Clic: la dirección en la memoria.")
 	};
 	Html.Format ("<!DOCTYPE html><html lang=\"%s\"><head><meta charset=\"utf-8\">", CI18n::Get ()->GetLanguage ());
 	Html.Append (PageStyle);
@@ -2440,6 +2513,23 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		     "<div id=\"hmi\"></div></div></div>",
 		     T ("lectura"), T ("escritura"), T ("ejecutado"), T ("se mezclan (amarillo: leído y escrito; cian: ejecutado y leído); 256 bytes por fila; clic: a la memoria"));
 	Html.Append (Line);
+	Line.Format ("<div class=\"pn scpn\" id=\"scp\"><h3>%s <select id=\"scs\"><option value=\"v\">%s</option><option value=\"5\">%s 5</option>"
+		     "<option value=\"7\">%s</option><option value=\"a\">%s</option></select><input id=\"sca\" value=\"4000\" hidden>"
+		     "<span class=\"sp\">%s</span></h3>",
+		     T ("Pantalla"), T ("La que se ve"), T ("banco"), T ("Banco 7 (sombra)"), T ("Desde una dirección…"), T ("se lee cada vez que para"));
+	Html.Append (Line);
+	Line.Format ("<div class=\"vt\"><span class=\"seg\" id=\"scw\"><button data-v=\"mem\">%s</button><button data-v=\"ula\">%s</button></span>"
+		     "<span class=\"seg\" id=\"scm\"><button data-v=\"a\">%s</button><button data-v=\"p\">%s</button><button data-v=\"tp\">%s</button><button data-v=\"ti\">%s</button></span>",
+		     T ("Memoria (VRAM)"), T ("Lo que ha dibujado la ULA"), T ("Con atributos"), T ("Solo píxeles"), T ("Solo papel"), T ("Solo tinta"));
+	Html.Append (Line);
+	Line.Format ("<label><input type=\"checkbox\" id=\"scray\"> %s</label><label><input type=\"checkbox\" id=\"scdim\"> %s</label>"
+		     "<label><input type=\"checkbox\" id=\"scgrid\"> %s</label><label><input type=\"checkbox\" id=\"scbrd\"> %s</label>"
+		     "<label><input type=\"checkbox\" id=\"scfl\"> %s</label>"
+		     "<span class=\"seg\" id=\"scz\"><button data-v=\"1\">1×</button><button data-v=\"2\">2×</button><button data-v=\"3\">3×</button></span></div>"
+		     "<div class=\"vw\"><div class=\"cvw\"><canvas id=\"scc\"></canvas><canvas id=\"sco\"></canvas></div><div id=\"sci\"></div></div>"
+		     "<div class=\"hint\" id=\"scn\"></div></div>",
+		     T ("Rayo"), T ("Atenuar lo que falta"), T ("Rejilla"), T ("Borde"), T ("FLASH cambiado"));
+	Html.Append (Line);
 	Line.Format ("<div class=\"note\">%s</div></div>",
 		     T ("Clic en una dirección: la enseña en el desensamblado y en la memoria (con Mayúsculas, solo en la memoria). Clic a la izquierda de una línea: punto de parada; doble clic en ella: seguir hasta ahí. En pausa, clic en un registro, una bandera o un byte de la memoria para cambiarlo (en la memoria se pueden escribir varios bytes seguidos). Teclas: G seguir, P pausa, S paso, N saltar llamada, U salir de la rutina, F avanzar un cuadro, B punto de parada en el PC (también F5, F10, F11 y Mayúsculas+F11). Los nombres de la ROM del 48K son los de «The Complete Spectrum ROM Disassembly» (Ian Logan y Frank O'Hara)."));
 	Html.Append (Line);
@@ -2466,6 +2556,13 @@ THTTPStatus CZXWebServer::SendDebugData (const char *pParams, u8 *pBuffer, unsig
 	*ppContentType = "application/json; charset=utf-8";
 	CString Out;
 	char Arg[16];
+	if (GetParam (pParams, "scr", Arg, sizeof Arg))
+	{
+		// el visor de la pantalla: lo que ha dibujado la ULA (vacío si no lo tiene)
+		*ppContentType = "application/octet-stream";
+		*pLength = s_pDebug->pScreen != 0 ? s_pDebug->pScreen (pBuffer, *pLength, s_pDebug->pParam) : 0;
+		return HTTPOK;
+	}
 	if (GetParam (pParams, "heat", Arg, sizeof Arg))
 	{
 		// el mapa de memoria: un byte por dirección (1 leído, 2 escrito, 16

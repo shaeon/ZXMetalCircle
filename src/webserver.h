@@ -37,6 +37,7 @@ struct TWebDebug
 	unsigned (*pRead) (unsigned nAddress, int nBank, int nPlane, u8 *pBuffer, unsigned nCount, void *pParam);
 	void (*pCommand) (const char *pCommand, void *pParam);
 	unsigned (*pHeat) (u8 *pBuffer, unsigned nSize, void *pParam);	// el mapa de memoria
+	unsigned (*pScreen) (u8 *pBuffer, unsigned nSize, void *pParam);	// lo que ha dibujado la ULA (CDebugTarget::DebugScreen)
 	void *pParam;
 };
 void WebSetDebug (const TWebDebug *pDebug);

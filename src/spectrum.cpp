@@ -2511,6 +2511,26 @@ unsigned CSpectrum::DebugJSON (char *pBuffer, unsigned nSize) const
 	return n;
 }
 
+unsigned CSpectrum::DebugScreen (u8 *pBuffer, unsigned nSize)
+{
+	unsigned nNeeded = 8 + SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel);
+	if (nSize < nNeeded)
+	{
+		return 0;
+	}
+	if (m_bFrameOpen)
+	{
+		// lo que le falta por pintar hasta el t-state de ahora (es lo mismo
+		// que haría luego: la ULA pinta así, a trozos, antes de cada cambio)
+		m_ULA.UpdateScreen (m_nTstates);
+		m_ULA.UpdateBorder (m_nTstates, m_nPortFE);
+	}
+	const u16 Header[4] = {SCREEN_WIDTH, SCREEN_HEIGHT, BORDER_LEFT, BORDER_TOP};
+	memcpy (pBuffer, Header, sizeof Header);	// (little endian, como el navegador lo lee)
+	memcpy (pBuffer + 8, m_ULA.GetScreen (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+	return nNeeded;
+}
+
 const char *CSpectrum::DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam)
 {
 	return ((const CSpectrum *) pParam)->PortDevice (nPort, (nKind & WATCH_IN) != 0, nValue);

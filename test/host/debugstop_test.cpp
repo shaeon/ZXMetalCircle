@@ -254,6 +254,35 @@ int main (void)
 				    && !CDebugControl::JustInterrupted (0x0066, 0x8000, true, true, 1, 0, CSpectrum::DebugRead, S, &r); } ());
 	D.Stop ();
 
+	// el visor de la pantalla (DebugScreen): parado a mitad del cuadro, lo de
+	// encima del rayo se queda como lo dibujó la ULA aunque luego cambie la
+	// memoria (con DebugWrite, como el depurador); debajo, el cuadro anterior
+	for (int r = 5; r < 9; r++) for (int c = 0; c < 32; c++) S->m_Mem.Write (0x5800 + r * 32 + c, ((c % 8) << 3) | (7 - c % 8));
+	S->RunFrame ();
+	S->GetAudio ()->ClearBuffer ();
+	S->RunFrame ();
+	S->GetAudio ()->ClearBuffer ();
+	D.AddRaster (120 * 224 + 60);		// (la fila 56 del papel)
+	D.Start (CDebugControl::ModeNone, PC (), SP (), 0, CSpectrum::DebugRead, S);
+	do
+	{
+		S->RunFrame ();
+		S->GetAudio ()->ClearBuffer ();
+	} while (!S->IsFrameOpen ());
+	for (int r = 5; r < 9; r++) for (int c = 0; c < 32; c++) S->DebugWrite (0x5800 + r * 32 + c, -1, 0x00);
+	static u8 Scr[8 + SCREEN_WIDTH * SCREEN_HEIGHT * 2];
+	unsigned nScr = S->DebugScreen (Scr, sizeof Scr);
+	auto Px = [] (int x, int y) { u16 v; memcpy (&v, Scr + 8 + ((BORDER_TOP + y) * SCREEN_WIDTH + BORDER_LEFT + x) * 2, 2); return v; };
+	u16 Hd[4];
+	memcpy (Hd, Scr, 8);
+	chk ("DebugScreen: cabecera (ancho, alto, papel)", nScr == sizeof Scr && Hd[0] == SCREEN_WIDTH && Hd[1] == SCREEN_HEIGHT
+	     && Hd[2] == BORDER_LEFT && Hd[3] == BORDER_TOP);
+	chk ("encima del rayo (fila 40): los colores de antes, uno por columna", Px (8, 40) != Px (16, 40) && Px (16, 40) != Px (24, 40));
+	chk ("debajo (fila 64): el cuadro anterior, también con los de antes", Px (8, 64) != Px (16, 64));
+	chk ("sin sitio para la imagen, no da nada", S->DebugScreen (Scr, 8) == 0);
+	D.ClearRasters ();
+	D.Stop ();
+
 	S->SetDebug (0);
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails ? 1 : 0;

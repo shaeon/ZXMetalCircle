@@ -140,6 +140,7 @@ public:
 	void DebugAttach (CDebugControl *pDebug) override	{ SetDebug (pDebug); }
 	void DebugWatch (CDebugControl *pWatch) override	{ SetWatch (pWatch); }
 	unsigned DebugJSON (char *pBuffer, unsigned nSize) const override;
+	unsigned DebugScreen (u8 *pBuffer, unsigned nSize) override;
 	// Qué contesta en un puerto ahora (código para la página; ver PortDevice)
 	static const char *DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam);
 	const char *PortDevice (uint16_t nPort, boolean bIn, uint8_t nValue) const;

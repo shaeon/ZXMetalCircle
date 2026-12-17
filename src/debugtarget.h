@@ -79,6 +79,12 @@ public:
 	// longitud
 	virtual unsigned DebugJSON (char *pBuffer, unsigned nSize) const	{ if (nSize > 0) *pBuffer = 0; return 0; }
 
+	// Lo que ha dibujado la ULA en este cuadro hasta ahora (el visor de la
+	// pantalla): ancho, alto y dónde empieza el papel (x, y), en u16, y los
+	// píxeles en RGB565 (de debajo del haz, los del cuadro anterior). 0: no
+	// lo tiene
+	virtual unsigned DebugScreen (u8 *pBuffer, unsigned nSize)	{ return 0; }
+
 	// Para debugctl.cpp (pParam: el CDebugTarget)
 	static int BankOf (uint16_t nAddress, void *pParam)
 		{ return ((const CDebugTarget *) pParam)->DebugBank (nAddress); }

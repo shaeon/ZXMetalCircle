@@ -2769,7 +2769,7 @@ void CKernel::StartNetwork (void)
 	m_Network.SetWebLog (strcmp (m_Options.GetAppOptionString ("weblog", "0"), "1") == 0);
 	WebSetSettings (&m_Settings);
 	m_Network.SetWebDebug (strcmp (m_Options.GetAppOptionString ("debugweb", "0"), "1") == 0);
-	static const TWebDebug Debug = {WebDebugState, WebDebugRead, WebDebugCommand, WebDebugHeat, 0};
+	static const TWebDebug Debug = {WebDebugState, WebDebugRead, WebDebugCommand, WebDebugHeat, WebDebugScreen, 0};
 	static TWebDebug DebugHere;
 	DebugHere = Debug;
 	DebugHere.pParam = this;

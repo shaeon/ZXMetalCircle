@@ -253,6 +253,7 @@ private:
 	boolean DebugSetMemory (const char *p);
 	static boolean WebDebugState (CString *pJSON, void *pParam);
 	static unsigned WebDebugRead (unsigned nAddress, int nBank, int nPlane, u8 *pBuffer, unsigned nCount, void *pParam);
+	static unsigned WebDebugScreen (u8 *pBuffer, unsigned nSize, void *pParam);
 	static void WebDebugCommand (const char *pCommand, void *pParam);
 	static unsigned WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam);
 	boolean			m_bDebugFrame;		// avanzar un cuadro y volver a la pausa
