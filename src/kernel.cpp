@@ -2787,7 +2787,7 @@ void CKernel::StartNetwork (void)
 	m_Network.SetWebLog (strcmp (m_Options.GetAppOptionString ("weblog", "0"), "1") == 0);
 	WebSetSettings (&m_Settings);
 	m_Network.SetWebDebug (!m_bKiosk && strcmp (m_Options.GetAppOptionString ("debugweb", "0"), "1") == 0);
-	static const TWebDebug Debug = {WebDebugState, WebDebugRead, WebDebugCommand, WebDebugHeat, WebDebugScreen, 0};
+	static const TWebDebug Debug = {WebDebugState, WebDebugRead, WebDebugCommand, WebDebugHeat, WebDebugScreen, WebDebugLabels, 0};
 	static TWebDebug DebugHere;
 	DebugHere = Debug;
 	DebugHere.pParam = this;
@@ -4084,6 +4084,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 		{
 			ConfigureZX81Save ();
 		}
+		if (m_pJupiterAce != 0)
+		{
+			m_pJupiterAce->SetSaveTrap (strcmp (CurrentOption ("savetrap", "1"), "0") != 0, strcmp (pValue, "1") == 0);
+		}
 	}
 	else if (strcmp (pKey, "aceram") == 0)
 	{
@@ -4152,7 +4156,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 		}
 		if (m_pJupiterAce != 0)
 		{
-			m_pJupiterAce->SetSaveTrap (strcmp (pValue, "0") != 0);
+			m_pJupiterAce->SetSaveTrap (strcmp (pValue, "0") != 0, strcmp (CurrentOption ("zx81savesd", "0"), "1") == 0);
 		}
 	}
 	else if (strcmp (pKey, "savefmt") == 0)		m_bSaveTZX = strcmp (pValue, "tzx") == 0;
@@ -7224,8 +7228,8 @@ boolean CKernel::LoadTape (const char *pPath)
 	FRESULT Result = nRead == nSize ? FR_OK : FR_DISK_ERR;
 
 	// un .tap del Jupiter Ace (se parece al del Spectrum, pero sin el byte
-	// de tipo): al Ace
-	if (Result == FR_OK && CJupiterAce::IsAceTap (pBuffer, nSize))
+	// de tipo) o un .tzx con sus bloques: al Ace
+	if (Result == FR_OK && CJupiterAce::IsAceTape (pBuffer, nSize))
 	{
 		delete [] pBuffer;
 		return LoadAceTape (pPath);
@@ -7948,6 +7952,13 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	if (Action == ActionEjectCartridge && IsRealZX81Active ())
 	{
 		TearPrinterPaper ();
+		return;
+	}
+
+	// F2 y F3 con el Jupiter Ace: su cinta
+	if (IsJupiterAceActive () && (Action == ActionTapePlayStop || Action == ActionTapeRewind))
+	{
+		AceTapeKey (Action == ActionTapeRewind);
 		return;
 	}
 

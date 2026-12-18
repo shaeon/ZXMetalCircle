@@ -87,7 +87,7 @@ All the options go on a single line:
 | `specdrum=` | the models fitted with the Cheetah **SpecDrum** (an 8-bit DAC on port DF), with the same names as `turbosound=`, `1` (all that can: the Sinclair models and the TC2048) or `0`. In the settings, "SpecDrum" in each model's options | `0` |
 | `savefmt=` | `tap`, `tzx` (format of SAVE recordings) | `tap` |
 | `snapformat=` | `z80`, `sna`, `szx` (F8 format) | `z80` |
-| `savetrap=` | `1` (SAVE writes to `saves/` on the SD card), `0` (disabled; on the ZX80/ZX81, SAVE is done by the ROM, with its stripes, and only stored with `zx81savesd=1`: see guide 12) | `1` |
+| `savetrap=` | `1` (SAVE writes to `saves/` on the SD card), `0` (disabled; on the ZX80/ZX81 and the Jupiter Ace, SAVE is done by the ROM (on the ZX80/ZX81, with its stripes) and only stored with `zx81savesd=1`: see guide 12) | `1` |
 | `multiface=` | `1` (active if its ROM is on the SD card), `0` (disabled) | `1` |
 | `gpioaudio=` | `1` (with `sounddev=sndpwm`, audio also comes out of GPIO12, in mono), `0` | `1` |
 | `gpiokbd=` | `48`, `plus3` (GPIO keyboard type), `0` (none) | `48` (`0` on the 26-pin Pi 1 A and B) |
@@ -159,8 +159,9 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 ## Loading something at power-on and kiosk mode
 
 - **Load at startup** (`autorun=`, page 1): a file on the SD (the path from the root: `autorun=juegos/manic.z80`; if it has spaces, in quotes: `autorun="juegos/Manic Miner.tap"`) loaded by itself at power-on, after 2 seconds, as if chosen in the browser. Choose it in the browser: **F2** on the file, «Load at startup»; it is saved to `cmdline.txt` at once (with quotes if needed) if there were no other changes. **To remove it**: F2 on that same file, «Don't load it at startup», or F2 on any other one, «Don't load anything at startup»; in the settings, ENTER or DEL on «Load at startup»; on the web, leave it empty.
-  - A **snapshot** or a **program** (`.z80`, `.sna`, `.szx`, `.p`, `.z81`, `.256`…): loaded as is, with its model.
+  - A **snapshot** or a **program** (`.z80`, `.sna`, `.szx`, `.p`, `.ace`, `.z81`, `.256`…): loaded as is, with its model.
   - A **Spectrum tape** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.wav`): inserted, the machine is reset and the load is typed by itself: `LOAD ""` on the 48K ones (also the Timex, TK and Inves); ENTER in the menu of the 128K, +2, +2A, +3 and +3e (the loader is the first entry); on the Spanish 128K, which has no menu, a key and `load ""` in its editor. On the Pentagons and the Scorpion it is only inserted (their menu is different). It follows «Tape loading» as set (instant, fast or real).
+  - A **Jupiter Ace tape**: «load name», the name of its first header (if it is bytes, it is only inserted).
   - If the file is not there, a warning is shown and it starts as usual. **Holding K** at power-on (when it is about to load, after 2 seconds) skips it.
 - **Kiosk mode** (`kiosk=1`, page 1, on restart): to leave the emulator at an exhibition or in a cabinet. No menus or emulator keys: only **reset** (F12, Alt+R or the button; it loads «Load at startup» again, or resets if there is nothing), **pause** and the **volume** remain. The web becomes read-only, without the settings or the debugger, and no messages appear on screen.
   - **Leaving it**: holding **K for 2 seconds** in the first seconds after power-on turns it off until restart (and, if nothing has loaded yet, nothing loads); or remove `kiosk=1` from `cmdline.txt` on the PC. Shift + R at power-on (factory settings) also removes it.

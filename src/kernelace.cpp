@@ -64,13 +64,14 @@ boolean CKernel::StartJupiterAce (void)
 void CKernel::ConfigureJupiterAce (void)
 {
 	m_pJupiterAce->SetRAMExpansion (atoi (CurrentOption ("aceram", "0")));
-	m_pJupiterAce->SetSaveTrap (strcmp (CurrentOption ("savetrap", "1"), "0") != 0);
+	m_pJupiterAce->SetSaveTrap (strcmp (CurrentOption ("savetrap", "1"), "0") != 0,
+				    strcmp (CurrentOption ("zx81savesd", "0"), "1") == 0);
 	m_pJupiterAce->SetRealLoad (m_pSpectrum->GetTapeMode () == TapeModeNormal);	// (F6)
 	m_pJupiterAce->GetAudio ()->SetTapeSound (strcmp (CurrentOption ("tapesound", "1"), "0") != 0);
 	m_nNextFrameTime = 0;
 }
 
-// Un .tap del Ace (desde el navegador, la web o un ZIP; también desde otra
+// Un .tap o un .tzx del Ace (desde el navegador, la web o un ZIP; también desde otra
 // máquina): pasa al Ace y queda puesto como la cinta. Su carpeta, para LOAD
 // nombre de lo que no esté en ella
 boolean CKernel::LoadAceTape (const char *pPath)
@@ -82,9 +83,9 @@ boolean CKernel::LoadAceTape (const char *pPath)
 		ShowMessage (T ("No se puede abrir el fichero"));
 		return FALSE;
 	}
-	if (!CJupiterAce::IsAceTap (Buffer, (unsigned) nSize))
+	if (!CJupiterAce::IsAceTape (Buffer, (unsigned) nSize))
 	{
-		// un .tap del Spectrum con el Ace en marcha: al Spectrum
+		// un .tap (o .tzx) del Spectrum con el Ace en marcha: al Spectrum
 		StopRealZX81 ();
 		SyncSetting ("model");
 		return LoadTape (pPath);
@@ -144,4 +145,26 @@ TOtherModel CKernel::ActiveOtherModel (void) const
 		return OtherZX81Plus;
 	}
 	return OtherModelCount;
+}
+
+// F2 y F3 con el Ace: la cinta en marcha o parada (en la carga real) y
+// rebobinarla
+void CKernel::AceTapeKey (boolean bRewind)
+{
+	if (m_pJupiterAce->GetTapeBlocks () == 0)
+	{
+		ShowMessage (T ("No hay cinta"));
+	}
+	else if (bRewind)
+	{
+		m_pJupiterAce->TapeRewind ();
+		ShowMessage (T ("Cinta rebobinada"));
+	}
+	else
+	{
+		m_pJupiterAce->TapePlayStop ();
+		ShowMessage (  m_pJupiterAce->IsTapePlaying () ? T ("Cinta en marcha")
+			     : m_pJupiterAce->GetTapeBlock () >= m_pJupiterAce->GetTapeBlocks () ? T ("Fin de la cinta")
+			     : T ("Cinta parada"));
+	}
 }

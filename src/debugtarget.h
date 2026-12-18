@@ -84,6 +84,9 @@ public:
 	// píxeles en RGB565 (de debajo del haz, los del cuadro anterior). 0: no
 	// lo tiene
 	virtual unsigned DebugScreen (u8 *pBuffer, unsigned nSize)	{ return 0; }
+	// Los nombres que tiene el propio programa (las palabras del Forth del
+	// Jupiter Ace): un objeto JSON {dirección:"nombre",...}; 0 si no tiene
+	virtual unsigned DebugLabels (char *pBuffer, unsigned nSize)	{ return 0; }
 
 	// Para debugctl.cpp (pParam: el CDebugTarget)
 	static int BankOf (uint16_t nAddress, void *pParam)

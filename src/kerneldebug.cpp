@@ -794,6 +794,19 @@ unsigned CKernel::WebDebugScreen (u8 *pBuffer, unsigned nSize, void *pParam)
 	return pTarget->DebugScreen (pBuffer, nSize);
 }
 
+// Los nombres del programa (las palabras del Forth del Ace): un objeto JSON
+unsigned CKernel::WebDebugLabels (u8 *pBuffer, unsigned nSize, void *pParam)
+{
+	CDebugTarget *pTarget = ((CKernel *) pParam)->DebugTarget ();
+	unsigned n = pTarget != 0 ? pTarget->DebugLabels ((char *) pBuffer, nSize) : 0;
+	if (n == 0 && nSize >= 2)
+	{
+		memcpy (pBuffer, "{}", 2);
+		n = 2;
+	}
+	return n;
+}
+
 unsigned CKernel::WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam)
 {
 	return ((CKernel *) pParam)->m_Debug.GetHeat (pBuffer, nSize);
