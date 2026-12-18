@@ -318,8 +318,9 @@ int main (void)
 	bSave = bSave && !Shows ("zx81save");
 	S.SetValue ("savetrap", "1");
 	bSave = bSave && Shows ("zx81save");
+	chk ("Ace: «Memoria» y «Sonido» en sus opciones", Shows ("aceram") && Shows ("acesound") && S.HasModelOptions ());
 	Model ("48k");
-	chk ("«Modo del SAVE»: ZX81 y Ace con «SAVE a la SD»; sin ella o en el 48K, en gris", bSave && !Shows ("zx81save"));
+	chk ("«Modo del SAVE»: ZX81 y Ace con «SAVE a la SD»; sin ella o en el 48K, en gris", bSave && !Shows ("zx81save") && !Shows ("acesound"));
 
 	// Página 8
 	unsigned nPage8 = 0;

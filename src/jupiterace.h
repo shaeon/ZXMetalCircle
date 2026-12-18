@@ -113,6 +113,17 @@ public:
 	}
 	// Lo que sale por la cinta (MIC, bit 3 del último OUT)
 	boolean GetMic (void) const		{ return m_bMic; }
+	// Lo que se oye (acesound=): el altavoz (por defecto, como el de
+	// verdad), la salida de la cinta (el MIC, lo que oiría un casete: el
+	// SAVE suena distinto) o las dos
+	enum TSoundSource
+	{
+		SoundSpeaker,
+		SoundMic,
+		SoundBoth
+	};
+	void SetSoundSource (TSoundSource Source);
+	TSoundSource GetSoundSource (void) const	{ return m_SoundSource; }
 
 	// CMachine
 	const char *GetName (void) const override	{ return "Jupiter Ace"; }
@@ -191,6 +202,7 @@ private:
 	void RenderTo (int nTstates);		// dibuja las líneas acabadas
 	void RenderLine (unsigned nLine);
 	void Speaker (boolean bHigh);
+	void UpdateSound (void);		// (el altavoz y el MIC, según acesound=)
 	u64 Now (void) const			{ return m_nFrames * ACE_FRAME_TSTATES + (unsigned) m_nTstates; }
 	uint8_t Return (boolean bCarry);	// vuelve de una rutina de la cinta (trampa)
 	void TrapLoad (void);
@@ -229,6 +241,7 @@ private:
 	boolean m_bEar;
 	boolean m_bMic;
 	boolean m_bSpeaker;
+	TSoundSource m_SoundSource;
 
 	// la cinta
 	CZX8xFiles *m_pFiles;

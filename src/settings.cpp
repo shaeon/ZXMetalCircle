@@ -76,6 +76,7 @@ static TSettingDef Settings[] =
 	{"zx81printer",	N_("Impresora ZX Printer"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"zx81chroma",	N_("Color (Chroma)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"aceram",	N_("Memoria"),		SETTINGS_MODEL_PAGE, "0|16|32|48", N_("3K|19K (+16K)|35K (+32K)|51K (+48K)"), "0", TRUE},
+	{"acesound",	N_("Sonido"),		SETTINGS_MODEL_PAGE, "speaker|mic|both", N_("altavoz|cinta (MIC)|los dos"), "speaker", TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"ay48",	N_("Interfaz AY"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (puertos del 128K)"),		"0",	TRUE},
 	// (de cada modelo: la lista de los que lo tienen, ver ModelMaskFromList)
@@ -1143,7 +1144,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// el Jupiter Ace, lo mismo: nada del Spectrum
 	boolean bAce = Is ("model", "ace");
 	boolean bNotSpectrum = bZX81 || bAce;
-	if (strcmp (pKey, "aceram") == 0)
+	if (strcmp (pKey, "aceram") == 0 || strcmp (pKey, "acesound") == 0)
 	{
 		return bAce;
 	}

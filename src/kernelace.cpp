@@ -65,6 +65,7 @@ void CKernel::ConfigureJupiterAce (void)
 {
 	m_pJupiterAce->SetRAMExpansion (atoi (CurrentOption ("aceram", "0")));
 	ConfigureZX81Save ();
+	ConfigureAceSound ();
 	m_pJupiterAce->SetRealLoad (m_pSpectrum->GetTapeMode () == TapeModeNormal);	// (F6)
 	m_pJupiterAce->GetAudio ()->SetTapeSound (strcmp (CurrentOption ("tapesound", "1"), "0") != 0);
 	m_nNextFrameTime = 0;
@@ -166,4 +167,12 @@ void CKernel::AceTapeKey (boolean bRewind)
 			     : m_pJupiterAce->GetTapeBlock () >= m_pJupiterAce->GetTapeBlocks () ? T ("Fin de la cinta")
 			     : T ("Cinta parada"));
 	}
+}
+
+// Lo que se oye: el altavoz, el MIC o los dos (sin reset)
+void CKernel::ConfigureAceSound (void)
+{
+	const char *pSound = CurrentOption ("acesound", "speaker");
+	m_pJupiterAce->SetSoundSource (  strcmp (pSound, "mic") == 0 ? CJupiterAce::SoundMic
+				       : strcmp (pSound, "both") == 0 ? CJupiterAce::SoundBoth : CJupiterAce::SoundSpeaker);
 }

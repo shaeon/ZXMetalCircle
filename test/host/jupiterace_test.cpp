@@ -292,6 +292,29 @@ int main (void)
 	Step (); Step ();
 	chk ("OUT (FE) con el bit 3: MIC alto", A->GetMic ());
 
+	// lo que se oye (acesound=): el altavoz, el MIC o los dos. LD A,8;
+	// OUT (FE),A; XOR A; OUT (FE),A; IN A,(FE)
+	{
+		auto Levels = [] (CJupiterAce::TSoundSource Source)
+		{
+			Program ({0x3E, 0x08, 0xD3, 0xFE, 0xAF, 0xD3, 0xFE, 0xDB, 0xFE, 0x76});
+			A->SetSoundSource (Source);
+			std::vector<int> v;
+			for (int i = 0; i < 5; i++)
+			{
+				Step ();
+				if (i != 0 && i != 2) v.push_back (A->GetAudio ()->GetBeeper ());
+			}
+			return v;
+		};
+		std::vector<int> s = Levels (CJupiterAce::SoundSpeaker), m = Levels (CJupiterAce::SoundMic),
+				 b = Levels (CJupiterAce::SoundBoth);
+		chk ("sonido: el altavoz, alto con OUT y bajo con IN, sin el MIC", s[0] > 0 && s[1] == s[0] && s[2] == 0);
+		chk ("sonido: el MIC, el bit 3 (el IN no cuenta)", m[0] > 0 && m[1] == 0 && m[2] == 0);
+		chk ("sonido: los dos, sumados", b[0] == s[0] + m[0] && b[1] == s[0] && b[2] == 0);
+		A->SetSoundSource (CJupiterAce::SoundSpeaker);
+	}
+
 	// el .ace: grabar, borrar y cargar
 	{
 		Program ({0x76});
