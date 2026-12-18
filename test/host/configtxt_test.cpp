@@ -121,18 +121,37 @@ int main (void)
 	chk ("HDMI: 1080p 50", Mode ("hdmi_group=1\nhdmi_mode=31\n") == "31");
 	chk ("HDMI: 576p 4:3", Mode ("hdmi_group=1\nhdmi_mode=17\n") == "17");
 	chk ("HDMI: 576i 4:3 y 16:9", Mode ("hdmi_group=1\nhdmi_mode=21\n") == "21" && Mode ("hdmi_group=1\nhdmi_mode=22\n") == "22");
-	chk ("HDMI: poner 576i 16:9", SetMode ("hdmi_group=1\nhdmi_mode=31\n", "22", false) == "hdmi_group=1\nhdmi_mode=22\n");
+	chk ("HDMI: poner 576i 16:9", SetMode ("hdmi_group=1\nhdmi_mode=31\n", "22", false) == "hdmi_group=1\nhdmi_mode=22\ndisable_overscan=1\n");
 	chk ("HDMI: 480p 4:3", Mode ("hdmi_group=1\nhdmi_mode=2\n") == "2");
 	chk ("HDMI: 1024x768 (DMT 16)", Mode ("hdmi_group=2\nhdmi_mode=16\n") == "dmt16");
 	chk ("HDMI: el 16 de las teles no es el de los monitores", Mode ("hdmi_group=1\nhdmi_mode=16\n") == "16");
 	chk ("HDMI: uno que no está en la lista, automático", Mode ("hdmi_group=1\nhdmi_mode=95\n") == "auto");
 	chk ("HDMI: sin grupo, automático", Mode ("hdmi_mode=17\n") == "auto");
 	chk ("HDMI: seguro", Mode ("hdmi_safe=1\nhdmi_group=1\nhdmi_mode=31\n") == "safe");
-	chk ("HDMI: poner 576p 4:3", SetMode ("a=1\n[pi4]\nb=2\n", "17", false) == "a=1\nhdmi_group=1\nhdmi_mode=17\n[pi4]\nb=2\n");
-	chk ("HDMI: poner 1280x1024", SetMode ("hdmi_group=1\nhdmi_mode=31\n", "dmt35", false) == "hdmi_group=2\nhdmi_mode=35\n");
+	chk ("HDMI: poner 576p 4:3", SetMode ("a=1\n[pi4]\nb=2\n", "17", false) == "a=1\nhdmi_group=1\nhdmi_mode=17\ndisable_overscan=1\n[pi4]\nb=2\n");
+	chk ("HDMI: poner 1280x1024", SetMode ("hdmi_group=1\nhdmi_mode=31\n", "dmt35", false) == "hdmi_group=2\nhdmi_mode=35\ndisable_overscan=1\n");
 	chk ("HDMI: y se vuelve a leer", Mode (SetMode ("hdmi_group=1\nhdmi_mode=31\n", "dmt35", false).c_str ()) == "dmt35");
-	chk ("HDMI: automático quita las dos", SetMode ("hdmi_group=2\nhdmi_mode=9\nc=3\n", "auto", false) == "c=3\n");
-	chk ("HDMI: seguro quita el modo", SetMode ("hdmi_group=1\nhdmi_mode=2\n", "auto", true) == "hdmi_safe=1\n");
+	chk ("HDMI: automático quita las dos", SetMode ("hdmi_group=2\nhdmi_mode=9\nc=3\n", "auto", false) == "c=3\ndisable_overscan=1\n");
+	chk ("HDMI: seguro quita el modo", SetMode ("hdmi_group=1\nhdmi_mode=2\n", "auto", true) == "disable_overscan=1\nhdmi_safe=1\n");
+	// lo que vale para todos: arriba y en [all]; con dos, el firmware se queda
+	// con la última
+	chk ("repetida arriba: vale la última", Get ("scaling_kernel=8\na=1\nscaling_kernel=3\n") == "3");
+	chk ("en [all] tras una sección: vale", Get ("scaling_kernel=8\n[pi4]\nscaling_kernel=6\n[all]\nscaling_kernel=3\n") == "3");
+	chk ("la de [pi4] no cuenta", Get ("scaling_kernel=8\n[pi4]\nscaling_kernel=6\n") == "8");
+	chk ("cambiar con repetidas: una sola línea, la de arriba (la de [pi4] se queda)",
+	     Set ("scaling_kernel=8\na=1\nscaling_kernel=3\n[pi4]\nscaling_kernel=6\n[all]\nscaling_kernel=1\nb=2\n", "6")
+	     == "scaling_kernel=6\na=1\n[pi4]\nscaling_kernel=6\n[all]\nb=2\n");
+	chk ("solo en [all]: se quita de ahí y va arriba",
+	     Set ("a=1\n[all]\nscaling_kernel=3\n", "8") == "a=1\nscaling_kernel=8\n[all]\n");
+	chk ("HDMI: dos hdmi_mode y uno mal escrito (el de la foto): queda uno", SetMode ("hmi_mode=16\n#disable_overscan=1\nhdmi_group=1\nhdmi_mode=21\nhdmi_mode=16\n", "17", false)
+	     == "hmi_mode=16\n#disable_overscan=1\nhdmi_group=1\nhdmi_mode=17\ndisable_overscan=1\n");
+	chk ("HDMI: el de [all] también se quita", SetMode ("a=1\n[all]\nhdmi_group=1\nhdmi_mode=4\n", "31", false)
+	     == "a=1\nhdmi_group=1\nhdmi_mode=31\ndisable_overscan=1\n[all]\n");
+	chk ("HDMI: con disable_overscan=0 o un overscan a mano, no se toca",
+	     SetMode ("disable_overscan=0\n", "17", false) == "disable_overscan=0\nhdmi_group=1\nhdmi_mode=17\n"
+	     && SetMode ("overscan_left=16\n", "17", false) == "overscan_left=16\nhdmi_group=1\nhdmi_mode=17\n");
+	chk ("HDMI: el de fábrica ya lo tiene: no se repite",
+	     SetMode (Boot, "17", false).find ("disable_overscan=1") == SetMode (Boot, "17", false).rfind ("disable_overscan=1"));
 	chk ("HDMI: del de fábrica a 480p y vuelta", Mode (SetMode (Boot, "2", false).c_str ()) == "2"
 	     && SetMode (SetMode (Boot, "2", false).c_str (), "auto", false) == SetMode (Boot, "auto", false));
 
