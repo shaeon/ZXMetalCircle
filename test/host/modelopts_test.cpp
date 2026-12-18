@@ -307,6 +307,20 @@ int main (void)
 	S.Step (nModel, 1);
 	chk ("Modelo -> desde el UK2086: el TC2048 (la vuelta, en Timex)", ModelIs ("tc2048"));
 
+	// «Modo del SAVE»: el ZX80/ZX81 y el Ace, con «SAVE a la SD» (con ella
+	// no, el de la ROM, que no se guarda)
+	Model ("zx81");
+	S.SetValue ("savetrap", "1");
+	bool bSave = Shows ("zx81save");
+	S.SetValue ("savetrap", "0");
+	bSave = bSave && !Shows ("zx81save");
+	Model ("ace");
+	bSave = bSave && !Shows ("zx81save");
+	S.SetValue ("savetrap", "1");
+	bSave = bSave && Shows ("zx81save");
+	Model ("48k");
+	chk ("«Modo del SAVE»: ZX81 y Ace con «SAVE a la SD»; sin ella o en el 48K, en gris", bSave && !Shows ("zx81save"));
+
 	// Página 8
 	unsigned nPage8 = 0;
 	for (unsigned i = 0; i < S.GetCount (); i++)

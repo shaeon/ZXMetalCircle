@@ -4089,16 +4089,9 @@ void CKernel::ApplySetting (unsigned nIndex)
 		const char *pLang = strcmp (pKey, "tklang") == 0 ? pValue : m_Settings.GetValue (m_Settings.Find ("tklang"));
 		LoadTKROMs (pROM, pLang, m_Settings.GetValue (m_Settings.Find ("lang")), TRUE);
 	}
-	else if (strcmp (pKey, "zx81savesd") == 0)
+	else if (strcmp (pKey, "zx81save") == 0)
 	{
-		if (m_pZX81Machine != 0)
-		{
-			ConfigureZX81Save ();
-		}
-		if (m_pJupiterAce != 0)
-		{
-			m_pJupiterAce->SetSaveTrap (strcmp (CurrentOption ("savetrap", "1"), "0") != 0, strcmp (pValue, "1") == 0);
-		}
+		ConfigureZX81Save ();
 	}
 	else if (strcmp (pKey, "aceram") == 0)
 	{
@@ -4161,14 +4154,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "savetrap") == 0)
 	{
 		m_pSpectrum->SetSaveHandler (m_bSDMounted && strcmp (pValue, "1") == 0 ? this : 0);
-		if (m_pZX81Machine != 0)
-		{
-			ConfigureZX81Save ();	// (el ZX80/ZX81 de verdad)
-		}
-		if (m_pJupiterAce != 0)
-		{
-			m_pJupiterAce->SetSaveTrap (strcmp (pValue, "0") != 0, strcmp (CurrentOption ("zx81savesd", "0"), "1") == 0);
-		}
+		ConfigureZX81Save ();	// (el ZX80/ZX81 y el Ace de verdad)
 	}
 	else if (strcmp (pKey, "savefmt") == 0)		m_bSaveTZX = strcmp (pValue, "tzx") == 0;
 	else if (strcmp (pKey, "snapformat") == 0)

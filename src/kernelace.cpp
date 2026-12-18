@@ -64,8 +64,7 @@ boolean CKernel::StartJupiterAce (void)
 void CKernel::ConfigureJupiterAce (void)
 {
 	m_pJupiterAce->SetRAMExpansion (atoi (CurrentOption ("aceram", "0")));
-	m_pJupiterAce->SetSaveTrap (strcmp (CurrentOption ("savetrap", "1"), "0") != 0,
-				    strcmp (CurrentOption ("zx81savesd", "0"), "1") == 0);
+	ConfigureZX81Save ();
 	m_pJupiterAce->SetRealLoad (m_pSpectrum->GetTapeMode () == TapeModeNormal);	// (F6)
 	m_pJupiterAce->GetAudio ()->SetTapeSound (strcmp (CurrentOption ("tapesound", "1"), "0") != 0);
 	m_nNextFrameTime = 0;

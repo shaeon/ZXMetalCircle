@@ -167,7 +167,7 @@ public:
 	// bTrap TRUE (por defecto): el SAVE de la ROM, a la SD al momento;
 	// FALSE (savetrap=0): lo hace la ROM, con las rayas en la tele, y no se
 	// guarda (como en el Spectrum: sale por el sonido, para un casete de
-	// verdad), salvo con bAlsoSD (zx81savesd=1): lo que sale se oye
+	// verdad), salvo con bAlsoSD (zx81save=real): lo que sale se oye
 	// (zx8xtapeout.h) y se guarda en .P (.O)
 	void SetSaveTrap (boolean bTrap, boolean bAlsoSD = FALSE)
 	{
