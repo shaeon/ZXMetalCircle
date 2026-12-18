@@ -125,6 +125,7 @@ private:
 	unsigned m_nUploadSaved;
 	unsigned m_nUploadParts;		// partes con fichero (para «sustituir»: solo la primera)
 	CString m_UploadError;			// el primer error ("" = ninguno)
+	boolean m_bSpeedUp;			// la prueba de velocidad (/speedup): se cuenta y se tira
 
 	// lo que llega del editor (todo en memoria: los textos son pequeños)
 	char *m_pEdit;

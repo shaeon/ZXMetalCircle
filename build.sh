@@ -320,6 +320,20 @@ for T in $TARGETS; do
 		make -C "$C/lib/net" -j"$JOBS" > /dev/null
 	fi
 
+	# La ventana de recepción de TCP (lo que el otro puede mandar sin esperar
+	# respuesta): Circle la tiene fija en 10 segmentos (14600 bytes). Para
+	# probar si una mayor acelera las subidas por la web, el emulador la puede
+	# cambiar al arrancar (tcpwin= en cmdline.txt, en segmentos: 10 a 44, el
+	# máximo sin la opción de escala de ventana). Sin tcpwin=, como siempre.
+	TCPC="$C/lib/net/tcpconnection.cpp"
+	if ! grep -q "zxmc_tcp_window" "$TCPC"; then
+		sed -i 's/^#define TCP_CONFIG_WINDOW\t\t(TCP_CONFIG_MSS \* 10)$/unsigned g_nZXTCPWindow = TCP_CONFIG_MSS * 10;\t\/\/ zxmc_tcp_window (tcpwin=)\n#define TCP_CONFIG_WINDOW\t\tg_nZXTCPWindow/' "$TCPC"
+		[ "$(grep -c "zxmc_tcp_window" "$TCPC")" = 1 ] \
+		&& [ "$(grep -c "^#define TCP_CONFIG_WINDOW\s*g_nZXTCPWindow$" "$TCPC")" = 1 ] \
+			|| { echo "No se pudo hacer elegible la ventana de TCP (tcpconnection.cpp)"; exit 1; }
+		make -C "$C/lib/net" -j"$JOBS" > /dev/null
+	fi
+
 	# Lectores de tarjetas con varias ranuras: cada ranura es una unidad lógica
 	# (LUN) y Circle solo usaba la 0, así que si la tarjeta estaba en otra no
 	# la veía (el firmware de la Pi 5 sí: arrancaba desde ella, pero el

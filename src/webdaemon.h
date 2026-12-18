@@ -75,6 +75,9 @@ protected:
 	// Desde GetContent (que devuelve HTTPOK): la respuesta es este fichero de
 	// la tarjeta, que se manda a trozos. pName: el nombre para el navegador
 	void SendFileLater (const char *pSDPath, const char *pName);
+	// Lo mismo, pero nBytes de relleno desde la memoria, sin la tarjeta (la
+	// prueba de velocidad de la red: /speeddown)
+	void SendPatternLater (u64 nBytes);
 	// Lo que dice Content-Length de la petición en curso (0 si no lo dice)
 	u64 GetContentLength (void) const	{ return m_nContentLength; }
 	// Lo que ha llegado ya del cuerpo de la petición
@@ -144,6 +147,7 @@ private:
 	// la respuesta por trozos
 	CString m_StreamPath;
 	CString m_StreamName;
+	u64 m_nPatternBytes;			// SendPatternLater (0: un fichero)
 };
 
 #endif
