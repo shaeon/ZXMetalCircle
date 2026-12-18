@@ -2375,6 +2375,7 @@ function scDraw(){var B=SC.brd?32:0,W=256+2*B,H=192+2*B,cv=$('scc'),ov=$('sco');
  if(SC.w=='ula'){if(scU){var h=new Uint16Array(scU.buffer,0,4);uw=h[0];ux=h[2];uy=h[3];U=new Uint16Array(scU.buffer,8)}else $('scn').textContent=D.scnu}
  for(var y=0;y<H;y++)for(var x=0;x<W;x++){var o=(y*W+x)*4,sx=x-B,sy=y-B,col=[16,18,58],paper=sx>=0&&sy>=0&&sx<256&&sy<192;
   if(U){var p=U[(sy+uy)*uw+sx+ux];col=[(p>>11)*255/31,((p>>5)&63)*255/63,(p&31)*255/31]}
+  else if(!paper&&S&&S.bd!==undefined)col=SCP[S.bd];
   else if(M&&paper){var a=M[6144+(sy>>3)*32+(sx>>3)],bt=(M[scAd(sx,sy)]>>(7-(sx&7)))&1,br=a&64?8:0,ink=(a&7)+br,pap=((a>>3)&7)+br;
    if(SC.fl&&(a&128))bt^=1;
    col=SC.m=='p'?(bt?[232,232,232]:[16,18,58]):SC.m=='tp'?SCP[pap]:SC.m=='ti'?SCP[ink]:SCP[bt?ink:pap]}
