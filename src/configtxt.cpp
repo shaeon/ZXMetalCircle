@@ -252,6 +252,8 @@ static const struct { const char *pValue; const char *pGroup; const char *pMode;
 	{"4", "1", "4"},	// 720p 60 Hz 16:9
 	{"17", "1", "17"},	// 576p 50 Hz 4:3
 	{"18", "1", "18"},	// 576p 50 Hz 16:9
+	{"21", "1", "21"},	// 576i 50 Hz 4:3 (entrelazado; el firmware repite cada píxel)
+	{"22", "1", "22"},	// 576i 50 Hz 16:9
 	{"2", "1", "2"},	// 480p 60 Hz 4:3
 	{"3", "1", "3"},	// 480p 60 Hz 16:9
 	{"dmt9", "2", "9"},	// 800x600 60 Hz
