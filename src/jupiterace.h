@@ -12,7 +12,8 @@
 //  - El cuadro: 416 píxeles (a 6,5 MHz) x 312 líneas = 208 x 312 = 64896
 //    t-states (50,08 Hz). Las líneas 0-191 son las de la imagen (los 128
 //    primeros t-states de cada una).
-//  - La INT es la VSYNC: de la línea 248 a la 256, desde el píxel 308.
+//  - La INT es la VSYNC (FIELD): las líneas 248 a 255, desde su principio.
+//    En modo 2, el byte del bus lo ponen las RAM de vídeo (interruptVector).
 //  - La CPU espera (WAIT) si toca la pantalla o los caracteres en 2400-27FF o
 //    2C00-2FFF mientras se dibuja; en 2000-23FF y 2800-2BFF (las mismas RAM)
 //    no espera (en el de verdad, ahí se ve «nieve»).
@@ -44,8 +45,10 @@ class CZXKeyboard;
 #define ACE_FRAME_TSTATES	(ACE_LINE_TSTATES * ACE_LINES)	// 64896: 50,08 cuadros por segundo
 #define ACE_VISIBLE_LINES	192
 #define ACE_VISIBLE_TSTATES	128		// los 256 píxeles de la imagen
-#define ACE_INT_START		(248 * ACE_LINE_TSTATES + 154)	// la VSYNC (píxel 308 de la línea 248)
-#define ACE_INT_END		(256 * ACE_LINE_TSTATES + 154)
+// La INT: la señal FIELD, que sale solo del contador de líneas (sus bits 3 a
+// 7 a 1: las líneas 248 a 255, desde el principio de la 248, 1664 t-states)
+#define ACE_INT_START		(248 * ACE_LINE_TSTATES)
+#define ACE_INT_END		(256 * ACE_LINE_TSTATES)
 
 #define ACE_ROM_SIZE		0x2000
 
@@ -159,6 +162,7 @@ public:
 	void addressOnBus (uint16_t address, int32_t wstates) override;
 	void interruptHandlingTime (int32_t wstates) override;
 	bool isActiveINT (void) override;
+	uint8_t interruptVector (void) override;
 	uint8_t breakpoint (uint16_t address, uint8_t opcode) override;
 
 	// CDebugTarget (el depurador de la web)
@@ -235,6 +239,7 @@ private:
 	boolean m_bExactSpeed;
 
 	int m_nTstates;				// del cuadro
+	int m_nIntAck;				// cuando empezó a atender la INT (para el vector del modo 2)
 	u64 m_nFrames;
 	unsigned m_nResets;
 	unsigned m_nRendered;			// líneas ya dibujadas en este cuadro
