@@ -118,12 +118,31 @@ void CKernel::ConfigureZX81 (void)
 	m_nNextFrameTime = 0;
 }
 
-// SAVE: a la SD al momento (savetrap=1) o el de la ROM, que no se guarda
-// salvo con zx81savesd=1 (sin reset)
+// El SAVE del ZX80/ZX81 y del Ace (sin reset). Con «SAVE a la SD»
+// (savetrap=1), al momento (zx81save=flash) o el de la ROM, con sus rayas y
+// su sonido, escuchado y guardado igual (zx81save=real). Sin ella, el de la
+// ROM, que no se guarda; salvo con zx81savesd=1, la opción de la 1.15 (ya
+// no está en el menú), que lo guardaba así
 void CKernel::ConfigureZX81Save (void)
 {
-	m_pZX81Machine->SetSaveTrap (strcmp (CurrentOption ("savetrap", "1"), "0") != 0,
-				     strcmp (CurrentOption ("zx81savesd", "0"), "1") == 0);
+	boolean bTrap = FALSE, bAlsoSD;
+	if (strcmp (CurrentOption ("savetrap", "1"), "0") != 0)
+	{
+		bAlsoSD = strcmp (CurrentOption ("zx81save", "flash"), "real") == 0;
+		bTrap = !bAlsoSD;
+	}
+	else
+	{
+		bAlsoSD = strcmp (CurrentOption ("zx81savesd", "0"), "1") == 0;
+	}
+	if (m_pZX81Machine != 0)
+	{
+		m_pZX81Machine->SetSaveTrap (bTrap, bAlsoSD);
+	}
+	if (m_pJupiterAce != 0)
+	{
+		m_pJupiterAce->SetSaveTrap (bTrap, bAlsoSD);
+	}
 }
 
 // La tarjeta de sonido y el del televisor (sin reset)

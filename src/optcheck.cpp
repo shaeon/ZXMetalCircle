@@ -53,7 +53,8 @@ static const TOptionDef Options[] =
 	{"autorun",	0},
 	{"kiosk",	"0|1"},
 	{"kioskidle",	"0|2|5|10|30"},
-	{"zx81savesd",	"0|1"},
+	{"zx81save",	"flash|real"},
+	{"zx81savesd",	"0|1"},		// (la de la 1.15)
 	{"gpioaudio",	"0|1"},
 	{"ulaplus",	"0|1"},
 	{"snow",	"0|1"},

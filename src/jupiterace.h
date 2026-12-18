@@ -101,7 +101,7 @@ public:
 	// SAVE y BSAVE: con bTrap (por defecto), a la SD al momento, en
 	// nombre.tap; sin él, los hace la ROM por la salida de la cinta (MIC)
 	void SetFiles (CZX8xFiles *pFiles)	{ m_pFiles = pFiles; }
-	// bAlsoSD (zx81savesd=1, sin la trampa): lo que sale por el MIC se oye
+	// bAlsoSD (zx81save=real, sin la trampa): lo que sale por el MIC se oye
 	// y se guarda igual, en nombre.tap
 	void SetSaveTrap (boolean bTrap, boolean bAlsoSD = FALSE)
 	{

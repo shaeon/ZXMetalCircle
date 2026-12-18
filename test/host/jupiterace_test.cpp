@@ -520,7 +520,7 @@ int main (void)
 		}
 		A->SetSaveTrap (TRUE);
 
-		// el SAVE de verdad, escuchado y guardado (zx81savesd=1): lo mismo
+		// el SAVE de verdad, escuchado y guardado (zx81save=real): lo mismo
 		// que con la trampa
 		A->SetROM (ROM);
 		A->SetSaveTrap (FALSE, TRUE);

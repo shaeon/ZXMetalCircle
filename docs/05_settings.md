@@ -88,7 +88,8 @@ All the options go on a single line:
 | `specdrum=` | the models fitted with the Cheetah **SpecDrum** (an 8-bit DAC on port DF), with the same names as `turbosound=`, `1` (all that can: the Sinclair models and the TC2048) or `0`. In the settings, "SpecDrum" in each model's options | `0` |
 | `savefmt=` | `tap`, `tzx` (format of SAVE recordings) | `tap` |
 | `snapformat=` | `z80`, `sna`, `szx` (F8 format) | `z80` |
-| `savetrap=` | `1` (SAVE writes to `saves/` on the SD card), `0` (disabled; on the ZX80/ZX81 and the Jupiter Ace, SAVE is done by the ROM (on the ZX80/ZX81, with its stripes) and only stored with `zx81savesd=1`: see guide 12) | `1` |
+| `savetrap=` | `1` (SAVE writes to `saves/` on the SD card), `0` (disabled; on the ZX80/ZX81 and the Jupiter Ace, SAVE is done by the ROM (on the ZX80/ZX81, with its stripes) and nothing is stored: see guide 12) | `1` |
+| `zx81save=` | ZX80/ZX81 and Jupiter Ace, with `savetrap=1`: `flash` (SAVE straight to the SD card), `real` (the ROM's SAVE, with its stripes and sound and taking as long as on the real machine, listened to and stored in `saves/` all the same). Version 1.15's `zx81savesd=1` (with `savetrap=0`) still stores it | `flash` |
 | `multiface=` | `1` (active if its ROM is on the SD card), `0` (disabled) | `1` |
 | `gpioaudio=` | `1` (with `sounddev=sndpwm`, audio also comes out of GPIO12, in mono), `0` | `1` |
 | `gpiokbd=` | `48`, `plus3` (GPIO keyboard type), `0` (none) | `48` (`0` on the 26-pin Pi 1 A and B) |
@@ -124,7 +125,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | --- | --- |
 | 1 Machine | language, **brand**, model, **model options** (see below), speed, ULAplus |
 | 2 Video and sound | border, scanlines, equal pixels, GPU scaling* and HDMI mode* (in `config.txt`, see [11_picture_and_sound.md](11_picture_and_sound.md)), screen refresh (50/60 Hz on the fly), exact refresh, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12* |
-| 3 Tapes and saving | loading mode, hear loading, SAVE to the SD card, SAVE format, F8 format, drive indicators |
+| 3 Tapes and saving | loading mode, hear loading, SAVE to the SD card, SAVE format, SAVE mode (ZX80/ZX81 and Ace), F8 format, drive indicators |
 | 4 Keyboard | F5 / Alt+F5, Recreated ZX, GPIO keyboard*, ZX81 keyboard, mouse sensitivity (greyed out with no mouse or when the Kempston is the joystick's) |
 | 5 Joysticks and pads | players 1 and 2 joysticks, each player's gamepad, extra gamepads, PC cursor keys, keyboard fire, gamepad buttons, test gamepads (see [04_usb_gamepads.md](04_usb_gamepads.md)) |
 | 6 Peripherals | Spectranet, esxDOS interface (divMMC or divIDE), import into esxDOS*, LEC memory, Interface 1, Multiface, RS232*, ZX Net*, real cassette*, invert cassette*, cassette GPIO* |
