@@ -120,6 +120,8 @@ int main (void)
 	chk ("HDMI: el de fábrica, automático", Mode (Boot) == "auto");
 	chk ("HDMI: 1080p 50", Mode ("hdmi_group=1\nhdmi_mode=31\n") == "31");
 	chk ("HDMI: 576p 4:3", Mode ("hdmi_group=1\nhdmi_mode=17\n") == "17");
+	chk ("HDMI: 576i 4:3 y 16:9", Mode ("hdmi_group=1\nhdmi_mode=21\n") == "21" && Mode ("hdmi_group=1\nhdmi_mode=22\n") == "22");
+	chk ("HDMI: poner 576i 16:9", SetMode ("hdmi_group=1\nhdmi_mode=31\n", "22", false) == "hdmi_group=1\nhdmi_mode=22\n");
 	chk ("HDMI: 480p 4:3", Mode ("hdmi_group=1\nhdmi_mode=2\n") == "2");
 	chk ("HDMI: 1024x768 (DMT 16)", Mode ("hdmi_group=2\nhdmi_mode=16\n") == "dmt16");
 	chk ("HDMI: el 16 de las teles no es el de los monitores", Mode ("hdmi_group=1\nhdmi_mode=16\n") == "16");

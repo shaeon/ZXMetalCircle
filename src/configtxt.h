@@ -30,7 +30,7 @@ bool ConfigTxtDelete (const char *pText, const char *pKey, char *pOut, unsigned 
 
 // «Modo HDMI»: lo que dice pText (0 = no hay config.txt): «safe» con
 // hdmi_safe=1; el valor de la opción si hdmi_group y hdmi_mode son de la
-// lista (31, 19, 16, 4, 17, 18, 2, 3 de teles; dmt9, dmt16, dmt35 de
+// lista (31, 19, 16, 4, 17, 18, 21, 22, 2, 3 de teles; dmt9, dmt16, dmt35 de
 // monitores); si no, «auto»
 const char *ConfigTxtHDMIMode (const char *pText);
 
