@@ -543,6 +543,7 @@ void CZX81Machine::Reset (void)
 	m_bIntAck = FALSE;
 	m_bNMITaking = FALSE;
 	m_bHaltWait = FALSE;
+	m_bPrefix = FALSE;
 	m_bNMIRequest = FALSE;
 	m_LastIO = LastNone;
 	m_bTapePlaying = FALSE;
@@ -700,7 +701,11 @@ uint8_t CZX81Machine::FetchOpcode (uint16_t address)
 
 	m_nM1Cycles++;
 
-	if (m_nDone != m_nTstates && !IsZX80 ())	// lo de la INT o la NMI de antes
+	// lo de la INT o la NMI de antes; no el prefijo de esta instrucción,
+	// que se cuenta entera al acabar, como el resto (si no, la VSYNC de un
+	// IN A,(C) llegaba tarde a la HSYNC: el contador de línea no se ponía a
+	// 0 y la pseudo-alta resolución salía revuelta)
+	if (m_nDone != m_nTstates && !IsZX80 () && !m_bPrefix)
 	{
 		if (m_bIntAck)
 		{
@@ -733,6 +738,7 @@ uint8_t CZX81Machine::FetchOpcode (uint16_t address)
 	// (con M1NOT, 0x8000-0xBFFF es código como cualquier otro)
 	if (!(address & 0x8000) || (nOpcode & 0x40) || (m_bM1NOT && !(address & 0x4000)))
 	{
+		m_bPrefix = nOpcode == 0xCB || nOpcode == 0xDD || nOpcode == 0xED || nOpcode == 0xFD;
 		return nOpcode;
 	}
 
@@ -958,6 +964,7 @@ void CZX81Machine::execDone (void)
 		return;
 	}
 
+	m_bPrefix = FALSE;
 	int nTstates = m_nTstates - m_nDone;
 
 	if (IsZX80 ())

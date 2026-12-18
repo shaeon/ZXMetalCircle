@@ -190,6 +190,74 @@ int main (void)
 	chk (".P81: con su nombre delante", Z2->LoadProgram (P81.data (), P81.size (), TRUE) && Z2->ReadMemory (0x4081) == 0xEA);
 	delete Z2;
 
+	// pseudo-alta resolución (la de Manic Miner, hires.p y z88dk): una
+	// rutina que pone el vector de vídeo (IX) y, en cada línea, IN A,(C) y
+	// OUT (FF),A para poner a 0 el contador de línea, y ejecuta 32 bytes de
+	// la pantalla (con I=8, los dibujos de 0x0800 de la ROM). Con el mismo
+	// tiempo que Manic Miner, la HSYNC cae justo dentro del IN A,(C): la
+	// VSYNC tiene que llegarle (el prefijo ED no se cuenta aparte), o el
+	// contador va de 0 a 7 y la imagen sale revuelta
+	{
+		const unsigned R = 0x4087, L = R + 18, T = L + 12, U = T + 13, V = U + 1, DF = V + 7, LINES = 128;
+		std::vector<u8> Code = {0xDD, 0x21, R & 0xFF, R >> 8, 0xC9,			// 4082: LD IX,R; RET
+			0x21, (u8) ((DF + 0x8000 - 33) & 0xFF), (u8) ((DF + 0x8000 - 33) >> 8),	// R: LD HL,DF-33 (con el bit 15)
+			0x11, 0x21, 0x00, 0x0E, 0xFE, 0x3E, 0x08, 0xED, 0x47,			// LD DE,33; LD C,FE; LD A,8; LD I,A
+			0x06, 0x05, 0x10, 0xFE, 0x06, LINES,					// LD B,5; DJNZ $; LD B,128
+			0xED, 0x78, 0xD3, 0xFF, 0x19, 0xCD, U & 0xFF, U >> 8, 0x05, 0xC2, L & 0xFF, L >> 8,	// L: IN A,(C)...
+			0xCD, 0x92, 0x02, 0xCD, V & 0xFF, V >> 8, 0xDD, 0x21, R & 0xFF, R >> 8, 0xC3, 0xA4, 0x02,
+			0xE9,									// U: JP (HL)
+			0xF5, 0xC5, 0xD5, 0xE5, 0xC3, 0x29, 0x02};				// V: (lo de la ROM)
+		auto Code8 = [] (unsigned r, unsigned x) { return (u8) ((x * 5 + r * 3) & 0x3F); };
+		for (unsigned r = 0; r < LINES; r++)
+		{
+			for (unsigned x = 0; x < 32; x++) Code.push_back (Code8 (r, x));
+			Code.push_back (0xC9);
+		}
+		Code.push_back (0x76);
+		std::vector<u8> Line10 = {0x00, 0x0A, (u8) ((Code.size () + 1) & 0xFF), (u8) ((Code.size () + 1) >> 8), 0xEA};
+		Line10.insert (Line10.end (), Code.begin (), Code.end ());
+		// 20 RAND USR 16514
+		std::vector<u8> Line20 = {0x00, 0x14, 0x0E, 0x00, 0xF9, 0xD4, 0x1D, 0x22, 0x21, 0x1D, 0x20, 0x7E, 0x8F, 0x01, 0x04, 0x00, 0x00, 0x76};
+		std::vector<u8> P (Saved.begin (), Saved.begin () + (0x407D - 0x4009));
+		P.insert (P.end (), Line10.begin (), Line10.end ());
+		P.insert (P.end (), Line20.begin (), Line20.end ());
+		P.insert (P.end (), Saved.begin () + (0x4084 - 0x4009), Saved.end ());
+		int nDelta = (int) (Line10.size () + Line20.size ()) - 7;
+		for (unsigned v : {0x400C, 0x400E, 0x4010, 0x4012, 0x4014, 0x4016, 0x4018, 0x401A, 0x401C})
+		{
+			unsigned o = v - 0x4009, a = P[o] | (P[o + 1] << 8);
+			if (a >= 0x4084) { a += nDelta; P[o] = a & 0xFF; P[o + 1] = a >> 8; }
+		}
+		unsigned n20 = 0x407D + (unsigned) Line10.size ();
+		P[0x4029 - 0x4009] = n20 & 0xFF; P[0x402A - 0x4009] = n20 >> 8;		// NXTLIN: la línea 20 (se ejecuta sola)
+		CZX81Machine *Z4 = new CZX81Machine (&kb);
+		Z4->SetROM (ROM.data ());
+		chk ("pseudo-alta resolución: el programa se carga", Z4->LoadProgram (P.data (), P.size (), FALSE));
+		for (int i = 0; i < 100; i++) { Z4->RunFrame (); Z4->GetAudio ()->ClearBuffer (); }
+		const TPixel *pScr = Z4->GetScreenBuffer ();
+		TPixel nPaper = pScr[0];
+		auto Byte = [&] (int x, int y) { u8 b = 0; for (int i = 0; i < 8; i++) b = (b << 1) | (pScr[y * SCREEN_WIDTH + x + i] != nPaper); return b; };
+		auto Want = [&] (unsigned r, unsigned x) { return ROM[0x0800 + Code8 (r, x) * 8]; };
+		int x0 = -1, y0 = -1;
+		for (int y = 0; y < SCREEN_HEIGHT && x0 < 0; y++)
+			for (int x = 0; x + 256 <= SCREEN_WIDTH && x0 < 0; x++)
+			{
+				bool ok = true;
+				for (unsigned c = 0; c < 32 && ok; c++) ok = Byte (x + 8 * c, y) == Want (0, c);
+				if (ok) { x0 = x; y0 = y; }
+			}
+		unsigned nGood = 0;
+		for (unsigned r = 0; x0 >= 0 && r < LINES && y0 + (int) r < SCREEN_HEIGHT; r++)
+		{
+			bool ok = true;
+			for (unsigned c = 0; c < 32 && ok; c++) ok = Byte (x0 + 8 * c, y0 + r) == Want (r, c);
+			nGood += ok;
+		}
+		chk ("pseudo-alta resolución (como Manic Miner): las 128 líneas con el contador de línea a 0", x0 >= 0 && nGood == LINES);
+		if (nGood != LINES) printf ("      (encontrada en %d,%d; %u de %u líneas bien)\n", x0, y0, nGood, LINES);
+		delete Z4;
+	}
+
 	// snapshots .z81 (fase Z3c): el texto de EightyOne, de ida y vuelta
 	{
 		static u8 Snap[256 * 1024];
