@@ -282,6 +282,10 @@ CDebugTarget *CKernel::DebugTarget (void)
 	{
 		return m_pZX81Machine;
 	}
+	if (IsJupiterAceActive ())
+	{
+		return m_pJupiterAce;
+	}
 	if (IsZX81Active ())
 	{
 		return 0;
@@ -299,6 +303,10 @@ void CKernel::UpdateDebugHooks (void)
 	{
 		m_pZX81Machine->DebugWatch (pWatch);
 	}
+	if (m_pJupiterAce != 0)
+	{
+		m_pJupiterAce->DebugWatch (pWatch);
+	}
 }
 
 // ¿El depurador ha dejado el cuadro a medias en la máquina que corre?
@@ -307,6 +315,10 @@ boolean CKernel::DebugFrameOpen (void) const
 	if (m_pMachine == m_pSpectrum)
 	{
 		return m_pSpectrum->IsFrameOpen ();
+	}
+	if (IsJupiterAceActive ())
+	{
+		return m_pJupiterAce->DebugIsFrameOpen ();
 	}
 	return m_pZX81Machine != 0 && m_pMachine == m_pZX81Machine && m_pZX81Machine->DebugIsFrameOpen ();
 }

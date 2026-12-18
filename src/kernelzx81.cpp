@@ -276,9 +276,22 @@ static boolean HasExt (const char *pPath, const char *pExt)
 }
 
 // Antes de cargar un snapshot: el .z81 (de EightyOne) es del ZX81 o del ZX80,
-// y se pasa a esa máquina; cualquier otro, del Spectrum
+// y se pasa a esa máquina; el .ace, al Jupiter Ace; cualquier otro, del
+// Spectrum
 boolean CKernel::SnapshotMachine (const char *pPath, const u8 *pData, unsigned nSize)
 {
+	if (HasExt (pPath, ".ace"))
+	{
+		if (!IsJupiterAceActive ())
+		{
+			if (!StartJupiterAce ())
+			{
+				return FALSE;
+			}
+			SyncSetting ("model");
+		}
+		return TRUE;
+	}
 	if (!HasExt (pPath, ".z81"))
 	{
 		if (!IsSpectrumActive ())

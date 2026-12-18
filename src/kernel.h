@@ -56,6 +56,7 @@
 #include "videocore.h"
 #include "zx81.h"
 #include "zx81machine.h"
+#include "jupiterace.h"
 #include "pokfile.h"
 #include <circle/gpiomanager.h>
 #include <circle/sched/scheduler.h>
@@ -162,6 +163,11 @@ private:
 	void StopRealZX81 (void);			// vuelve al Spectrum (si no lo estaba)
 	boolean IsRealZX81Active (void) const		{ return m_pMachine == m_pZX81Machine && m_pZX81Machine != 0; }
 	boolean IsRealZX81ROMPresent (TOtherModel Model = OtherZX81);
+	// El Jupiter Ace (kernelace.cpp, jupiterace.h): otra máquina
+	boolean StartJupiterAce (void);
+	boolean IsJupiterAceActive (void) const		{ return m_pMachine == m_pJupiterAce && m_pJupiterAce != 0; }
+	boolean IsJupiterAceROMPresent (void);
+	void ConfigureJupiterAce (void);		// sus opciones (aceram=), con reset
 	// Cargar algo al encender y el modo kiosco (kernelautorun.cpp)
 	void AutorunInit (void);
 	void AutorunFrame (void);			// tras cada cuadro emulado
@@ -172,6 +178,10 @@ private:
 	void TypistAdd (u8 nKey1, u8 nKey2);
 	void TypistAddText (const char *pText);
 	boolean AutorunMenuResult (TMenuResult Result);	// la fila de la configuración
+	// Cualquiera de los que no son un Spectrum (la ZX81+, los ZX80/ZX81, el
+	// Ace), y cuál corre (OtherModelCount: un Spectrum)
+	boolean StartOtherModel (TOtherModel Model);
+	TOtherModel ActiveOtherModel (void) const;
 	boolean IsSpectrumActive (void) const		{ return m_pMachine == m_pSpectrum; }
 	boolean SpectrumOnly (void);			// con otra máquina, avisa y da FALSE
 	void SetMachine (CMachine *pMachine);
@@ -798,6 +808,8 @@ private:
 	const u8		*m_pZX81EdROM[3];	// roms/zx81-ed1.rom, -ed2 y -ed3 (al usarlas)
 	unsigned		m_nStartOther;		// model=zx81 (o zx80...): arrancarlo al empezar
 	const u8		*m_pZX80ROM;		// roms/zx80.rom (al usarla)
+	CJupiterAce		*m_pJupiterAce;		// el Jupiter Ace (al usarlo la primera vez)
+	const u8		*m_pAceROM;		// roms/jupiterace.rom (al usarla)
 	// autorun= y el modo kiosco (kernelautorun.cpp)
 	boolean			m_bKiosk;		// kiosk=1 (y sin quitar con la K)
 	unsigned		m_nKioskIdleFrames;	// kioskidle= (0: no)

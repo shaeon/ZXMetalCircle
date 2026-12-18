@@ -2082,8 +2082,8 @@ function hx(v,n){return ('000'+v.toString(16).toUpperCase()).slice(-n)}
 function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function q(u,p){return u+(u.indexOf('?')<0?'?':'&')+p}
 function get(u,f){var x=new XMLHttpRequest();x.open('GET',u);x.onload=function(){f(x.status==200?x.responseText:null)};x.onerror=function(){f(null)};x.send()}
-function rom(){return S&&(S.zx?S.rom81:S.rom48)}
-function LT(){return S&&S.zx?L81:L}
+function rom(){return S&&(S.zx?S.rom81:S.ace?0:S.rom48)}
+function LT(){return S&&S.zx?L81:S&&S.ace?{}:L}
 function lab(a){if(SY.a[a]!==undefined)return SY.a[a];if(S&&S.zrom8&&Z81V[a])return Z81V[a];var n=LT()[a];if(n===undefined)return '';if(a<0x4000&&!rom())return '';return n}
 function near(a){var T=LT();for(var i=a;i>=0&&i>a-0x800;i--){if(SY.a[i]!==undefined)return SY.a[i];if(a<0x4000&&rom()&&T[i]!==undefined)return T[i]}return ''}
 function link(a){var n=lab(a);return '<a href="#" data-a="'+a+'">$'+hx(a,4)+'</a>'+(n?' <span class="lb">'+esc(n)+'</span>':'')}
@@ -2190,7 +2190,8 @@ var Z81V={16384:'ERR_NR',16385:'FLAGS',16386:'ERR_SP',16388:'RAMTOP',16390:'MODE
 // lo que ve la CPU en cada zona: [desde, bytes, qué, número, solo lectura, pantalla]
 function pgLine(p,s){var k=p[2],n=p[3],t,K={none:D.pnone,mfrom:D.pmfr,mfram:D.pmfw,divrom:D.pdvr,divram:D.pdvw,trdos:D.ptr,if1:D.pi1,if2:D.pi2,
  lec:D.plec,dock:D.pdock,exrom:'EXROM',prof:D.pprof,snflash:D.psnf,snram:D.psnr,snw5100:D.psnw,other:D.ov,
- zrom:D.zrom,zromm:D.zromm,zram:D.zram,zramm:D.zramm,zlow:D.zlow,qsudg:D.qsudg};
+ zrom:D.zrom,zromm:D.zromm,zram:D.zram,zramm:D.zramm,zlow:D.zlow,qsudg:D.qsudg,
+ arom:D.zrom,ascr:D.ascr,ascrm:D.ascrm,achr:D.achr,achrm:D.achrm,aram:D.zram,aramm:D.zramm,aexp:D.aexp};
  if(k=='ram')t=D.ram+' '+n+(p[5]?' ('+D.scr+')':'');else if(k=='rom')t='ROM'+(s.p7!==undefined||s.p1!==undefined?' '+n:'');
  else{t=K[k]||D.ov;if(k=='divram')t+=', '+D.bk+' '+n+(p[4]?' ('+D.pro+')':'');else if(n>=0&&k!='divrom')t+=' '+(k.slice(0,2)=='sn'?hx(n,2):n)}
  return hx(p[0],4)+' '+t}
@@ -2305,7 +2306,7 @@ function scBank(){if(!S)return -1;if(SC.src=='5')return 5;if(SC.src=='7')return 
 function scAddr(){if(SC.src=='a'){var v=parseInt($('sca').value,16);return isNaN(v)?0x4000:v&65535}return scBank()>=0?0:0x4000}
 function scBeam(){var s=S;if(!s||!s.lw)return null;var l0=Math.floor(s.fsb/s.lw),l=Math.floor(s.t/s.lw);
  return {y:l-l0,x:((s.t%s.lw)-(s.fsb%s.lw))*2,line:l,t:s.t}}
-function scTick(){if(S)$('scp').hidden=!!S.zx;if(!S||!S.p||S.zx)return;var key=S.f+':'+S.t+':'+S.r.PC+':'+SC.src+':'+SC.w+':'+$('sca').value+':'+(S.p7||0);
+function scTick(){if(S)$('scp').hidden=!!(S.zx||S.ace);if(!S||!S.p||S.zx||S.ace)return;var key=S.f+':'+S.t+':'+S.r.PC+':'+SC.src+':'+SC.w+':'+$('sca').value+':'+(S.p7||0);
  if(key==scKey||scBusy)return;scKey=key;scBusy=1;var b=scBank();
  getBin(q(urlS,'mem='+scAddr()+'&n=6912&raw=1'+(b>=0?'&bank='+b:'')),function(m){scM=m&&m.length>=6912?m:null;
   if(SC.w!='ula'){scBusy=0;scDraw();return}
@@ -2371,6 +2372,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		"dvdivide", "dvzxmmc", "dvfdc3", "dvif1", "dvscld", "dvhsr", "dvulaplus", "dvcovox", "dvspecdrum",
 		"dvsdrive", "dvattr", "dvturbo", "dvfloat", "dvnone", "dvzxula", "dvnmion", "dvnmioff", "dvvsyncend",
 		"dvzxprn", "dvchroma", "dvzonxd", "dvzonxr", "zrom", "zromm", "zram", "zramm", "zlow", "qsudg", "dfx",
+		"dvacein", "dvaceout", "ascr", "ascrm", "achr", "achrm", "aexp",
 		"slow", "fast", "tb", "zpl", "pla", "dvulaout", "pir", "pinr",
 		"scnu", "scc", "scpx", "scch", "scby", "scat", "scin", "scpa", "scbr", "scul", "scry", "scfp", "scab", "scbe", "sch"
 	};
@@ -2407,7 +2409,11 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		T ("ULA del ZX81: NMI apagada (FAST)"), T ("ULA del ZX81: acaba la VSYNC"), T ("ZX Printer"),
 		T ("Chroma 81"), T ("ZON X (AY, dato)"), T ("ZON X (AY, registro)"), T ("ROM"), T ("eco de la ROM"),
 		T ("RAM"), T ("eco de la RAM"), T ("RAM baja"), T ("RAM del QS UDG"),
-		T ("ejecutando la pantalla (la ULA le da NOP)"), T ("SLOW (NMI en cada línea)"),
+		T ("ejecutando la pantalla (la ULA le da NOP)"),
+		T ("Jupiter Ace (teclado y cinta; el altavoz, a 0)"), T ("Jupiter Ace (el altavoz, a 1; MIC)"),
+		T ("pantalla (la CPU espera al vídeo)"), T ("pantalla (sin esperar: nieve)"),
+		T ("caracteres, solo escritura (la CPU espera al vídeo)"), T ("caracteres, solo escritura (sin esperar)"),
+		T ("ampliación de RAM"), T ("SLOW (NMI en cada línea)"),
 		T ("FAST"), T ("CPU a 7 MHz (los T, a 3,5 MHz)"), T ("Z80 (sin colores)"), T ("plano"),
 		T ("ULA (borde, MIC y altavoz)"),
 		T ("En pausa, tras volver de la interrupción"), T ("En pausa: la interrupción no ha vuelto (dos cuadros)"),

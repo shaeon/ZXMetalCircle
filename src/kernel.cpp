@@ -354,6 +354,8 @@ CKernel::CKernel (void)
 	m_bZX81 = FALSE;
 	m_bStartZX81 = FALSE;
 	m_pZX81Machine = 0;
+	m_pJupiterAce = 0;
+	m_pAceROM = 0;
 	m_bKiosk = FALSE;
 	m_nKioskIdleFrames = m_nIdleFrames = 0;
 	m_nAutorunWait = -1;
@@ -943,7 +945,7 @@ void CKernel::ParseOptions (void)
 	}
 	else if (FindOtherModel (pModel) < OtherModelCount)
 	{
-		m_nStartOther = FindOtherModel (pModel);	// el ZX81 o el ZX80, al empezar (Run)
+		m_nStartOther = FindOtherModel (pModel);	// el ZX81, el ZX80 o el Ace, al empezar (Run)
 	}
 	m_bKiosk = m_Options.GetAppOptionDecimal ("kiosk", 0) == 1;	// (modo kiosco: kernelautorun.cpp)
 
@@ -2250,7 +2252,7 @@ void CKernel::UpdateStatusLines (void)
 			}
 			else if (strcmp (ShortHelp[i].pKey, "F11") == 0)
 			{
-				pDescription = T ("Arrancar el papel (impresora)");
+				pDescription = IsJupiterAceActive () ? (const char *) NotHere : T ("Arrancar el papel (impresora)");
 			}
 			else if (strcmp (ShortHelp[i].pKey, "F9") == 0)
 			{
@@ -2896,13 +2898,10 @@ void CKernel::NetStatsContext (CString *pContext)
 
 const char *CKernel::CurrentModelKey (void)
 {
-	if (IsRealZX81Active ())
+	TOtherModel Other = ActiveOtherModel ();
+	if (Other < OtherModelCount)
 	{
-		return OtherModelList[m_pZX81Machine->GetBoard ()].pKey;	// (en el orden de TZX8xBoard)
-	}
-	if (IsZX81Active ())
-	{
-		return OtherModelList[OtherZX81Plus].pKey;
+		return OtherModelList[Other].pKey;
 	}
 	return GetModelInfo (m_pSpectrum->GetModel ()).pKey;
 }
@@ -3715,15 +3714,7 @@ void CKernel::SyncSetting (const char *pKey)
 
 	if (strcmp (pKey, "model") == 0)
 	{
-		pValue = GetModelInfo (m_pSpectrum->GetModel ()).pKey;
-		if (IsZX81Active ())
-		{
-			pValue = OtherModelList[OtherZX81Plus].pKey;
-		}
-		if (IsRealZX81Active ())
-		{
-			pValue = OtherModelList[m_pZX81Machine->GetBoard ()].pKey;	// (en el orden de TZX8xBoard)
-		}
+		pValue = CurrentModelKey ();
 	}
 	else if (strcmp (pKey, "issue") == 0)		pValue = m_pSpectrum->IsIssue2 () ? "2" : "3";
 	else if (strcmp (pKey, "ay48") == 0)		pValue = m_pSpectrum->GetAYInterface () ? "1" : "0";
@@ -3740,6 +3731,11 @@ void CKernel::SyncSetting (const char *pKey)
 	else if (strcmp (pKey, "gs") == 0)
 	{
 		Value.Format ("%u", m_pSpectrum->GetGeneralSound ());
+		pValue = Value;
+	}
+	else if (strcmp (pKey, "aceram") == 0 && m_pJupiterAce != 0)
+	{
+		Value.Format ("%u", m_pJupiterAce->GetRAMExpansion ());	// (un .ace la sube)
 		pValue = Value;
 	}
 	else if (strcmp (pKey, "gluk") == 0)		pValue = m_pSpectrum->GetGluk () ? "1" : "0";
@@ -3920,15 +3916,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 				ShowMessage (T ("Falta la ROM de ese modelo (se guarda igual)"));
 			}
 		}
-		if (FindOtherModel (pValue) == OtherZX81Plus && !IsZX81Active ())
-		{
-			StartZX81 (0);		// (si falta la ROM, lo avisa)
-		}
 		unsigned nOther = FindOtherModel (pValue);
-		if (   nOther < OtherZX81Plus
-		    && (!IsRealZX81Active () || m_pZX81Machine->GetBoard () != (TZX8xBoard) nOther))
+		if (nOther < OtherModelCount && ActiveOtherModel () != (TOtherModel) nOther)
 		{
-			StartRealZX81 ((TOtherModel) nOther);
+			StartOtherModel ((TOtherModel) nOther);	// (si falta la ROM, lo avisa)
 		}
 	}
 	else if (strcmp (pKey, "issue") == 0)		m_pSpectrum->SetIssue2 (strcmp (pValue, "2") == 0);
@@ -4087,6 +4078,13 @@ void CKernel::ApplySetting (unsigned nIndex)
 		if (m_pZX81Machine != 0)
 		{
 			ConfigureZX81Save ();
+		}
+	}
+	else if (strcmp (pKey, "aceram") == 0)
+	{
+		if (m_pJupiterAce != 0)
+		{
+			ConfigureJupiterAce ();	// (la memoria: con reset)
 		}
 	}
 	else if (strcmp (pKey, "zx81vhold") == 0)
@@ -7069,6 +7067,7 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	SyncSetting ("specdrum");	// y uno con SpecDrum o Soundrive (.SZX)
 	SyncSetting ("soundrive");
 	SyncSetting ("sdmode");
+	SyncSetting ("aceram");		// (un .ace con más memoria la sube)
 	PokeSetGame (pPath, PokeGameSnapshot);
 	m_nNextFrameTime = 0;
 
@@ -7365,7 +7364,8 @@ void CKernel::CheckTapeModel (void)
 // el 16K y el 48K suenan por su altavoz interno; el 128K, el +2 y el +3, por
 // el televisor. El ZX80 y el ZX81 no tienen altavoz: todo lo suyo (el
 // zumbido de la sincronía, la carga, el SAVE) suena por el televisor; con el
-// del 48K (paso alto de 750 Hz) el zumbido de 50 Hz se quedaba en chasquidos
+// del 48K (paso alto de 750 Hz) el zumbido de 50 Hz se quedaba en chasquidos.
+// El Jupiter Ace tiene el suyo dentro, como el 48K
 void CKernel::ApplySpeaker (void)
 {
 	CAudioMixer::TSpeaker Speaker;
@@ -7375,6 +7375,10 @@ void CKernel::ApplySpeaker (void)
 	else if (m_pZX81Machine != 0 && m_pMachine == m_pZX81Machine)
 	{
 		Speaker = CAudioMixer::SpeakerTV;
+	}
+	else if (IsJupiterAceActive ())
+	{
+		Speaker = CAudioMixer::SpeakerBeeper;	// (el Ace lleva su altavoz, como el 48K)
 	}
 	else
 	{
@@ -7648,20 +7652,11 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 			m_bModelList = FALSE;
 			boolean bEdit = m_Menu.TakeModelEdit ();	// ESPACIO: y sus opciones
 			boolean bChosen = FALSE;
-			if (Result == MenuResultChoice && m_Menu.GetChoice () == ModelCount + OtherZX81Plus)
+			if (   Result == MenuResultChoice && m_Menu.GetChoice () >= ModelCount
+			    && m_Menu.GetChoice () < ModelCount + OtherModelCount)
 			{
 				m_Menu.Close ();
-				if (StartZX81 (0))
-				{
-					SyncSetting ("model");
-					bChosen = TRUE;
-				}
-			}
-			else if (   Result == MenuResultChoice && m_Menu.GetChoice () >= ModelCount
-				 && m_Menu.GetChoice () < ModelCount + OtherZX81Plus)
-			{
-				m_Menu.Close ();
-				if (StartRealZX81 ((TOtherModel) (m_Menu.GetChoice () - ModelCount)))
+				if (StartOtherModel ((TOtherModel) (m_Menu.GetChoice () - ModelCount)))
 				{
 					SyncSetting ("model");
 					bChosen = TRUE;
@@ -8091,8 +8086,8 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		m_bModelList = TRUE;
 		UpdateModelAvailable ();
 		{
-			unsigned nCurrent =   IsRealZX81Active () ? ModelCount + m_pZX81Machine->GetBoard ()
-					    : IsZX81Active () ? ModelCount + OtherZX81Plus : ModelRow[m_pSpectrum->GetModel ()];
+			TOtherModel Other = ActiveOtherModel ();
+			unsigned nCurrent = Other < OtherModelCount ? ModelCount + Other : ModelRow[m_pSpectrum->GetModel ()];
 			m_Menu.OpenModelChoice (T ("Elige el modelo"), nCurrent);
 		}
 		break;
@@ -8954,9 +8949,9 @@ TShutdownMode CKernel::Run (void)
 	{
 		StartZX81 (0);			// model=zx81plus (los avisos de abajo van después)
 	}
-	if (m_nStartOther < OtherZX81Plus)
+	if (m_nStartOther < OtherModelCount)
 	{
-		StartRealZX81 ((TOtherModel) m_nStartOther);	// model=zx81, zx80...
+		StartOtherModel ((TOtherModel) m_nStartOther);	// model=zx81, zx80, ace...
 	}
 	AutorunInit ();				// autorun= y el kiosco (kernelautorun.cpp)
 

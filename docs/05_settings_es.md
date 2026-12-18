@@ -10,7 +10,7 @@ Todas las opciones van en una sola línea:
 
 | Opción | Valores | Por defecto |
 | --- | --- | --- |
-| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, con su ROM de 4K o con la de 8K), `zx81` (Sinclair ZX81), `zx81plus` (la ZX81+ de Paul Farrow, en el 128K) | `128k` |
+| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, con su ROM de 4K o con la de 8K), `zx81` (Sinclair ZX81), `zx81plus` (la ZX81+ de Paul Farrow, en el 128K), `ace` (Jupiter Ace; su ROM no viene: guía 12) | `128k` |
 | `autorun=` | Un fichero de la SD que se carga al encender (la ruta desde la raíz; con espacios, entre comillas); ver «Cargar algo al encender y modo kiosco» | (nada) |
 | `kiosk=` | `1`: modo kiosco (sin menús; ver abajo), `0` | `0` |
 | `kioskidle=` | Con el kiosco, minutos sin tocar nada para volver a cargar el autorun: `0` (no), `2`, `5`, `10`, `30` | `0` |
@@ -92,6 +92,7 @@ Todas las opciones van en una sola línea:
 | `gpioaudio=` | `1` (con `sounddev=sndpwm`, el audio sale también por GPIO12, en mono), `0` | `1` |
 | `gpiokbd=` | `48`, `plus3` (tipo de teclado por GPIO), `0` (ninguno) | `48` (`0` en las Pi 1 A y B, de 26 pines) |
 | `zx81rom=`, `zx81ram=`, `zx81hz=`, `zx81fps=`, `zx81wrx=`, `zx81lowram=`, `zx81m1not=`, `zx81chr=`, `zx81sound=`, `zx81tv=`, `zx81vhold=`, `zx81printer=`, `zx81chroma=` | Opciones del ZX81 y del ZX80 (ver la guía 12): edición de la ROM (`3`, `2`, `1`), memoria (`16`, `1`, `2`, `3`, `4`, `32`, `48`), puente de 50/60 Hz (`50`, `60`), ritmo (`smooth`, `exact`), WRX (`auto`, `1`, `0`), RAM en 8K-16K (`0`, `1`), M1NOT (`0`, `1`) tarjeta de gráficos (`none`, `chr128`, `qsudg`), tarjeta de sonido (`none`, `zonx`, `qs`) sonido del televisor (`0`, `1`) retención vertical (`fixed`, `auto`) impresora ZX Printer (`0`, `1`) y Chroma (`0`, `1`) | `3`, `16`, `50`, `smooth`, `auto`, `0`, `0`, `none`, `none`, `0`, `fixed` (`auto` en el `cmdline.txt` de fábrica), `0`, `0` |
+| `aceram=` | Memoria del Jupiter Ace (guía 12): `0` (3K, la de serie), `16` (19K), `32` (35K) o `48` (51K) | `0` |
 | `zx81kbd=` | `zx81` (teclado del ZX81 original), `128` (el de la ROM de Paul Farrow, parecido al del 128) | `zx81` |
 | `mousesens=` | Sensibilidad del ratón USB (Kempston Mouse), de `10` a `200` en pasos de 10 (%): `100` es el movimiento tal cual; menos, más lento | `100` |
 | `logdev=` | `ttyS1` (mensajes por el puerto serie) | |
