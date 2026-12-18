@@ -211,7 +211,8 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	 0,           0,            0,       0},
 	// Spec256 128K: el 128K (con sus ROM), para los juegos de 128K de
 	// EmuZWin, que los jugaba en un 128K
-	{ModelSpec256_128, "spec256-128", "spec256_128", ModelFamilyOther, MODEL_SPEC256, "Spec256 128K",
+	// (en F7, «S.128K»: «Spec256 128K» ocupaba mucho en la línea de «Otros»)
+	{ModelSpec256_128, "spec256-128", "spec256_128", ModelFamilyOther, MODEL_SPEC256, "S.128K",
 	 0,           0,            0,       0}
 };
 
