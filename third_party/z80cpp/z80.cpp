@@ -844,7 +844,7 @@ void Z80::interrupt() {
     ffIFF1 = ffIFF2 = false;
     push(REG_PC); // el push añadirá 6 t-estados (+contended si toca)
     if (modeINT == IntMode::IM2) {
-        REG_PC = Z80opsImpl->peek16((regI << 8) | 0xff); // +6 t-estados
+        REG_PC = Z80opsImpl->peek16((regI << 8) | Z80opsImpl->interruptVector()); // +6 t-estados
     } else {
         REG_PC = 0x0038;
     }

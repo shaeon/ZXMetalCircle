@@ -209,7 +209,36 @@ int main (void)
 				nAt = A->GetTstates ();
 			}
 		}
-		chk ("la INT llega en la línea 248, píxel 308", nAt >= ACE_INT_START && nAt < ACE_INT_START + 30);
+		chk ("la INT llega al principio de la línea 248 (FIELD: solo el contador de líneas)",
+		     ACE_INT_START == 248 * ACE_LINE_TSTATES && nAt >= ACE_INT_START && nAt < ACE_INT_START + 30);
+	}
+
+	// el modo 2 (Valkyr): el byte del bus es el código de la fila 31 que lee
+	// el vídeo (la columna, por el t-state) con OR la línea de su dibujo. En
+	// un HALT, la INT se atiende al empezar la línea 248 y el byte se lee 4
+	// t-states después: la columna 1. La tabla (I=3D): en los pares, el
+	// propio número y en los impares 01, así que se salta a 0100 + el byte
+	{
+		auto Vector = [] (u8 nCol1, u8 nGlyph) -> int
+		{
+			Program ({0x31, 0x00, 0x40, 0x3E, 0x3D, 0xED, 0x47, 0xED, 0x5E, 0xFB, 0x76, 0x18, 0xFD});
+			for (unsigned i = 0; i <= 256; i++) A->WriteMemory (0x3D00 + i, (i & 1) ? 0x01 : (u8) i);
+			for (unsigned i = 0; i < 1024; i++) A->WriteMemory (0x2C00 + i, 0);
+			for (unsigned c = 0; c < 32; c++) A->WriteMemory (0x27E0 + c, 0x20);
+			A->WriteMemory (0x27E1, nCol1);
+			A->WriteMemory (0x2C00 + ((nCol1 & 0x7F) << 3), nGlyph);	// (la línea 248: la 0 del dibujo)
+			for (int i = 0; i < 70000; i++)
+			{
+				Step ();
+				u16 nPC = A->GetCPU ()->getRegPC ();
+				if (nPC >= 0x0100 && nPC < 0x0200) return nPC - 0x100;
+			}
+			return -1;
+		};
+		chk ("modo 2: la fila 31 con espacios (como la deja la ROM tras un LOAD), 20h", Vector (0x20, 0) == 0x20);
+		chk ("modo 2: el código de la columna 1", Vector (0x0A, 0) == 0x0A);
+		chk ("modo 2: el código con OR la línea de su dibujo", Vector (0x02, 0x40) == 0x42);
+		chk ("modo 2: el inverso (bit 7) también llega", Vector (0x84, 0x00) == 0x84);
 	}
 
 	// el WAIT: LD A,(2400) en mitad de la línea 10 espera a su t-state 128;

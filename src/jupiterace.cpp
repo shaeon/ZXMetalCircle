@@ -55,6 +55,7 @@ CJupiterAce::CJupiterAce (CZXKeyboard *pKeyboard)
 	m_nExpansionKB (0),
 	m_bExactSpeed (FALSE),
 	m_nTstates (0),
+	m_nIntAck (0),
 	m_nFrames (0),
 	m_nResets (0),
 	m_nRendered (0),
@@ -514,7 +515,28 @@ void CJupiterAce::addressOnBus (uint16_t address, int32_t wstates)
 
 void CJupiterAce::interruptHandlingTime (int32_t wstates)
 {
+	m_nIntAck = m_nTstates;		// (la INT; z80cpp no lo llama con la NMI en el Ace)
 	m_nTstates += wstates;
+}
+
+// El byte del bus al atender la INT en modo 2 (Valkyr). Nadie lo pone: las
+// dos RAM de vídeo están siempre activas cuando la CPU no las usa y llegan
+// a su bus por resistencias de 1K. La de la pantalla da el código que está
+// leyendo el vídeo (la fila 31 durante la INT: 23E0-23FF) y la de los
+// caracteres, la línea de su dibujo; donde no coinciden, el bus queda a
+// medias y el Z80 de los Ace lo lee como 1: los dos, con OR. El vídeo lee
+// la columna con los bits 3 a 7 del contador horizontal (dos píxeles por
+// t-state, también en el borde) y la fila y la línea con el de líneas.
+// El Z80 lo lee al subir el reloj en el 5.º t-state del ciclo de la INT
+// (T1, T2, dos de espera, T3). Casi siempre es 20h: la ROM deja la fila 31 (el
+// PAD) llena de espacios al usar LOAD, y el dibujo del espacio es 0
+uint8_t CJupiterAce::interruptVector (void)
+{
+	int t = m_nIntAck + 4;
+	unsigned nLine = (unsigned) (t / ACE_LINE_TSTATES) % ACE_LINES;
+	unsigned nCol = ((unsigned) (t % ACE_LINE_TSTATES) >> 2) & 31;
+	u8 nCode = m_ScreenRAM[((nLine >> 3) & 31) * 32 + nCol];
+	return nCode | m_CharRAM[((nCode & 0x7F) << 3) | (nLine & 7)];
 }
 
 bool CJupiterAce::isActiveINT (void)

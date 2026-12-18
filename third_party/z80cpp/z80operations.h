@@ -42,6 +42,11 @@ public:
        siempre está, vacío por defecto; solo lo pide el ZX81, con
        setExecDone, para su ULA) */
     virtual void execDone(void) {}
+
+    /* ZXMetalCircle: el byte que hay en el bus al atender la INT en modo 2
+       (el bajo del vector). 0xFF por defecto, el bus al aire; el Jupiter
+       Ace pone lo que leen en ese momento sus dos RAM de vídeo */
+    virtual uint8_t interruptVector(void) { return 0xFF; }
 };
 
 #endif // Z80OPERATIONS_H
