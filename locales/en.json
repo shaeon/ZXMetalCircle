@@ -1115,6 +1115,7 @@
 	"Impresora ZX Printer": "ZX Printer",
 	"Color (Chroma)": "Colour (Chroma)",
 	"3K|19K (+16K)|35K (+32K)|51K (+48K)": "3K|19K (+16K)|35K (+32K)|51K (+48K)",
+	"altavoz|cinta (MIC)|los dos": "speaker|tape (MIC)|both",
 	"Interfaz AY": "AY interface",
 	"no|sí (puertos del 128K)": "no|yes (128K ports)",
 	"TurboSound (2 AY)": "TurboSound (2 AY)",

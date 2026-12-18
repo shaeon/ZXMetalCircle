@@ -4100,6 +4100,13 @@ void CKernel::ApplySetting (unsigned nIndex)
 			ConfigureJupiterAce ();	// (la memoria: con reset)
 		}
 	}
+	else if (strcmp (pKey, "acesound") == 0)
+	{
+		if (m_pJupiterAce != 0)
+		{
+			ConfigureAceSound ();
+		}
+	}
 	else if (strcmp (pKey, "zx81vhold") == 0)
 	{
 		if (m_pZX81Machine != 0)

@@ -61,6 +61,7 @@ CJupiterAce::CJupiterAce (CZXKeyboard *pKeyboard)
 	m_bEar (TRUE),
 	m_bMic (FALSE),
 	m_bSpeaker (FALSE),
+	m_SoundSource (SoundSpeaker),
 	m_pFiles (0),
 	m_bSaveTrap (TRUE),
 	m_bRealLoad (FALSE),
@@ -423,9 +424,33 @@ void CJupiterAce::Speaker (boolean bHigh)
 	if (m_bSpeaker != bHigh)
 	{
 		m_bSpeaker = bHigh;
-		m_Audio.AdvanceTo (m_nTstates);
-		m_Audio.SetBeeper (bHigh ? BEEPER_LEVEL : 0);
+		if (m_SoundSource != SoundMic)
+		{
+			UpdateSound ();
+		}
 	}
+}
+
+void CJupiterAce::SetSoundSource (TSoundSource Source)
+{
+	m_SoundSource = Source;
+	UpdateSound ();
+}
+
+// Lo que se oye: el altavoz, el MIC o los dos (sumados)
+void CJupiterAce::UpdateSound (void)
+{
+	int nLevel = 0;
+	if (m_SoundSource != SoundMic && m_bSpeaker)
+	{
+		nLevel += BEEPER_LEVEL;
+	}
+	if (m_SoundSource != SoundSpeaker && m_bMic)
+	{
+		nLevel += BEEPER_LEVEL;
+	}
+	m_Audio.AdvanceTo (m_nTstates);
+	m_Audio.SetBeeper (nLevel);
 }
 
 // Los puertos pares: el teclado y la cinta; el altavoz, a 0
@@ -472,6 +497,10 @@ void CJupiterAce::outPort (uint16_t port, uint8_t value)
 			if (!m_bSaveTrap && m_bSaveAlsoSD && m_pFiles != 0)
 			{
 				MicEdge ();
+			}
+			if (m_SoundSource != SoundSpeaker)
+			{
+				UpdateSound ();
 			}
 		}
 		Speaker (TRUE);
