@@ -76,7 +76,7 @@ Este proyecto se ofrece **"tal cual", sin garantía de ningún tipo**, expresa o
 
 ZX Spectrum y Sinclair son marcas de sus respectivos propietarios; Raspberry Pi es una marca de Raspberry Pi Ltd. Este proyecto no está afiliado a ellos ni cuenta con su respaldo.
 
-## Estado (versión 1.14)
+## Estado (versión 1.15)
 
 Hecho:
 
@@ -161,6 +161,10 @@ Hecho:
 - Teclado Recreated ZX Spectrum por USB en la capa de juego (Layer A): por cable se reconoce al conectarlo (VID:PID) y, si no, con detección automática.
 - Multiface One (48K), Multiface 128 (128K) y Multiface 3 (+2A). Se activa con F5 o con el botón de NMI por GPIO.
 - **Aviso**: F5 hace la NMI, que atienden el Multiface, la divMMC (el navegador de esxDOS) o la Spectranet. Si no hay ninguno conectado (por ejemplo, con el Multiface desactivado), F5 abre el navegador de ficheros del emulador: en la máquina real, una NMI sin nada que la atienda resetea el 48K (su ROM salta a 0) y no hace nada en el 128K. Hasta la 1.13 se mandaba igual y el 48K se reseteaba.
+- **Depurador en la página web** (`debugweb=1`): pausa, pasos (con «Paso sin interrupciones»), puntos de parada y vigilancias con condiciones y contador, desensamblado con los nombres de las rutinas de la ROM, memoria, pila, registros del AY, los puertos usados y lo que contesta cada uno, y el visor de la pantalla; también en el ZX80/ZX81. Y el **registro** en la web (`weblog=1`) o en la SD (`logsd=1`).
+- **Imagen**: salida HDMI o **vídeo compuesto** (PAL o NTSC) por el jack de cuatro polos; «Modo HDMI» con 1080p, 720p, 576p y 480p a 50 o 60 Hz; la pantalla a 50 o 60 Hz al vuelo, con «Frecuencia exacta» para que vaya a la par que el Spectrum; «Píxeles iguales» (aumento entero con marco negro); y, si la imagen no se ve, la **R** dos segundos al arrancar la recupera.
+- **Cargar algo al encender** (un snapshot o una cinta, que se carga tecleando la carga) y **modo kiosco**, sin menús, que vuelve a cargarlo tras unos minutos sin jugar (configuración, página 1; ver la guía 5).
+- **Reiniciar y apagar la Pi** desde la configuración (página 10) y desde la web, y un **pulsador de reset** por GPIO.
 - Opciones en `cmdline.txt`.
 
 **RS232** (`FORMAT "t";9600`, `OPEN #4;"t"`, `PRINT #4`, `INPUT #4`, y `OPEN #3;"t"` para que `LPRINT` y `LLIST` salgan por él):

@@ -70,7 +70,7 @@ This project is provided **"as is", without warranty of any kind**, express or i
 
 ZX Spectrum and Sinclair are trademarks of their respective owners; Raspberry Pi is a trademark of Raspberry Pi Ltd. This project is not affiliated with or endorsed by them.
 
-## Status (version 1.14)
+## Status (version 1.15)
 
 Done:
 
@@ -155,6 +155,10 @@ Done:
 - Recreated ZX Spectrum USB keyboard in the game layer (Layer A): through a cable it is recognised when connected (VID:PID), otherwise by automatic detection.
 - Multiface One (48K), Multiface 128 (128K) and Multiface 3 (+2A). Triggered with F5 or with the GPIO NMI button.
 - **Note**: F5 does the NMI, which the Multiface, the divMMC (the esxDOS browser) or the Spectranet answer. If none is connected (for instance, with the Multiface turned off), F5 opens the emulator's file browser: on the real machine an NMI nobody answers resets the 48K (its ROM jumps to 0) and does nothing on the 128K. Up to 1.13 it was sent anyway and the 48K reset.
+- **Debugger in the web page** (`debugweb=1`): pause, steps (with "Step over interrupts"), breakpoints and watchpoints with conditions and a counter, disassembly with the names of the ROM routines, memory, stack, AY registers, the ports used and what answers each one, and the screen viewer; also on the ZX80/ZX81. And the **log** on the web (`weblog=1`) or on the SD (`logsd=1`).
+- **Picture**: HDMI or **composite video** (PAL or NTSC) through the four-pole jack; "HDMI mode" with 1080p, 720p, 576p and 480p at 50 or 60 Hz; the screen at 50 or 60 Hz on the fly, with "Exact refresh" so it keeps pace with the Spectrum; "Equal pixels" (integer scaling with a black frame); and, if there is no picture, holding **R** for two seconds at power-on recovers it.
+- **Loading something at power-on** (a snapshot, or a tape whose load is typed by itself) and **kiosk mode**, with no menus, which loads it again after some minutes without playing (settings, page 1; see guide 5).
+- **Restarting and shutting down the Pi** from the settings (page 10) and from the web, and a **reset button** on the GPIO.
 - Options in `cmdline.txt`.
 
 **RS232** (`FORMAT "t";9600`, `OPEN #4;"t"`, `PRINT #4`, `INPUT #4`, and `OPEN #3;"t"` so that `LPRINT` and `LLIST` go through it):
