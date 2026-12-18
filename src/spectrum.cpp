@@ -2489,6 +2489,7 @@ unsigned CSpectrum::DebugJSON (char *pBuffer, unsigned nSize) const
 	// (con el turbo, la CPU va a 7 MHz pero los t-states son los de la ULA,
 	// a 3,5 MHz: la línea y la columna siguen valiendo)
 	DBG_ADD ("\"nb\":%u,\"tb\":%u,", DebugBankCount (), m_bCPUTurbo ? 1 : 0);
+	DBG_ADD ("\"bd\":%u,", m_nPortFE & 7);	// (el color del borde: el visor de la pantalla)
 	if (m_pSpec256 != 0)
 	{
 		DBG_ADD ("\"s256\":1,");	// (los planos de color, en la memoria)
