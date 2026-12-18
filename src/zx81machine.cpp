@@ -69,6 +69,7 @@ static const TFileType ZX81FileTypes[] =
 	{".80", FileProgramZX81},
 	{".tzx", FileProgramZX81},		// (las del ZX81: bloque 0x19)
 	{".z81", FileSnapshot},			// (los snapshots de EightyOne)
+	{".ace", FileSnapshot},			// (el del Jupiter Ace: pasa a él)
 	{".zip", FileZip},
 	{0, FileUnknown}
 };

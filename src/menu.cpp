@@ -436,8 +436,7 @@ void CMenu::OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSetting
 	{
 		// «Modelo» en la configuración: directamente los de su marca (0: las
 		// marcas)
-		ModelFamily (nCurrent < ModelCount ? (unsigned) ModelList[nCurrent].Family
-						   : (unsigned) ModelFamilyZX8x);
+		ModelFamily (ModelRowFamily (nCurrent));
 	}
 	else
 	{
@@ -446,7 +445,8 @@ void CMenu::OpenModelChoice (const char *pTitle, unsigned nCurrent, int nSetting
 }
 
 // Las filas del registro de los modelos de una marca, en el orden de F7; los
-// que no son un Spectrum (marca ZX80/ZX81) son ModelCount + n
+// que no son un Spectrum (la marca ZX80/ZX81 y el Ace) son ModelCount + n,
+// detrás de los de su marca
 unsigned CMenu::ModelFamilyRows (unsigned nFamily, unsigned *pRows)
 {
 	unsigned n = 0;
@@ -457,9 +457,9 @@ unsigned CMenu::ModelFamilyRows (unsigned nFamily, unsigned *pRows)
 			pRows[n++] = i;
 		}
 	}
-	if (nFamily == ModelFamilyZX8x)
+	for (unsigned i = 0; i < OtherModelCount; i++)
 	{
-		for (unsigned i = 0; i < OtherModelCount; i++)
+		if (OtherModelList[i].Family == (TModelFamily) nFamily)
 		{
 			pRows[n++] = ModelCount + i;
 		}
@@ -539,8 +539,7 @@ void CMenu::ModelFamilies (int nSelect)
 		m_ModelRow[nItem] = f;
 		if (  nSelect >= 0
 		    ? f == (unsigned) nSelect
-		    :    (m_nModelCurrent < ModelCount && ModelList[m_nModelCurrent].Family == (TModelFamily) f)
-		      || (m_nModelCurrent >= ModelCount && f == ModelFamilyZX8x))
+		    : ModelRowFamily (m_nModelCurrent) == f)
 		{
 			SetChoiceItem (nItem, Item);
 			SetChoiceSelected (nItem);

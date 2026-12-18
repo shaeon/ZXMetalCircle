@@ -10,7 +10,7 @@ All the options go on a single line:
 
 | Option | Values | Default |
 | --- | --- | --- |
-| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, with its 4K ROM or with the 8K one), `zx81` (Sinclair ZX81), `zx81plus` (Paul Farrow's ZX81+, on the 128K) | `128k` |
+| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, with its 4K ROM or with the 8K one), `zx81` (Sinclair ZX81), `zx81plus` (Paul Farrow's ZX81+, on the 128K), `ace` (Jupiter Ace; its ROM is not included: guide 12) | `128k` |
 | `autorun=` | A file on the SD loaded at power-on (path from the root; with spaces, in quotes); see «Loading something at power-on and kiosk mode» | (nothing) |
 | `kiosk=` | `1`: kiosk mode (no menus; see below), `0` | `0` |
 | `kioskidle=` | In kiosk mode, idle minutes before loading the autorun again: `0` (no), `2`, `5`, `10`, `30` | `0` |
@@ -92,6 +92,7 @@ All the options go on a single line:
 | `gpioaudio=` | `1` (with `sounddev=sndpwm`, audio also comes out of GPIO12, in mono), `0` | `1` |
 | `gpiokbd=` | `48`, `plus3` (GPIO keyboard type), `0` (none) | `48` (`0` on the 26-pin Pi 1 A and B) |
 | `zx81rom=`, `zx81ram=`, `zx81hz=`, `zx81fps=`, `zx81wrx=`, `zx81lowram=`, `zx81m1not=`, `zx81chr=`, `zx81sound=`, `zx81tv=`, `zx81vhold=`, `zx81printer=`, `zx81chroma=` | ZX81 and ZX80 options (see guide 12): ROM edition (`3`, `2`, `1`), memory (`16`, `1`, `2`, `3`, `4`, `32`, `48`), 50/60 Hz link (`50`, `60`), pace (`smooth`, `exact`), WRX (`auto`, `1`, `0`), RAM at 8K-16K (`0`, `1`), M1NOT (`0`, `1`) graphics board (`none`, `chr128`, `qsudg`), sound board (`none`, `zonx`, `qs`) TV sound (`0`, `1`) vertical hold (`fixed`, `auto`) ZX Printer (`0`, `1`) and Chroma (`0`, `1`) | `3`, `16`, `50`, `smooth`, `auto`, `0`, `0`, `none`, `none`, `0`, `fixed` (`auto` in the factory `cmdline.txt`), `0`, `0` |
+| `aceram=` | Jupiter Ace memory (guide 12): `0` (3K, standard), `16` (19K), `32` (35K) or `48` (51K) | `0` |
 | `zx81kbd=` | `zx81` (original ZX81 layout), `128` (the 128-style layout of Paul Farrow's ROM) | `zx81` |
 | `mousesens=` | USB mouse sensitivity (Kempston Mouse), from `10` to `200` in steps of 10 (%): `100` is the movement as is; lower, slower | `100` |
 | `logdev=` | `ttyS1` (messages through the serial port) | |

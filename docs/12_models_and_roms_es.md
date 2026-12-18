@@ -210,6 +210,18 @@ El **ZX81+** de Paul Farrow (http://www.fruitcake.plus.com) es un emulador de ZX
 - **Teclado** (`zx81kbd=`, página 4 de la configuración): el del ZX81 original (por defecto) o el de la ROM de Paul Farrow, con los signos y los gráficos movidos para parecerse al del 128. Con el ZX81 en marcha, `PRINT USR 8255` y `PRINT USR 8252` cambian de uno a otro. Alt+K enseña las teclas del PC: Mayúsculas es SHIFT, Enter NEWLINE, Retroceso RUBOUT, los cursores SHIFT + 5-8, Esc BREAK y Ctrl el punto. Los signos del PC (`,`, `-`, `+`...) no sirven: SHIFT + la tecla, como en el ZX81.
 - **Límites** (del propio emulador): no funcionan los programas que usan el modo 2 de interrupciones, los que ponen en el registro I un valor entre 64 y 127 ni los que leen el puerto 254 sin quitar los bits de EAR y de 50/60 Hz. La lista de Paul Farrow con los incompatibles, y parches para algunos, está en su página.
 
+## Jupiter Ace
+
+El **Jupiter Ace** (Jupiter Cantab, 1982), de Richard Altwasser y Steven Vickers, que habían hecho el ZX81 y el Spectrum: un Z80 a 3,25 MHz con **Forth** en la ROM en vez de BASIC, 3K de RAM y texto de 32x24 con los caracteres redefinibles. Es su propia máquina, como el ZX81 (en marcha).
+
+- **La ROM no viene con el emulador**: hay que copiar la del Ace (8 KB) en `roms/jupiterace.rom`. Sin ella, sale «(falta la ROM)» en F7. Sus derechos son de Andrews UK Limited, a quien hemos pedido permiso para incluirla.
+- **Arrancarlo**: F7, marca «Otros», «Jupiter Ace», o `model=ace`.
+- **Memoria** (opciones del modelo, `aceram=`): 3K como el de serie (`0`), o con la ampliación de 16K (19K, `16`), 32K (35K) o 48K (51K). Con reset.
+- **Teclado**: el del Spectrum vale tal cual (el Ace tiene las mismas 40 teclas y casi la misma matriz; el emulador recoloca SYMBOL SHIFT y la V, que están en otro sitio). SHIFT es CAPS SHIFT; SHIFT + 1 borra la línea, + 2 bloquea las mayúsculas, + 4 vídeo inverso, + 5-8 los cursores, + 9 gráficos, + 0 borrar; SHIFT + SPACE es BREAK.
+- **Como el de verdad**: la imagen la saca su circuito de vídeo (blanco sobre negro, sin borde de color); el cuadro es de 312 líneas de 208 t-states (50,08 Hz; aquí, a 50 justos); la interrupción, la de la sincronía vertical; la CPU espera si toca la pantalla o los caracteres por 2400-27FF o 2C00-2FFF mientras se dibujan, y no si lo hace por 2000-23FF o 2800-2BFF; los caracteres no se pueden leer (FF). El altavoz suena con las lecturas (se apaga) y escrituras (se enciende) del puerto FE.
+- **Snapshots**: el `.ace` (el de ACE32, que leen EightyOne, SpudACE y MAME): se carga desde el navegador, la web o un ZIP, también desde un Spectrum o un ZX81 (se pasa al Ace, y la ampliación sube si hace falta); F8 lo graba en `snaps/`.
+- **De momento**: sin cintas (el `.tap` del Ace llegará después). Lo que es solo del Spectrum avisa «No con el Ace».
+
 ## ROMs
 
 Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emulador arranque siempre. Las demás se cargan al encender desde la carpeta **`roms`** de la SD, donde vienen incluidas:
