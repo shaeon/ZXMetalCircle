@@ -96,6 +96,7 @@ static const TOptionDef Options[] =
 	{"refresh",	"0|auto|50|60"},
 	{"genlock",	"0|1"},
 	{"ntp",		0},
+	{"tcpwin",	"10|20|30|44"},
 	{"if1",		"auto|0|1"},
 	{"rs232",	"0|1"},
 	{"zxnet",	"0|1"},

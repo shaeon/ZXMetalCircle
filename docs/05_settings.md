@@ -74,6 +74,7 @@ All the options go on a single line:
 | `dst=` | `1` (automatic, European summer time: from the last Sunday of March to the last Sunday of October), `us` (automatic, United States and Canada: from the second Sunday of March to the first Sunday of November, at 2:00 local time), `on` (always, one hour ahead) or `0` (never) | `1` |
 | `ip=`, `mask=`, `gw=`, `dns=` | fixed IP (without `ip=`, DHCP is used) | — |
 | `ntp=` | time server: a name or an IP (for example your router or one on your network) | `pool.ntp.org` |
+| `tcpwin=` | Network tests: the TCP receive window in 1460-byte segments, `10` (Circle's), `20`, `30` or `44` (64 KB, the largest). To measure whether uploads through the web get faster (see «Measuring the speed» in guide 10); on restart | `10` |
 | `lec=` | `1` (LEC memory connected; on the 128K models it is used from 48 BASIC), `0` | `0` |
 | `if1=` | `auto` (connects when a microdrive is inserted), `1` (always), `0` (never) | `auto` |
 | `rs232=`, `zxnet=` | `1`, `0` (Interface 1 RS232 and ZX Net) | `1` |

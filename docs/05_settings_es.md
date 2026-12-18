@@ -74,6 +74,7 @@ Todas las opciones van en una sola línea:
 | `dst=` | `1` (automático, el horario de verano europeo: del último domingo de marzo al último de octubre), `us` (automático, el de EE. UU. y Canadá: del segundo domingo de marzo al primero de noviembre, a las 2:00 de allí), `on` (siempre, una hora más) o `0` (nunca) | `1` |
 | `ip=`, `mask=`, `gw=`, `dns=` | IP fija (si no se pone `ip=`, se usa DHCP) | — |
 | `ntp=` | servidor de hora: un nombre o una IP (p. ej. el de tu router o tu red) | `pool.ntp.org` |
+| `tcpwin=` | Pruebas de la red: la ventana de recepción de TCP en segmentos de 1460 bytes, `10` (la de Circle), `20`, `30` o `44` (64 KB, la más grande). Para medir si las subidas por la web van más deprisa (ver «Medir la velocidad» en la guía 10); al reiniciar | `10` |
 | `lec=` | `1` (memoria LEC conectada; en los 128K se usa desde 48 BASIC), `0` | `0` |
 | `if1=` | `auto` (se conecta al insertar un microdrive), `1` (siempre), `0` (nunca) | `auto` |
 | `rs232=`, `zxnet=` | `1`, `0` (RS232 y ZX Net del Interface 1) | `1` |

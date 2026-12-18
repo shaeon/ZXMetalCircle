@@ -15,6 +15,8 @@ extern "C" const u8 rom_48[];		// roms.S (su letra, para el aviso del USB)
 
 #define CONFIG_TXT_MAX	16384		// lo más grande de config.txt que se lee
 
+extern unsigned g_nZXTCPWindow;		// la ventana de TCP de Circle (build.sh, tcpwin=)
+
 // Los búferes estáticos en los que se lee al arrancar (cmdline.txt,
 // config.txt, perfiles de mandos), alineados a la línea de caché
 // (CACHE_ALIGN): FatFs lee los sectores enteros directamente en ellos, y así
@@ -2801,6 +2803,15 @@ void CKernel::StartNetwork (void)
 		pNTP = "";
 	}
 	m_Network.SetNTPServer (pNTP);
+	// tcpwin=: la ventana de recepción de TCP, en segmentos de 1460 bytes
+	// (Circle, 10; parcheada en build.sh). Para medir si las subidas por la
+	// web van más deprisa con una mayor; sin la opción, como siempre
+	unsigned nTCPWin = m_Options.GetAppOptionDecimal ("tcpwin", 10);
+	if (nTCPWin >= 10 && nTCPWin <= 44 && nTCPWin != 10)
+	{
+		g_nZXTCPWindow = nTCPWin * 1460;
+		m_Logger.Write (FromKernel, LogNotice, "TCP window: %u segments (%u bytes)", nTCPWin, g_nZXTCPWindow);
+	}
 	m_Network.Start (Mode, "zxmetalcircle", nTimeZone, DST,
 			 bStatic ? IP : 0, Mask, Gateway, DNS);
 

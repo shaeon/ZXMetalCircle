@@ -288,6 +288,7 @@ CZXWebServer::CZXWebServer (CNetSubSystem *pNetSubSystem, CZXWebServer *pListene
 	m_bEditing (FALSE),
 	m_bEditSaved (FALSE)
 {
+	m_bSpeedUp = FALSE;
 	m_Token[0] = '\0';
 	if (s_CSRF[0] == '\0')
 	{
@@ -641,6 +642,37 @@ THTTPStatus CZXWebServer::GetContent (const char *pPath, const char *pParams, co
 		{
 			return HTTPNotFound;
 		}
+	}
+	else if (strcmp (pPath, "/speeddown") == 0 || strcmp (pPath, "/speedup") == 0)
+	{
+		// la prueba de velocidad de la red (página del registro): bajar
+		// mb= MB de relleno desde la memoria, o subirlos (se tiran: ver
+		// UploadBegin); sin la tarjeta, para separar la red de la SD
+		if (!WebLog ())
+		{
+			return HTTPNotFound;
+		}
+		if (pPath[6] == 'd')
+		{
+			char MB[8];
+			unsigned nMB = 0;
+			if (GetParam (pParams, "mb", MB, sizeof MB))
+			{
+				for (const char *p = MB; *p >= '0' && *p <= '9'; p++)
+				{
+					nMB = nMB * 10 + (*p - '0');
+				}
+			}
+			if (nMB < 1 || nMB > 256)
+			{
+				nMB = 16;
+			}
+			SendPatternLater ((u64) nMB << 20);
+		}
+		*ppContentType = "text/plain";
+		*pLength = 2;
+		memcpy (pBuffer, "ok", 2);
+		return HTTPOK;
 	}
 	else if (strcmp (pPath, "/log") == 0 || strcmp (pPath, "/logdata") == 0)
 	{
@@ -1183,6 +1215,7 @@ void CZXWebServer::RequestStart (void)
 	m_nUploadSaved = 0;
 	m_nUploadParts = 0;
 	m_UploadError = "";
+	m_bSpeedUp = FALSE;
 	delete [] m_pEdit;
 	m_pEdit = 0;
 	m_nEdit = 0;
@@ -1198,6 +1231,18 @@ boolean CZXWebServer::UploadBegin (const char *pPath, const char *pParams, const
 	if (strcmp (pPath, "/edsave") == 0)
 	{
 		return m_nUploadParts == 1 && EditBegin (pParams, pFormData);
+	}
+	if (strcmp (pPath, "/speedup") == 0)
+	{
+		// la prueba de velocidad (desde la página del registro): lo que
+		// llega se cuenta y se tira, sin la tarjeta
+		if (m_nUploadParts > 1 || !WebLog () || !SessionOK (pParams, pFormData))
+		{
+			return FALSE;
+		}
+		m_bSpeedUp = TRUE;
+		m_NetStats.Begin ("upload speedtest", "speedtest.bin", CTimer::GetClockTicks64 ());
+		return TRUE;
 	}
 	if (strcmp (pPath, "/up") != 0 || m_UploadError.GetLength () > 0)
 	{
@@ -1306,6 +1351,11 @@ boolean CZXWebServer::UploadBegin (const char *pPath, const char *pParams, const
 
 boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
 {
+	if (m_bSpeedUp)
+	{
+		m_NetStats.AddBytes (nLength);
+		return TRUE;
+	}
 	if (m_bEditing)
 	{
 		if (m_nEdit + nLength > EDIT_MAX_SIZE)
@@ -1342,6 +1392,12 @@ boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
 
 void CZXWebServer::UploadEnd (boolean bComplete)
 {
+	if (m_bSpeedUp)
+	{
+		m_bSpeedUp = FALSE;
+		NetStatsEnd (bComplete);
+		return;
+	}
 	if (m_bEditing)
 	{
 		m_bEditing = FALSE;
@@ -2750,6 +2806,21 @@ st.textContent=paused?D.q:D.v;if(!paused)poll()};
 document.getElementById('clr').onclick=function(){log.innerHTML='';lines=0;cnt.textContent='0 '+D.l};
 poll();timer=setInterval(poll,1000);})();</script>)";
 
+// La prueba de velocidad (/speeddown y /speedup): el tiempo, desde el
+// navegador; los bytes de bajada se cuentan según llegan (sin guardarlos)
+static const char SpeedScript[] = R"(<script>(function(){
+var o=document.getElementById('spd'),dn=document.getElementById('spdd'),up=document.getElementById('spdu'),N=16;
+function done(b,t){var s=(performance.now()-t)/1000;o.textContent=Math.round(b/1024/s)+' KB/s ('+(b>>20)+' MB, '+s.toFixed(1)+' s)';dn.disabled=up.disabled=false}
+function fail(){o.textContent=o.dataset.e;dn.disabled=up.disabled=false}
+dn.onclick=function(){dn.disabled=up.disabled=true;o.textContent=o.dataset.w;var t=performance.now(),b=0;
+fetch(document.getElementById('sdn').href+'&mb='+N).then(function(r){if(!r.ok||!r.body)throw 0;var rd=r.body.getReader();
+function pump(){return rd.read().then(function(x){if(x.done){done(b,t);return}b+=x.value.length;return pump()})}return pump()}).catch(fail)};
+up.onclick=function(){dn.disabled=up.disabled=true;o.textContent=o.dataset.w;var a=new Uint8Array(1<<20),p=[];
+for(var i=0;i<a.length;i++)a[i]=i*7&255;for(var i=0;i<N;i++)p.push(a);var f=new FormData();
+f.append('f',new Blob(p),'speedtest.bin');var t=performance.now();
+fetch(document.getElementById('sup').href,{method:'POST',body:f}).then(function(r){if(!r.ok)throw 0;done(N<<20,t)}).catch(fail)};
+})();</script>)";
+
 THTTPStatus CZXWebServer::SendLog (u8 *pBuffer, unsigned *pLength)
 {
 	CString Html, Line, Texts[8];
@@ -2787,7 +2858,17 @@ THTTPStatus CZXWebServer::SendLog (u8 *pBuffer, unsigned *pLength)
 		     (const char *) Texts[0], (const char *) Texts[1], (const char *) Texts[2], (const char *) Texts[3],
 		     (const char *) Texts[4], (const char *) Texts[5], (const char *) Texts[6], (const char *) Texts[1]);
 	Html.Append (Line);
+	// la prueba de velocidad de la red: 16 MB de bajada y de subida, sin la
+	// tarjeta (lo que sale aquí es lo del navegador; la línea «net: ...
+	// speedtest» del registro, lo que ha visto la Pi)
+	Line.Format ("<div class=\"lbar\">%s <button id=\"spdd\">%s</button><button id=\"spdu\">%s</button>"
+		     " <span id=\"spd\" data-w=\"%s\" data-e=\"%s\"></span></div>"
+		     "<a id=\"sdn\" href=\"/speeddown\" hidden></a><a id=\"sup\" href=\"/speedup\" hidden></a>",
+		     T ("Velocidad de la red (sin la tarjeta):"), T ("Bajar 16 MB"), T ("Subir 16 MB"),
+		     T ("midiendo..."), T ("no ha ido bien"));
+	Html.Append (Line);
 	Html.Append (LogScript);
+	Html.Append (SpeedScript);
 	Html.Append ("</body></html>");
 	AddToken (&Html);
 
