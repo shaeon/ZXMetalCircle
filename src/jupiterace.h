@@ -34,6 +34,7 @@
 #include "z80.h"
 #include "z80operations.h"
 #include "debugtarget.h"
+#include "zx81machine.h"		// (CZX8xFiles: LOAD y SAVE a la SD)
 
 class CZXKeyboard;
 
@@ -66,8 +67,30 @@ public:
 	void SetExactSpeed (boolean bExact)	{ m_bExactSpeed = bExact; ConfigureAudio (); }
 	boolean IsExactSpeed (void) const	{ return m_bExactSpeed; }
 
-	// La entrada de la cinta (bit 5 del puerto FE): nivel alto o bajo
+	// La entrada de la cinta (bit 5 del puerto FE) sin cinta puesta: nivel
+	// alto o bajo
 	void SetEar (boolean bHigh)		{ m_bEar = bHigh; }
+
+	// La cinta (fase J3): un .tap del Ace (trozos con su longitud, cada
+	// fichero una cabecera de 25 bytes y sus datos, sin el byte de tipo).
+	// FALSE si no lo es (o no cabe)
+	boolean InsertTape (const u8 *pData, unsigned nSize);
+	void EjectTape (void);
+	unsigned GetTapeBlocks (void) const	{ return m_nBlocks; }
+	unsigned GetTapeBlock (void) const	{ return m_nBlock; }	// el siguiente
+	boolean IsTapePlaying (void) const	{ return m_bPlaying; }
+	// ¿Es un .tap del Ace? (empieza por 1A 00, una cabecera de diccionario o
+	// de bytes con su suma bien, y los trozos llegan justo al final)
+	static boolean IsAceTap (const u8 *pData, unsigned nSize);
+	// LOAD, LOAD "", VERIFY, BLOAD... al instante (por defecto) o de verdad,
+	// por la entrada de la cinta (se pone a andar sola con la carga de la
+	// ROM, con sus tiempos). Sin cinta, LOAD nombre busca nombre.tap
+	void SetRealLoad (boolean bReal)	{ m_bRealLoad = bReal; }
+	boolean IsRealLoad (void) const		{ return m_bRealLoad; }
+	// SAVE y BSAVE: con bTrap (por defecto), a la SD al momento, en
+	// nombre.tap; sin él, los hace la ROM por la salida de la cinta (MIC)
+	void SetFiles (CZX8xFiles *pFiles)	{ m_pFiles = pFiles; }
+	void SetSaveTrap (boolean bTrap)	{ m_bSaveTrap = bTrap; m_bHeaderSaved = FALSE; }
 	// Lo que sale por la cinta (MIC, bit 3 del último OUT)
 	boolean GetMic (void) const		{ return m_bMic; }
 
@@ -144,6 +167,13 @@ private:
 	void RenderTo (int nTstates);		// dibuja las líneas acabadas
 	void RenderLine (unsigned nLine);
 	void Speaker (boolean bHigh);
+	u64 Now (void) const			{ return m_nFrames * ACE_FRAME_TSTATES + (unsigned) m_nTstates; }
+	uint8_t Return (boolean bCarry);	// vuelve de una rutina de la cinta (trampa)
+	void TrapLoad (void);
+	void TrapSave (void);
+	void StartPlaying (void);
+	boolean TapeLevel (void);		// lo que llega por la cinta ahora
+	unsigned NextHalf (void);		// el siguiente semiperiodo (t-states; 0: fin del bloque)
 	u8 *Page (u16 nAddress);		// dónde se escribe (0: en ninguna parte)
 	u8 Read (u16 nAddress) const;
 
@@ -172,6 +202,26 @@ private:
 	boolean m_bEar;
 	boolean m_bMic;
 	boolean m_bSpeaker;
+
+	// la cinta
+	CZX8xFiles *m_pFiles;
+	boolean m_bSaveTrap;
+	boolean m_bRealLoad;
+	boolean m_bTraps;			// la ROM es la de siempre (las trampas valen)
+	static const unsigned MaxBlocks = 512;
+	u8 m_Tape[0x20000];
+	unsigned m_nTapeSize;
+	struct TBlock { unsigned nOffset, nLength; u8 nFlag; } m_Blocks[MaxBlocks];	// (nLength: con la suma)
+	unsigned m_nBlocks, m_nBlock;
+	boolean m_bPlaying;
+	boolean m_bLevel;
+	u64 m_nEdgeAt;				// t-state absoluto del próximo flanco
+	enum { PhasePilot, PhaseSync1, PhaseSync2, PhaseData, PhaseEnd, PhaseGap } m_Phase;
+	unsigned m_nPilot;			// semiperiodos del tono guía que faltan
+	unsigned m_nByte;			// 0: el byte de tipo; luego los del bloque
+	unsigned m_nBit;			// 0-15: los dos semiperiodos de cada bit
+	u8 m_SavedHeader[25];			// la cabecera del último SAVE (falta su bloque de datos)
+	boolean m_bHeaderSaved;
 
 	TPixel *m_pFront, *m_pBack;
 	TPixel m_nInk, m_nPaper;

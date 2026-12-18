@@ -35,6 +35,7 @@ enum TFileKind
 	FileDisk,		// disquete
 	FileHardDisk,		// disco duro (imagen)
 	FileProgramZX81,	// programa del ZX81 (.P)
+	FileTapeAce,		// cinta del Jupiter Ace (.TAP)
 	FilePokes,		// pokes (.POK)
 	FileScreen,		// pantalla (.SCR): a la memoria de vídeo
 	FileSpec256,		// juego de Spec256 (.256, o el .GFX del paquete clásico)

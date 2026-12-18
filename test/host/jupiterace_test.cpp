@@ -67,6 +67,94 @@ static std::string Screen (void)
 	return s;
 }
 
+// Los ficheros de LOAD y SAVE, en memoria
+static struct CTestFiles : public CZX8xFiles
+{
+	std::string Name;
+	std::vector<u8> Data;
+	int nLoads = 0, nSaves = 0;
+	int Load (const char *pName, u8 *pBuffer, unsigned nMax) override
+	{
+		nLoads++;
+		if (Name != pName) return -1;
+		memcpy (pBuffer, Data.data (), Data.size ());
+		return (int) Data.size ();
+	}
+	int LoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81) override	{ return -1; }
+	boolean Save (const char *pName, const u8 *pData, unsigned nSize) override
+	{
+		nSaves++;
+		Name = pName;
+		Data.assign (pData, pData + nSize);
+		return TRUE;
+	}
+} Files;
+
+// Escribir en el Ace (las teclas, donde están en el Spectrum; las letras,
+// en minúsculas, como salen en el Ace)
+static void TypeKey (std::initializer_list<int> K)
+{
+	u8 m[8] = {0};
+	for (int k : K) m[k >> 3] |= 1 << (k & 7);
+	kb.SetGPIOMatrix (m);
+	arun (4);
+	u8 z[8] = {0};
+	kb.SetGPIOMatrix (z);
+	arun (4);
+}
+
+static void Type (const char *p)
+{
+	static const char *Rows[8] = {"\x01ZXCV", "ASDFG", "QWERT", "12345", "09876", "POIUY", "\nLKJH", " \x02MNB"};
+	static const char *Sym[8] = {"\x01:\x00?/", "~|\\{}", "\x00\x00\x00<>", "!@#$%", "_)('&", "\";\x00][", "\n=+-^", " \x02.,*"};
+	for (; *p != '\0'; p++)
+	{
+		char c = *p;
+		bool bDone = false;
+		for (int r = 0; r < 8 && !bDone; r++)
+		{
+			for (int b = 0; b < 5 && !bDone; b++)
+			{
+				if (Rows[r][b] == c)
+				{
+					TypeKey ({K(r, b)});
+					bDone = true;
+				}
+				else if (c >= 'a' && c <= 'z' && Rows[r][b] == c - 32)
+				{
+					TypeKey ({K(r, b)});
+					bDone = true;
+				}
+				else if (Sym[r][b] == c && c != 0)
+				{
+					TypeKey ({K(7, 1), K(r, b)});
+					bDone = true;
+				}
+			}
+		}
+	}
+}
+
+// Los semiperiodos de lo que sale por el MIC durante nTstates (instrucción a
+// instrucción, sin acabar el cuadro: el SAVE va sin interrupciones)
+static std::vector<int> MicEdges (int nTstates)
+{
+	std::vector<int> v;
+	int nEnd = A->GetTstates () + nTstates, nLast = -1;
+	bool bMic = A->GetMic ();
+	while (A->GetTstates () < nEnd)
+	{
+		A->GetCPU ()->execute ();
+		if (A->GetMic () != bMic)
+		{
+			bMic = A->GetMic ();
+			if (nLast >= 0) v.push_back (A->GetTstates () - nLast);
+			nLast = A->GetTstates ();
+		}
+	}
+	return v;
+}
+
 int main (void)
 {
 	A = new CJupiterAce (&kb);
@@ -232,6 +320,49 @@ int main (void)
 		A->SetRAMExpansion (0);
 	}
 
+	// la cinta sin la ROM: un .tap hecho aquí y la trampa en 18A7 (con los
+	// primeros bytes de las dos rutinas, como en la ROM)
+	{
+		std::vector<u8> Tap = {26, 0, 0x20, 'd', 'a', 't', 'o', 's', ' ', ' ', ' ', ' ', ' ', 4, 0, 0x00, 0x3C,
+				       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+		u8 nSum = 0;
+		for (unsigned i = 2; i < 27; i++) nSum ^= Tap[i];
+		Tap[27] = nSum;
+		u8 Data[4] = {0x11, 0x22, 0x33, 0x44};
+		Tap.insert (Tap.end (), {5, 0, Data[0], Data[1], Data[2], Data[3], (u8) (Data[0] ^ Data[1] ^ Data[2] ^ Data[3])});
+		chk (".tap del Ace: se reconoce", CJupiterAce::IsAceTap (Tap.data (), (unsigned) Tap.size ()));
+		std::vector<u8> Spec = {19, 0, 0, 3, 'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x', 4, 0, 0, 0x80, 0, 0, 0};
+		chk (".tap del Spectrum: no", !CJupiterAce::IsAceTap (Spec.data (), (unsigned) Spec.size ()));
+		Tap[27] ^= 1;
+		chk (".tap con la suma de la cabecera mal: no", !CJupiterAce::IsAceTap (Tap.data (), (unsigned) Tap.size ()));
+		Tap[27] ^= 1;
+
+		static const u8 Save[] = {0xFD, 0xE5, 0xE5, 0xFD, 0xE1, 0x21, 0x92, 0x18};
+		static const u8 Load[] = {0xF3, 0xFD, 0xE5, 0xE5, 0xFD, 0xE1, 0x21, 0x92, 0x18};
+		// LD SP,4000; LD HL,3C10; LD DE,25; LD C,0; SCF; CALL 18A7; LD (3C00),A... (el acarreo: RLA en 3C02)
+		Program ({0x31, 0x00, 0x40,
+			  0x21, 0x10, 0x3C, 0x11, 0x19, 0x00, 0x0E, 0x00, 0x37, 0xCD, 0xA7, 0x18,	// la cabecera
+			  0x3E, 0x00, 0x17, 0x32, 0x02, 0x3C,					// el acarreo, a 3C02
+			  0x21, 0x40, 0x3C, 0x11, 0x04, 0x00, 0x0E, 0xFF, 0x37, 0xCD, 0xA7, 0x18,	// los datos
+			  0x3E, 0x00, 0x17, 0x32, 0x03, 0x3C,
+			  0x76});
+		memcpy (ROM + 0x1820, Save, sizeof Save);
+		memcpy (ROM + 0x18A7, Load, sizeof Load);
+		ROM[0x18A7 + sizeof Load] = 0x76;	// (sin la trampa, se pararía aquí)
+		A->SetROM (ROM);
+		chk ("la cinta se pone: dos bloques", A->InsertTape (Tap.data (), (unsigned) Tap.size ()) && A->GetTapeBlocks () == 2);
+		for (int i = 0; i < 40 && !A->GetCPU ()->isHalted (); i++) Step ();
+		chk ("LOAD al instante: la cabecera y los datos, bien",
+		     A->ReadMemory (0x3C02) == 1 && A->ReadMemory (0x3C03) == 1 && A->ReadMemory (0x3C11) == 'd'
+		     && A->ReadMemory (0x3C40) == 0x11 && A->ReadMemory (0x3C43) == 0x44 && A->GetTapeBlock () == 2
+		     && A->GetCPU ()->getRegPC () == 0x28);	// (tras el HALT)
+		// otra vez, con la cinta al final: sin trampa (la ROM espera)
+		A->SetROM (ROM);
+		for (int i = 0; i < 40 && !A->GetCPU ()->isHalted (); i++) Step ();
+		chk ("sin bloques que leer, sigue la ROM", A->GetCPU ()->getRegPC () == 0x18A7 + sizeof Load + 1);
+		A->EjectTape ();
+	}
+
 	// con la ROM de verdad
 	const char *pROM = getenv ("JUPITERACE_ROM");
 	FILE *f = pROM != 0 ? fopen (pROM, "rb") : 0;
@@ -284,6 +415,81 @@ int main (void)
 		A->SetRAMExpansion (0);
 		printf ("(pila con 16K: %04X; con 48K: %04X)\n", nSP16, nSP48);
 		chk ("la ROM ve la ampliación de 16K y la de 48K", nSP16 == 0x7FFE && nSP48 == 0xFFFE);
+
+		// la cinta: SAVE a la SD al momento (la trampa en 1820)
+		A->SetFiles (&Files);
+		A->SetROM (ROM);
+		arun (60);
+		Type (": hi 4242 . ;\n");
+		Type ("save prueba\n");
+		arun (20);
+		chk ("SAVE: a prueba.tap, un .tap del Ace", Files.nSaves == 1 && Files.Name == "prueba.tap"
+		     && CJupiterAce::IsAceTap (Files.Data.data (), (unsigned) Files.Data.size ()));
+		chk ("SAVE: la cabecera de diccionario y sus datos",
+		     Files.Data.size () > 30 && Files.Data[2] == 0x00 && memcmp (&Files.Data[3], "prueba    ", 10) == 0);
+		std::vector<u8> Tap = Files.Data;
+
+		// LOAD sin cinta: la busca en la SD (prueba.tap)
+		A->SetROM (ROM);
+		arun (60);
+		Type ("load prueba\n");
+		arun (20);
+		Type ("hi\n");
+		arun (10);
+		printf ("%s", Screen ().c_str ());
+		chk ("LOAD sin cinta: la busca en la SD y hi da 4242", Screen ().find ("hi 4242") != std::string::npos);
+
+		// LOAD con la cinta puesta, al instante
+		A->SetROM (ROM);
+		arun (60);
+		Files.Name = "";
+		chk ("la cinta: se pone (dos bloques)", A->InsertTape (Tap.data (), (unsigned) Tap.size ()) && A->GetTapeBlocks () == 2);
+		Type ("load prueba\n");
+		arun (20);
+		Type ("hi\n");
+		arun (10);
+		chk ("LOAD de la cinta, al instante", Screen ().find ("hi 4242") != std::string::npos && A->GetTapeBlock () == 2);
+
+		// los tiempos de la cinta: los de la ROM al grabar (SAVE de verdad)
+		A->SetROM (ROM);
+		A->SetSaveTrap (FALSE);
+		arun (60);
+		Type (": hi 4242 . ;\n");
+		Type ("save prueba");
+		{
+			u8 m[8] = {0}; m[6] = 1; kb.SetGPIOMatrix (m);	// ENTER
+			arun (4);
+			u8 z[8] = {0}; kb.SetGPIOMatrix (z);
+			std::vector<int> v = MicEdges (ACE_CLOCK * 8);		// (la cabecera: unos 5 s)
+			// el tono de la cabecera, su sincronía y su primer bit (tipo 00: 0)
+			// (cada 256, uno de 2010: el contador del tono pasa de byte)
+			size_t i = 0;
+			while (i < v.size () && v[i] != 2011) i++;
+			int nPilot = 0;
+			while (i < v.size () && (v[i] == 2011 || v[i] == 2010)) { i++; nPilot++; }
+			printf ("(SAVE de verdad: %zu flancos; guía %d; luego %d %d %d %d)\n", v.size (), nPilot,
+				i < v.size () ? v[i] : 0, i + 1 < v.size () ? v[i + 1] : 0, i + 2 < v.size () ? v[i + 2] : 0, i + 3 < v.size () ? v[i + 3] : 0);
+			chk ("SAVE de verdad: tono de 2011 T, sincronía 601 y 791, el 0 de 801",
+			     nPilot > 8000 && i + 3 < v.size () && v[i] == 601 && v[i + 1] == 791 && abs (v[i + 2] - 801) <= 2);
+		}
+		A->SetSaveTrap (TRUE);
+
+		// carga real: por la entrada de la cinta, con esos tiempos
+		A->SetROM (ROM);
+		A->SetRealLoad (TRUE);
+		arun (60);
+		A->InsertTape (Tap.data (), (unsigned) Tap.size ());
+		Type ("load prueba\n");
+		int nFrames = 0;
+		while (A->GetTapeBlock () < 2 && nFrames < 50 * 30) { arun (10); nFrames += 10; }
+		arun (20);
+		Type ("hi\n");
+		arun (10);
+		printf ("%s", Screen ().c_str ());
+		printf ("(carga real: %d cuadros)\n", nFrames);
+		chk ("carga real: LOAD lee la cinta y hi da 4242", Screen ().find ("hi 4242") != std::string::npos && nFrames < 50 * 20);
+		A->SetRealLoad (FALSE);
+		A->SetFiles (0);
 	}
 
 	printf (fails ? "\n%d FALLOS\n" : "\nTodo bien\n", fails);
