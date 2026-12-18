@@ -13,9 +13,30 @@
 
 #define BEEPER_LEVEL		9000		// (como el ZX81)
 
-// Sus ficheros (fase J1: los snapshots)
+// Los tiempos de la cinta (los de la ROM al grabar, medidos en t-states):
+// el tono guía (8192 semiperiodos en la cabecera, 1024 en los datos), la
+// sincronía, el 0 y el 1 (dos semiperiodos cada uno) y la marca del final
+#define TAPE_PILOT		2011
+#define TAPE_PILOT_HEADER	8192
+#define TAPE_PILOT_DATA		1024
+#define TAPE_SYNC1		601
+#define TAPE_SYNC2		791
+#define TAPE_BIT0		801
+#define TAPE_BIT1		1591
+#define TAPE_END		917
+#define TAPE_GAP		(ACE_CLOCK * 3 / 2)	// entre bloque y bloque (1,5 s)
+
+// Las rutinas de la cinta de la ROM: grabar y leer un bloque (HL, la
+// dirección; DE, los bytes; C, el byte de tipo: 00 la cabecera, FF los
+// datos; al leer, el acarreo: cargar o comparar)
+#define ROM_SAVE_BYTES		0x1820
+#define ROM_LOAD_BYTES		0x18A7
+#define ROM_HEADER_NAME		0x2302		// el nombre que pide LOAD (10 letras)
+
+// Sus ficheros: las cintas, los snapshots y los ZIP
 static const TFileType AceFileTypes[] =
 {
+	{".tap", FileTapeAce},
 	{".ace", FileSnapshot},
 	{".zip", FileZip},
 	{0, FileUnknown}
@@ -37,7 +58,22 @@ CJupiterAce::CJupiterAce (CZXKeyboard *pKeyboard)
 	m_nRendered (0),
 	m_bEar (TRUE),
 	m_bMic (FALSE),
-	m_bSpeaker (FALSE)
+	m_bSpeaker (FALSE),
+	m_pFiles (0),
+	m_bSaveTrap (TRUE),
+	m_bRealLoad (FALSE),
+	m_bTraps (FALSE),
+	m_nTapeSize (0),
+	m_nBlocks (0),
+	m_nBlock (0),
+	m_bPlaying (FALSE),
+	m_bLevel (TRUE),
+	m_nEdgeAt (0),
+	m_Phase (PhaseGap),
+	m_nPilot (0),
+	m_nByte (0),
+	m_nBit (0),
+	m_bHeaderSaved (FALSE)
 {
 	memset (m_ROM, 0xFF, sizeof m_ROM);
 	memset (m_ScreenRAM, 0, sizeof m_ScreenRAM);
@@ -74,6 +110,11 @@ void CJupiterAce::SetROM (const u8 *pROM)
 	{
 		memset (m_ROM, 0xFF, sizeof m_ROM);
 	}
+	// las trampas, solo con la ROM de siempre (sus dos rutinas, donde van)
+	static const u8 Save[] = {0xFD, 0xE5, 0xE5, 0xFD, 0xE1, 0x21, 0x92, 0x18};
+	static const u8 Load[] = {0xF3, 0xFD, 0xE5, 0xE5, 0xFD, 0xE1, 0x21, 0x92, 0x18};
+	m_bTraps =    memcmp (m_ROM + ROM_SAVE_BYTES, Save, sizeof Save) == 0
+		   && memcmp (m_ROM + ROM_LOAD_BYTES, Load, sizeof Load) == 0;
 	Reset ();
 }
 
@@ -220,6 +261,8 @@ void CJupiterAce::Reset (void)
 	m_nRendered = 0;
 	m_bMic = FALSE;
 	m_bSpeaker = FALSE;
+	m_bPlaying = FALSE;
+	m_bHeaderSaved = FALSE;
 	m_Audio.Reset ();
 	m_Audio.SetBeeper (0);
 	m_nResets++;
@@ -372,8 +415,18 @@ uint8_t CJupiterAce::inPort (uint16_t port)
 	u8 nValue = 0xFF;
 	if (!(port & 1))
 	{
-		nValue = 0xC0 | (m_bEar ? 0x20 : 0) | AceKeys (m_pKeyboard, port >> 8);
-		Speaker (FALSE);
+		boolean bEar = m_bPlaying ? TapeLevel () : m_bEar;
+		nValue = 0xC0 | (bEar ? 0x20 : 0) | AceKeys (m_pKeyboard, port >> 8);
+		if (m_bPlaying && m_Audio.GetTapeSound ())
+		{
+			m_Audio.AdvanceTo (m_nTstates);		// (la carga se oye)
+			m_Audio.SetBeeper (bEar ? BEEPER_LEVEL : 0);
+			m_bSpeaker = bEar;
+		}
+		else
+		{
+			Speaker (FALSE);
+		}
 	}
 	if (m_pWatch != 0)
 	{
@@ -412,9 +465,344 @@ bool CJupiterAce::isActiveINT (void)
 	return m_nTstates >= ACE_INT_START && m_nTstates < ACE_INT_END;
 }
 
+// Las trampas de la cinta, al ir a ejecutar las rutinas de la ROM
 uint8_t CJupiterAce::breakpoint (uint16_t address, uint8_t opcode)
 {
-	return opcode;
+	if (!m_bTraps || (address != ROM_LOAD_BYTES && address != ROM_SAVE_BYTES))
+	{
+		return opcode;
+	}
+	if (address == ROM_SAVE_BYTES)
+	{
+		if (!m_bSaveTrap || m_pFiles == 0)
+		{
+			return opcode;
+		}
+		TrapSave ();
+		return Return (TRUE);
+	}
+
+	u16 nPC = m_CPU.getRegPC ();
+	TrapLoad ();
+	return m_CPU.getRegPC () != nPC ? Read (m_CPU.getRegPC ()) : opcode;
+}
+
+// Como si la rutina acabara: el acarreo (bien o mal), las interrupciones
+// puestas y vuelta a quien la llamó. Lo que hay que ejecutar ahí
+uint8_t CJupiterAce::Return (boolean bCarry)
+{
+	u8 nFlags = m_CPU.getFlags ();
+	m_CPU.setFlags (bCarry ? nFlags | 0x01 : nFlags & ~0x01);
+	m_CPU.setIFF1 (true);
+	m_CPU.setIFF2 (true);
+	u16 nSP = m_CPU.getRegSP ();
+	u16 nRet = Read (nSP) | (Read (nSP + 1) << 8);
+	m_CPU.setRegSP (nSP + 2);
+	m_CPU.setRegPC (nRet);
+	return Read (nRet);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// La cinta
+
+boolean CJupiterAce::IsAceTap (const u8 *pData, unsigned nSize)
+{
+	if (nSize < 28 || pData[0] != 0x1A || pData[1] != 0x00 || (pData[2] != 0x00 && pData[2] != 0x20))
+	{
+		return FALSE;
+	}
+	u8 nSum = 0;
+	for (unsigned i = 2; i < 28; i++)
+	{
+		nSum ^= pData[i];
+	}
+	if (nSum != 0)
+	{
+		return FALSE;
+	}
+	unsigned n = 0;
+	while (n + 2 <= nSize)
+	{
+		unsigned nLen = pData[n] | (pData[n + 1] << 8);
+		if (nLen == 0)
+		{
+			return FALSE;
+		}
+		n += 2 + nLen;
+	}
+	return n == nSize;
+}
+
+boolean CJupiterAce::InsertTape (const u8 *pData, unsigned nSize)
+{
+	EjectTape ();
+	if (nSize > sizeof m_Tape)
+	{
+		return FALSE;
+	}
+	unsigned n = 0, nBlocks = 0;
+	boolean bAfterHeader = FALSE;
+	while (n + 2 <= nSize && nBlocks < MaxBlocks)
+	{
+		unsigned nLen = pData[n] | (pData[n + 1] << 8);
+		if (nLen == 0 || n + 2 + nLen > nSize)
+		{
+			break;
+		}
+		// el byte de tipo, que no va en el .tap: la cabecera (26 con la
+		// suma, 00) y, tras ella, sus datos (FF)
+		u8 nFlag = nLen == 26 && !bAfterHeader ? 0x00 : 0xFF;
+		bAfterHeader = nFlag == 0x00;
+		m_Blocks[nBlocks].nOffset = n + 2;
+		m_Blocks[nBlocks].nLength = nLen;
+		m_Blocks[nBlocks].nFlag = nFlag;
+		nBlocks++;
+		n += 2 + nLen;
+	}
+	if (nBlocks == 0)
+	{
+		return FALSE;
+	}
+	memcpy (m_Tape, pData, n);
+	m_nTapeSize = n;
+	m_nBlocks = nBlocks;
+	m_nBlock = 0;
+	return TRUE;
+}
+
+void CJupiterAce::EjectTape (void)
+{
+	m_nTapeSize = 0;
+	m_nBlocks = 0;
+	m_nBlock = 0;
+	m_bPlaying = FALSE;
+}
+
+// La lectura de un bloque (en 18A7: HL, DE, C y el acarreo). Sin cinta, si
+// se busca una cabecera con nombre, nombre.tap de la SD. Al instante, el
+// bloque siguiente va a la memoria (o se compara) y la rutina vuelve como
+// lo haría ella; si no quedan, la ROM sigue y espera (se puede parar con
+// BREAK). Carga real: la cinta se pone a andar
+void CJupiterAce::TrapLoad (void)
+{
+	u16 nAddress = m_CPU.getRegHL ();
+	u16 nLength = m_CPU.getRegDE ();
+	u8 nFlag = m_CPU.getRegC ();
+	boolean bLoad = (m_CPU.getFlags () & 0x01) != 0;
+
+	if (m_nBlocks == 0 && m_pFiles != 0 && nFlag == 0x00 && nLength == 25)
+	{
+		char Name[16];
+		unsigned n = 0;
+		for (unsigned i = 0; i < 10; i++)
+		{
+			u8 c = Read (ROM_HEADER_NAME + i) & 0x7F;
+			Name[n++] = c >= 0x20 && c < 0x7F && c != '/' && c != '\\' ? (char) c : '_';
+		}
+		while (n > 0 && Name[n - 1] == ' ')
+		{
+			n--;
+		}
+		if (n > 0)
+		{
+			strcpy (Name + n, ".tap");
+			static u8 Buffer[0x20000];
+			int nSize = m_pFiles->Load (Name, Buffer, sizeof Buffer);
+			if (nSize > 0)
+			{
+				InsertTape (Buffer, (unsigned) nSize);
+			}
+		}
+	}
+
+	if (m_bRealLoad)
+	{
+		if (!m_bPlaying && m_nBlock < m_nBlocks)
+		{
+			StartPlaying ();
+		}
+		return;
+	}
+	if (m_nBlock >= m_nBlocks)
+	{
+		return;				// (sin cinta: la ROM, esperando)
+	}
+
+	const TBlock &B = m_Blocks[m_nBlock++];
+	const u8 *pBlock = m_Tape + B.nOffset;
+	boolean bOK = B.nFlag == nFlag && B.nLength == (unsigned) nLength + 1;
+	if (B.nFlag == nFlag)
+	{
+		u8 nSum = 0;
+		for (unsigned i = 0; i < B.nLength; i++)
+		{
+			nSum ^= pBlock[i];
+		}
+		bOK = bOK && nSum == 0;
+		unsigned nCount = B.nLength - 1 < nLength ? B.nLength - 1 : nLength;
+		for (unsigned i = 0; i < nCount; i++)
+		{
+			u16 a = (u16) (nAddress + i);
+			if (bLoad)
+			{
+				WriteMemory (a, pBlock[i]);
+			}
+			else if (Read (a) != pBlock[i] && (a & 0xF800) != 0x2800)	// (los caracteres no se leen)
+			{
+				bOK = FALSE;
+			}
+		}
+	}
+	m_CPU.setRegDE (0);
+	Return (bOK);
+}
+
+// SAVE y BSAVE a la SD: la cabecera se guarda hasta que llegan sus datos y
+// entonces va todo a nombre.tap (el nombre de la cabecera)
+void CJupiterAce::TrapSave (void)
+{
+	u16 nAddress = m_CPU.getRegHL ();
+	u16 nLength = m_CPU.getRegDE ();
+	u8 nFlag = m_CPU.getRegC ();
+	if (nFlag == 0x00 && nLength == sizeof m_SavedHeader)
+	{
+		for (unsigned i = 0; i < sizeof m_SavedHeader; i++)
+		{
+			m_SavedHeader[i] = Read ((u16) (nAddress + i));
+		}
+		m_bHeaderSaved = TRUE;
+		return;
+	}
+
+	static u8 File[0x10000 + 64];
+	unsigned n = 0;
+	char Name[16] = "ace";
+	if (m_bHeaderSaved)
+	{
+		File[n++] = 26;
+		File[n++] = 0;
+		u8 nSum = 0;
+		for (unsigned i = 0; i < sizeof m_SavedHeader; i++)
+		{
+			nSum ^= File[n++] = m_SavedHeader[i];
+		}
+		File[n++] = nSum;
+		unsigned k = 0;
+		for (unsigned i = 1; i <= 10; i++)
+		{
+			u8 c = m_SavedHeader[i] & 0x7F;
+			Name[k++] = c >= 0x20 && c < 0x7F && c != '/' && c != '\\' ? (char) c : '_';
+		}
+		while (k > 0 && Name[k - 1] == ' ')
+		{
+			k--;
+		}
+		Name[k] = '\0';
+		if (k == 0)
+		{
+			strcpy (Name, "ace");
+		}
+	}
+	m_bHeaderSaved = FALSE;
+	unsigned nBlock = (unsigned) nLength + 1;
+	File[n++] = nBlock & 0xFF;
+	File[n++] = nBlock >> 8;
+	u8 nSum = 0;
+	for (unsigned i = 0; i < nLength; i++)
+	{
+		u16 a = (u16) (nAddress + i);
+		u8 b = (a & 0xF800) == 0x2800 ? m_CharRAM[a & 0x3FF] : Read (a);	// (los caracteres, de su RAM)
+		nSum ^= File[n++] = b;
+	}
+	File[n++] = nSum;
+	strcat (Name, ".tap");
+	m_pFiles->Save (Name, File, n);
+}
+
+// Carga real: desde el bloque siguiente, con un poco de silencio delante
+void CJupiterAce::StartPlaying (void)
+{
+	m_bPlaying = TRUE;
+	m_Phase = PhaseGap;
+	m_nEdgeAt = Now () + ACE_CLOCK / 10;
+	m_nPilot = 0;
+}
+
+// Lo que hay en la entrada ahora: los flancos que ya han pasado
+boolean CJupiterAce::TapeLevel (void)
+{
+	u64 nNow = Now ();
+	while (m_bPlaying && nNow >= m_nEdgeAt)
+	{
+		if (m_Phase != PhaseGap)
+		{
+			m_bLevel = !m_bLevel;
+		}
+		unsigned nHalf = NextHalf ();
+		if (nHalf == 0)
+		{
+			// fin del bloque: un silencio y el siguiente, o se para
+			m_nBlock++;
+			if (m_nBlock >= m_nBlocks)
+			{
+				m_bPlaying = FALSE;
+				break;
+			}
+			m_Phase = PhaseGap;
+			nHalf = TAPE_GAP;
+		}
+		m_nEdgeAt += nHalf;
+	}
+	return m_bLevel;
+}
+
+// El semiperiodo siguiente del bloque m_nBlock (tras el flanco de ahora)
+unsigned CJupiterAce::NextHalf (void)
+{
+	const TBlock &B = m_Blocks[m_nBlock];
+	switch (m_Phase)
+	{
+	case PhaseGap:
+		m_Phase = PhasePilot;
+		m_nPilot = B.nFlag == 0x00 ? TAPE_PILOT_HEADER : TAPE_PILOT_DATA;
+		return TAPE_PILOT;
+
+	case PhasePilot:
+		if (--m_nPilot > 0)
+		{
+			return TAPE_PILOT;
+		}
+		m_Phase = PhaseSync1;
+		return TAPE_SYNC1;
+
+	case PhaseSync1:
+		m_Phase = PhaseSync2;
+		return TAPE_SYNC2;
+
+	case PhaseSync2:
+		m_Phase = PhaseData;
+		m_nByte = 0;
+		m_nBit = 0;
+		break;
+
+	case PhaseData:
+		if (++m_nBit == 16)
+		{
+			m_nBit = 0;
+			if (++m_nByte > B.nLength)
+			{
+				m_Phase = PhaseEnd;
+				return TAPE_END;
+			}
+		}
+		break;
+
+	case PhaseEnd:
+		return 0;
+	}
+
+	u8 nByte = m_nByte == 0 ? B.nFlag : m_Tape[B.nOffset + m_nByte - 1];
+	return nByte & (0x80 >> (m_nBit >> 1)) ? TAPE_BIT1 : TAPE_BIT0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

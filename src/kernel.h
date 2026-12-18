@@ -168,6 +168,7 @@ private:
 	boolean IsJupiterAceActive (void) const		{ return m_pMachine == m_pJupiterAce && m_pJupiterAce != 0; }
 	boolean IsJupiterAceROMPresent (void);
 	void ConfigureJupiterAce (void);		// sus opciones (aceram=), con reset
+	boolean LoadAceTape (const char *pPath);	// un .tap del Ace: la cinta puesta
 	// Cargar algo al encender y el modo kiosco (kernelautorun.cpp)
 	void AutorunInit (void);
 	void AutorunFrame (void);			// tras cada cuadro emulado

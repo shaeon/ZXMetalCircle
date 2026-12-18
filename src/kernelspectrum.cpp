@@ -237,9 +237,21 @@ void CKernel::MachineStatusLines (void)
 	{
 		Line.Format (T ("Modelo: |%s| (|%uK|)"), m_pMachine->GetName (), 3 + m_pJupiterAce->GetRAMExpansion ());
 		m_Menu.SetStatusLine (0, Line);
-		Line.Format (T ("Vel. |x%u|  |%u.%02u c/s|"), m_nSpeed, m_nFPSx100 / 100, m_nFPSx100 % 100);
+		Line.Format (T ("Vel. |x%u|  |%u.%02u c/s|  Carga: |%s|"), m_nSpeed, m_nFPSx100 / 100, m_nFPSx100 % 100,
+			     m_pJupiterAce->IsRealLoad () ? T ("real") : T ("instantánea"));
 		m_Menu.SetStatusLine (1, Line);
-		for (unsigned i = 2; i < 8; i++)
+		if (m_pJupiterAce->GetTapeBlocks () > 0)
+		{
+			Line.Format (T ("Cinta: |bloque %u de %u|%s"), m_pJupiterAce->GetTapeBlock () + 1 > m_pJupiterAce->GetTapeBlocks ()
+									? m_pJupiterAce->GetTapeBlocks () : m_pJupiterAce->GetTapeBlock () + 1,
+				     m_pJupiterAce->GetTapeBlocks (), m_pJupiterAce->IsTapePlaying () ? T (" (en marcha)") : "");
+		}
+		else
+		{
+			Line = T ("Cinta: |(ninguna)|");
+		}
+		m_Menu.SetStatusLine (2, Line);
+		for (unsigned i = 3; i < 8; i++)
 		{
 			m_Menu.SetStatusLine (i, "");
 		}

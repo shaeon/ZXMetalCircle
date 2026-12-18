@@ -2973,6 +2973,7 @@ void CKernel::LoadAnyFileNow (const char *pPath)
 		break;
 
 	case FileProgramZX81:	LoadZX8xProgram (pPath);	break;
+	case FileTapeAce:	LoadAceTape (pPath);		break;
 	case FileSnapshot:	LoadSnapshot (pPath);		break;
 	case FileCartridge:	LoadCartridge (pPath);		break;
 	case FileMicrodrive:	InsertMicrodrive (pPath);	break;
@@ -4010,6 +4011,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 		{
 			m_pZX81Machine->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
 		}
+		if (m_pJupiterAce != 0)
+		{
+			m_pJupiterAce->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
+		}
 	}
 	else if (strcmp (pKey, "tapeaccel") == 0)	m_pSpectrum->SetLoaderAcceleration (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "diskaccel") == 0)	m_pSpectrum->SetDiskAcceleration (strcmp (pValue, "1") == 0);
@@ -4133,6 +4138,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 		{
 			m_pZX81Machine->SetRealLoad (strcmp (pValue, "normal") == 0);
 		}
+		if (m_pJupiterAce != 0)
+		{
+			m_pJupiterAce->SetRealLoad (strcmp (pValue, "normal") == 0);
+		}
 	}
 	else if (strcmp (pKey, "savetrap") == 0)
 	{
@@ -4140,6 +4149,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 		if (m_pZX81Machine != 0)
 		{
 			ConfigureZX81Save ();	// (el ZX80/ZX81 de verdad)
+		}
+		if (m_pJupiterAce != 0)
+		{
+			m_pJupiterAce->SetSaveTrap (strcmp (pValue, "0") != 0);
 		}
 	}
 	else if (strcmp (pKey, "savefmt") == 0)		m_bSaveTZX = strcmp (pValue, "tzx") == 0;
@@ -7209,6 +7222,14 @@ boolean CKernel::LoadTape (const char *pPath)
 
 	unsigned nRead = ReadSource (pPath, pBuffer, nSize) ? nSize : 0;
 	FRESULT Result = nRead == nSize ? FR_OK : FR_DISK_ERR;
+
+	// un .tap del Jupiter Ace (se parece al del Spectrum, pero sin el byte
+	// de tipo): al Ace
+	if (Result == FR_OK && CJupiterAce::IsAceTap (pBuffer, nSize))
+	{
+		delete [] pBuffer;
+		return LoadAceTape (pPath);
+	}
 
 	// nombre sin la ruta
 	const char *pName = pPath;

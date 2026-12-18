@@ -46,6 +46,7 @@ boolean CKernel::StartJupiterAce (void)
 		m_pJupiterAce->DebugAttach (&m_Debug);	// (el depurador de la web)
 		UpdateDebugHooks ();
 		m_pJupiterAce->SetROM (m_pAceROM);
+		m_pJupiterAce->SetFiles (&m_ZX8xSD);	// LOAD nombre y SAVE, a la SD
 	}
 
 	StopZX81 ();				// (la ZX81+, si estaba)
@@ -63,7 +64,57 @@ boolean CKernel::StartJupiterAce (void)
 void CKernel::ConfigureJupiterAce (void)
 {
 	m_pJupiterAce->SetRAMExpansion (atoi (CurrentOption ("aceram", "0")));
+	m_pJupiterAce->SetSaveTrap (strcmp (CurrentOption ("savetrap", "1"), "0") != 0);
+	m_pJupiterAce->SetRealLoad (m_pSpectrum->GetTapeMode () == TapeModeNormal);	// (F6)
+	m_pJupiterAce->GetAudio ()->SetTapeSound (strcmp (CurrentOption ("tapesound", "1"), "0") != 0);
 	m_nNextFrameTime = 0;
+}
+
+// Un .tap del Ace (desde el navegador, la web o un ZIP; también desde otra
+// máquina): pasa al Ace y queda puesto como la cinta. Su carpeta, para LOAD
+// nombre de lo que no esté en ella
+boolean CKernel::LoadAceTape (const char *pPath)
+{
+	int nSize = SourceSize (pPath);
+	static u8 Buffer[0x20000];
+	if (nSize <= 0 || nSize > (int) sizeof Buffer || !ReadSource (pPath, Buffer, (unsigned) nSize))
+	{
+		ShowMessage (T ("No se puede abrir el fichero"));
+		return FALSE;
+	}
+	if (!CJupiterAce::IsAceTap (Buffer, (unsigned) nSize))
+	{
+		// un .tap del Spectrum con el Ace en marcha: al Spectrum
+		StopRealZX81 ();
+		SyncSetting ("model");
+		return LoadTape (pPath);
+	}
+	if (!IsJupiterAceActive ())
+	{
+		if (!StartJupiterAce ())
+		{
+			return FALSE;
+		}
+		SyncSetting ("model");
+	}
+	if (!m_pJupiterAce->InsertTape (Buffer, (unsigned) nSize))
+	{
+		ShowMessage (T ("No es una cinta del Jupiter Ace"));
+		return FALSE;
+	}
+
+	m_ZX8xSD.m_TapeDir = "SD:/saves";
+	const char *pSlash = strrchr (pPath, '/');
+	if (strncmp (pPath, "SD:", 3) == 0 && pSlash != 0)
+	{
+		char Dir[256];
+		size_t nDir = (size_t) (pSlash - pPath) < sizeof Dir - 1 ? (size_t) (pSlash - pPath) : sizeof Dir - 1;
+		memcpy (Dir, pPath, nDir);
+		Dir[nDir] = '\0';
+		m_ZX8xSD.m_TapeDir = Dir;
+	}
+	ShowMessage (T ("Cinta puesta: LOAD nombre (o BLOAD)"));
+	return TRUE;
 }
 
 // Uno de los que no son un Spectrum (OtherModelList, machine.h)
