@@ -168,7 +168,8 @@ private:
 	boolean IsJupiterAceActive (void) const		{ return m_pMachine == m_pJupiterAce && m_pJupiterAce != 0; }
 	boolean IsJupiterAceROMPresent (void);
 	void ConfigureJupiterAce (void);		// sus opciones (aceram=), con reset
-	boolean LoadAceTape (const char *pPath);	// un .tap del Ace: la cinta puesta
+	boolean LoadAceTape (const char *pPath);	// un .tap o .tzx del Ace: la cinta puesta
+	void AceTapeKey (boolean bRewind);		// F2 y F3 con el Ace
 	// Cargar algo al encender y el modo kiosco (kernelautorun.cpp)
 	void AutorunInit (void);
 	void AutorunFrame (void);			// tras cada cuadro emulado
@@ -276,6 +277,7 @@ private:
 	static boolean WebDebugState (CString *pJSON, void *pParam);
 	static unsigned WebDebugRead (unsigned nAddress, int nBank, int nPlane, u8 *pBuffer, unsigned nCount, void *pParam);
 	static unsigned WebDebugScreen (u8 *pBuffer, unsigned nSize, void *pParam);
+	static unsigned WebDebugLabels (u8 *pBuffer, unsigned nSize, void *pParam);
 	static void WebDebugCommand (const char *pCommand, void *pParam);
 	static unsigned WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam);
 	boolean			m_bDebugFrame;		// avanzar un cuadro y volver a la pausa

@@ -72,16 +72,27 @@ public:
 	void SetEar (boolean bHigh)		{ m_bEar = bHigh; }
 
 	// La cinta (fase J3): un .tap del Ace (trozos con su longitud, cada
-	// fichero una cabecera de 25 bytes y sus datos, sin el byte de tipo).
-	// FALSE si no lo es (o no cabe)
+	// fichero una cabecera de 25 bytes y sus datos, sin el byte de tipo) o
+	// un .tzx. FALSE si no lo es (o no cabe)
 	boolean InsertTape (const u8 *pData, unsigned nSize);
 	void EjectTape (void);
+	// F2 y F3: poner en marcha o parar (carga real) y rebobinar al principio
+	void TapePlayStop (void);
+	void TapeRewind (void)			{ m_bPlaying = FALSE; m_nBlock = 0; }
 	unsigned GetTapeBlocks (void) const	{ return m_nBlocks; }
 	unsigned GetTapeBlock (void) const	{ return m_nBlock; }	// el siguiente
 	boolean IsTapePlaying (void) const	{ return m_bPlaying; }
+	// La primera cabecera de la cinta: su tipo (00 diccionario, 20 bytes) y su
+	// nombre (sin los espacios del final); FALSE si no empieza por una
+	boolean GetFirstHeader (u8 *pType, char *pName, unsigned nSize) const;
 	// ¿Es un .tap del Ace? (empieza por 1A 00, una cabecera de diccionario o
 	// de bytes con su suma bien, y los trozos llegan justo al final)
 	static boolean IsAceTap (const u8 *pData, unsigned nSize);
+	// Un .tzx con lo del Ace (bloques 0x10, 0x11 y 0x14; el primero, una
+	// cabecera del Ace), como .tap; 0 si no lo es
+	static unsigned TZXToTap (const u8 *pTZX, unsigned nSize, u8 *pOut, unsigned nMax);
+	// ¿Un .tap o un .tzx del Ace? (InsertTape acepta los dos)
+	static boolean IsAceTape (const u8 *pData, unsigned nSize);
 	// LOAD, LOAD "", VERIFY, BLOAD... al instante (por defecto) o de verdad,
 	// por la entrada de la cinta (se pone a andar sola con la carga de la
 	// ROM, con sus tiempos). Sin cinta, LOAD nombre busca nombre.tap
@@ -90,7 +101,16 @@ public:
 	// SAVE y BSAVE: con bTrap (por defecto), a la SD al momento, en
 	// nombre.tap; sin él, los hace la ROM por la salida de la cinta (MIC)
 	void SetFiles (CZX8xFiles *pFiles)	{ m_pFiles = pFiles; }
-	void SetSaveTrap (boolean bTrap)	{ m_bSaveTrap = bTrap; m_bHeaderSaved = FALSE; }
+	// bAlsoSD (zx81savesd=1, sin la trampa): lo que sale por el MIC se oye
+	// y se guarda igual, en nombre.tap
+	void SetSaveTrap (boolean bTrap, boolean bAlsoSD = FALSE)
+	{
+		m_bSaveTrap = bTrap;
+		m_bSaveAlsoSD = bAlsoSD;
+		m_bHeaderSaved = FALSE;
+		m_nOutBytes = 0;
+		m_nOutPilot = 0;
+	}
 	// Lo que sale por la cinta (MIC, bit 3 del último OUT)
 	boolean GetMic (void) const		{ return m_bMic; }
 
@@ -147,6 +167,10 @@ public:
 	void DebugAttach (CDebugControl *pDebug) override	{ m_pDebug = pDebug; }
 	void DebugWatch (CDebugControl *pWatch) override	{ m_pWatch = pWatch; }
 	unsigned DebugJSON (char *pBuffer, unsigned nSize) const override;
+	// las palabras del diccionario (las de la ROM y las del programa): su
+	// campo de código y, en las de la ROM con su código máquina, este
+	unsigned DebugLabels (char *pBuffer, unsigned nSize) override;
+	unsigned DictionaryWalk (char *pBuffer, unsigned nSize) const;	// (pBuffer 0: solo contarlas)
 	static uint16_t DebugReg (unsigned nReg, void *pParam);
 	static const char *DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam);
 	static int DebugBankOf (uint16_t nAddress, void *pParam)	{ return -1; }
@@ -171,6 +195,9 @@ private:
 	uint8_t Return (boolean bCarry);	// vuelve de una rutina de la cinta (trampa)
 	void TrapLoad (void);
 	void TrapSave (void);
+	void SaveBlock (u8 nFlag, const u8 *pData, unsigned nLength);	// (sin la suma)
+	void MicEdge (void);			// el SAVE de verdad: un flanco del MIC
+	void MicBlockEnd (void);
 	void StartPlaying (void);
 	boolean TapeLevel (void);		// lo que llega por la cinta ahora
 	unsigned NextHalf (void);		// el siguiente semiperiodo (t-states; 0: fin del bloque)
@@ -222,6 +249,16 @@ private:
 	unsigned m_nBit;			// 0-15: los dos semiperiodos de cada bit
 	u8 m_SavedHeader[25];			// la cabecera del último SAVE (falta su bloque de datos)
 	boolean m_bHeaderSaved;
+	// el SAVE de verdad, escuchado (SetSaveTrap con bAlsoSD)
+	boolean m_bSaveAlsoSD;
+	u64 m_nOutLastEdge;
+	unsigned m_nOutPilot;			// semiperiodos de tono seguidos
+	int m_nOutState;			// 0 tono, 1 la segunda de la sincronía, 2 bits
+	unsigned m_nOutHalf;			// el primer semiperiodo de un bit (0: falta)
+	unsigned m_nOutBits;
+	u8 m_nOutByte;
+	unsigned m_nOutBytes;
+	u8 m_OutBlock[0x10000 + 2];		// el tipo, los datos y la suma
 
 	TPixel *m_pFront, *m_pBack;
 	TPixel m_nInk, m_nPaper;

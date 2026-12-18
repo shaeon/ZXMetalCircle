@@ -10,6 +10,7 @@
 #include "zxkeyboard.h"
 #include "palette.h"
 #include <string.h>
+#include <stdio.h>
 
 #define BEEPER_LEVEL		9000		// (como el ZX81)
 
@@ -37,6 +38,7 @@
 static const TFileType AceFileTypes[] =
 {
 	{".tap", FileTapeAce},
+	{".tzx", FileTapeAce},
 	{".ace", FileSnapshot},
 	{".zip", FileZip},
 	{0, FileUnknown}
@@ -73,7 +75,15 @@ CJupiterAce::CJupiterAce (CZXKeyboard *pKeyboard)
 	m_nPilot (0),
 	m_nByte (0),
 	m_nBit (0),
-	m_bHeaderSaved (FALSE)
+	m_bHeaderSaved (FALSE),
+	m_bSaveAlsoSD (FALSE),
+	m_nOutLastEdge (0),
+	m_nOutPilot (0),
+	m_nOutState (0),
+	m_nOutHalf (0),
+	m_nOutBits (0),
+	m_nOutByte (0),
+	m_nOutBytes (0)
 {
 	memset (m_ROM, 0xFF, sizeof m_ROM);
 	memset (m_ScreenRAM, 0, sizeof m_ScreenRAM);
@@ -263,6 +273,8 @@ void CJupiterAce::Reset (void)
 	m_bSpeaker = FALSE;
 	m_bPlaying = FALSE;
 	m_bHeaderSaved = FALSE;
+	m_nOutBytes = 0;
+	m_nOutPilot = 0;
 	m_Audio.Reset ();
 	m_Audio.SetBeeper (0);
 	m_nResets++;
@@ -313,6 +325,12 @@ void CJupiterAce::RunFrame (void)
 	m_Audio.EndFrame (ACE_FRAME_TSTATES);
 	m_nTstates -= ACE_FRAME_TSTATES;
 	m_nFrames++;
+
+	// el SAVE de verdad: un bloque acaba cuando el MIC se queda quieto
+	if (m_nOutBytes > 0 && Now () - m_nOutLastEdge > ACE_CLOCK / 10)
+	{
+		MicBlockEnd ();
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -445,7 +463,15 @@ void CJupiterAce::outPort (uint16_t port, uint8_t value)
 	m_nTstates += 4;
 	if (!(port & 1))
 	{
-		m_bMic = (value & 0x08) != 0;
+		boolean bMic = (value & 0x08) != 0;
+		if (bMic != m_bMic)
+		{
+			m_bMic = bMic;
+			if (!m_bSaveTrap && m_bSaveAlsoSD && m_pFiles != 0)
+			{
+				MicEdge ();
+			}
+		}
 		Speaker (TRUE);
 	}
 }
@@ -533,8 +559,27 @@ boolean CJupiterAce::IsAceTap (const u8 *pData, unsigned nSize)
 	return n == nSize;
 }
 
+// Un .tap o un .tzx del Ace
+boolean CJupiterAce::IsAceTape (const u8 *pData, unsigned nSize)
+{
+	static u8 Tap[0x20000];
+	if (IsAceTap (pData, nSize))
+	{
+		return TRUE;
+	}
+	unsigned n = TZXToTap (pData, nSize, Tap, sizeof Tap);
+	return n > 0 && IsAceTap (Tap, n);
+}
+
 boolean CJupiterAce::InsertTape (const u8 *pData, unsigned nSize)
 {
+	static u8 Tap[0x20000];
+	unsigned nTap = TZXToTap (pData, nSize, Tap, sizeof Tap);
+	if (nTap > 0)
+	{
+		pData = Tap;			// (un .tzx: sus bloques)
+		nSize = nTap;
+	}
 	EjectTape ();
 	if (nSize > sizeof m_Tape)
 	{
@@ -568,6 +613,27 @@ boolean CJupiterAce::InsertTape (const u8 *pData, unsigned nSize)
 	m_nBlocks = nBlocks;
 	m_nBlock = 0;
 	return TRUE;
+}
+
+boolean CJupiterAce::GetFirstHeader (u8 *pType, char *pName, unsigned nSize) const
+{
+	if (m_nBlocks == 0 || m_Blocks[0].nFlag != 0x00 || m_Blocks[0].nLength != 26 || nSize < 11)
+	{
+		return FALSE;
+	}
+	const u8 *p = m_Tape + m_Blocks[0].nOffset;
+	*pType = p[0];
+	unsigned n = 0;
+	for (unsigned i = 1; i <= 10; i++)
+	{
+		pName[n++] = (char) (p[i] & 0x7F);
+	}
+	while (n > 0 && pName[n - 1] == ' ')
+	{
+		n--;
+	}
+	pName[n] = '\0';
+	return n > 0;
 }
 
 void CJupiterAce::EjectTape (void)
@@ -657,19 +723,27 @@ void CJupiterAce::TrapLoad (void)
 	Return (bOK);
 }
 
-// SAVE y BSAVE a la SD: la cabecera se guarda hasta que llegan sus datos y
-// entonces va todo a nombre.tap (el nombre de la cabecera)
+// SAVE y BSAVE a la SD (la trampa en 1820): el bloque que pide la ROM
 void CJupiterAce::TrapSave (void)
 {
+	static u8 Data[0x10000];
 	u16 nAddress = m_CPU.getRegHL ();
 	u16 nLength = m_CPU.getRegDE ();
-	u8 nFlag = m_CPU.getRegC ();
+	for (unsigned i = 0; i < nLength; i++)
+	{
+		u16 a = (u16) (nAddress + i);
+		Data[i] = (a & 0xF800) == 0x2800 ? m_CharRAM[a & 0x3FF] : Read (a);	// (los caracteres, de su RAM)
+	}
+	SaveBlock (m_CPU.getRegC (), Data, nLength);
+}
+
+// Un bloque grabado: la cabecera espera a sus datos; con ellos, todo va a
+// nombre.tap (el nombre de la cabecera; sin cabecera, ace.tap)
+void CJupiterAce::SaveBlock (u8 nFlag, const u8 *pData, unsigned nLength)
+{
 	if (nFlag == 0x00 && nLength == sizeof m_SavedHeader)
 	{
-		for (unsigned i = 0; i < sizeof m_SavedHeader; i++)
-		{
-			m_SavedHeader[i] = Read ((u16) (nAddress + i));
-		}
+		memcpy (m_SavedHeader, pData, sizeof m_SavedHeader);
 		m_bHeaderSaved = TRUE;
 		return;
 	}
@@ -704,19 +778,194 @@ void CJupiterAce::TrapSave (void)
 		}
 	}
 	m_bHeaderSaved = FALSE;
-	unsigned nBlock = (unsigned) nLength + 1;
+	if (nLength > 0xFFFE)
+	{
+		return;
+	}
+	unsigned nBlock = nLength + 1;
 	File[n++] = nBlock & 0xFF;
 	File[n++] = nBlock >> 8;
 	u8 nSum = 0;
 	for (unsigned i = 0; i < nLength; i++)
 	{
-		u16 a = (u16) (nAddress + i);
-		u8 b = (a & 0xF800) == 0x2800 ? m_CharRAM[a & 0x3FF] : Read (a);	// (los caracteres, de su RAM)
-		nSum ^= File[n++] = b;
+		nSum ^= File[n++] = pData[i];
 	}
 	File[n++] = nSum;
 	strcat (Name, ".tap");
 	m_pFiles->Save (Name, File, n);
+}
+
+// El SAVE de verdad, escuchado: cada flanco del MIC, con su semiperiodo (el
+// tono de unos 2011 t-states, la sincronía de 601 y 791, y cada bit dos de
+// 801 o de 1591; ver los tiempos de arriba)
+void CJupiterAce::MicEdge (void)
+{
+	u64 nNow = Now ();
+	u64 nHalf = nNow - m_nOutLastEdge;
+	m_nOutLastEdge = nNow;
+	if (nHalf > 3000)			// (silencio: empieza otra cosa)
+	{
+		if (m_nOutBytes > 0)
+		{
+			MicBlockEnd ();
+		}
+		m_nOutPilot = 0;
+		m_nOutState = 0;
+		return;
+	}
+
+	switch (m_nOutState)
+	{
+	case 0:					// el tono, hasta la sincronía
+		if (nHalf > 1800)
+		{
+			m_nOutPilot++;
+		}
+		else if (nHalf < 700 && m_nOutPilot >= 256)
+		{
+			m_nOutState = 1;
+		}
+		else
+		{
+			m_nOutPilot = 0;
+		}
+		break;
+
+	case 1:					// la segunda mitad de la sincronía
+		m_nOutState = nHalf < 1000 ? 2 : 0;
+		m_nOutPilot = 0;
+		m_nOutHalf = 0;
+		m_nOutBits = 0;
+		m_nOutBytes = 0;
+		break;
+
+	case 2:					// los bits: dos semiperiodos cada uno
+		if (m_nOutHalf == 0)
+		{
+			m_nOutHalf = (unsigned) nHalf;
+			break;
+		}
+		m_nOutByte = (u8) ((m_nOutByte << 1) | (m_nOutHalf + nHalf > TAPE_BIT0 + TAPE_BIT1 ? 1 : 0));
+		m_nOutHalf = 0;
+		if (++m_nOutBits == 8)
+		{
+			m_nOutBits = 0;
+			if (m_nOutBytes < sizeof m_OutBlock)
+			{
+				m_OutBlock[m_nOutBytes++] = m_nOutByte;
+			}
+		}
+		break;
+	}
+}
+
+// Fin de un bloque escuchado: el tipo, los datos y la suma (si está bien)
+void CJupiterAce::MicBlockEnd (void)
+{
+	unsigned n = m_nOutBytes;
+	m_nOutBytes = 0;
+	m_nOutState = 0;
+	m_nOutPilot = 0;
+	if (n < 2)
+	{
+		return;
+	}
+	u8 nSum = 0;
+	for (unsigned i = 1; i < n; i++)
+	{
+		nSum ^= m_OutBlock[i];
+	}
+	if (nSum != 0)
+	{
+		return;				// (mal oído: no se guarda)
+	}
+	SaveBlock (m_OutBlock[0], m_OutBlock + 1, n - 2);
+}
+
+// F2: la cinta en marcha o parada (en la carga real)
+void CJupiterAce::TapePlayStop (void)
+{
+	if (m_bPlaying)
+	{
+		m_bPlaying = FALSE;
+	}
+	else if (m_nBlock < m_nBlocks)
+	{
+		StartPlaying ();
+	}
+}
+
+// Un .tzx: sus bloques de datos (0x10, normal; 0x11, turbo; 0x14, solo los
+// datos), con el byte de tipo delante, como trozos de un .tap del Ace (sin
+// él). Los demás bloques se saltan; uno que no se conoce, acaba
+unsigned CJupiterAce::TZXToTap (const u8 *pTZX, unsigned nSize, u8 *pOut, unsigned nMax)
+{
+	if (nSize < 10 || memcmp (pTZX, "ZXTape!\x1A", 8) != 0)
+	{
+		return 0;
+	}
+	auto U16 = [&] (unsigned i) { return (unsigned) (pTZX[i] | (pTZX[i + 1] << 8)); };
+	auto U24 = [&] (unsigned i) { return (unsigned) (pTZX[i] | (pTZX[i + 1] << 8) | (pTZX[i + 2] << 16)); };
+	auto U32 = [&] (unsigned i) { return U24 (i) | ((unsigned) pTZX[i + 3] << 24); };
+	unsigned i = 10, n = 0;
+	while (i < nSize)
+	{
+		u8 nID = pTZX[i++];
+		unsigned nData = 0, nLength = 0, nSkip = 0;
+		boolean bData = FALSE;
+		if (i + 4 > nSize && nID != 0x22 && nID != 0x25 && nID != 0x27)
+		{
+			break;
+		}
+		switch (nID)
+		{
+		case 0x10: nLength = U16 (i + 2); nData = i + 4; bData = TRUE; break;
+		case 0x11: if (i + 0x12 > nSize) return 0; nLength = U24 (i + 0x0F); nData = i + 0x12; bData = TRUE; break;
+		case 0x14: if (i + 0x0A > nSize) return 0; nLength = U24 (i + 0x07); nData = i + 0x0A; bData = TRUE; break;
+		case 0x12: nSkip = 4; break;
+		case 0x13: nSkip = 1 + 2 * pTZX[i]; break;
+		case 0x15: nSkip = 8 + U24 (i + 5); break;
+		case 0x18: case 0x19: nSkip = 4 + U32 (i); break;
+		case 0x20: case 0x23: case 0x24: nSkip = 2; break;
+		case 0x21: case 0x30: nSkip = 1 + pTZX[i]; break;
+		case 0x22: case 0x25: case 0x27: nSkip = 0; break;
+		case 0x26: nSkip = 2 + 2 * U16 (i); break;
+		case 0x28: case 0x32: nSkip = 2 + U16 (i); break;
+		case 0x2A: nSkip = 4 + U32 (i); break;
+		case 0x2B: nSkip = 4 + U32 (i); break;
+		case 0x31: nSkip = 2 + pTZX[i + 1]; break;
+		case 0x33: nSkip = 1 + 3 * pTZX[i]; break;
+		case 0x35: nSkip = 20 + U32 (i + 16); break;
+		case 0x5A: nSkip = 9; break;
+		default: return n;
+		}
+		if (bData)
+		{
+			if (nData + nLength > nSize)
+			{
+				return 0;
+			}
+			if (nLength >= 2)
+			{
+				// (sin el byte de tipo: la longitud, los datos y la suma)
+				unsigned nBlock = nLength - 1;
+				if (n + 2 + nBlock > nMax)
+				{
+					return 0;
+				}
+				pOut[n++] = nBlock & 0xFF;
+				pOut[n++] = (nBlock >> 8) & 0xFF;
+				memcpy (pOut + n, pTZX + nData + 1, nBlock);
+				n += nBlock;
+			}
+			i = nData + nLength;
+		}
+		else
+		{
+			i += nSkip;
+		}
+	}
+	return n;
 }
 
 // Carga real: desde el bloque siguiente, con un poco de silencio delante
@@ -1031,12 +1280,94 @@ unsigned CJupiterAce::DebugRegions (TDebugRegion *pRegions, unsigned nMax) const
 	return n;
 }
 
+// «ace» y la versión de los nombres (cambia al definir o borrar palabras:
+// la página los vuelve a pedir)
 unsigned CJupiterAce::DebugJSON (char *pBuffer, unsigned nSize) const
 {
 	unsigned n = 0;
 	if (nSize > 0) pBuffer[0] = 0;
-	DebugJSONAdd (pBuffer, nSize, &n, "\"nb\":0,\"ace\":1,");
+	u16 nCurrent = Read (0x3C31) | (Read (0x3C32) << 8);
+	u16 nNewest = Read (nCurrent) | (Read (nCurrent + 1) << 8);
+	DebugJSONAdd (pBuffer, nSize, &n, "\"nb\":0,\"ace\":1,\"alv\":%u,", nNewest * 4096U + DictionaryWalk (0, 0));
 	return n;
+}
+
+unsigned CJupiterAce::DebugLabels (char *pBuffer, unsigned nSize)
+{
+	return DictionaryWalk (pBuffer, nSize);
+}
+
+// El diccionario, de la palabra más nueva del vocabulario de CURRENT (3C31)
+// hacia atrás: cada una, su nombre (la última letra con el bit 7), la
+// longitud de la palabra (2 bytes, solo en la RAM), el enlace a la anterior
+// (2 bytes), la longitud del nombre (1 byte: la «dirección» de la palabra) y
+// el campo de código. Devuelve cuántas (o los bytes escritos)
+unsigned CJupiterAce::DictionaryWalk (char *pBuffer, unsigned nSize) const
+{
+	unsigned n = 0, nWords = 0, nSteps = 0;
+	auto Put = [&] (const char *p)
+	{
+		while (*p != '\0' && pBuffer != 0 && n + 2 < nSize)
+		{
+			pBuffer[n++] = *p++;
+		}
+	};
+	Put ("{");
+	u16 nCurrent = Read (0x3C31) | (Read (0x3C32) << 8);
+	unsigned nNLF = Read (nCurrent) | (Read (nCurrent + 1) << 8);
+	while (nNLF >= 3)
+	{
+		// (las que no tienen nombre, como la del final de la ROM, solo
+		// enlazan; las de la RAM llevan entre el nombre y el enlace la
+		// longitud de la palabra, 2 bytes, y las de la ROM no)
+		unsigned nLen = Read ((u16) nNLF) & 0x3F;
+		unsigned nNameEnd = nNLF < ACE_ROM_SIZE ? nNLF - 3 : nNLF - 5;	// (su última letra)
+		char Name[72];			// (en JSON: " y \ con su \)
+		unsigned k = 0;
+		boolean bOK = nLen > 0 && nLen <= 31 && nNLF >= nLen + 5;
+		for (unsigned i = 0; bOK && i < nLen; i++)
+		{
+			u8 c = Read ((u16) (nNameEnd + 1 - nLen + i)) & 0x7F;
+			if (c < 0x20 || c == 0x7F)
+			{
+				bOK = FALSE;
+			}
+			if (c == '"' || c == '\\')
+			{
+				Name[k++] = '\\';
+			}
+			Name[k++] = (char) c;
+		}
+		Name[bOK ? k : 0] = '\0';
+		if (bOK)
+		{
+			nWords++;
+		}
+		if (bOK && pBuffer != 0)
+		{
+			char Item[96];
+			unsigned nCFA = nNLF + 1;
+			unsigned nCode = Read ((u16) nCFA) | (Read ((u16) (nCFA + 1)) << 8);
+			snprintf (Item, sizeof Item, "%s\"%u\":\"%s\"", nWords > 1 ? "," : "", nCFA, Name);
+			Put (Item);
+			if (nCode == nCFA + 2 && nCFA < ACE_ROM_SIZE)	// (una de la ROM con su código: ahí también)
+			{
+				snprintf (Item, sizeof Item, ",\"%u\":\"%s\"", nCode, Name);
+				Put (Item);
+			}
+		}
+		nNLF = Read ((u16) (nNLF - 2)) | (Read ((u16) (nNLF - 1)) << 8);
+		if (++nSteps > 2000)
+		{
+			break;			// (un enlace roto que da vueltas)
+		}
+	}
+	Put ("}");
+	if (pBuffer != 0 && n < nSize)
+	{
+		pBuffer[n] = '\0';
+	}
+	return pBuffer != 0 ? n : nWords;
 }
 
 uint16_t CJupiterAce::DebugReg (unsigned nReg, void *pParam)

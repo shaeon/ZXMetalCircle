@@ -138,7 +138,7 @@ static TSettingDef Settings[] =
 	{"tapeaccel",	N_("Acelerar cargadores"), 2, "1|0", N_("sí|no"),				"1",	TRUE},
 	{"savetrap",	N_("SAVE a la SD"),	2, "1|0", N_("sí|no"),					"1",	TRUE},
 	{"savefmt",	N_("Formato de SAVE"),	2, "tap|tzx", "TAP|TZX",				"tap",	TRUE},
-	{"zx81savesd",	N_("Guardar el SAVE real"), 2, "0|1", N_("no|sí (.P, .O)"),		"0",	TRUE},
+	{"zx81savesd",	N_("Guardar el SAVE real"), 2, "0|1", N_("no|sí (.P, .O, .TAP)"),		"0",	TRUE},
 	{"snapformat",	N_("Formato de F8"),	2, "z80|sna|szx", "Z80|SNA|SZX",			"z80",	TRUE},
 	{"indicators",	N_("Indicadores de unidad"), 2, "1|0", N_("sí|no"),			"1",	TRUE},
 
@@ -1166,7 +1166,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	}
 	if (strcmp (pKey, "zx81savesd") == 0)	// el SAVE de la ROM: guardar también lo que sale
 	{
-		return bZX81 && Is ("savetrap", "0");
+		return bNotSpectrum && Is ("savetrap", "0");
 	}
 	if (strncmp (pKey, "zx81", 4) == 0 && strcmp (pKey, "zx81kbd") != 0)
 	{

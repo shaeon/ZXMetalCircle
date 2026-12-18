@@ -2076,14 +2076,14 @@ else{
 return [n,s]}
 (function(){
 var $=function(i){return document.getElementById(i)},D=$('dbg').dataset,
-urlS=$('ds').href,urlL=$('dlab').href,fc=$('dc'),L={},L81={},S=null,prev=null,base=null,busy=false,
+urlS=$('ds').href,urlL=$('dlab').href,fc=$('dc'),L={},L81={},AL={},ALV=-1,S=null,prev=null,base=null,busy=false,
 disAt=null,disMem=null,memAt=0x5C00,memBank=-1,memPlane=-1,lastKey='',editNext=null,SY={a:{},n:{},f:''};
 function hx(v,n){return ('000'+v.toString(16).toUpperCase()).slice(-n)}
 function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function q(u,p){return u+(u.indexOf('?')<0?'?':'&')+p}
 function get(u,f){var x=new XMLHttpRequest();x.open('GET',u);x.onload=function(){f(x.status==200?x.responseText:null)};x.onerror=function(){f(null)};x.send()}
-function rom(){return S&&(S.zx?S.rom81:S.ace?0:S.rom48)}
-function LT(){return S&&S.zx?L81:S&&S.ace?{}:L}
+function rom(){return S&&(S.zx?S.rom81:S.ace?1:S.rom48)}
+function LT(){return S&&S.zx?L81:S&&S.ace?AL:L}
 function lab(a){if(SY.a[a]!==undefined)return SY.a[a];if(S&&S.zrom8&&Z81V[a])return Z81V[a];var n=LT()[a];if(n===undefined)return '';if(a<0x4000&&!rom())return '';return n}
 function near(a){var T=LT();for(var i=a;i>=0&&i>a-0x800;i--){if(SY.a[i]!==undefined)return SY.a[i];if(a<0x4000&&rom()&&T[i]!==undefined)return T[i]}return ''}
 function link(a){var n=lab(a);return '<a href="#" data-a="'+a+'">$'+hx(a,4)+'</a>'+(n?' <span class="lb">'+esc(n)+'</span>':'')}
@@ -2093,7 +2093,8 @@ function load(){if(busy)return;busy=true;get(urlS,function(t){busy=false;if(!t){
  var s=JSON.parse(t);if(s.none){$('main').hidden=true;$('none').hidden=false;return}$('main').hidden=false;$('none').hidden=true;
  var key=s.p+':'+s.f+':'+s.r.PC+':'+s.t+':'+s.why+':'+JSON.stringify([s.bp,s.wp,s.rs,s.tron,s.heat,s.hacc,s.pl,s.ports,s.ay,s.pg,s.si2,s.slow]);if(key==lastKey&&s.p)return;
  if(s.p&&(!S||!S.p||S.f!=s.f||S.r.PC!=s.r.PC))base=prev;
- if(s.p)prev=s;S=s;lastKey=key;show()})}
+ if(s.p)prev=s;if(!S&&s.ace)memAt=0x3C00;S=s;lastKey=key;show();
+ if(s.ace&&s.alv!==ALV){ALV=s.alv;get(q(urlS,'lab=1'),function(t){try{AL=JSON.parse(t||'{}')}catch(e){AL={}}if(S)show()})}})}
 function show(){var s=S,r=s.r;
  $('stt').textContent=!s.p?D.rn:s.why==1?D.sbp+' '+hx(r.PC,4):s.why==3?D.sto+' '+hx(r.PC,4):s.why==2?D.sst:s.why==4&&s.hit?hitText(s.hit):s.why==5?D.sln+' '+Math.floor(s.rh/s.lw)+', '+D.cl+' '+(s.rh%s.lw)+' (T '+s.rh+')':s.why==6?D.pir:s.why==7?D.pinr:D.ps;
  document.body.classList.toggle('ed',!!s.p&&D.ro!='1');$('stt').className='stt'+(s.p?'':' run');
@@ -2568,6 +2569,12 @@ THTTPStatus CZXWebServer::SendDebugData (const char *pParams, u8 *pBuffer, unsig
 		// el visor de la pantalla: lo que ha dibujado la ULA (vacío si no lo tiene)
 		*ppContentType = "application/octet-stream";
 		*pLength = s_pDebug->pScreen != 0 ? s_pDebug->pScreen (pBuffer, *pLength, s_pDebug->pParam) : 0;
+		return HTTPOK;
+	}
+	if (GetParam (pParams, "lab", Arg, sizeof Arg))
+	{
+		// los nombres del programa (el Ace: sus palabras), {dirección:"nombre"}
+		*pLength = s_pDebug->pLabels != 0 ? s_pDebug->pLabels (pBuffer, *pLength, s_pDebug->pParam) : 0;
 		return HTTPOK;
 	}
 	if (GetParam (pParams, "heat", Arg, sizeof Arg))

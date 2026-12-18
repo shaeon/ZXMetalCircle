@@ -337,6 +337,30 @@ int main (void)
 		chk (".tap con la suma de la cabecera mal: no", !CJupiterAce::IsAceTap (Tap.data (), (unsigned) Tap.size ()));
 		Tap[27] ^= 1;
 
+		// el mismo, en un .tzx (bloques 0x10 con el byte de tipo delante, y
+		// una pausa en medio)
+		std::vector<u8> TZX = {'Z', 'X', 'T', 'a', 'p', 'e', '!', 0x1A, 1, 20};
+		TZX.insert (TZX.end (), {0x10, 0xE8, 0x03, 27, 0, 0x00});
+		TZX.insert (TZX.end (), Tap.begin () + 2, Tap.begin () + 28);
+		TZX.insert (TZX.end (), {0x20, 0x10, 0x00});
+		TZX.insert (TZX.end (), {0x10, 0xE8, 0x03, 6, 0, 0xFF});
+		TZX.insert (TZX.end (), Tap.begin () + 30, Tap.end ());
+		static u8 Out[0x1000];
+		unsigned nOut = CJupiterAce::TZXToTap (TZX.data (), (unsigned) TZX.size (), Out, sizeof Out);
+		chk (".tzx del Ace: sus bloques, como el .tap", nOut == Tap.size () && memcmp (Out, Tap.data (), nOut) == 0);
+		chk (".tzx del Ace: se reconoce", CJupiterAce::IsAceTape (TZX.data (), (unsigned) TZX.size ()));
+		std::vector<u8> SpecTZX = {'Z', 'X', 'T', 'a', 'p', 'e', '!', 0x1A, 1, 20, 0x10, 0xE8, 0x03, 19, 0};
+		SpecTZX.insert (SpecTZX.end (), Spec.begin () + 2, Spec.end ());
+		chk (".tzx del Spectrum: no", !CJupiterAce::IsAceTape (SpecTZX.data (), (unsigned) SpecTZX.size ()));
+		chk (".tzx: se pone como cinta", A->InsertTape (TZX.data (), (unsigned) TZX.size ()) && A->GetTapeBlocks () == 2);
+		A->TapeRewind ();
+		chk ("F3: rebobinar", A->GetTapeBlock () == 0 && !A->IsTapePlaying ());
+		A->TapePlayStop ();
+		chk ("F2: en marcha", A->IsTapePlaying ());
+		A->TapePlayStop ();
+		chk ("F2: parada", !A->IsTapePlaying ());
+		A->EjectTape ();
+
 		static const u8 Save[] = {0xFD, 0xE5, 0xE5, 0xFD, 0xE1, 0x21, 0x92, 0x18};
 		static const u8 Load[] = {0xF3, 0xFD, 0xE5, 0xE5, 0xFD, 0xE1, 0x21, 0x92, 0x18};
 		// LD SP,4000; LD HL,3C10; LD DE,25; LD C,0; SCF; CALL 18A7; LD (3C00),A... (el acarreo: RLA en 3C02)
@@ -416,6 +440,28 @@ int main (void)
 		printf ("(pila con 16K: %04X; con 48K: %04X)\n", nSP16, nSP48);
 		chk ("la ROM ve la ampliación de 16K y la de 48K", nSP16 == 0x7FFE && nSP48 == 0xFFFE);
 
+		// los nombres del depurador: las palabras del diccionario (la ROM y
+		// las nuevas), con su versión, que cambia al definir una
+		{
+			A->SetROM (ROM);
+			arun (60);
+			static char Lab[16384];
+			char JSON[128];
+			A->DebugJSON (JSON, sizeof JSON);
+			std::string J0 = JSON;
+			A->DebugLabels (Lab, sizeof Lab);
+			std::string L0 = Lab;
+			chk ("depurador: las palabras de la ROM (LOAD en 198A, QUIT y su código en 009B)",
+			     L0.find ("\"6538\":\"LOAD\"") != std::string::npos && L0.find ("\"155\":\"QUIT\"") != std::string::npos
+			     && L0.find ("\".\\\"\"") != std::string::npos);
+			Type (": hola 1 . ;\n");
+			arun (10);
+			A->DebugJSON (JSON, sizeof JSON);
+			A->DebugLabels (Lab, sizeof Lab);
+			chk ("depurador: una palabra nueva sale (en mayúsculas, como la guarda), y la versión cambia",
+			     std::string (Lab).find ("\"HOLA\"") != std::string::npos && J0 != JSON);
+		}
+
 		// la cinta: SAVE a la SD al momento (la trampa en 1820)
 		A->SetFiles (&Files);
 		A->SetROM (ROM);
@@ -472,6 +518,19 @@ int main (void)
 			chk ("SAVE de verdad: tono de 2011 T, sincronía 601 y 791, el 0 de 801",
 			     nPilot > 8000 && i + 3 < v.size () && v[i] == 601 && v[i + 1] == 791 && abs (v[i + 2] - 801) <= 2);
 		}
+		A->SetSaveTrap (TRUE);
+
+		// el SAVE de verdad, escuchado y guardado (zx81savesd=1): lo mismo
+		// que con la trampa
+		A->SetROM (ROM);
+		A->SetSaveTrap (FALSE, TRUE);
+		Files.Name = "";
+		Files.nSaves = 0;
+		arun (60);
+		Type (": hi 4242 . ;\n");
+		Type ("save prueba\n");
+		arun (50 * 12);
+		chk ("SAVE de verdad, guardado: el mismo prueba.tap", Files.nSaves == 1 && Files.Name == "prueba.tap" && Files.Data == Tap);
 		A->SetSaveTrap (TRUE);
 
 		// carga real: por la entrada de la cinta, con esos tiempos

@@ -87,7 +87,7 @@ Todas las opciones van en una sola línea:
 | `specdrum=` | los modelos que llevan el **SpecDrum** de Cheetah (un DAC de 8 bits en el puerto DF), con los mismos nombres que `turbosound=`, `1` (todos los que pueden: los de Sinclair y el TC2048) o `0`. En la configuración, «SpecDrum» en las opciones de cada modelo | `0` |
 | `savefmt=` | `tap`, `tzx` (formato de las grabaciones con SAVE) | `tap` |
 | `snapformat=` | `z80`, `sna`, `szx` (formato de F8) | `z80` |
-| `savetrap=` | `1` (SAVE graba en `saves/` de la SD), `0` (desactivado; en el ZX80/ZX81, el SAVE lo hace la ROM, con sus rayas, y solo se guarda con `zx81savesd=1`: ver la guía 12) | `1` |
+| `savetrap=` | `1` (SAVE graba en `saves/` de la SD), `0` (desactivado; en el ZX80/ZX81 y el Jupiter Ace, el SAVE lo hace la ROM (en el ZX80/ZX81, con sus rayas) y solo se guarda con `zx81savesd=1`: ver la guía 12) | `1` |
 | `multiface=` | `1` (activo si está su ROM en la SD), `0` (desactivado) | `1` |
 | `gpioaudio=` | `1` (con `sounddev=sndpwm`, el audio sale también por GPIO12, en mono), `0` | `1` |
 | `gpiokbd=` | `48`, `plus3` (tipo de teclado por GPIO), `0` (ninguno) | `48` (`0` en las Pi 1 A y B, de 26 pines) |
@@ -159,8 +159,9 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 ## Cargar algo al encender y modo kiosco
 
 - **Cargar al arrancar** (`autorun=`, página 1): un fichero de la SD (la ruta desde la raíz: `autorun=juegos/manic.z80`; si tiene espacios, entre comillas: `autorun="juegos/Manic Miner.tap"`) que se carga solo al encender, a los 2 segundos, como si se eligiera en el navegador. Se elige en el navegador: **F2** sobre el fichero, «Cargar al arrancar»; se guarda ya en `cmdline.txt` (con las comillas si hacen falta) si no había otros cambios. **Para quitarlo**: F2 sobre ese mismo fichero, «No cargarlo al arrancar», o F2 sobre cualquier otro, «No cargar nada al arrancar»; en la configuración, ENTER o SUPR en «Cargar al arrancar»; en la web, dejarlo vacío.
-  - Un **snapshot** o un **programa** (`.z80`, `.sna`, `.szx`, `.p`, `.z81`, `.256`…): se carga tal cual, con su modelo.
+  - Un **snapshot** o un **programa** (`.z80`, `.sna`, `.szx`, `.p`, `.ace`, `.z81`, `.256`…): se carga tal cual, con su modelo.
   - Una **cinta del Spectrum** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.wav`): se pone, se hace un reset y se teclea sola la carga: `LOAD ""` en los de 48K (también los Timex, TK e Inves); ENTER en el menú de los 128K, +2, +2A, +3 y +3e (el cargador es el primero); en el 128K español, que no tiene menú, una tecla y `load ""` en su editor. En los Pentagon y el Scorpion solo se pone (su menú es otro). Va con «Carga de cintas» como esté (instantánea, rápida o real).
+  - Una **cinta del Jupiter Ace**: «load nombre», el de su primera cabecera (si es de bytes, solo se pone).
   - Si el fichero no está, se avisa y se arranca como siempre. **Manteniendo la K** al encender (cuando se va a cargar, a los 2 segundos), no se carga.
 - **Modo kiosco** (`kiosk=1`, página 1, al reiniciar): para dejar el emulador en una exposición o un mueble. Sin menús ni teclas del emulador: solo quedan **reset** (F12, Alt+R o el pulsador; vuelve a cargar lo de «Cargar al arrancar», o un reset si no hay nada), **pausa** y el **volumen**. La web queda en solo lectura, sin la configuración ni el depurador, y no salen avisos en la pantalla.
   - **Salir**: mantener la **K 2 segundos** en los primeros segundos tras encender lo quita hasta reiniciar (y, si aún no se ha cargado, tampoco carga nada); o quitar `kiosk=1` de `cmdline.txt` en el PC. Mayúsculas + R al encender (la configuración de fábrica) también lo quita.
