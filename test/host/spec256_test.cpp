@@ -90,6 +90,13 @@ public:
 #endif
 	void execDone (void) override
 	{
+		// (como CSpectrum: z80cpp también avisa en las esperas de la HALT,
+		// que no son instrucciones para los carriles)
+		if (m_bHalted)
+		{
+			m_bHalted = false;
+			return;
+		}
 		TSpec256Master Post = State ();
 		if (m_pSwar != 0)
 		{
@@ -139,6 +146,7 @@ public:
 				}
 				m_bNeedBegin = false;
 			}
+			m_bHalted = m_CPU.isHalted ();
 			m_CPU.execute ();
 		}
 		while (!m_bNeedBegin && !m_CPU.isHalted ());
@@ -163,6 +171,7 @@ public:
 	uint8_t Mem[65536];
 	Z80 m_CPU;
 	bool m_bNeedBegin;
+	bool m_bHalted = false;
 	unsigned m_nINT;
 	bool m_bINT;
 	CSwar *m_pSwar;

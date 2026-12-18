@@ -160,7 +160,11 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 	m_AY.SetStereoMode (AYStereoMono);		// (las tarjetas eran mono)
 	ConfigureAudio ();
 	m_CPU.setExecDone (true);
-	m_CPU.setBreakpoint (true);		// (las trampas de LOAD y SAVE)
+	// las trampas de LOAD y SAVE: z80cpp avisa (breakpoint) solo en ellas
+	m_CPU.setBreakpointAddress (LOAD_TRAP_4K, true);
+	m_CPU.setBreakpointAddress (SAVE_TRAP_4K, true);
+	m_CPU.setBreakpointAddress (LOAD_TRAP_8K, true);
+	m_CPU.setBreakpointAddress (SAVE_TRAP_8K, true);
 	SetupMemory ();
 	Reset ();
 }
@@ -538,6 +542,7 @@ void CZX81Machine::Reset (void)
 	m_nDone = 0;
 	m_bIntAck = FALSE;
 	m_bNMITaking = FALSE;
+	m_bHaltWait = FALSE;
 	m_bNMIRequest = FALSE;
 	m_LastIO = LastNone;
 	m_bTapePlaying = FALSE;
@@ -710,6 +715,7 @@ uint8_t CZX81Machine::FetchOpcode (uint16_t address)
 
 	if (m_CPU.isHalted ())			// HALT: NOP tras NOP, sin imagen
 	{
+		m_bHaltWait = TRUE;		// (execDone no la vuelve a contar)
 		if (IsZX80 ())
 		{
 			// (R sube al volver de aquí: la INT, con el de después)
@@ -944,6 +950,14 @@ boolean CZX81Machine::IntActive (int nRAdd)
 // Acaba una instrucción: lo que ha hecho con los puertos y su tiempo, a la ULA
 void CZX81Machine::execDone (void)
 {
+	// la espera de la HALT ya está contada en fetchOpcode (z80cpp, desde la
+	// rama develop de 2026, avisa también en cada espera; antes no)
+	if (m_bHaltWait)
+	{
+		m_bHaltWait = FALSE;
+		return;
+	}
+
 	int nTstates = m_nTstates - m_nDone;
 
 	if (IsZX80 ())

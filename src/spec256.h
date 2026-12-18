@@ -447,7 +447,8 @@ void CSpec256Engine<P>::End (const TSpec256Master &Post, TSpec256Read *pRead, vo
 	m_bMono = false;
 
 	// los prefijos DD y FD (el último manda); ED y CB, aparte. Como en
-	// z80cpp, un DD, ED o FD tras ED es otro prefijo (el ED no hace nada), y
+	// z80cpp (desde la rama develop de 2026) y en el Z80 de verdad, un DD, ED
+	// o FD tras ED es una instrucción ED que no hace nada (las dos, juntas), y
 	// un ED tras DD/FD hace que el DD/FD no cuente
 	unsigned nIndex = 0;
 	bool bDone = false;
@@ -463,13 +464,8 @@ void CSpec256Engine<P>::End (const TSpec256Master &Post, TSpec256Read *pRead, vo
 		if (nOp == 0xED)
 		{
 			uint8_t nNext = Fetch ();
-			if (nNext == 0xDD || nNext == 0xFD || nNext == 0xED)
-			{
-				nOp = nNext;
-				continue;
-			}
 			m_nM1 = nNext;
-			PrefixED (nNext);
+			PrefixED (nNext);		// (ED DD, ED ED, ED FD: nada)
 			bDone = true;
 		}
 		break;

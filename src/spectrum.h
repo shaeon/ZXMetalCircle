@@ -561,6 +561,7 @@ private:
 	void Spec256MapSlots (void);		// los de lo paginado, en el motor
 	TSpec256Game *m_pSpec256Game;		// lo del juego (para F8)
 	boolean m_bSpec256Begin;		// la siguiente execute empieza instrucción
+	boolean m_bSpec256Halted;		// esta execute es una espera de la HALT
 	CSpec256Video *m_pSpec256Video;		// con un juego cargado
 	boolean m_bSpec256Original;
 	boolean m_bSpec256Mix;
