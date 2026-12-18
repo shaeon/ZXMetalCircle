@@ -365,6 +365,7 @@ private:
 	boolean m_bNMIRequest;		// la HSYNC pide la NMI (modo SLOW)
 	boolean m_bNMITaking;		// la próxima lectura de instrucción es la de la NMI
 	boolean m_bHaltWait;		// esta instrucción es una espera de la HALT (ya contada)
+	boolean m_bPrefix;		// la última lectura de instrucción fue un prefijo (CB, DD, ED, FD)
 	enum { LastNone, LastInFE, LastOutFE, LastOutFD, LastOutFF } m_LastIO;
 
 	// la ULA
