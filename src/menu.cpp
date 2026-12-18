@@ -3206,9 +3206,29 @@ void CMenu::Draw (TPixel *pScreen)
 			{
 				Now.Format (T ("Ahora: %s"), pRunning);
 			}
-			m_pVideo->DrawText (pScreen, tx, ROW_Y (2) + 2, Now, COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
+			// bajo el título (con 2 píxeles más, el fondo de la primera fila
+			// tapaba su parte de abajo); si no cabe, se desplaza poco a poco,
+			// como los valores largos
+			const char *pNow = Now;
+			unsigned nNowLen = UTF8Length (Now);
+			if (nNowLen > TEXT_COLS)
+			{
+				unsigned nSkip = ScrollOffset (nNowLen - TEXT_COLS);
+				while (nSkip > 0 && *pNow != '\0')
+				{
+					pNow++;
+					while ((*pNow & 0xC0) == 0x80)	// sin partir un carácter UTF-8
+					{
+						pNow++;
+					}
+					nSkip--;
+				}
+			}
+			m_pVideo->DrawText (pScreen, tx, ROW_Y (2), pNow, COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		}
 
+		// (con «Ahora», la lista una fila más abajo, para que no se toquen)
+		const unsigned nFirst = pRunning != 0 ? 4 : 3;
 		unsigned Index[SETTINGS_MAX];
 		unsigned nRows = SettingsOnPage (Index, SETTINGS_MAX);
 		boolean bRestart = FALSE;
@@ -3245,13 +3265,13 @@ void CMenu::Draw (TPixel *pScreen)
 				{
 					nWidth = TEXT_COLS * 8 + 10;
 				}
-				m_pVideo->FillRect (pScreen, tx - 2, ROW_Y (3 + 2 * i) - 1, nWidth, 10, COLOR_UI_HILITE);
+				m_pVideo->FillRect (pScreen, tx - 2, ROW_Y (nFirst + 2 * i) - 1, nWidth, 10, COLOR_UI_HILITE);
 				bSelApplies = bApplies;
 			}
 			// etiqueta en blanco y valor en verde (en gris si no se usa); en la
 			// fila elegida, el valor entre < y > (se cambia con las flechas)
 			u8 nBack = bSel ? COLOR_UI_HILITE : COLOR_UI_PANEL;
-			m_pVideo->DrawText (pScreen, tx, ROW_Y (3 + 2 * i), Line,
+			m_pVideo->DrawText (pScreen, tx, ROW_Y (nFirst + 2 * i), Line,
 					    bSel ? COLOR_UI_PANEL : (bApplies ? COLOR_UI_TEXT : COLOR_UI_DIM), nBack, 22);
 			// si el valor de la fila elegida no cabe, se desplaza poco a poco
 			// (como los nombres largos del selector y de las listas)
@@ -3270,15 +3290,15 @@ void CMenu::Draw (TPixel *pScreen)
 					nSkip--;
 				}
 			}
-			m_pVideo->DrawText (pScreen, tx + 23 * 8, ROW_Y (3 + 2 * i), pValue,
+			m_pVideo->DrawText (pScreen, tx + 23 * 8, ROW_Y (nFirst + 2 * i), pValue,
 					    bSel ? COLOR_UI_PANEL : (bApplies ? COLOR_UI_VALUE : COLOR_UI_DIM), nBack, TEXT_COLS - 23);
 			if (bSel && !m_bEditing && !CSettings::IsAction (Index[i]))	// las acciones no se cambian con las flechas
 			{
 				unsigned nEnd = 23 + UTF8Length (Value);
-				m_pVideo->DrawText (pScreen, tx + 22 * 8, ROW_Y (3 + 2 * i), "<", COLOR_UI_PANEL, nBack, 1);
+				m_pVideo->DrawText (pScreen, tx + 22 * 8, ROW_Y (nFirst + 2 * i), "<", COLOR_UI_PANEL, nBack, 1);
 				if (nEnd <= TEXT_COLS)
 				{
-					m_pVideo->DrawText (pScreen, tx + nEnd * 8, ROW_Y (3 + 2 * i), ">", COLOR_UI_PANEL, nBack, 1);
+					m_pVideo->DrawText (pScreen, tx + nEnd * 8, ROW_Y (nFirst + 2 * i), ">", COLOR_UI_PANEL, nBack, 1);
 				}
 			}
 		}
@@ -3304,7 +3324,7 @@ void CMenu::Draw (TPixel *pScreen)
 		}
 		unsigned nFoot = m_bEditing ? PANEL_ROWS - 6 : PANEL_ROWS - 4;	// la primera fila del pie
 		unsigned nLast = nFoot - 2;			// (con una libre antes del pie)
-		unsigned nFree = 3 + 2 * nRows;			// (la lista acaba en 1 + 2 * nRows)
+		unsigned nFree = nFirst + 2 * nRows;		// (la lista acaba en nFirst - 2 + 2 * nRows)
 		int y = ROW_Y (nFree + 1);
 		int nStep = 16;
 		boolean bFixed = nFree + 1 + 2 * (nStatus - 1) <= nLast;	// cada una en su sitio
@@ -3318,7 +3338,7 @@ void CMenu::Draw (TPixel *pScreen)
 			else
 			{
 				// entre el final de la lista y el pie, con huecos iguales
-				int nTop = ROW_Y (2 + 2 * nRows), nBottom = ROW_Y (nFoot);
+				int nTop = ROW_Y (nFirst - 1 + 2 * nRows), nBottom = ROW_Y (nFoot);
 				nFit = nShown;
 				while (nFit > 0 && (int) (8 * nFit) > nBottom - nTop)
 				{
