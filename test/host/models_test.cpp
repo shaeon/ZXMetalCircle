@@ -165,7 +165,7 @@ int main ()
 	chk ("Spec256 128K: el último, en «Otros», el 128K (sus ROM y sus tiempos) con los planos",
 	     ModelList[ModelCount - 1].Model == ModelSpec256_128
 	     && GetModelInfo (ModelSpec256_128).Family == ModelFamilyOther
-	     && strcmp (GetModelInfo (ModelSpec256_128).pLabel, "Spec256 128K") == 0
+	     && strcmp (GetModelInfo (ModelSpec256_128).pLabel, "S.128K") == 0
 	     && FindModel ("spec256-128")->Model == ModelSpec256_128 && FindModel ("spec256_128")->Model == ModelSpec256_128
 	     && ModelHas (ModelSpec256_128, MODEL_SPEC256) && !ModelHas (ModelSpec256_128, MODEL_48K | MODEL_SNOW)
 	     && GetModelInfo (ModelSpec256_128).pROMOption == 0 && ModelROMOwner (ModelSpec256_128) == Model128K
