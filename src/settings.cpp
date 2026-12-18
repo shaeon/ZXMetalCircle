@@ -7,11 +7,13 @@
 // (at your option) any later version.
 //
 #include "settings.h"
+#include "cmdlinetok.h"
 #include "i18n.h"
 #include "machine.h"
 #include "gsavail.h"
 #include <circle/util.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 static const char *PageTitles[] =
 {
@@ -34,7 +36,7 @@ static TSettingDef Settings[] =
 	// 0 Máquina
 	{"lang",	N_("Idioma del emulador"),	0, "es", "Español",					"es",	TRUE},
 	{"_marca",	N_("Marca"),		0, "", "",					"",	TRUE},	// (la del modelo; ver Step y StepModel)
-	{"model",	N_("Modelo"),		0, "", "",	"128k",	TRUE},	// (del registro, ver CSettings)
+	{"model",	N_("Modelo al arrancar"),	0, "", "",	"128k",	TRUE},	// (del registro, ver CSettings)
 	{"_modelopts",	N_("Opciones del modelo"), 0, "*accion", "",				"",	TRUE},
 	// las opciones del modelo (SETTINGS_MODEL_PAGE) salen en el orden de esta
 	// tabla: primero su ROM
@@ -53,6 +55,10 @@ static TSettingDef Settings[] =
 	{"rompentagon",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "pentagon.rom",			"default", TRUE},
 	{"romscorpion",	N_("ROM"),		SETTINGS_MODEL_PAGE, "default", "scorpion.rom",			"default", TRUE},
 	{"spectrumcart", N_("Cartucho Spectrum"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	// Spec256 (con un juego cargado)
+	{"spec256col",	N_("Colores"),		SETTINGS_MODEL_PAGE, "0|1", N_("los del juego|originales"),	"0",	TRUE},
+	{"spec256mix",	N_("Mezcla de atributos"), SETTINGS_MODEL_PAGE, "1|0", N_("según el juego|ninguna"),	"1",	TRUE},
+	{"spec256credit", N_("Créditos del juego"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"plus2aver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "41", TRUE},
 	{"plus3ver",	N_("Versión de la ROM"), SETTINGS_MODEL_PAGE, "41|40|es", N_("4.1 inglés|4.0 inglés|española"), "40", TRUE},
 	// el ZX81 y el ZX80 (zx81machine.h)
@@ -66,6 +72,7 @@ static TSettingDef Settings[] =
 	{"zx81chr",	N_("Gráficos"),		SETTINGS_MODEL_PAGE, "none|chr128|qsudg", N_("ninguno|CHR$128|QS UDG"), "none", TRUE},
 	{"zx81sound",	N_("Sonido"),		SETTINGS_MODEL_PAGE, "none|zonx|qs", N_("ninguno|ZON X-81|Quicksilva"), "none", TRUE},
 	{"zx81tv",	N_("Sonido del televisor"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"zx81vhold",	N_("Retención vertical"), SETTINGS_MODEL_PAGE, "fixed|auto", N_("fija|automática"), "fixed", TRUE},
 	{"zx81printer",	N_("Impresora ZX Printer"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"zx81chroma",	N_("Color (Chroma)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
@@ -79,13 +86,19 @@ static TSettingDef Settings[] =
 	{"sdmode",	N_("Puertos del Soundrive"), SETTINGS_MODEL_PAGE, "1|2", N_("0F 1F 4F 5F|F1 F3 F9 FB"),	"1",	TRUE},
 	{"speed",	N_("Velocidad"),	0, "1|2|4|10", "x1|x2|x4|x10",				"1",	TRUE},
 	{"ulaplus",	N_("ULAplus (64 colores)"), 0, "1|0", N_("sí|no"),			"1",	TRUE},
+	// lo que se carga al encender (una ruta de la SD; ver kernelautorun.cpp) y el modo kiosco
+	{"autorun",	N_("Cargar al arrancar"),	0, "*fichero", N_("nada (F2 en el navegador)"),	"",	TRUE},
+	{"kiosk",	N_("Modo kiosco"),	0, "0|1", N_("no|sí (sin menús)"),			"0",	FALSE},
+	{"kioskidle",	N_("Sin jugar, recargar"), 0, "0|2|5|10|30", N_("no|a los 2 min|a los 5 min|a los 10 min|a los 30 min"), "0", TRUE},
 	{"snow",	N_("Efecto nieve"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"p3elang",	N_("Idioma del +3e"),	SETTINGS_MODEL_PAGE, "es|en", N_("español|inglés"),		"es",	TRUE},
 	{"tkula",	N_("ULA del TK"),		SETTINGS_MODEL_PAGE, "50|60|ferranti", N_("Microdigital 50Hz|Microdigital 60Hz|Ferranti"), "50", TRUE},
 	{"tkrom",	N_("ROM del TK90X"),	SETTINGS_MODEL_PAGE, "v3|v1|v2", N_("Rodolfo Guerra v3|original v1|original v2"), "v3", TRUE},
+	{"tkturbo",	N_("Carga turbo v3"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (4000 baudios)"),		"0",	TRUE},
 	{"tklang",	N_("Idioma ROM del TK"),	SETTINGS_MODEL_PAGE, "auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl",
 					   N_("automático|español|inglés|portugués|catalán|checo|alemán|esperanto|euskera|gallego|italiano|neerlandés|noruego|polaco|rumano|ruso|sueco|valenciano"), "auto", TRUE},
 	{"tkmem",	N_("Ampliación de memoria"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|TKMEM-128 (128K)"),	"0",	TRUE},
+	{"tkshadow",	N_("Pantalla sombra"),	SETTINGS_MODEL_PAGE, "0|1", N_("no (como la real)|sí (no original)"),	"0",	TRUE},
 	{"hdd",		N_("Disco duro al inicio"), SETTINGS_MODEL_PAGE, "none", N_("ninguno"),			"none",	TRUE},
 	{"gluk",	N_("Arranque"),		SETTINGS_MODEL_PAGE, "1|0", N_("Gluk (servicio)|menú del Pentagon"),	"1",	TRUE},
 	{"pentff",	N_("Puerto FF"),		SETTINGS_MODEL_PAGE, "0|1", N_("FF (de fábrica)|atributos (modificación)"),	"0",	TRUE},
@@ -99,19 +112,24 @@ static TSettingDef Settings[] =
 	// 1 Imagen y sonido
 	{"border",	N_("Borde"),		1, "none|standard|full|huge", N_("sin borde|estándar|completo|enorme"), "full", TRUE},
 	{"scanlines",	N_("Scanlines"),	1, "0|1", N_("no|sí"),					"0",	TRUE},
+	{"intscale",	N_("Píxeles iguales"),	1, "0|1", N_("no (llenar)|sí (entero)"),		"0",	TRUE},
 	// (en config.txt, no en cmdline.txt: ver IsConfigTxt)
 	{"scaling_kernel", N_("Escalado de la GPU"), 1, "8|6|3", N_("nítido (8)|suave (6)|muy suave (3)"), "8",	FALSE},
+	{"hdmi_mode",	N_("Modo HDMI"),	1, "auto|31|19|16|4|17|18|2|3|dmt9|dmt16|dmt35",
+					   N_("automático|1080p 50 Hz|720p 50 Hz|1080p 60 Hz|720p 60 Hz|576p 50 Hz 4:3|576p 50 Hz 16:9|480p 60 Hz 4:3|480p 60 Hz 16:9|800x600 60 Hz|1024x768 60 Hz|1280x1024 60 Hz"), "auto", FALSE},
+	// (también en config.txt; con compuesto, el HDMI no se usa)
+	{"video",	N_("Salida de vídeo"),	1, "hdmi|pal|pali|ntsc|ntsci",
+					   N_("HDMI|PAL 288p|PAL 576i|NTSC 240p|NTSC 480i"), "hdmi", FALSE},
+	{"refresh",	N_("Frecuencia pantalla"), 1, "0|auto|50|60", N_("sin cambiar|según la máquina|50 Hz|60 Hz"), "0", TRUE},
+	{"genlock",	N_("Frecuencia exacta"), 1, "0|1", N_("no|sí"), "0", TRUE},
 	{"pureblack",	N_("Negro puro (48K)"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"invesbright",	N_("Error de brillo"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (aproximado)"),		"0",	TRUE},
-	{"indicators",	N_("Indicadores de unidad"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"aystereo",	N_("Sonido AY"),	1, "abc|acb|bac|mono", "ABC|ACB|BAC|mono",		"abc",	TRUE},
 	{"volume",	N_("Volumen"),		1, "100|90|80|70|60|50|40|30|20|10|0",
 					   "100 %|90 %|80 %|70 %|60 %|50 %|40 %|30 %|20 %|10 %|0 %",	"100",	TRUE},
 	{"speaker",	N_("Altavoz"),		1, "auto|beeper|tv|off", N_("automático|el del 48K|televisor|sin modelo"), "auto", TRUE},
 	{"beeperfilter", N_("Quitar pitido 1 bit"), 1, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"sounddev",	N_("Salida de sonido"),	1, "sndhdmi|sndpwm|sndusb|none", N_("HDMI|jack (PWM)|USB|ninguna"), "sndhdmi", FALSE},
-	{"gpioaudio",	N_("Sonido por GPIO12"), 1, "1|0", N_("sí|no"),				"1",	FALSE},
-	{"multicore",	N_("Imagen en el núcleo 1"), 1, "1|0", N_("sí|no"),			"1",	FALSE},
 
 	// 2 Cintas y grabación
 	{"tape",	N_("Carga de cintas"),	2, "flash|fast|normal", N_("instantánea|rápida|real"), "flash", TRUE},
@@ -119,7 +137,9 @@ static TSettingDef Settings[] =
 	{"tapeaccel",	N_("Acelerar cargadores"), 2, "1|0", N_("sí|no"),				"1",	TRUE},
 	{"savetrap",	N_("SAVE a la SD"),	2, "1|0", N_("sí|no"),					"1",	TRUE},
 	{"savefmt",	N_("Formato de SAVE"),	2, "tap|tzx", "TAP|TZX",				"tap",	TRUE},
+	{"zx81savesd",	N_("Guardar el SAVE real"), 2, "0|1", N_("no|sí (.P, .O)"),		"0",	TRUE},
 	{"snapformat",	N_("Formato de F8"),	2, "z80|sna|szx", "Z80|SNA|SZX",			"z80",	TRUE},
+	{"indicators",	N_("Indicadores de unidad"), 2, "1|0", N_("sí|no"),			"1",	TRUE},
 
 	// 3 Teclado y mandos
 	{"joystick",	N_("Joystick jugador 1"),	4, "none|kempston|fuller|sinclair1|sinclair2|cursor|qaop|timex",
@@ -142,6 +162,8 @@ static TSettingDef Settings[] =
 	{"recreated",	N_("Recreated ZX"),	3, "0|auto|1", N_("no|automático|sí"),			"auto",	TRUE},
 	{"logifn",	N_("Teclas F K400 Plus"),	3, "0|1", N_("con Fn|sin Fn"),			"0",	TRUE},
 	{"gpiokbd",	N_("Teclado por GPIO"),	3, "48|plus3|0", N_("48K/128|+2A/+3|ninguno"),		"48",	FALSE},
+	{"resetbtn",	N_("Pulsador de reset"),	3, "1|0", N_("sí|no"),					"1",	FALSE},
+	{"gpioaudio",	N_("Sonido por GPIO12"), 3, "1|0", N_("sí|no"),				"1",	FALSE},
 	{"zx81kbd",	N_("Teclado del ZX81"),	3, "zx81|128", N_("el del ZX81|el del 128"),		"zx81",	TRUE},
 	{"mousesens",	N_("Sensibilidad ratón"), 3, "10|20|30|40|50|60|70|80|90|100|110|120|130|140|150|160|170|180|190|200",
 			"10 %|20 %|30 %|40 %|50 %|60 %|70 %|80 %|90 %|100 %|110 %|120 %|130 %|140 %|150 %|160 %|170 %|180 %|190 %|200 %", "100", TRUE},
@@ -169,13 +191,19 @@ static TSettingDef Settings[] =
 	{"_wificountry", N_("País WiFi"),	6, "*accion", "",				"",	TRUE},
 	// registro de la WiFi en SD:/wifi-diag.txt (para ver dónde se queda)
 	{"wifilog",	N_("Registro WiFi"),	6, "0|1|2", N_("no|sí|detallado"),			"0",	FALSE},
-	{"tz",		N_("Zona horaria"),	6, "-480|-300|-240|-180|0|60|120|180|240|330|480|540|600",
-				   "UTC-8|UTC-5|UTC-4|UTC-3|UTC|UTC+1|UTC+2|UTC+3|UTC+4|UTC+5:30|UTC+8|UTC+9|UTC+10", "60", TRUE},
-	{"dst",		N_("Horario de verano"), 6, "1|on|0", N_("automático|sí|no"),		"1",	TRUE},
+	// el registro (el del puerto serie) en SD:/registro.txt, para quien no
+	// tiene un adaptador serie; detallado: con las teclas de los teclados USB
+	{"logsd",	N_("Registro en la SD"),	6, "0|1|2", N_("no|sí|con las teclas"),			"0",	TRUE},
+	// todas las zonas que se usan (las de media hora y de 45 minutos, también)
+	{"tz",		N_("Zona horaria"),	6, "-720|-660|-600|-570|-540|-480|-420|-360|-300|-240|-210|-180|-120|-60|0|60|120|180|210|240|270|300|330|345|360|390|420|480|525|540|570|600|630|660|720|765|780|840",
+				   "UTC-12|UTC-11|UTC-10|UTC-9:30|UTC-9|UTC-8|UTC-7|UTC-6|UTC-5|UTC-4|UTC-3:30|UTC-3|UTC-2|UTC-1|UTC|UTC+1|UTC+2|UTC+3|UTC+3:30|UTC+4|UTC+4:30|UTC+5|UTC+5:30|UTC+5:45|UTC+6|UTC+6:30|UTC+7|UTC+8|UTC+8:45|UTC+9|UTC+9:30|UTC+10|UTC+10:30|UTC+11|UTC+12|UTC+12:45|UTC+13|UTC+14", "60", TRUE},
+	// automático: el europeo (1) o el de EE. UU. y Canadá (us)
+	{"dst",		N_("Horario de verano"), 6, "1|us|on|0", N_("Europa|EE. UU./Canadá|siempre|no"),	"1",	TRUE},
 	{"ip",		N_("IP fija"),		6, "*ip", N_("no (DHCP)"),				"",	FALSE},
 	{"mask",	N_("Máscara de red"),	6, "*ip", "255.255.255.0",				"",	FALSE},
 	{"gw",		N_("Puerta de enlace"),	6, "*ip", N_("automática"),			"",	FALSE},
 	{"dns",		N_("Servidor DNS"),	6, "*ip", N_("automático"),			"",	FALSE},
+	{"ntp",		N_("Servidor de hora"),	6, "*host", N_("automático"),				"",	FALSE},
 	{"tlsverify",	N_("Comprobar HTTPS"),	6, "1|0", N_("sí|no"),					"1",	TRUE},
 
 	// 7 ROMs de periféricos (las listas de las ROMs, también las de los
@@ -192,13 +220,23 @@ static TSettingDef Settings[] =
 	{"web",		N_("Página web"),	8, "1|ro|0", N_("sí|solo lectura|no"),			"1",	FALSE},
 	{"webpass",	N_("Contraseña de la web"),	8, "*pass", N_("sin contraseña"),			"",	FALSE},
 	{"webprotect",	N_("Ficheros del sistema"),	8, "1|0", N_("protegidos|sin proteger"),		"1",	TRUE},
+	{"webconfig",	N_("Configuración por web"),	8, "1|0", N_("sí|no"),				"1",	TRUE},
+	{"webedit",	N_("Editar textos por web"),	8, "1|ro|0", N_("sí|solo ver|no"),			"1",	TRUE},
+	{"weblog",	N_("Registro por web"),		8, "0|1", N_("no|sí"),				"0",	TRUE},
+	{"debugweb",	N_("Depurador por web"),	8, "0|1", N_("no|sí"),				"0",	TRUE},
 	// Actualización (página 10): filas de acción y opciones
 	{"_updversion",	N_("Versión instalada"),	9, "*accion", "",				"",	TRUE},
 	{"_updcheck",	N_("Buscar actualización"),	9, "*accion", N_("ENTER: buscar"),		"",	TRUE},
 	{"_updlocal",	N_("Paquete guardado"),		9, "*accion", N_("ENTER: elegir"),		"",	TRUE},
 	{"updboot",	N_("Buscar al arrancar"),	9, "0|1", N_("no|sí"),				"0",	TRUE},
 	{"updkeep",	N_("Paquetes guardados"),	9, "2|all", N_("actual y anterior|todos"),	"2",	TRUE},
-	{"updconfig",	N_("Config. al actualizar"),	9, "keep|new", N_("conservar la mía|poner la nueva"), "keep", TRUE}
+	{"updconfig",	N_("Config. al actualizar"),	9, "keep|new", N_("conservar la mía|poner la nueva"), "keep", TRUE},
+	// la Pi: reiniciar, apagar (con la tarjeta cerrada) y lo de la R al
+	// arrancar sin tener que arrancar con ella
+	{"_reboot",	N_("Reiniciar la Pi"),		9, "*accion", N_("ENTER: reiniciar"),		"",	TRUE},
+	{"_poweroff",	N_("Apagar la Pi"),		9, "*accion", N_("ENTER: apagar"),		"",	TRUE},
+	{"_safehdmi",	N_("Imagen segura"),		9, "*accion", N_("ENTER: reiniciar"),		"",	TRUE},
+	{"_factory",	N_("Config. de fábrica"),	9, "*accion", N_("ENTER: volver"),	"",	TRUE}
 };
 
 #define NUM_SETTINGS	(sizeof Settings / sizeof Settings[0])
@@ -246,6 +284,11 @@ CSettings::CSettings (void)
 :	m_bMousePresent (FALSE),
 	m_bWiFiPresent (TRUE),
 	m_bGPIO26Pins (FALSE),
+	m_bTV (FALSE),
+	m_bComposite (TRUE),
+	m_nModelAvailable (~0U),
+	m_RunningModel {0},
+	m_RunningFrom {0},
 	m_bDirty (FALSE)
 {
 	m_nPads = 0;
@@ -319,13 +362,86 @@ int CSettings::Find (const char *pKey) const
 boolean CSettings::IsEditable (unsigned nIndex)
 {
 	return    nIndex < NUM_SETTINGS
-	       && (strcmp (Settings[nIndex].pValues, "*ip") == 0 || IsPassword (nIndex));
+	       && (strcmp (Settings[nIndex].pValues, "*ip") == 0 || IsPassword (nIndex) || IsHost (nIndex));
+}
+
+// Opción con un nombre de servidor o una IP (ntp=)
+boolean CSettings::IsHost (unsigned nIndex)
+{
+	return nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pValues, "*host") == 0;
+}
+
+// Un nombre de servidor (letras minúsculas, números, punto y guion; sin
+// punto ni guion al principio o al final de cada parte) o una IP; vacío vale
+// (el de fábrica)
+boolean CSettings::IsValidHost (const char *p)
+{
+	size_t nLen = strlen (p);
+	if (nLen == 0)
+	{
+		return TRUE;
+	}
+	if (nLen > SETTING_HOST_LEN)
+	{
+		return FALSE;
+	}
+	char cPrev = '.';
+	for (; *p != '\0'; p++)
+	{
+		char c = *p;
+		boolean bAlnum = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+		if (c == '.')
+		{
+			if (cPrev == '.' || cPrev == '-')
+			{
+				return FALSE;
+			}
+		}
+		else if (c == '-')
+		{
+			if (cPrev == '.')
+			{
+				return FALSE;
+			}
+		}
+		else if (!bAlnum)
+		{
+			return FALSE;
+		}
+		cPrev = c;
+	}
+	return cPrev != '.' && cPrev != '-';
 }
 
 // Opción de texto libre (contraseña): letras minúsculas y números
 boolean CSettings::IsConfigTxt (unsigned nIndex)
 {
-	return nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "scaling_kernel") == 0;
+	return    nIndex < NUM_SETTINGS
+	       && (   strcmp (Settings[nIndex].pKey, "scaling_kernel") == 0
+		   || strcmp (Settings[nIndex].pKey, "hdmi_mode") == 0
+		   || strcmp (Settings[nIndex].pKey, "video") == 0);
+}
+
+// Un fichero de la SD (autorun=): se ve la ruta; en la Pi, ENTER la quita (se
+// elige en el navegador, F2); en la web, se escribe
+boolean CSettings::IsFile (unsigned nIndex)
+{
+	return nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pValues, "*fichero") == 0;
+}
+
+// Una ruta para autorun=, desde la raíz de la SD: puede llevar espacios (en
+// cmdline.txt va entonces entre comillas: ver MergeItem), pero no comillas
+boolean CSettings::IsValidPath (const char *p)
+{
+	unsigned n = 0;
+	for (; *p != '\0'; p++, n++)
+	{
+		if ((u8) *p < ' ' || *p == '"' || *p == '\\' || *p == '|' || (u8) *p == 0x7F)
+		{
+			return FALSE;
+		}
+	}
+	return n < SETTING_VALUE_LEN - 8;
 }
 
 boolean CSettings::IsAction (unsigned nIndex)
@@ -380,7 +496,7 @@ boolean CSettings::IsValidIP (const char *p)
 
 const char *CSettings::GetValueName (unsigned nIndex) const
 {
-	static char Name[64];
+	static char Name[128];
 	if (IsPassword (nIndex) && m_Value[nIndex][0] != '\0')
 	{
 		return "********";		// la contraseña no se ve en pantalla
@@ -391,12 +507,10 @@ const char *CSettings::GetValueName (unsigned nIndex) const
 		{
 			return T (Settings[nIndex].pNames);		// automático
 		}
-		for (unsigned i = 0; i < m_nPads; i++)
+		int nPad = FindPad (m_Value[nIndex]);
+		if (nPad >= 0)
 		{
-			if (strcmp (m_Value[nIndex], m_PadId[i]) == 0)
-			{
-				return m_PadName[i];
-			}
+			return m_PadName[nPad];
 		}
 		static char Missing[SETTING_VALUE_LEN + 24];	// guardado, pero no conectado
 		strcpy (Missing, m_Value[nIndex]);
@@ -421,7 +535,7 @@ const char *CSettings::GetValueName (unsigned nIndex) const
 		snprintf (Name, sizeof Name, T ("ENTER: %s"), pInfo != 0 ? pInfo->pLabel : OtherModelList[nOther].pLabel);
 		return Name;
 	}
-	if (IsEditable (nIndex) || IsAction (nIndex))
+	if (IsEditable (nIndex) || IsAction (nIndex) || IsFile (nIndex))
 	{
 		return m_Value[nIndex][0] != '\0' ? m_Value[nIndex] : T (Settings[nIndex].pNames);
 	}
@@ -492,6 +606,7 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			if (strcasecmp (pValue, "auto") == 0)		pValue = "1";	// (1 = automático)
 			else if (strcasecmp (pValue, "off") == 0)	pValue = "0";
 			else if (strcasecmp (pValue, "on") == 0)	pValue = "on";	// (ON, On...)
+			else if (strcasecmp (pValue, "us") == 0)	pValue = "us";
 		}
 		else if (strcmp (Settings[nIndex].pKey, "hdd") == 0 && (*pValue == '\0' || strcmp (pValue, "0") == 0))
 		{
@@ -532,6 +647,52 @@ static boolean JoyConflict (const char *a, const char *b)
 
 // Mandos conectados, para las filas "Mando del jugador": su id (vid:pid)
 // y lo que se ve
+// El mando conectado que corresponde a un valor de pad1= o pad2=: el mismo
+// id (modelo y puerto) o, si no, el único conectado de ese modelo (como en
+// padassign.cpp); -1 si no hay
+int CSettings::FindPad (const char *pValue) const
+{
+	unsigned nModel = 0;
+	while (pValue[nModel] != '\0' && pValue[nModel] != '@' && pValue[nModel] != '#')
+	{
+		nModel++;
+	}
+	// (de antes: «vvvv:pppp», el primero de ese modelo, o «#2», el segundo)
+	unsigned nNth =   pValue[nModel] == '#' ? atoi (pValue + nModel + 1)
+			: (pValue[nModel] == '\0' && strcmp (pValue, "auto") != 0 ? 1 : 0);
+	int nOnly = -1;
+	unsigned nSame = 0;
+	for (unsigned i = 0; i < m_nPads; i++)
+	{
+		if (   nNth > 0 && strncmp (pValue, m_PadId[i], nModel) == 0
+		    && (m_PadId[i][nModel] == '\0' || m_PadId[i][nModel] == '@') && --nNth == 0)
+		{
+			return i;
+		}
+		if (strcmp (pValue, m_PadId[i]) == 0)
+		{
+			return i;
+		}
+		if (   nModel > 0 && strncmp (pValue, m_PadId[i], nModel) == 0
+		    && (m_PadId[i][nModel] == '\0' || m_PadId[i][nModel] == '@'))
+		{
+			nOnly = i;
+			nSame++;
+		}
+	}
+	return nSame == 1 ? nOnly : -1;
+}
+
+void CSettings::ChoosePad (unsigned nIndex, int nPad)
+{
+	if (!IsPad (nIndex))
+	{
+		return;
+	}
+	strcpy (m_Value[nIndex], nPad >= 0 && (unsigned) nPad < m_nPads ? m_PadId[nPad] : "auto");
+	m_bDirty = TRUE;
+}
+
 void CSettings::SetPads (unsigned nCount, const char Ids[][SETTING_PAD_ID], const char Names[][SETTING_NAME_LEN])
 {
 	m_nPads = nCount < SETTING_MAX_PADS ? nCount : SETTING_MAX_PADS;
@@ -580,7 +741,7 @@ void CSettings::SetPerModel (unsigned nIndex, boolean bOn)
 
 unsigned CSettings::GetValueCount (unsigned nIndex)
 {
-	if (nIndex >= NUM_SETTINGS || IsEditable (nIndex) || IsAction (nIndex) || IsPad (nIndex))
+	if (nIndex >= NUM_SETTINGS || IsEditable (nIndex) || IsAction (nIndex) || IsFile (nIndex) || IsPad (nIndex))
 	{
 		return 0;
 	}
@@ -656,14 +817,7 @@ void CSettings::Step (unsigned nIndex, int nDirection)
 	if (IsPad (nIndex))
 	{
 		// "auto" y los mandos conectados (sin repetir el mismo modelo)
-		int nCur = -1;			// -1 = auto
-		for (unsigned i = 0; i < m_nPads; i++)
-		{
-			if (strcmp (m_Value[nIndex], m_PadId[i]) == 0)
-			{
-				nCur = i;
-			}
-		}
+		int nCur = FindPad (m_Value[nIndex]);	// -1 = auto
 		if (strcmp (m_Value[nIndex], "auto") != 0 && nCur < 0)
 		{
 			nCur = -1;		// uno que no está: se vuelve a auto
@@ -682,7 +836,7 @@ void CSettings::Step (unsigned nIndex, int nDirection)
 		StepModel (strcmp (pStepKey, "_marca") == 0, nDirection);
 		return;
 	}
-	if (IsEditable (nIndex) || IsAction (nIndex))
+	if (IsEditable (nIndex) || IsAction (nIndex) || IsFile (nIndex))
 	{
 		return;				// se escriben (ver CMenu)
 	}
@@ -727,6 +881,19 @@ void CSettings::Step (unsigned nIndex, int nDirection)
 	m_bDirty = TRUE;
 }
 
+// «clave=valor» para cmdline.txt; con espacios (una ruta de autorun=), el
+// valor entre comillas
+void CSettings::MergeItem (unsigned nIndex, char *pItem) const
+{
+	strcpy (pItem, Settings[nIndex].pKey);
+	strcat (pItem, strchr (m_Value[nIndex], ' ') != 0 ? "=\"" : "=");
+	strcat (pItem, m_Value[nIndex]);
+	if (strchr (m_Value[nIndex], ' ') != 0)
+	{
+		strcat (pItem, "\"");
+	}
+}
+
 void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 {
 	boolean Done[NUM_SETTINGS];
@@ -751,10 +918,7 @@ void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 			break;
 		}
 		const char *pToken = p;
-		while (*p != '\0' && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n')
-		{
-			p++;
-		}
+		p = CmdLineTokenEnd (p);		// (entre comillas, con espacios)
 		unsigned nToken = p - pToken;
 
 		const char *pEq = pToken;
@@ -779,9 +943,7 @@ void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 			{
 				if (!Done[i] && !IsConfigTxt (i))	// (las de config.txt, fuera)
 				{
-					strcpy (Item, Settings[i].pKey);
-					strcat (Item, "=");
-					strcat (Item, m_Value[i]);
+					MergeItem (i, Item);
 					Done[i] = TRUE;
 				}
 				nToken = 0;		// (repetida: se quita)
@@ -813,9 +975,7 @@ void CSettings::Merge (const char *pOld, char *pOut, unsigned nOutSize) const
 			continue;
 		}
 		char Item[160];
-		strcpy (Item, Settings[i].pKey);
-		strcat (Item, "=");
-		strcat (Item, m_Value[i]);
+		MergeItem (i, Item);
 		if (n + strlen (Item) + 2 < nOutSize)
 		{
 			if (n > 0)
@@ -909,6 +1069,28 @@ const char *CSettings::GetModelName (void) const
 	return pInfo != 0 ? MachineTiming[pInfo->Model].pName : nOther < OtherModelCount ? T (OtherModelList[nOther].pName) : "";
 }
 
+void CSettings::SetRunningModel (const char *pKey, const char *pFrom)
+{
+	snprintf (m_RunningModel, sizeof m_RunningModel, "%s", pKey);
+	snprintf (m_RunningFrom, sizeof m_RunningFrom, "%s", pFrom);
+}
+
+const char *CSettings::GetRunningModelName (void) const
+{
+	int nModel = Find ("model");
+	if (nModel < 0 || m_RunningModel[0] == '\0' || strcasecmp (m_RunningModel, m_Value[nModel]) == 0)
+	{
+		return 0;
+	}
+	const TModelInfo *pInfo = FindModel (m_RunningModel);
+	unsigned nOther = FindOtherModel (m_RunningModel);
+	if (pInfo != 0 && pInfo == FindModel (m_Value[nModel]))
+	{
+		return 0;			// (el mismo con otro nombre: alias)
+	}
+	return pInfo != 0 ? MachineTiming[pInfo->Model].pName : nOther < OtherModelCount ? T (OtherModelList[nOther].pName) : 0;
+}
+
 // Reglas de las opciones que solo se usan con un modelo o con otra opción.
 // Se mira lo elegido en la propia configuración (aunque no esté guardado).
 boolean CSettings::IsApplicable (unsigned nIndex) const
@@ -924,6 +1106,25 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		int n = Find (pOther);
 		return n >= 0 && strcmp (GetValue (n), pValue) == 0;
 	};
+
+	// en una tele cada píxel va en 2 x 2 (CVideo::IsTV): sin scanlines ni
+	// escalado entero (con scanlines, «Píxeles iguales» quita el aumento
+	// fraccionario que usan cuando el entero se queda pequeño)
+	if (strcmp (pKey, "scanlines") == 0 || strcmp (pKey, "intscale") == 0)
+	{
+		return !m_bTV;
+	}
+
+	// la salida de vídeo compuesto, en las Pi que la tienen sin Linux (no la
+	// 400, la 5 ni la 500); con ella, lo del HDMI no se usa
+	if (strcmp (pKey, "video") == 0)
+	{
+		return m_bComposite;
+	}
+	if (strcmp (pKey, "hdmi_mode") == 0 || strcmp (pKey, "refresh") == 0 || strcmp (pKey, "genlock") == 0)
+	{
+		return Is ("video", "hdmi");
+	}
 
 	// el General Sound, de momento solo en la versión de 64 bits
 	if (strcmp (pKey, "gs") == 0 || strcmp (pKey, "romgs") == 0)
@@ -957,6 +1158,10 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	{
 		return bZX81 && !Is ("zx81chr", "chr128");
 	}
+	if (strcmp (pKey, "zx81savesd") == 0)	// el SAVE de la ROM: guardar también lo que sale
+	{
+		return bZX81 && Is ("savetrap", "0");
+	}
 	if (strncmp (pKey, "zx81", 4) == 0 && strcmp (pKey, "zx81kbd") != 0)
 	{
 		return bZX81;			// sus opciones
@@ -972,7 +1177,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// el «Error de brillo», en el Inves
 	if (strcmp (pKey, "ulaplus") == 0)
 	{
-		return !ModelIs (MODEL_TIMEX);		// los Timex llevan otro chip
+		return !ModelIs (MODEL_TIMEX | MODEL_SPEC256);	// los Timex llevan otro chip; Spec256, sus colores
 	}
 	if (strcmp (pKey, "invesbright") == 0)
 	{
@@ -988,6 +1193,10 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "spectrumcart") == 0)
 	{
 		return ModelIs (MODEL_DOCK);
+	}
+	if (strncmp (pKey, "spec256", 7) == 0)
+	{
+		return ModelIs (MODEL_SPEC256);
 	}
 	// los Timex cargan en silencio (el SCLD no mezcla la cinta con el altavoz)
 	if (strcmp (pKey, "tapesound") == 0)
@@ -1038,7 +1247,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// los Timex)
 	if (strcmp (pKey, "ay48") == 0)
 	{
-		return ModelIs (MODEL_48K | MODEL_TK);
+		return ModelIs (MODEL_48K | MODEL_TK) && !ModelIs (MODEL_SPEC256);	// (el Spec256 ya lo lleva)
 	}
 	// el efecto nieve, en el 16K, 48K, 128K y +2 (no en los +2A/+3 ni los TK)
 	if (strcmp (pKey, "snow") == 0)
@@ -1056,6 +1265,10 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return !Is ("tape", "normal");
 	}
 	// el formato de SAVE solo importa si SAVE va a la SD
+	if (strcmp (pKey, "savefmt") == 0 && (Is ("model", "zx81") || Is ("model", "zx80") || Is ("model", "zx80-8k")))
+	{
+		return FALSE;			// (el ZX80/ZX81 graba siempre en .P o .O)
+	}
 	if (strcmp (pKey, "savefmt") == 0)
 	{
 		return Is ("savetrap", "1");
@@ -1072,14 +1285,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return FALSE;
 #endif
 	}
-	// la imagen en el núcleo 1: solo en las Pi con varios núcleos (2, 3 y 4)
-	if (strcmp (pKey, "multicore") == 0)
+	// pulsador de reset: con el teclado del +2A/+3 va en el GPIO14, que es de
+	// la salida MIDI si midi=gpio14
+	if (strcmp (pKey, "resetbtn") == 0)
 	{
-#ifdef ARM_ALLOW_MULTI_CORE
-		return TRUE;
-#else
-		return FALSE;
-#endif
+		return !(Is ("gpiokbd", "plus3") && Is ("midi", "gpio14"));
 	}
 	// red: con la IP automática (DHCP) no se usan máscara, puerta ni DNS
 	if (strcmp (pKey, "mask") == 0 || strcmp (pKey, "gw") == 0 || strcmp (pKey, "dns") == 0)
@@ -1115,6 +1325,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	{
 		return ModelIs (MODEL_TK);
 	}
+	// la carga turbo, con la ROM v3 del TK90X (los tiempos son los suyos)
+	if (strcmp (pKey, "tkturbo") == 0)
+	{
+		return Is ("model", "tk90x") && Is ("tkrom", "v3");
+	}
 	// MIDI Out, en los que tienen el conector RS232/MIDI (ModelCanMIDI)
 	if (strcmp (pKey, "midi") == 0)
 	{
@@ -1138,6 +1353,12 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "tkmem") == 0)
 	{
 		return ModelIs (MODEL_TK);
+	}
+	// su pantalla sombra (no original), con ella puesta
+	if (strcmp (pKey, "tkshadow") == 0)
+	{
+		int nMem = Find ("tkmem");
+		return ModelIs (MODEL_TK) && nMem >= 0 && GetValueItem ((unsigned) nMem) == 1;
 	}
 
 	// el puerto FF del Pentagon (la modificación «puerto #FF»)
@@ -1170,6 +1391,14 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// TurboSound FM: con la TurboSound puesta en ese modelo
 	if (strcmp (pKey, "tsfm") == 0)
 	{
+#if RASPPI == 1
+		// en la Pi 1 y la Zero, con Spec256 no cabe (bench=2: 3,7 ms por
+		// cuadro, encima de los 15 del juego con los colores)
+		if (ModelIs (MODEL_SPEC256))
+		{
+			return FALSE;
+		}
+#endif
 		int nTS = Find ("turbosound");
 		return nTS >= 0 && IsApplicable ((unsigned) nTS) && GetValueItem ((unsigned) nTS) == 1;
 	}
@@ -1179,7 +1408,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		{
 			return FALSE;
 		}
-		return !ModelIs (MODEL_48K | MODEL_TK) || Is ("ay48", "1");
+		return !ModelIs (MODEL_48K | MODEL_TK) || ModelIs (MODEL_SPEC256) || Is ("ay48", "1");
 	}
 	// el Beta 128 en los 48K y 128K (como ESPectrum; el Pentagon lo lleva siempre)
 	if (strcmp (pKey, "beta128") == 0)
@@ -1210,6 +1439,16 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	{
 		return !Is ("net", "0");
 	}
+	// editar por la web: con la web completa (en solo lectura, solo se ve)
+	// el registro solo se mira: también con la web en solo lectura
+	if (strcmp (pKey, "weblog") == 0 || strcmp (pKey, "debugweb") == 0)
+	{
+		return !Is ("web", "0") && !Is ("net", "0");
+	}
+	if (strcmp (pKey, "webedit") == 0 || strcmp (pKey, "webconfig") == 0)
+	{
+		return !Is ("web", "0") && !Is ("web", "ro") && !Is ("net", "0");
+	}
 	// carpeta de esxDOS: solo con la divMMC
 	if (strcmp (pKey, "esxdir") == 0)
 	{
@@ -1217,4 +1456,253 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	}
 
 	return TRUE;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Configuración desde la página web
+
+boolean CSettings::IsWebRow (unsigned nIndex)
+{
+	return    nIndex < NUM_SETTINGS && !IsAction (nIndex)
+	       && strcmp (Settings[nIndex].pKey, "_marca") != 0;
+}
+
+// Lo de la propia web (y su contraseña): desde ella no se puede quitar la
+// protección ni dejarla abierta, solo en la Pi
+boolean CSettings::IsWebLocked (unsigned nIndex)
+{
+	static const char *Keys[] = {"web", "webpass", "webprotect", "webedit", "webconfig", "weblog", "debugweb"};
+	for (unsigned i = 0; nIndex < NUM_SETTINGS && i < sizeof Keys / sizeof Keys[0]; i++)
+	{
+		if (strcmp (Settings[nIndex].pKey, Keys[i]) == 0)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+// Los modelos de la lista de la web: los de ModelList y luego los otros, con
+// su ROM (o el elegido, aunque no la tenga)
+static unsigned WebModelCount (void)
+{
+	return ModelCount + OtherModelCount;
+}
+
+static void WebModel (unsigned nItem, const char **ppKey, const char **ppLabel, unsigned *pFamily)
+{
+	if (nItem < ModelCount)
+	{
+		*ppKey = ModelList[nItem].pKey;
+		*ppLabel = ModelList[nItem].pLabel;
+		*pFamily = (unsigned) ModelList[nItem].Family;
+	}
+	else
+	{
+		*ppKey = OtherModelList[nItem - ModelCount].pKey;
+		*ppLabel = OtherModelList[nItem - ModelCount].pLabel;
+		*pFamily = (unsigned) ModelFamilyZX8x;
+	}
+}
+
+unsigned CSettings::GetChoiceCount (unsigned nIndex) const
+{
+	if (nIndex >= NUM_SETTINGS || IsEditable (nIndex) || IsFile (nIndex) || !IsWebRow (nIndex))
+	{
+		return 0;
+	}
+	if (IsPad (nIndex))
+	{
+		// automático, los conectados y el guardado si no está
+		boolean bMissing = strcmp (m_Value[nIndex], "auto") != 0 && m_Value[nIndex][0] != '\0'
+				 && FindPad (m_Value[nIndex]) < 0;
+		return 1 + m_nPads + (bMissing ? 1 : 0);
+	}
+	if (strcmp (Settings[nIndex].pKey, "model") == 0)
+	{
+		return WebModelCount ();
+	}
+	unsigned n = GetValueCount (nIndex);
+	if (!IsPerModel (nIndex) && GetValueItem (nIndex) < 0 && m_Value[nIndex][0] != '\0')
+	{
+		n++;				// uno que no está en la lista: se conserva
+	}
+	return n;
+}
+
+boolean CSettings::GetChoice (unsigned nIndex, unsigned nItem, char *pValue, unsigned nValueSize,
+			      char *pName, unsigned nNameSize, const char **ppGroup) const
+{
+	*ppGroup = "";
+	pValue[0] = '\0';
+	pName[0] = '\0';
+	if (nIndex >= NUM_SETTINGS || nItem >= GetChoiceCount (nIndex))
+	{
+		return FALSE;
+	}
+	if (IsPad (nIndex))
+	{
+		if (nItem == 0)
+		{
+			snprintf (pValue, nValueSize, "auto");
+			snprintf (pName, nNameSize, "%s", T (Settings[nIndex].pNames));
+		}
+		else if (nItem - 1 < m_nPads)
+		{
+			snprintf (pValue, nValueSize, "%s", m_PadId[nItem - 1]);
+			snprintf (pName, nNameSize, "%s", m_PadName[nItem - 1]);
+		}
+		else
+		{
+			snprintf (pValue, nValueSize, "%s", m_Value[nIndex]);
+			snprintf (pName, nNameSize, "%s%s", m_Value[nIndex], T (" (no conectado)"));
+		}
+		return TRUE;
+	}
+	if (strcmp (Settings[nIndex].pKey, "model") == 0)
+	{
+		const char *pKey, *pLabel;
+		unsigned nFamily;
+		WebModel (nItem, &pKey, &pLabel, &nFamily);
+		snprintf (pValue, nValueSize, "%s", pKey);
+		snprintf (pName, nNameSize, "%s", pLabel);
+		*ppGroup = T (ModelFamilyName[nFamily]);
+		return (m_nModelAvailable & (1U << nItem)) != 0 || (int) nItem == GetChoiceSelected (nIndex);
+	}
+	if (IsPerModel (nIndex))
+	{
+		snprintf (pValue, nValueSize, "%u", nItem);
+		GetValueItemName (nIndex, nItem, pName, nNameSize);
+		return TRUE;
+	}
+	unsigned nCount = GetValueCount (nIndex);
+	if (nItem >= nCount)
+	{
+		snprintf (pValue, nValueSize, "%s", m_Value[nIndex]);	// (el que no está en la lista)
+		snprintf (pName, nNameSize, "%s", m_Value[nIndex]);
+		return TRUE;
+	}
+	GetItem (Settings[nIndex].pValues, nItem, pValue, nValueSize);
+	if (!GetValueItemName (nIndex, nItem, pName, nNameSize))
+	{
+		snprintf (pName, nNameSize, "%s", pValue);
+	}
+	return IsValueAllowed (nIndex, nItem);
+}
+
+int CSettings::GetChoiceSelected (unsigned nIndex) const
+{
+	if (nIndex >= NUM_SETTINGS)
+	{
+		return -1;
+	}
+	if (IsPad (nIndex))
+	{
+		if (strcmp (m_Value[nIndex], "auto") == 0 || m_Value[nIndex][0] == '\0')
+		{
+			return 0;
+		}
+		int nPad = FindPad (m_Value[nIndex]);
+		if (nPad >= 0 && strcmp (m_PadId[nPad], m_Value[nIndex]) == 0)
+		{
+			return 1 + nPad;
+		}
+		return nPad >= 0 ? 1 + nPad : (int) (1 + m_nPads);	// (el de su modelo, o «no conectado»)
+	}
+	if (strcmp (Settings[nIndex].pKey, "model") == 0)
+	{
+		for (unsigned i = 0; i < WebModelCount (); i++)
+		{
+			const char *pKey, *pLabel;
+			unsigned nFamily;
+			WebModel (i, &pKey, &pLabel, &nFamily);
+			if (strcasecmp (pKey, m_Value[nIndex]) == 0)
+			{
+				return (int) i;
+			}
+		}
+		return -1;
+	}
+	int n = GetValueItem (nIndex);
+	if (n < 0 && !IsPerModel (nIndex) && m_Value[nIndex][0] != '\0')
+	{
+		n = (int) GetValueCount (nIndex);		// el que no está en la lista
+	}
+	return n;
+}
+
+boolean CSettings::SetFromWeb (unsigned nIndex, const char *pValue)
+{
+	if (nIndex >= NUM_SETTINGS || !IsWebRow (nIndex) || IsWebLocked (nIndex))
+	{
+		return FALSE;
+	}
+	if (IsFile (nIndex))
+	{
+		// (sin «SD:/» delante: desde la raíz; sin comillas, si se ponen)
+		char Path[SETTING_VALUE_LEN];
+		CmdLineUnquote (pValue, strlen (pValue), Path, sizeof Path);
+		const char *p = strncasecmp (Path, "SD:/", 4) == 0 ? Path + 4 : *Path == '/' ? Path + 1 : Path;
+		if (!IsValidPath (p))
+		{
+			return FALSE;
+		}
+		SetValue (nIndex, p);
+		m_bDirty = TRUE;
+		return TRUE;
+	}
+	if (IsEditable (nIndex))
+	{
+		boolean bOK;
+		if (IsPassword (nIndex))
+		{
+			unsigned nLen = strlen (pValue);
+			bOK = nLen <= 16;
+			for (const char *p = pValue; *p != '\0'; p++)
+			{
+				bOK &= (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9');
+			}
+		}
+		else
+		{
+			bOK = *pValue == '\0' || (IsHost (nIndex) ? IsValidHost (pValue) : IsValidIP (pValue));
+		}
+		if (bOK)
+		{
+			SetValue (nIndex, pValue);
+			m_bDirty = TRUE;
+		}
+		return bOK;
+	}
+	// una de las de su lista (que se pueda elegir ahora), o la que ya tiene
+	unsigned nCount = GetChoiceCount (nIndex);
+	for (unsigned i = 0; i < nCount; i++)
+	{
+		char Value[SETTING_VALUE_LEN], Name[SETTING_NAME_LEN + 32];
+		const char *pGroup;
+		boolean bAllowed = GetChoice (nIndex, i, Value, sizeof Value, Name, sizeof Name, &pGroup);
+		if (strcmp (Value, pValue) != 0)
+		{
+			continue;
+		}
+		if ((int) i == GetChoiceSelected (nIndex))
+		{
+			return TRUE;			// (sin cambios)
+		}
+		if (!bAllowed)
+		{
+			return FALSE;
+		}
+		if (IsPerModel (nIndex))
+		{
+			SetPerModel (nIndex, i != 0);
+		}
+		else
+		{
+			SetValue (nIndex, Value);
+		}
+		m_bDirty = TRUE;
+		return TRUE;
+	}
+	return FALSE;
 }

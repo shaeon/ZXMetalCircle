@@ -23,6 +23,8 @@
 // Tras emular cada cuadro (también a velocidad xN)
 void CKernel::MachineFrame (void)
 {
+	AutorunFrame ();			// autorun=, su carga tecleada y el kiosco
+
 	if (!IsSpectrumActive ())
 	{
 		// el ZX81 y el ZX80: el papel de la impresora, si se acaba
@@ -34,6 +36,10 @@ void CKernel::MachineFrame (void)
 	}
 
 	ZX81Frame ();				// la carga de un .P, si hay una en marcha
+
+	// tiempos turbo de la v3 en la cinta: solo con el TK90X y su ROM v3
+	m_Tape.SetRGTimings (   m_bTKTurbo && m_bTKROMv3
+			     && m_pSpectrum->GetModel () == ModelTK90X);
 
 	if (m_MIDIOut != MIDIOutNone)
 	{
@@ -117,6 +123,11 @@ unsigned CKernel::MachineStateFormat (unsigned nFormat)
 	// el cartucho del Timex, la RAM de los Pentagon 512 y 1024 y la de la
 	// TKMEM-128 solo caben en el .SZX; la del Scorpion, en el .Z80 o el .SZX
 	// (no en el .SNA)
+	// un juego de Spec256, en un .256 (con sus colores)
+	if (m_pSpectrum->IsSpec256Game ())
+	{
+		return 3;
+	}
 	if (   m_pSpectrum->HasDockContents () || ModelHas (m_pSpectrum->GetModel (), MODEL_P512)
 	    || m_pSpectrum->IsTKMEMActive ())
 	{
@@ -131,7 +142,7 @@ unsigned CKernel::MachineStateFormat (unsigned nFormat)
 // a SnapMenuResult.
 boolean CKernel::MachineAskStateFormat (unsigned nFormat)
 {
-	if (nFormat == 2 || !IsSpectrumActive () || !m_pSpectrum->IsULAplusInUse ())
+	if (nFormat >= 2 || !IsSpectrumActive () || !m_pSpectrum->IsULAplusInUse ())
 	{
 		return FALSE;
 	}
@@ -404,4 +415,178 @@ void CKernel::UpdateModelAvailable (void)
 		nMask |= 1U << (ModelCount + OtherZX81Plus);
 	}
 	m_Menu.SetModelAvailable (nMask);
+	m_Settings.SetModelAvailable (nMask);		// (y la configuración desde la web)
+}
+
+// ---------------------------------------------------------------------------
+// Spec256: un .256 (el de Alberto Conde) o el .GFX del paquete clásico, que
+// trae al lado el .SNA, y si los hay el .CFG, el .B00 y el .PAL, con el mismo
+// nombre (spec256file.h). Pasa al modelo Spec256 y lo arranca con sus colores
+
+// Un fichero del paquete al lado del .GFX: el mismo nombre con otra extensión
+// (FatFs no distingue mayúsculas); con '/' delante, ese nombre en la misma
+// carpeta. -1 si no está o no cabe en nMax
+int CKernel::ReadSpec256Part (const char *pGFX, const char *pExt, u8 *pBuffer, unsigned nMax)
+{
+	unsigned nLen = strlen (pGFX);
+	if (nLen < 4 || strncmp (pGFX, "ZIP:", 4) == 0)		// (en un ZIP, solo el .256)
+	{
+		return -1;
+	}
+	unsigned nStem = nLen - 4;
+	if (pExt[0] == '/')
+	{
+		while (nStem > 0 && pGFX[nStem - 1] != '/')
+		{
+			nStem--;
+		}
+		pExt++;
+	}
+	CString Path;
+	for (unsigned i = 0; i < nStem; i++)
+	{
+		char c[2] = {pGFX[i], '\0'};
+		Path.Append (c);
+	}
+	Path.Append (pExt);
+	int nSize = SourceSize (Path);
+	if (nSize < 0 || (unsigned) nSize > nMax || !ReadSource (Path, pBuffer, (unsigned) nSize))
+	{
+		return nSize < 0 ? -1 : (int) nMax + 1;		// (no cabe: ni se lee)
+	}
+	return nSize;
+}
+
+struct TSpec256PartParam
+{
+	CKernel *pKernel;
+	const char *pGFX;
+};
+
+int CKernel::Spec256PartCallback (const char *pExt, uint8_t *pBuffer, unsigned nMax, void *pParam)
+{
+	TSpec256PartParam *p = (TSpec256PartParam *) pParam;
+	return p->pKernel->ReadSpec256Part (p->pGFX, pExt, pBuffer, nMax);
+}
+
+boolean CKernel::LoadSpec256 (const char *pPath)
+{
+	int nSourceSize = SourceSize (pPath);
+	if (nSourceSize < 0)
+	{
+		ShowMessage (T ("No se puede abrir el fichero"));
+		return FALSE;
+	}
+	unsigned nSize = (unsigned) nSourceSize;
+
+	TSpec256Game *pGame = new TSpec256Game;
+	if (pGame == 0)
+	{
+		ShowMessage (T ("No hay memoria"));
+		return FALSE;
+	}
+
+	const char *pError;
+	unsigned nLen = strlen (pPath);
+	if (nLen > 4 && strcasecmp (pPath + nLen - 4, ".gfx") == 0)
+	{
+		// el .GFX en m_pWork; lo demás lo pide el cargador
+		if (nSize != 0x60000 || !ReadSource (pPath, m_pWork, nSize))
+		{
+			pError = N_("Spec256: el .GFX no es de 393216 bytes");
+		}
+		else
+		{
+			const char *pName = pPath;
+			for (const char *p = pPath; *p != '\0'; p++)
+			{
+				if (*p == '/')
+				{
+					pName = p + 1;
+				}
+			}
+			TSpec256PartParam Param = {this, pPath};
+			pError = Spec256LoadClassic (m_pWork, nSize, pName, Spec256PartCallback, &Param, pGame);
+		}
+	}
+	else if (nSize > WORK_BUFFER_SIZE || !ReadSource (pPath, m_pWork, nSize))
+	{
+		pError = N_("No es un juego de Spec256 (.256)");
+	}
+	else if (nLen > 4 && strcasecmp (pPath + nLen - 4, ".ezx") == 0)
+	{
+		// el .ezx de EmuZWin (y un .CFG al lado, si lo hay)
+		const char *pName = pPath;
+		for (const char *p = pPath; *p != '\0'; p++)
+		{
+			if (*p == '/')
+			{
+				pName = p + 1;
+			}
+		}
+		TSpec256PartParam Param = {this, pPath};
+		pError = Spec256LoadEZX (m_pWork, nSize, pName, Spec256PartCallback, &Param, pGame);
+	}
+	else if (Spec256IsK256 (m_pWork, nSize))
+	{
+		pError = Spec256LoadK256 (m_pWork, nSize, pGame);	// el de Karabas Go
+	}
+	else if (!Spec256Is256 (nSize))
+	{
+		pError = N_("No es un juego de Spec256 (.256)");
+	}
+	else
+	{
+		pError = Spec256Load256 (m_pWork, nSize, pGame);
+	}
+
+	if (pError == 0)
+	{
+		// el Spec256, o el Spec256 128K con los juegos de 128K
+		TModel Model = pGame->b128K ? ModelSpec256_128 : ModelSpec256;
+		if (m_pSpectrum->GetModel () != Model || IsZX81Active () || IsRealZX81Active ())
+		{
+			SetModel (Model);
+		}
+		pError = m_pSpectrum->LoadSpec256 (pGame);
+	}
+	if (pError != 0)
+	{
+		delete pGame;
+		ShowMessage (T (pError));
+		return FALSE;
+	}
+
+	// el nombre del fichero, o los créditos del juego (CRD1)
+	const char *pName = pPath;
+	for (const char *p = pPath; *p != '\0'; p++)
+	{
+		if (*p == '/' || *p == ':')
+		{
+			pName = p + 1;
+		}
+	}
+	CString Message;
+#if RASPPI == 1
+	if (m_pSpectrum->HasTurboSound ())
+	{
+		Message = T ("Spec256 con TurboSound: en la Pi 1 va justo");
+	}
+	else
+#endif
+	if (pGame->bNewer)
+	{
+		Message = T ("Spec256: el juego pide una versión más nueva");
+	}
+	else if (m_bSpec256Credit && pGame->Credit[0][0] != '\0')
+	{
+		Message.Format ("%s%s%s", pGame->Credit[0], pGame->Credit[1][0] != '\0' ? " - " : "", pGame->Credit[1]);
+	}
+	else
+	{
+		Message.Format ("Spec256: %s", pName);
+	}
+	ShowMessage (Message);
+	delete pGame;
+	return TRUE;
 }

@@ -27,12 +27,14 @@
 #ifndef _zx_zx81machine_h
 #define _zx_zx81machine_h
 
+#include "zx8xtapeout.h"
 #include "machinebase.h"
 #include "machine.h"
 #include "audiomixer.h"
 #include "z80.h"
 #include "z80operations.h"
 #include "zxprinter.h"
+#include "debugtarget.h"
 
 // El gris del televisor sin sincronía (BlankScreen)
 #define ZX81_NOSYNC_RGB		0xA0A0A0
@@ -74,7 +76,7 @@ enum TZX8xBoard		// (en el orden de OtherModelList, machine.h)
 	BoardZX81
 };
 
-class CZX81Machine final : public Z80operations, public CMachine
+class CZX81Machine final : public Z80operations, public CMachine, public CDebugTarget
 {
 public:
 	CZX81Machine (CZXKeyboard *pKeyboard);
@@ -98,6 +100,14 @@ public:
 	// verdad (50,65 o 59,93 cuadros por segundo)
 	void SetExactSpeed (boolean bExact);
 	boolean IsExactSpeed (void) const	{ return m_bExactSpeed; }
+	// La retención vertical del televisor (el mando V-HOLD): FALSE (por
+	// defecto), fija: engancha con cuadros de 310 (o 262) líneas ±25, de
+	// 46,5 a 55 Hz; TRUE, automática: si llegan sincronías verticales
+	// regulares fuera de ese margen (QS Defenda: 354 líneas, 44 Hz), lo
+	// centra en ellas, como quien gira el mando, y vuelve al de siempre
+	// cuando el programa vuelve a 50 Hz. Sin reset
+	void SetVHoldAuto (boolean bAuto);
+	int GetVHoldLines (void) const		{ return m_nVHoldCenter; }	// (el centro del margen)
 
 	// Alta resolución y gráficos (fase Z4a; como picozx81, que viene de sz81
 	// y EightyOne). Todo con reset:
@@ -154,6 +164,17 @@ public:
 	// LOAD y SAVE al instante, con trampas en la ROM (como picozx81): con
 	// pFiles = 0, la ROM sigue a lo suyo (la cinta de verdad)
 	void SetFiles (CZX8xFiles *pFiles)	{ m_pFiles = pFiles; }
+	// bTrap TRUE (por defecto): el SAVE de la ROM, a la SD al momento;
+	// FALSE (savetrap=0): lo hace la ROM, con las rayas en la tele, y no se
+	// guarda (como en el Spectrum: sale por el sonido, para un casete de
+	// verdad), salvo con bAlsoSD (zx81savesd=1): lo que sale se oye
+	// (zx8xtapeout.h) y se guarda en .P (.O)
+	void SetSaveTrap (boolean bTrap, boolean bAlsoSD = FALSE)
+	{
+		m_bSaveTrap = bTrap;
+		m_bSaveAlsoSD = bAlsoSD;
+		m_TapeOut.Reset ();
+	}
 	// Un programa cargado desde fuera (el navegador, la web): como si se
 	// acabara de encender la máquina y de hacer LOAD, como en picozx81 (sus
 	// registros y variables del sistema). bP81: con su nombre delante. Con
@@ -216,6 +237,28 @@ public:
 	void execDone (void) override;
 	boolean IntActive (int nRAdd);		// la INT, con R + nRAdd
 
+	// CDebugTarget (el depurador de la web): como el Spectrum. La memoria,
+	// por KB (ROM, sus ecos, RAM, sus ecos, RAM baja, QS UDG); sin bancos
+	const Z80 *DebugCPU (void) const override	{ return &m_CPU; }
+	Z80 *DebugCPUWrite (void) override		{ return &m_CPU; }
+	const char *DebugModelName (void) const override	{ return GetName (); }
+	int DebugTstate (void) const override		{ return m_nTstates; }
+	unsigned DebugFrameTstates (void) const override	{ return GetFrameTstates (); }
+	unsigned DebugLineTstates (void) const override	{ return ZX81_LINE_TSTATES; }
+	int DebugFirstPaperTstate (void) const override	{ return -1; }
+	unsigned DebugFrameCount (void) const override	{ return m_nDebugFrames; }
+	boolean DebugIsFrameOpen (void) const override	{ return m_bFrameOpen; }
+	uint8_t DebugPeek (uint16_t nAddress) const override	{ return ReadMemory (nAddress); }
+	void DebugPoke (uint16_t nAddress, int nBank, uint8_t nValue) override;
+	int DebugBank (uint16_t nAddress) const override	{ return -1; }
+	unsigned DebugRegions (TDebugRegion *pRegions, unsigned nMax) const override;
+	void DebugAttach (CDebugControl *pDebug) override	{ m_pDebug = pDebug; }
+	void DebugWatch (CDebugControl *pWatch) override	{ m_pWatch = pWatch; }
+	unsigned DebugJSON (char *pBuffer, unsigned nSize) const override;
+	static uint16_t DebugReg (unsigned nReg, void *pParam);
+	static const char *DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam);
+	static int DebugBankOf (uint16_t nAddress, void *pParam)	{ return -1; }
+
 	// Para las pruebas
 	Z80 *GetCPU (void)			{ return &m_CPU; }
 	u64 GetFrameCount (void) const		{ return m_nFrames; }
@@ -255,6 +298,11 @@ private:
 private:
 	CZXKeyboard *m_pKeyboard;
 	CZX8xFiles *m_pFiles;
+	boolean m_bSaveTrap;
+	boolean m_bSaveAlsoSD;
+	CZX8xTapeOut m_TapeOut;		// (el SAVE de verdad)
+	void TapeOutSave (void);
+	void ZX80SaveName (char *Name, unsigned nSize);
 
 	// la cinta de la carga real (picozx81: loadp.c)
 	boolean m_bRealLoad;
@@ -272,6 +320,12 @@ private:
 	u8 m_nTapeByte;
 	u8 m_TapeData[0x10000];
 	Z80 m_CPU;
+	CDebugControl *m_pDebug;	// el depurador (DebugAttach)
+	CDebugControl *m_pWatch;	// el mismo, si quiere ver cada acceso (DebugWatch)
+	boolean m_bFrameOpen;		// RunFrame paró a medias (el depurador)
+	unsigned m_nDebugFrames;	// cuadros desde el reset (el del depurador)
+	uint8_t FetchOpcode (uint16_t address);	// (fetchOpcode avisa al depurador)
+	uint8_t InPort (uint16_t port);
 	CAudioMixer m_Audio;
 	CAY8912 m_AY;
 	CZXPrinter m_Printer;
@@ -294,6 +348,14 @@ private:
 	boolean m_bExactSpeed;
 	int m_nLines;			// 310 o 262: lo que espera el televisor
 	int m_nVSyncTolMin, m_nVSyncTolMax;
+	boolean m_bVHoldAuto;		// (SetVHoldAuto)
+	int m_nVHoldCenter;		// el centro del margen (m_nLines si no se ha movido)
+	int m_nVHoldCandidate;		// el periodo que se repite (líneas)
+	unsigned m_nVHoldCount;		// cuántas veces seguidas
+	u64 m_nVHoldClock;		// t-states desde el arranque (para medir el periodo)
+	u64 m_nVHoldLast;		// los de la última sincronía vertical
+	void VHoldObserve (int nLines);	// una sincronía vertical tras nLines líneas
+	void VHoldCenter (int nLines);
 	unsigned m_nResets;
 	u64 m_nFrames;
 

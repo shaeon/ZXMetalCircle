@@ -657,6 +657,36 @@ u8 CZXKeyboard::GetJoystickState (unsigned nPlayer) const
 	return nState;
 }
 
+boolean CZXKeyboard::IsAnyInput (void) const
+{
+	for (unsigned r = 0; r < 8; r++)
+	{
+		if (m_Matrix[r] | m_GPIOMatrix[r])
+		{
+			return TRUE;
+		}
+		for (unsigned i = 0; i < MAX_GAMEPADS; i++)
+		{
+			if (m_PadKeys[i][r])
+			{
+				return TRUE;
+			}
+		}
+	}
+	if (m_nKeyJoy != 0)
+	{
+		return TRUE;
+	}
+	for (unsigned i = 0; i < MAX_GAMEPADS; i++)
+	{
+		if (m_PadJoy[i] != 0)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
 u8 CZXKeyboard::ReadKempston (void) const
 {
 	return GetJoystickState (PlayerWithMode (JoystickKempston)) & 0x3F;

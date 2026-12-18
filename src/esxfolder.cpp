@@ -276,47 +276,67 @@ boolean CEsxFolder::CreateImage (u32 nMB)
 
 // Nombre que se usa dentro de la imagen: esxDOS escribe los nombres cortos
 // (8.3) tal cual, y los bytes de 0x80 en adelante el Spectrum los pinta como
-// gráficos o palabras clave del BASIC ("nombres raros y largos"). Las letras
-// acentuadas, la ñ, la ç... (página de códigos 850 de FatFs) pasan a su letra
-// sin acento y lo demás a '_'.
+// gráficos o palabras clave del BASIC ("nombres raros y largos"). Los nombres
+// de la SD vienen en UTF-8: las letras acentuadas, la ñ, la ç... pasan a su
+// letra sin acento, las rusas a letras latinas (ж zh, щ sch, я ya...) y lo
+// demás a '_'.
 void CEsxFolder::SafeName (const char *pIn, char *pOut, unsigned nSize)
 {
-	static const struct { u8 nCode; char c; } Map[] =
+	// U+00C0-U+00FF (sin acento; 0: '_')
+	static const char Latin[] = "AAAAAAACEEEEIIIIDNOOOOO_OUUUUY_saaaaaaaceeeeiiiidnooooo_ouuuuy_y";
+	// U+0430-U+044F (а-я); las mayúsculas, igual con la primera en mayúscula
+	static const char *const Cyr[32] =
 	{
-		{0xA0, 'a'}, {0x85, 'a'}, {0x83, 'a'}, {0x84, 'a'}, {0xC6, 'a'}, {0x86, 'a'},
-		{0xB5, 'A'}, {0xB7, 'A'}, {0xB6, 'A'}, {0x8E, 'A'}, {0xC7, 'A'}, {0x8F, 'A'},
-		{0x82, 'e'}, {0x8A, 'e'}, {0x88, 'e'}, {0x89, 'e'},
-		{0x90, 'E'}, {0xD4, 'E'}, {0xD2, 'E'}, {0xD3, 'E'},
-		{0xA1, 'i'}, {0x8D, 'i'}, {0x8C, 'i'}, {0x8B, 'i'},
-		{0xD6, 'I'}, {0xDE, 'I'}, {0xD7, 'I'}, {0xD8, 'I'},
-		{0xA2, 'o'}, {0x95, 'o'}, {0x93, 'o'}, {0x94, 'o'}, {0xE4, 'o'},
-		{0xE0, 'O'}, {0xE3, 'O'}, {0xE2, 'O'}, {0x99, 'O'}, {0xE5, 'O'},
-		{0xA3, 'u'}, {0x97, 'u'}, {0x96, 'u'}, {0x81, 'u'},
-		{0xE9, 'U'}, {0xEB, 'U'}, {0xEA, 'U'}, {0x9A, 'U'},
-		{0xA4, 'n'}, {0xA5, 'N'}, {0x87, 'c'}, {0x80, 'C'},
+		"a", "b", "v", "g", "d", "e", "zh", "z", "i", "j", "k", "l", "m", "n", "o", "p",
+		"r", "s", "t", "u", "f", "h", "c", "ch", "sh", "sch", "", "y", "", "e", "yu", "ya"
 	};
 
 	unsigned n = 0;
-	for (; *pIn != '\0' && n < nSize - 1; pIn++)
+	const u8 *p = (const u8 *) pIn;
+	while (*p != '\0' && n < nSize - 1)
 	{
-		u8 c = (u8) *pIn;
-		char cOut = '_';
-		if (c >= 0x20 && c < 0x7F && c != '?')
+		// la letra (UTF-8; un byte suelto cuenta como él mismo)
+		unsigned u = *p++;
+		if (u >= 0xC0 && (*p & 0xC0) == 0x80)
 		{
-			cOut = (char) c;
-		}
-		else
-		{
-			for (unsigned i = 0; i < sizeof Map / sizeof Map[0]; i++)
+			unsigned nMore = u >= 0xF0 ? 3 : u >= 0xE0 ? 2 : 1;
+			u &= u >= 0xF0 ? 0x07 : u >= 0xE0 ? 0x0F : 0x1F;
+			for (; nMore > 0 && (*p & 0xC0) == 0x80; nMore--)
 			{
-				if (Map[i].nCode == c)
-				{
-					cOut = Map[i].c;
-					break;
-				}
+				u = (u << 6) | (*p++ & 0x3F);
 			}
 		}
-		pOut[n++] = cOut;
+
+		char Buf[4] = "_";
+		if (u >= 0x20 && u < 0x7F && u != '?')
+		{
+			Buf[0] = (char) u;
+		}
+		else if (u >= 0xC0 && u <= 0xFF && Latin[u - 0xC0] != '_')
+		{
+			Buf[0] = Latin[u - 0xC0];
+			if (u == 0xDF)				// ß
+			{
+				strcpy (Buf, "ss");
+			}
+		}
+		else if (u == 0x401 || u == 0x451)		// Ё ё
+		{
+			Buf[0] = u == 0x401 ? 'E' : 'e';
+		}
+		else if (u >= 0x410 && u <= 0x44F)
+		{
+			const char *pLat = Cyr[(u - 0x410) & 31];
+			strcpy (Buf, pLat);
+			if (u < 0x430 && Buf[0] != '\0')	// mayúscula
+			{
+				Buf[0] = (char) (Buf[0] - 'a' + 'A');
+			}
+		}
+		for (const char *q = Buf; *q != '\0' && n < nSize - 1; q++)
+		{
+			pOut[n++] = *q;
+		}
 	}
 	pOut[n] = '\0';
 }

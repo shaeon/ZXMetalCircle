@@ -51,6 +51,14 @@ LIMPIO="${LIMPIO:-0}"
 KERNEL_MB=8
 KERNEL_MAX_HEX=$(printf "0x%X" $((KERNEL_MB * 0x100000)))
 
+# Tamaños de los bloques del heap de Circle (HEAP_BLOCK_BUCKET_SIZES): un
+# bloque liberado solo se vuelve a usar si cabe en uno de estos, y los de
+# fábrica acaban en 512 KB. Más grandes se perdían al liberarlos: las páginas
+# de la web de una carpeta con muchos ficheros (CString crece de una vez en
+# otra), las búsquedas y descargas de ZXDB (16 MB) o el ZIP que se abre en la
+# web. Con estos, hasta 32 MB se reutilizan.
+HEAP_BUCKETS="0x40,0x400,0x1000,0x4000,0x10000,0x40000,0x80000,0x100000,0x200000,0x400000,0x800000,0x1000000,0x2000000"
+
 TARGETS="${1:-1 2 3-32 4-32 3-64 4-64 5}"
 
 # Por objetivo: modelo para ./configure -r, bits, kernel y carpeta de
@@ -99,6 +107,15 @@ if ! grep -q "define FF_USE_FASTSEEK.1" "$CSRC/addon/fatfs/ffconf.h"; then
 	sed -i 's/#define FF_USE_FASTSEEK\t0/#define FF_USE_FASTSEEK\t1/' "$CSRC/addon/fatfs/ffconf.h"
 fi
 
+# FatFs con los nombres largos en UTF-8 (FF_LFN_UNICODE 2): así se ven bien
+# los nombres con letras que no están en la página 850, como las rusas, y
+# los que llegan por la web (que ya vienen en UTF-8). Los ficheros de texto
+# que se leen con f_gets (excluir.txt...) también en UTF-8, sin convertir.
+if ! grep -q "define FF_LFN_UNICODE.2" "$CSRC/addon/fatfs/ffconf.h"; then
+	sed -i 's/#define FF_LFN_UNICODE\t0/#define FF_LFN_UNICODE\t2/' "$CSRC/addon/fatfs/ffconf.h"
+	sed -i 's/#define FF_STRF_ENCODE\t0/#define FF_STRF_ENCODE\t3/' "$CSRC/addon/fatfs/ffconf.h"
+fi
+
 # WiFi: wpa_supplicant (submódulo hostap) y firmware de los chips Broadcom
 if [ ! -f "$CSRC/addon/wlan/hostap/wpa_supplicant/Makefile.circle" ]; then
 	git -C "$CSRC" submodule update --init --depth 1 addon/wlan/hostap
@@ -113,11 +130,15 @@ fi
 
 # Bibliotecas de Circle que usa el emulador
 CIRCLE_LIBS="lib lib/usb lib/input lib/fs lib/sound lib/net lib/sched addon/SDCard addon/fatfs addon/wlan"
+# y en las Pi 1 a 4, VCHIQ (el servicio de TV, para el modo HDMI al vuelo)
+CIRCLE_LIBS_VCHIQ="addon/linux addon/vc4/vchiq"
 
 build_circle_libs ()
 {
 	local C="$1" ACTION="$2"
-	for D in $CIRCLE_LIBS; do
+	local LIBS="$CIRCLE_LIBS"
+	[ "$3" != 5 ] && LIBS="$LIBS $CIRCLE_LIBS_VCHIQ"
+	for D in $LIBS; do
 		[ "$ACTION" = clean ] && make -C "$C/$D" clean > /dev/null
 		make -C "$C/$D" -j"$JOBS" > /dev/null
 	done
@@ -144,19 +165,21 @@ for T in $TARGETS; do
 		USBFIQ=1
 	fi
 	# Se rehace todo si faltan las bibliotecas o si se compilaron con otro
-	# tamaño de kernel o con o sin el USB por FIQ (una compilación
-	# incremental de antes de cambiarlo)
+	# tamaño de kernel, con o sin el USB por FIQ, con otros bloques del heap
+	# o con FatFs sin UTF-8 (una compilación incremental de antes de cambiarlo)
 	if [ ! -f "$C/lib/libcircle.a" ] || [ ! -f "$S/install/$NL/lib/libc.a" ] \
 	   || ! grep -q "KERNEL_MAX_SIZE=$KERNEL_MAX_HEX\b" "$C/Config.mk" \
-	   || [ "$(grep -c -- "-DUSE_USB_FIQ" "$C/Config.mk")" != "$USBFIQ" ]; then
+	   || [ "$(grep -c -- "-DUSE_USB_FIQ" "$C/Config.mk")" != "$USBFIQ" ] \
+	   || ! grep -q -- "-DHEAP_BLOCK_BUCKET_SIZES=$HEAP_BUCKETS\b" "$C/Config.mk" \
+	   || ! grep -q "define FF_LFN_UNICODE.2" "$C/addon/fatfs/ffconf.h"; then
 		rm -rf "$S"
 		cp -a "$SRC" "$S"
 		# Pi 2, 3 y 4: soporte multinúcleo de Circle (la imagen se amplía en
 		# el núcleo 1, ver src/videocore.h). La Pi 5 no lo necesita (va
 		# sobrada) y de momento se compila sin él.
-		OPT=""
+		OPT="-o HEAP_BLOCK_BUCKET_SIZES=$HEAP_BUCKETS"
 		if [ "$R" -ge 2 ] && [ "$R" -le 4 ]; then
-			OPT="-o ARM_ALLOW_MULTI_CORE"
+			OPT="$OPT -o ARM_ALLOW_MULTI_CORE"
 		fi
 		if [ "$USBFIQ" = 1 ]; then
 			OPT="$OPT -o USE_USB_FIQ"
@@ -167,7 +190,13 @@ for T in $TARGETS; do
 		echo "Compilando newlib (unos minutos)..."
 		# MAKEINFO=true: sin texinfo (solo hace la documentación de newlib)
 		make -C "$S" newlib MAKEINFO=true > "$S/newlib.log" 2>&1 || { tail -50 "$S/newlib.log"; exit 1; }
-		build_circle_libs "$C"
+		build_circle_libs "$C" "" "$R"
+	fi
+	# VCHIQ (Pi 1-4): en una compilación incremental de antes de añadirlo
+	if [ "$R" != 5 ] && [ ! -f "$C/addon/vc4/vchiq/libvchiq.a" ]; then
+		for D in $CIRCLE_LIBS_VCHIQ; do
+			make -C "$C/$D" -j"$JOBS" > /dev/null
+		done
 	fi
 
 	# Pantalla Sistema: el nombre de la red WiFi y su señal. Se añaden dos
@@ -313,6 +342,17 @@ r $ROOT/tools/circle/usbmass_zxmc_lun.inc
 		make -C "$C/lib/usb" -j"$JOBS" > /dev/null
 	fi
 
+	# El puerto USB de cada mando (su ruta desde la Pi, «1-1.3»: pad1= y pad2=
+	# lo recuerdan): el hub y el puerto al que está conectado un aparato son
+	# privados en CUSBDevice; se añaden dos funciones para leerlos (solo la
+	# cabecera: la clase no cambia).
+	UDEVH="$C/include/circle/usb/usbdevice.h"
+	if ! grep -q "zxmc_port_path" "$UDEVH"; then
+		sed -i 's/^\tCUSBDevice \*GetTTHubDevice (void) const;$/&\n\tCUSBStandardHub *GetParentHub (void) const\t{ return m_pHub; }\t\/\/ zxmc_port_path\n\tunsigned GetParentPortIndex (void) const\t{ return m_nHubPortIndex; }/' "$UDEVH"
+		[ "$(grep -c "zxmc_port_path" "$UDEVH")" = 1 ] \
+			|| { echo "No se pudo leer el puerto de los aparatos USB (usbdevice.h)"; exit 1; }
+	fi
+
 	# Carpeta de trabajo de cada objetivo (la de QEMU, aparte: compila con otra
 	# definición). Se conserva entre compilaciones para que make solo recompile
 	# lo que ha cambiado (los .d de Circle dicen qué cabeceras usa cada fichero).
@@ -327,7 +367,9 @@ r $ROOT/tools/circle/usbmass_zxmc_lun.inc
 		rm -rf "$B"
 	fi
 	mkdir -p "$B"
-	tar -C "$ROOT" --exclude='*.o' --exclude='*.d' -cf - Makefile src roms third_party | tar -C "$B" -xf -
+	# (boot/config.txt y boot/cmdline.txt van dentro del kernel: los de fábrica de
+	# mayúsculas + R al arrancar, ver src/factory.S)
+	tar -C "$ROOT" --exclude='*.o' --exclude='*.d' -cf - Makefile src roms third_party boot/config.txt boot/cmdline.txt | tar -C "$B" -xf -
 	if [ "$QEMU" = 1 ]; then
 		# QEMU no emula el sonido HDMI ni PWM (al fallar, Circle toca registros
 		# HDMI que no existen y se cuelga) ni responde al DHCP
@@ -462,6 +504,8 @@ cat "$ROOT/roms/plus3e-es-"[0-3].rom > "$ROOT/sdcard/roms/plus3e-es.rom"
 cat "$ROOT/roms/plus3e-en-"[0-3].rom > "$ROOT/sdcard/roms/plus3e-en.rom"
 cp "$ROOT/roms/if1-2.rom" "$ROOT/sdcard/roms/if1.rom"
 cp "$ROOT/roms/opense.rom" "$ROOT/sdcard/roms/opense.rom"	# OpenSE BASIC 3.2.1 (GPL-2+), la del paquete opense-basic de Debian (CRC32 ecae4c34): ROM libre para el 48K
+cp "$ROOT/roms/zx48k_hsp.rom" "$ROOT/sdcard/roms/zx48k_hsp.rom"	# ZX48k_HSP v0.1 de ruijtunes (ruijtunes; CRC32 0297cb34): rutinas CC BY-NC 4.0, sin uso comercial
+cp "$ROOT/roms/zx48k_hsp.txt" "$ROOT/sdcard/roms/zx48k_hsp.txt"	# su aviso y su licencia (van siempre con la ROM)
 cp "$ROOT/roms/48es.rom" "$ROOT/sdcard/roms/48es.rom"	# Spectrum+ español (= 48es.rom de ZEsarUX, CRC32 f051746e)
 cp "$ROOT/roms/inves.rom" "$ROOT/sdcard/roms/inves.rom"
 cp "$ROOT/roms/tc2048.rom" "$ROOT/sdcard/roms/tc2048.rom"	# de Fuse (CRC32 f1b5fa67)

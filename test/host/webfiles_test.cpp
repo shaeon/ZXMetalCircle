@@ -71,6 +71,62 @@ int main (void)
 	WebNormalizePath ("hdd\\esxdos.img", Out, sizeof Out);
 	chk ("normalizar: hdd\\esxdos.img -> hdd/esxdos.img", strcmp (Out, "hdd/esxdos.img") == 0);
 
+	// el editor de textos
+	chk ("editable: .txt .pok .cfg", WebIsTextName ("cmdline.txt") && WebIsTextName ("Manic.POK") && WebIsTextName ("a.cfg"));
+	chk ("no editable: .tap .z80 sin extensión", !WebIsTextName ("a.tap") && !WebIsTextName ("a.z80") && !WebIsTextName ("txt"));
+	{
+		const unsigned char Bin[] = {'a', 0, 'b'};
+		chk ("con un 0: binario", WebTextIsBinary (Bin, 3));
+		chk ("sin 0: texto", !WebTextIsBinary ((const unsigned char *) "hola", 4));
+	}
+	auto Detect = [] (const char *pText, TWebTextFormat *pF) { WebTextDetect ((const unsigned char *) pText, strlen (pText), pF); };
+	TWebTextFormat F;
+	Detect ("a\nb\n", &F);
+	chk ("LF, UTF-8, con salto final", !F.bCRLF && !F.bLatin1 && F.bFinalNewline);
+	Detect ("a\r\nb", &F);
+	chk ("CRLF, sin salto final", F.bCRLF && !F.bFinalNewline);
+	Detect ("ca\xc3\xb1" "a", &F);
+	chk ("UTF-8 con ñ", !F.bLatin1);
+	Detect ("ca\xf1" "a\r\n", &F);
+	chk ("Latin-1 con ñ", F.bLatin1 && F.bCRLF);
+	Detect ("\xc3", &F);
+	chk ("UTF-8 cortado: Latin-1", F.bLatin1);
+
+	// ida y vuelta
+	auto RoundTrip = [&] (const char *pFile, const char *pEdited, bool bOneLine, const char *pExpect) -> bool
+	{
+		TWebTextFormat Fmt;
+		WebTextDetect ((const unsigned char *) pFile, strlen (pFile), &Fmt);
+		char Ed[256];
+		WebTextToEditor ((const unsigned char *) pFile, strlen (pFile), Fmt, Ed, sizeof Ed);
+		const char *pIn = pEdited != 0 ? pEdited : Ed;
+		unsigned char Out[512];
+		unsigned n = WebTextFromEditor (pIn, strlen (pIn), Fmt, bOneLine, Out, sizeof Out);
+		bool bOK = n == strlen (pExpect) && memcmp (Out, pExpect, n) == 0;
+		if (!bOK)
+		{
+			printf ("      salió: [%.*s]\n", (int) n, Out);
+		}
+		return bOK;
+	};
+	chk ("sin cambios, LF: igual", RoundTrip ("NInfinite\nY\n", 0, false, "NInfinite\nY\n"));
+	chk ("sin cambios, CRLF: igual", RoundTrip ("NInf\r\nY\r\n", 0, false, "NInf\r\nY\r\n"));
+	chk ("sin cambios, Latin-1: igual", RoundTrip ("Ca\xf1" "\xf3n\r\n", 0, false, "Ca\xf1" "\xf3n\r\n"));
+	{
+		TWebTextFormat Fmt;
+		WebTextDetect ((const unsigned char *) "Ca\xf1", 3, &Fmt);
+		char Ed[16];
+		WebTextToEditor ((const unsigned char *) "Ca\xf1", 3, Fmt, Ed, sizeof Ed);
+		chk ("Latin-1 al editor: UTF-8", strcmp (Ed, "Ca\xc3\xb1") == 0);
+	}
+	chk ("el navegador manda CRLF, el fichero era LF", RoundTrip ("a\nb\n", "a\r\nb\r\nc\r\n", false, "a\nb\nc\n"));
+	chk ("el navegador manda CRLF, el fichero era CRLF", RoundTrip ("a\r\nb", "a\r\nb\r\nc", false, "a\r\nb\r\nc"));
+	chk ("Latin-1: lo nuevo con acentos, en Latin-1", RoundTrip ("\xf1\n", "\xc3\xb1 \xc3\xa9\r\n", false, "\xf1 \xe9\n"));
+	chk ("Latin-1: lo que no cabe, ?", RoundTrip ("\xf1\n", "\xe2\x82\xac\n", false, "?\n"));
+	chk ("cmdline: los saltos, espacios", RoundTrip ("a=1 b=2\n", "a=1\r\nb=2\r\nc=3\r\n", true, "a=1 b=2 c=3\n"));
+	chk ("cmdline: sin salto final si no lo tenía", RoundTrip ("a=1", "a=1 b=2  \r\n", true, "a=1 b=2"));
+	chk ("vacío", RoundTrip ("", "", false, ""));
+
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails ? 1 : 0;
 }

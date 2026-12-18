@@ -130,7 +130,7 @@ void CKernel::TapeUpdateClip (void)
 	else
 	{
 		char UTF8[sizeof m_TapeClipName * 2];
-		CP850ToUTF8 (m_TapeClipName, UTF8, sizeof UTF8);
+		SDNameToUTF8 (m_TapeClipName, UTF8, sizeof UTF8);
 		if (m_nTapeClipCount > 1)
 		{
 			Text.Format (T ("Para copiar: %u bloques de %s"), m_nTapeClipCount, UTF8);
@@ -312,7 +312,7 @@ void CKernel::TapeAskLeave (void)
 	if (TapeCanSaveInPlace ())
 	{
 		char UTF8[MENU_NAME_LEN * 2];
-		CP850ToUTF8 (FileBaseName (m_TapePath), UTF8, sizeof UTF8);
+		SDNameToUTF8 (FileBaseName (m_TapePath), UTF8, sizeof UTF8);
 		CString Item;
 		Item.Format (T ("Guardar en %s"), UTF8);
 		m_TapeOption[m_nTapeOptions] = TapeLeaveSave;
@@ -517,7 +517,7 @@ void CKernel::TapeSaveAs (const char *pName)
 	m_bSaveTape = FALSE;
 
 	char UTF8[MENU_NAME_LEN * 2];
-	CP850ToUTF8 (Name, UTF8, sizeof UTF8);
+	SDNameToUTF8 (Name, UTF8, sizeof UTF8);
 	CString Message;
 	Message.Format (T ("Cinta guardada: %s"), UTF8);
 	TapeLeave (Message, TRUE);
@@ -658,7 +658,7 @@ boolean CKernel::TapeMenuResult (TMenuResult Result)
 				else
 				{
 					char UTF8[MENU_NAME_LEN * 2];
-					CP850ToUTF8 (FileBaseName (m_TapePath), UTF8, sizeof UTF8);
+					SDNameToUTF8 (FileBaseName (m_TapePath), UTF8, sizeof UTF8);
 					CString Message;
 					Message.Format (T ("Guardada: %s (el original, en .bak)"), UTF8);
 					TapeLeave (Message, TRUE);

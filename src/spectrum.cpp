@@ -13,6 +13,7 @@
 #include "spectrum.h"
 #include "i18n.h"
 #include <circle/util.h>
+#include <stdio.h>
 
 // ROMs embebidas (roms.S)
 extern "C" const u8 rom_48[];
@@ -53,6 +54,9 @@ static const TFileType SpectrumFileTypes[] =
 	{".z81", FileSnapshot},		// el del ZX81 o del ZX80 (EightyOne)
 	{".pok", FilePokes},
 	{".scr", FileScreen},		// también las de los Timex (512 y color extendido)
+	{".256", FileSpec256},		// Spec256: el .256 de Alberto Conde
+	{".gfx", FileSpec256},		// y el paquete clásico (con el .SNA del mismo nombre)
+	{".ezx", FileSpec256},		// y el .ezx de EmuZWin
 	{0,      FileUnknown}
 };
 
@@ -100,6 +104,19 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_nTrapSave (0x04D0),
 	m_nHSR (0)
 {
+	m_pSpec256 = 0;
+	m_pSpec256Planes = 0;
+	m_pSpec256Game = 0;
+	m_bSpec256Begin = FALSE;
+	m_pSpec256Video = 0;
+	m_bSpec256Original = FALSE;
+	m_bSpec256Mix = TRUE;
+	m_bSpec256Issue2 = FALSE;
+	m_nSpec256Master = 0;
+	m_nSpec256BGRules = 0;
+	m_pSpec256BGRules = 0;
+	m_nSpec256BGDefault = 0;
+	m_nSpec256BG = 0;
 	m_nResetCount = 0;
 	m_bIssue2 = FALSE;
 	m_bAYInterface = FALSE;
@@ -126,6 +143,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bScorpionTurbo = FALSE;
 	m_bEvenM1 = FALSE;
 	m_bTKMEMWanted = FALSE;
+	m_bTKShadow = FALSE;
 	m_bScorpionFast = FALSE;
 	m_pProfROM = 0;
 	m_bProfWanted = FALSE;
@@ -135,6 +153,10 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_Mem.SetTimexDock (&m_Dock);
 	m_bNMIPending = FALSE;
 	m_bMagicPending = FALSE;
+	m_pDebug = 0;
+	m_pWatch = 0;
+	m_bFrameOpen = FALSE;
+	m_nFrameCount = 0;
 	m_FallbackFrom = ModelCount;
 	for (unsigned i = 0; i < ModelCount; i++)
 	{
@@ -153,6 +175,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 
 CSpectrum::~CSpectrum (void)
 {
+	AttachSpec256 (FALSE);
 	delete m_pDisk;
 	delete [] m_pProfROM;
 	m_pKeyboard = 0;
@@ -167,7 +190,7 @@ const u8 *CSpectrum::GetROMFont (void) const
 // ¿Hay ROM para el modelo? El 16K/48K y el 128K siempre (van en el kernel)
 boolean CSpectrum::IsModelAvailable (TModel Model) const
 {
-	return    Model == Model16K || Model == Model48K || Model == Model128K
+	return    Model == Model16K || Model == Model48K || Model == Model128K || ModelHas (Model, MODEL_SPEC256)
 	       || m_pModelROM[Model] != 0
 	       || (Model == ModelScorpion && m_bProfWanted && m_pProfROM != 0);
 }
@@ -243,6 +266,13 @@ void CSpectrum::SetTKMEM (boolean bOn)
 	}
 }
 
+void CSpectrum::SetTKShadow (boolean bOn)
+{
+	m_bTKShadow = bOn;
+	m_Mem.SetTKShadow (bOn);
+	UpdatePaging ();
+}
+
 void CSpectrum::SetScorpionProfROM (boolean bOn)
 {
 	boolean bChange = bOn != m_bProfWanted;
@@ -289,6 +319,11 @@ void CSpectrum::SetModelROM (TModel Model, const u8 *pROM)
 	if (Model == Model48K)
 	{
 		m_pModelROM[Model16K] = pROM;
+		m_pModelROM[ModelSpec256] = pROM;
+	}
+	if (Model == Model128K)
+	{
+		m_pModelROM[ModelSpec256_128] = pROM;
 	}
 	if (Model == ModelTC2068)
 	{
@@ -327,7 +362,7 @@ void CSpectrum::SetModel (TModel Model)
 	m_bInves = ModelHas (Model, MODEL_INVES);
 	m_bTimex = ModelHas (Model, MODEL_TIMEX);
 	m_bEvenM1 = ModelHas (Model, MODEL_SCORPION);
-	m_ULA.SetULAplusEnabled (m_bULAplusWanted && !m_bTimex);
+	m_ULA.SetULAplusEnabled (m_bULAplusWanted && !m_bTimex && !ModelHas (Model, MODEL_SPEC256));	// (Spec256: los suyos)
 	m_nScreenEnd = m_bTimex ? 0x3B00 : 0x1B00;
 	m_bTimexDock = ModelHas (Model, MODEL_DOCK);
 
@@ -369,6 +404,9 @@ void CSpectrum::SetModel (TModel Model)
 
 void CSpectrum::Reset (void)
 {
+	AttachSpec256 (FALSE);			// (Spec256, fase 1: solo para medir)
+	m_bFrameOpen = FALSE;			// (un cuadro a medias del depurador: de nuevo)
+	m_nFrameCount = 0;
 	m_Mem.Reset ();
 	m_MIDI.SetClock (m_pTiming->nClockFreq);
 	m_MIDI.Reset ();			// (el AY se queda con el puerto A de entrada: la línea, a 1)
@@ -487,6 +525,7 @@ void CSpectrum::UpdatePaging (void)
 	m_Mem.UpdatePaging ();
 	UpdateCPUTurbo ();
 	m_ULA.SetScreenPage (m_Mem.GetScreenPage ());
+	Spec256MapSlots ();			// (Spec256: los planos de lo paginado)
 	// Pentagon 1024 con 16 colores (bit 0 del EFF7): la pantalla en las
 	// páginas 4 y 5, o 6 y 7 (la de la pantalla y la de antes)
 	m_ULA.SetPentagon16Page (  m_Mem.GetPortEFF7 () & 0x01
@@ -544,6 +583,12 @@ void CSpectrum::UpdateAY (boolean bForce)
 	// TurboSound: con el AY en los puertos del 128K
 	CAY8912 *pAY2 = bAY && GetTurboSound () && !m_bTimexDock ? &m_AY2 : 0;
 	boolean bTSFM = pAY2 != 0 && GetTSFM ();
+#if RASPPI == 1
+	if (ModelHas (m_Model, MODEL_SPEC256))
+	{
+		bTSFM = FALSE;			// (no cabe en la Pi 1 y la Zero: ver settings.cpp)
+	}
+#endif
 	if (bTSFM != m_bTSFM || bForce)
 	{
 		m_FM.Reset ();
@@ -825,6 +870,10 @@ void CSpectrum::DockChanged (void)
 		m_Snet.SetEnabled (m_bSnetWanted && m_bPeripherals);
 	}
 	UpdateDivActive ();
+	// y el Beta 128 (también depende de m_bPeripherals): del UK2086 o el
+	// TC2068 al Scorpion o al Pentagon, se quedaba desconectado (SetModel lo
+	// mira antes que esto) y su ROM no arrancaba
+	UpdateBeta128 ();
 }
 
 boolean CSpectrum::InsertCartridge (const u8 *pROM, unsigned nSize)
@@ -954,6 +1003,27 @@ void CSpectrum::TapeWriteByte (void *pParam, u16 nAddress, u8 nValue)
 
 uint8_t CSpectrum::fetchOpcode (uint16_t address)
 {
+	uint8_t nOpcode = FetchOpcode (address);
+	for (unsigned i = 0; i < m_nSpec256Master; i++)
+	{
+		// Spec256: el código que el juego en color cambió, el del original
+		// para el maestro (los planos siguen leyendo la memoria: Begin)
+		const TSpec256MasterRule &M = m_Spec256Master[i];
+		if (address >= M.nFrom && address <= M.nTo && ((nOpcode ^ M.nOp) & M.nMask) == 0)
+		{
+			nOpcode = M.nValue;
+			break;
+		}
+	}
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_EXEC, address, nOpcode);	// (el mapa de memoria)
+	}
+	return nOpcode;
+}
+
+uint8_t CSpectrum::FetchOpcode (uint16_t address)
+{
 	// Scorpion: la RAM es de la CPU un t-state de cada dos (H1, el otro es
 	// del vídeo) y el Z80 coge el código medio t-state antes que un dato, así
 	// que un M1 de la RAM que empieza en un t-state impar espera uno (WAIT_
@@ -1014,7 +1084,48 @@ void CSpectrum::SetSpectranetEnabled (boolean bOn)
 	m_Snet.SetEnabled (bOn && m_bPeripherals);
 }
 
+// Con vigilancias del depurador (m_pWatch), cada acceso se le cuenta
 uint8_t CSpectrum::peek8 (uint16_t address)
+{
+	uint8_t nValue = Peek8 (address);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_READ, address, nValue);
+	}
+	return nValue;
+}
+
+uint16_t CSpectrum::peek16 (uint16_t address)
+{
+	uint16_t nValue = Peek16 (address);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_READ, address, (uint8_t) nValue);
+		m_pWatch->Access (WATCH_READ, (uint16_t) (address + 1), (uint8_t) (nValue >> 8));
+	}
+	return nValue;
+}
+
+uint8_t CSpectrum::inPort (uint16_t port)
+{
+	uint8_t nValue = InPort (port);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_IN, port, nValue);
+	}
+	return nValue;
+}
+
+void CSpectrum::outPort (uint16_t port, uint8_t value)
+{
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_OUT, port, value);
+	}
+	OutPort (port, value);
+}
+
+uint8_t CSpectrum::Peek8 (uint16_t address)
 {
 	if (m_bEvenM1 && m_bCPUTurbo && m_Mem.IsRAMAddr (address))
 	{
@@ -1111,9 +1222,13 @@ void CSpectrum::poke8 (uint16_t address, uint8_t value)
 	}
 	Contend (address, 3);
 	WriteByte (address, value);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_WRITE, address, value);
+	}
 }
 
-uint16_t CSpectrum::peek16 (uint16_t address)
+uint16_t CSpectrum::Peek16 (uint16_t address)
 {
 	if (m_bEvenM1 && m_bCPUTurbo && m_Mem.IsRAMAddr (address))
 	{
@@ -1165,6 +1280,11 @@ void CSpectrum::poke16 (uint16_t address, RegisterPair word)
 	}
 	Contend (address, 3);
 	WriteByte (address, word.byte8.hi);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_WRITE, (uint16_t) (address - 1), word.byte8.lo);
+		m_pWatch->Access (WATCH_WRITE, address, word.byte8.hi);
+	}
 }
 
 void CSpectrum::addressOnBus (uint16_t address, int32_t wstates)
@@ -1186,6 +1306,12 @@ void CSpectrum::addressOnBus (uint16_t address, int32_t wstates)
 void CSpectrum::interruptHandlingTime (int32_t wstates)
 {
 	AddCPU (wstates);
+
+	if (m_pSpec256 != 0)
+	{
+		m_pSpec256->Interrupt (m_CPU.getRegSP ());	// (aún sin guardar el PC)
+		m_bSpec256Begin = TRUE;
+	}
 
 	// Inves: en el refresco que sigue al M1 de la INT el TAHC10 cree ver una
 	// escritura y pone en la RAM, en la dirección I:R, lo que hay en el bus:
@@ -1392,7 +1518,7 @@ u8 CSpectrum::Plus3FloatingBus (void)
 	return m_ULA.VideoFetch (nRow, nCol);
 }
 
-uint8_t CSpectrum::inPort (uint16_t port)
+uint8_t CSpectrum::InPort (uint16_t port)
 {
 	PreIO (port);
 	PostIO (port);
@@ -1722,7 +1848,7 @@ uint8_t CSpectrum::inPort (uint16_t port)
 	return nFloatBus;
 }
 
-void CSpectrum::outPort (uint16_t port, uint8_t value)
+void CSpectrum::OutPort (uint16_t port, uint8_t value)
 {
 	PreIO (port);
 
@@ -1879,7 +2005,7 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 		{
 			// Issue 3: solo el bit EAR (4); Issue 2 (solo 16K/48K): EAR o MIC (3)
 			// (el Inves siempre como el Issue 3: su puerto FE lo lee un 74LS244)
-			u8 nIssueMask = (m_bIssue2 && m_pTiming->CodeModel == CodeModel48K && !m_bInves && !m_bTimex) ? 0x18 : 0x10;
+			u8 nIssueMask = ((m_bIssue2 || m_bSpec256Issue2) && m_pTiming->CodeModel == CodeModel48K && !m_bInves && !m_bTimex) ? 0x18 : 0x10;
 			m_bEarOut = (value & nIssueMask) != 0;
 		}
 
@@ -2095,16 +2221,46 @@ void CSpectrum::RunFrame (void)
 {
 	const int nTstatesFrame = m_pTiming->nTstatesFrame;
 
-	m_ULA.StartFrame ();
-	m_Audio.SetFrameStart (m_nFrameStart);
-	if (IsGeneralSoundActive ())
+	if (m_pDebug != 0)		// (el depurador es de quien corre: el ZX81 tiene otro)
 	{
-		m_GS.SetHostClock (m_pTiming->nClockFreq);
-		m_GS.StartFrame (m_nFrameStart, nTstatesFrame);
+		m_pDebug->SetRegReader (DebugReg, this);
+		m_pDebug->SetPortNamer (DebugPortName, this);
 	}
+	if (m_bFrameOpen)		// (si paró a medias, sigue donde iba,
+	{				//  sin volver a parar en la misma)
+		if (m_pDebug != 0)
+		{
+			m_pDebug->SkipNext ();
+		}
+	}
+	else
+	{
+		m_ULA.StartFrame ();
+		m_Audio.SetFrameStart (m_nFrameStart);
+		if (IsGeneralSoundActive ())
+		{
+			m_GS.SetHostClock (m_pTiming->nClockFreq);
+			m_GS.StartFrame (m_nFrameStart, nTstatesFrame);
+		}
+	}
+	m_bFrameOpen = TRUE;
 
 	while (m_nTstates < nTstatesFrame)
 	{
+		// el depurador: antes de cada instrucción, si hay que parar aquí
+		if (   m_pDebug != 0 && m_pDebug->IsArmed ()
+		    && m_pDebug->Check (m_CPU.getRegPC (), m_CPU.getRegSP (), m_nTstates, DebugBankOf, this))
+		{
+			return;			// (el cuadro sigue abierto)
+		}
+
+		if (m_pSpec256 != 0 && m_bSpec256Begin)
+		{
+			// Spec256: los carriles, con el estado de antes de la instrucción
+			m_bSpec256Begin = FALSE;
+			m_pSpec256->Begin (Spec256State (), Spec256Read, this);
+		}
+
 		m_CPU.execute ();
 
 		if (m_bNMIPending && m_nTstates >= nTstatesFrame / 2)
@@ -2118,7 +2274,29 @@ void CSpectrum::RunFrame (void)
 		}
 	}
 
+	m_bFrameOpen = FALSE;
+	m_nFrameCount++;
+	if (m_pDebug != 0)
+	{
+		m_pDebug->EndFrame ();		// (el mapa de memoria del cuadro)
+	}
 	m_ULA.EndFrame (m_nPortFE);
+	if (m_pSpec256Video != 0 && m_nSpec256BGRules > 0)
+	{
+		// el fondo que eligen las reglas del juego, con la memoria de ahora
+		m_nSpec256BG = Spec256SelectBackground (m_pSpec256BGRules, m_nSpec256BGRules, m_nSpec256BGDefault,
+							m_nSpec256BG, Spec256ReadPhys, this);
+		m_pSpec256Video->SelectBackground (m_nSpec256BG);
+	}
+	if (m_pSpec256Video != 0 && !m_bSpec256Original)
+	{
+		// Spec256: el papel con los colores de los planos (encima del de la
+		// ULA, que ya tiene el borde y los píxeles del Spectrum que se ven)
+		unsigned nScreen = m_ULA.GetScreenPage () == m_Mem.Bank (7) ? 7 : 5;
+		m_pSpec256Video->Render (m_ULA.GetScreen (), SCREEN_WIDTH, BORDER_LEFT, BORDER_TOP,
+					 m_pSpec256Planes + (SPEC256_REGION_BANK0 + nScreen) * 0x4000,
+					 m_ULA.GetScreenPage (), m_ULA.GetFlash ());
+	}
 
 	// grabación de la entrada EAR externa: sus cambios de este cuadro
 	m_Deck.RecordEarInput (m_nFrameStart);
@@ -2144,6 +2322,497 @@ void CSpectrum::RunFrame (void)
 	if (m_bMIDIOut)
 	{
 		m_MIDI.Flush (m_nFrameStart + m_nTstates);
+	}
+}
+
+// Para el depurador: qué hay en el trozo de 4 KB nPart (0-15) como lo ve la
+// CPU (en el mismo orden que Peek8: divMMC, Spectranet y luego la memoria,
+// con lo que los periféricos hayan puesto encima)
+void CSpectrum::DebugPart (unsigned nPart, TDebugRegion *pR) const
+{
+	u16 nAddress = (u16) (nPart * 0x1000);
+	pR->nFrom = nAddress;
+	pR->nSize = 0x1000;
+	pR->n = -1;
+	pR->bReadOnly = FALSE;
+	pR->bScreen = FALSE;
+	if (nAddress < 0x4000 && m_Div.IsPaged ())
+	{
+		unsigned nHalf = nAddress >= 0x2000 ? 1 : 0;
+		pR->n = m_Div.DebugBank (nHalf);
+		pR->pKind = pR->n < 0 ? "divrom" : "divram";
+		pR->bReadOnly = m_Div.DebugReadOnly (nHalf);
+		return;
+	}
+	if (nAddress < 0x4000 && m_Snet.IsEnabled () && m_Snet.IsPaged ())
+	{
+		pR->pKind = m_Snet.DebugKind (nPart, &pR->n);
+		return;
+	}
+
+	const u8 *p = m_Mem.ReadChunk (nAddress >> 13) + (nAddress & 0x1000);
+	int nBank = m_Mem.RAMBankOf (p);
+	int nROM = m_Mem.ROMIndexOf (p);
+	int nLEC = m_LEC.PageOf (p);
+	unsigned nMF = m_MF.PartOf (p);
+	const u8 *pEXROM = m_Mem.GetEXROM ();
+	if (nBank >= 0)
+	{
+		pR->pKind = "ram";
+		pR->n = nBank;
+		pR->bScreen = nBank == m_Mem.RAMBankOf (m_Mem.GetScreenPage ());
+	}
+	else if (m_Mem.IsNoRAM (p))
+	{
+		pR->pKind = "none";
+	}
+	else if (nROM >= 0)
+	{
+		pR->pKind = "rom";
+		pR->n = p - (nAddress & 0x3000) == m_Mem.ReadPage (0) ? (int) m_Mem.GetROMNumber () : nROM;
+		pR->bReadOnly = TRUE;
+	}
+	else if (nMF != 0)
+	{
+		pR->pKind = nMF == 1 ? "mfrom" : "mfram";
+		pR->bReadOnly = nMF == 1;
+	}
+	else if (m_Beta.OwnsROM (p))
+	{
+		pR->pKind = "trdos";
+		pR->bReadOnly = TRUE;
+	}
+	else if (m_IF1ROM.Owns (p))
+	{
+		pR->pKind = "if1";
+		pR->bReadOnly = TRUE;
+	}
+	else if (m_IF2.Owns (p))
+	{
+		pR->pKind = "if2";
+		pR->bReadOnly = TRUE;
+	}
+	else if (nLEC >= 0)
+	{
+		pR->pKind = "lec";
+		pR->n = nLEC;
+	}
+	else if (pEXROM != 0 && p >= pEXROM && p < pEXROM + 0x2000)
+	{
+		pR->pKind = "exrom";
+		pR->bReadOnly = TRUE;
+	}
+	else if (m_pProfROM != 0 && p >= m_pProfROM && p < m_pProfROM + 0x40000)
+	{
+		pR->pKind = "prof";
+		pR->n = (int) ((p - m_pProfROM) / 0x4000);
+		pR->bReadOnly = TRUE;
+	}
+	else if (m_Dock.IsInserted ())
+	{
+		pR->pKind = "dock";
+		pR->bReadOnly = TRUE;
+	}
+	else
+	{
+		pR->pKind = "other";
+	}
+}
+
+unsigned CSpectrum::DebugRegions (TDebugRegion *pRegions, unsigned nMax) const
+{
+	unsigned n = 0;
+	for (unsigned nPart = 0; nPart < 16 && n < nMax; nPart++)
+	{
+		TDebugRegion R;
+		DebugPart (nPart, &R);
+		TDebugRegion *pLast = n > 0 ? &pRegions[n - 1] : 0;
+		if (   pLast != 0 && (pLast->nFrom >> 14) == (R.nFrom >> 14) && strcmp (pLast->pKind, R.pKind) == 0
+		    && pLast->n == R.n && pLast->bReadOnly == R.bReadOnly && pLast->bScreen == R.bScreen)
+		{
+			pLast->nSize += R.nSize;	// (lo mismo seguido, en el mismo trozo de 16 KB)
+		}
+		else
+		{
+			pRegions[n++] = R;
+		}
+	}
+	return n;
+}
+
+unsigned CSpectrum::DebugBankCount (void) const
+{
+	TCodeModel Code = m_Mem.GetCodeModel ();
+	return Code == CodeModel128K || Code == CodeModelPlus3 ? m_Mem.GetRAMBanks () : 0;
+}
+
+uint8_t CSpectrum::DebugBankPeek (unsigned nBank, uint16_t nOffset) const
+{
+	return nBank < m_Mem.GetRAMBanks () ? m_Mem.Bank (nBank)[nOffset & 0x3FFF] : 0xFF;
+}
+
+// Spec256: el plano nPlane de una dirección (como la ve la CPU) o de un banco
+// de RAM (0-7); sin el motor, FF
+uint8_t CSpectrum::DebugPlanePeek (unsigned nPlane, int nBank, uint16_t nAddress) const
+{
+	uint64_t n;
+	if (m_pSpec256 == 0 || nBank >= 8)
+	{
+		return 0xFF;
+	}
+	n = nBank >= 0 ? GetSpec256BankPlanes ((unsigned) nBank, nAddress) : GetSpec256Planes (nAddress);
+	return (uint8_t) (n >> ((nPlane & 7) * 8));
+}
+
+// Lo propio del Spectrum en el estado del depurador: los bancos, los
+// puertos de paginación (7FFD, 1FFD, EFF7), la ROM del 48K (para los
+// nombres) y el AY (y el segundo de la TurboSound: 16 registros, el elegido)
+unsigned CSpectrum::DebugJSON (char *pBuffer, unsigned nSize) const
+{
+	unsigned n = 0;
+#define DBG_ADD(...)	DebugJSONAdd (pBuffer, nSize, &n, __VA_ARGS__)
+	if (nSize > 0) pBuffer[0] = 0;
+	TCodeModel Code = m_Mem.GetCodeModel ();
+	// (con el turbo, la CPU va a 7 MHz pero los t-states son los de la ULA,
+	// a 3,5 MHz: la línea y la columna siguen valiendo)
+	DBG_ADD ("\"nb\":%u,\"tb\":%u,", DebugBankCount (), m_bCPUTurbo ? 1 : 0);
+	if (m_pSpec256 != 0)
+	{
+		DBG_ADD ("\"s256\":1,");	// (los planos de color, en la memoria)
+	}
+	if (Code == CodeModel128K || Code == CodeModelPlus3)
+	{
+		DBG_ADD ("\"p7\":%u,", m_Mem.GetPort7FFD ());
+		if (Code == CodeModelPlus3 || ModelHas (m_Model, MODEL_SCORPION))
+		{
+			DBG_ADD ("\"p1\":%u,", m_Mem.GetPort1FFD ());
+		}
+		if (ModelHas (m_Model, MODEL_P1024))
+		{
+			DBG_ADD ("\"pe\":%u,", m_Mem.GetPortEFF7 ());
+		}
+	}
+	if (HasAY ())
+	{
+		DBG_ADD ("\"ay\":[");
+		for (unsigned nChip = 0; nChip < (HasTurboSound () ? 2U : 1U); nChip++)
+		{
+			const CAY8912 *pAY = nChip == 0 ? &m_AY : m_pAY2;
+			DBG_ADD ("%s[\"", nChip > 0 ? "," : "");
+			for (unsigned r = 0; r < 16; r++)
+			{
+				DBG_ADD ("%02X", pAY->GetRegister (r));
+			}
+			DBG_ADD ("\",%u]", pAY->GetAddressLatch ());
+		}
+		DBG_ADD ("],\"ayc\":%u,\"ayk\":%u,", m_pTiming->nClockFreq / 2, HasTurboSound () ? m_nAYChip : 0);
+	}
+#undef DBG_ADD
+	return n;
+}
+
+unsigned CSpectrum::DebugScreen (u8 *pBuffer, unsigned nSize)
+{
+	unsigned nNeeded = 8 + SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel);
+	if (nSize < nNeeded)
+	{
+		return 0;
+	}
+	if (m_bFrameOpen)
+	{
+		// lo que le falta por pintar hasta el t-state de ahora (es lo mismo
+		// que haría luego: la ULA pinta así, a trozos, antes de cada cambio)
+		m_ULA.UpdateScreen (m_nTstates);
+		m_ULA.UpdateBorder (m_nTstates, m_nPortFE);
+	}
+	const u16 Header[4] = {SCREEN_WIDTH, SCREEN_HEIGHT, BORDER_LEFT, BORDER_TOP};
+	memcpy (pBuffer, Header, sizeof Header);	// (little endian, como el navegador lo lee)
+	memcpy (pBuffer + 8, m_ULA.GetScreen (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+	return nNeeded;
+}
+
+const char *CSpectrum::DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam)
+{
+	return ((const CSpectrum *) pParam)->PortDevice (nPort, (nKind & WATCH_IN) != 0, nValue);
+}
+
+// Qué contesta en un puerto ahora mismo (para los puertos usados del
+// depurador): lo mismo que InPort y OutPort, en el mismo orden, sin hacer
+// nada. Un código corto que la página traduce (PDEV); el primero que lo
+// atiende, aunque a veces lo vean varios (un OUT llega a todos)
+const char *CSpectrum::PortDevice (uint16_t port, boolean bIn, uint8_t value) const
+{
+	// Una entrada la da uno solo (el primero, como en InPort). Una salida
+	// puede ir a varios a la vez, como en OutPort (salvo los que se la
+	// quedan: SMUC, General Sound, Beta 128 y LEC): p. ej. OUT a 0x7FFC en
+	// el 128K cambia el borde y la paginación (scroll17). Van todos, con
+	// comas
+	const char *pFirst = PortDeviceOne (port, bIn, value);
+	if (   bIn
+	    || strcmp (pFirst, "smuc") == 0 || strcmp (pFirst, "gs") == 0 || strcmp (pFirst, "fdc") == 0
+	    || strcmp (pFirst, "betasys") == 0 || strcmp (pFirst, "lec") == 0)
+	{
+		return pFirst;
+	}
+
+	static char List[128];
+	List[0] = '\0';
+	auto Add = [] (const char *pCode)
+	{
+		if (strlen (List) + strlen (pCode) + 2 < sizeof List)
+		{
+			if (List[0] != '\0')
+			{
+				strcat (List, ",");
+			}
+			strcat (List, pCode);
+		}
+	};
+	u8 nLow = port & 0xFF;
+	boolean bScorpion = ModelHas (m_Model, MODEL_SCORPION);
+	if (IsMultifaceAvailable () && m_MF.IsPort (port, FALSE))			Add ("mf");
+	if (port == 0x7C3B && m_Div.IsActive ())					Add ("rtc");
+	if (m_Snet.IsEnabled () && m_Snet.IsPort (port))				Add ("snet");
+	if (HasDivMMCPorts ())
+	{
+		if (m_Div.IsIDE ())
+		{
+			if (CDivMMC::IsIDEPort (nLow) || nLow == 0xE3)			Add ("divide");
+		}
+		else if (nLow == 0xEB || nLow == 0xE3 || nLow == 0xE7)			Add ("divmmc");
+	}
+	if (HasZXMMC () && (nLow == 0x3F || nLow == 0x1F))				Add ("zxmmc");
+	if (IF1Active () && (nLow == 0xE7 || nLow == 0xEF || nLow == 0xF7))		Add ("if1");
+	if (m_bTimex)
+	{
+		if (nLow == 0xFF)							Add ("scld");
+		else if (nLow == 0xF4)							Add ("hsr");
+		else if (m_bTimexDock && (nLow == 0xF5 || nLow == 0xF6))		Add ("tay");
+	}
+	if ((port & 0x0001) == 0 && (!m_bTimex || nLow == 0xFE))			Add ("ulaout");
+	if (m_ULA.IsULAplusPort (port))							Add ("ulaplus");
+	if (m_bAY && !m_bTimexDock && (port & 0x8002) == 0x8000)			Add (port & 0x4000 ? "ayr" : "ayd");
+	if (ModelHas (m_Model, MODEL_P1024) && (port & 0xF008) == 0xE000)		Add ("peff7");
+	if (   m_bCovox
+	    && (   (ModelHas (m_Model, MODEL_PENTAGON) && nLow == 0xFB)
+		|| (bScorpion && nLow == 0xDD)))					Add ("covox");
+	if (IsSpecDrumOn () && nLow == 0xDF)						Add ("specdrum");
+	if (IsSoundriveOn () && ((m_nSoundriveMode == 1 && (port & 0x21) == 0x01) || (m_nSoundriveMode == 2 && (port & 0x05) == 0x01)))
+											Add ("sdrive");
+	if (HasCMOS () && (m_Mem.GetPortEFF7 () & 0x80) && ((port & 0xF008) == 0xD000 || (port & 0xF008) == 0xB000))	Add ("cmos");
+	if (bScorpion && (port & 0xD027) == 0x1025)					Add ("p1ffd");
+	if (m_Mem.IsTKMEM ())
+	{
+		if ((port & 0x8003) == 0x0001)						Add ("p7ffd");
+	}
+	else if (bScorpion)
+	{
+		if ((port & 0xD027) == 0x5025)						Add ("p7ffd");
+	}
+	else if (m_pTiming->CodeModel == CodeModel128K)
+	{
+		if ((port & 0x8002) == 0)						Add ("p7ffd");
+	}
+	else if (m_pTiming->CodeModel == CodeModelPlus3)
+	{
+		if ((port & 0xC002) == 0x4000)						Add ("p7ffd");
+		if ((port & 0xF002) == 0x1000)						Add ("p1ffd");
+		if (HasDiskDrive () && (port & 0xF002) == 0x3000)			Add ("fdc3");
+	}
+	if (List[0] == '\0')
+	{
+		return "none";
+	}
+	if (strchr (List, ',') == 0)
+	{
+		return PortDeviceOne (port, FALSE, value);	// (uno: su texto fijo)
+	}
+
+	// el depurador guarda el puntero (lo que contestó la última vez): las
+	// combinaciones van a una tabla que no cambia (pocas: caben 32)
+	static char Combos[32][sizeof List];
+	static unsigned nCombos = 0;
+	for (unsigned i = 0; i < nCombos; i++)
+	{
+		if (strcmp (Combos[i], List) == 0)
+		{
+			return Combos[i];
+		}
+	}
+	if (nCombos == sizeof Combos / sizeof Combos[0])
+	{
+		return pFirst;
+	}
+	strcpy (Combos[nCombos], List);
+	return Combos[nCombos++];
+}
+
+const char *CSpectrum::PortDeviceOne (uint16_t port, boolean bIn, uint8_t value) const
+{
+	u8 nLow = port & 0xFF;
+	boolean bScorpion = ModelHas (m_Model, MODEL_SCORPION);
+	if (m_Beta.IsPaged () && CSMUC::IsPort (port) && IsSMUCActive ())		return "smuc";
+	if ((CGeneralSound::IsPort (port) || (!bIn && nLow == 0x33)) && IsGeneralSoundActive ())	return "gs";
+	if (m_Beta.IsPort (port))							return nLow == 0xFF ? "betasys" : "fdc";
+	if (!bIn && m_bPeripherals && m_LEC.IsActive () && m_LEC.IsPort (port, value))	return "lec";
+	if (IsMultifaceAvailable () && m_MF.IsPort (port, bIn))			return "mf";
+	if (port == 0x7C3B && m_Div.IsActive ())					return "rtc";
+	if (m_Snet.IsEnabled () && m_Snet.IsPort (port))				return "snet";
+	if (HasDivMMCPorts ())
+	{
+		if (m_Div.IsIDE ())
+		{
+			if (CDivMMC::IsIDEPort (nLow) || (!bIn && nLow == 0xE3))	return "divide";
+		}
+		else if (nLow == 0xEB || (!bIn && (nLow == 0xE3 || nLow == 0xE7)))	return "divmmc";
+	}
+	if (HasZXMMC () && (nLow == 0x3F || (!bIn && nLow == 0x1F)))		return "zxmmc";
+	if (HasDiskDrive () && ((port & 0xF002) == 0x3000 || (bIn && (port & 0xF002) == 0x2000)))	return "fdc3";
+	if (IF1Active () && (nLow == 0xE7 || nLow == 0xEF || nLow == 0xF7))	return "if1";
+	if (m_bTimex)
+	{
+		if (nLow == 0xFF)						return "scld";
+		if (nLow == 0xF4)						return "hsr";
+		if (m_bTimexDock && (nLow == 0xF5 || nLow == 0xF6))		return "tay";
+	}
+	if (bIn)
+	{
+		if (m_bTimex && !m_bTimexDock && (port & 0x0021) == 0x0001)	return "kemp";
+		if (bScorpion && (port & 0x00E1) == 0x0001)			return "kempscorp";
+		if (m_pKeyboard->GetJoystickMode () == JoystickKempston && (port & 0x0021) == 0x0001)	return "kemp";
+		if (m_pKeyboard->IsMouseActive () && ((port & 0x0121) == 0x0001 || (port & 0x0521) == 0x0101
+						      || (port & 0x0521) == 0x0501))	return "mouse";
+		if (m_pKeyboard->GetJoystickMode () == JoystickFuller && nLow == 0x7F)	return "fuller";
+	}
+	if ((port & 0x0001) == 0 && (!m_bTimex || nLow == 0xFE))		return bIn ? "ula" : "ulaout";
+	if (m_ULA.IsULAplusPort (port) && (!bIn || (port & 0x4000)))		return "ulaplus";
+	if (m_bAY && !m_bTimexDock)
+	{
+		if ((port & 0xC002) == 0xC000)					return "ayr";
+		if (!bIn && (port & 0xC002) == 0x8000)				return "ayd";
+		if (bIn && m_pTiming->CodeModel == CodeModelPlus3 && (port & 0xC002) == 0x8000)	return "ayr";
+	}
+	if (bIn)
+	{
+		if (HasCMOS () && (m_Mem.GetPortEFF7 () & 0x80) && (port & 0xF008) == 0xB000)	return "cmos";
+		if (ModelHas (m_Model, MODEL_PENTAGON) && m_bPentagonPortFF && nLow == 0xFF)	return "attr";
+		if (IsScorpionTurbo () && ((port & 0xD027) == 0x5025 || (port & 0xD027) == 0x1025))	return "turbo";
+		if (bScorpion)							return "attr";
+		return "float";
+	}
+	if (ModelHas (m_Model, MODEL_P1024) && (port & 0xF008) == 0xE000)	return "peff7";
+	if (   m_bCovox
+	    && (   (ModelHas (m_Model, MODEL_PENTAGON) && nLow == 0xFB)
+		|| (bScorpion && nLow == 0xDD)))				return "covox";
+	if (IsSpecDrumOn () && nLow == 0xDF)					return "specdrum";
+	if (IsSoundriveOn () && ((m_nSoundriveMode == 1 && (port & 0x21) == 0x01) || (m_nSoundriveMode == 2 && (port & 0x05) == 0x01)))
+										return "sdrive";
+	if (HasCMOS () && (m_Mem.GetPortEFF7 () & 0x80) && ((port & 0xF008) == 0xD000 || (port & 0xF008) == 0xB000))	return "cmos";
+	if (bScorpion && (port & 0xD027) == 0x1025)				return "p1ffd";
+	if (m_Mem.IsTKMEM ())							return (port & 0x8003) == 0x0001 ? "p7ffd" : "none";
+	if (bScorpion)								return (port & 0xD027) == 0x5025 ? "p7ffd" : "none";
+	if (m_pTiming->CodeModel == CodeModel128K && (port & 0x8002) == 0)	return "p7ffd";
+	if (m_pTiming->CodeModel == CodeModelPlus3)
+	{
+		if ((port & 0xC002) == 0x4000)					return "p7ffd";
+		if ((port & 0xF002) == 0x1000)					return "p1ffd";
+	}
+	return "none";
+}
+
+// Para los puntos de parada: el banco de una dirección: de RAM, el número de
+// ROM o lo que haya encima (TDebugBankCode); -1 si nada de eso
+int CSpectrum::DebugBankOf (uint16_t nAddress, void *pParam)
+{
+	TDebugRegion R;
+	((const CSpectrum *) pParam)->DebugPart (nAddress >> 12, &R);
+	const char *k = R.pKind;
+	if (strcmp (k, "ram") == 0 || strcmp (k, "rom") == 0 || strcmp (k, "prof") == 0)
+	{
+		return R.n;
+	}
+	static const struct { const char *pKind; int nCode; } Codes[] =
+	{
+		{"mfrom", DebugBankMF}, {"mfram", DebugBankMF}, {"divrom", DebugBankDiv}, {"divram", DebugBankDiv},
+		{"trdos", DebugBankTRDOS}, {"if1", DebugBankIF1}, {"if2", DebugBankIF2}, {"lec", DebugBankLEC},
+		{"dock", DebugBankDock}, {"exrom", DebugBankEXROM}, {"snflash", DebugBankSnet}, {"snram", DebugBankSnet},
+		{"snw5100", DebugBankSnet}
+	};
+	for (unsigned i = 0; i < sizeof Codes / sizeof Codes[0]; i++)
+	{
+		if (strcmp (k, Codes[i].pKind) == 0)
+		{
+			return Codes[i].nCode;
+		}
+	}
+	return -1;
+}
+
+// Un registro para las condiciones del depurador (TDebugOperand)
+uint16_t CSpectrum::DebugReg (unsigned nReg, void *pParam)
+{
+	const Z80 &CPU = ((CSpectrum *) pParam)->m_CPU;
+	switch (nReg)
+	{
+	case DebugRegA:		return CPU.getRegA ();
+	case DebugRegF:		return CPU.getFlags ();
+	case DebugRegB:		return CPU.getRegB ();
+	case DebugRegC:		return CPU.getRegC ();
+	case DebugRegD:		return CPU.getRegD ();
+	case DebugRegE:		return CPU.getRegE ();
+	case DebugRegH:		return CPU.getRegH ();
+	case DebugRegL:		return CPU.getRegL ();
+	case DebugRegAF:	return CPU.getRegAF ();
+	case DebugRegBC:	return CPU.getRegBC ();
+	case DebugRegDE:	return CPU.getRegDE ();
+	case DebugRegHL:	return CPU.getRegHL ();
+	case DebugRegIX:	return CPU.getRegIX ();
+	case DebugRegIY:	return CPU.getRegIY ();
+	case DebugRegSP:	return CPU.getRegSP ();
+	case DebugRegPC:	return CPU.getRegPC ();
+	case DebugRegI:		return CPU.getRegI ();
+	case DebugRegR:		return CPU.getRegR ();
+	default:		return 0;
+	}
+}
+
+// Leer como la CPU (divMMC, Spectranet, Multiface…), sin efectos: ni la
+// paginación automática de la divMMC, ni la ProfROM, ni el W5100
+uint8_t CSpectrum::DebugRead (uint16_t nAddress, void *pParam)
+{
+	const CSpectrum *pThis = (const CSpectrum *) pParam;
+	if (nAddress < 0x4000 && pThis->m_Div.IsPaged ())
+	{
+		return pThis->m_Div.Read (nAddress);
+	}
+	if (nAddress < 0x4000 && pThis->m_Snet.IsEnabled () && pThis->m_Snet.IsPaged ())
+	{
+		return pThis->m_Snet.Peek (nAddress);
+	}
+	return pThis->m_Mem.Read (nAddress);
+}
+
+// Escribir desde el depurador: como el Z80 (la pantalla, la divMMC, el
+// espejo de la TKMEM…), sin contención ni vigilancias; nBank >= 0: en ese
+// banco de RAM
+void CSpectrum::DebugWrite (uint16_t nAddress, int nBank, uint8_t nValue)
+{
+	if (nBank < 0)
+	{
+		if (nAddress < 0x4000 && !m_Div.IsPaged () && m_Snet.IsEnabled () && m_Snet.IsPaged ())
+		{
+			m_Snet.Poke (nAddress, nValue);	// (solo su RAM: ni la flash ni el W5100)
+			return;
+		}
+		WriteByte (nAddress, nValue);	// (como el Z80: divMMC, Multiface…)
+	}
+	else if ((unsigned) nBank < m_Mem.GetRAMBanks ())
+	{
+		if (m_Mem.Bank ((unsigned) nBank) == m_ULA.GetScreenPage ())
+		{
+			m_ULA.UpdateScreen (m_nTstates);
+		}
+		m_Mem.Bank ((unsigned) nBank)[nAddress & 0x3FFF] = nValue;
 	}
 }
 
@@ -2273,4 +2942,288 @@ boolean CSpectrum::IsDiskAccelerating (void) const
 	u64 nNow = m_nFrameStart + m_nTstates;
 	return    (HasDiskDrive () && m_pDisk->RecentlyUsed (nNow, m_pTiming->nClockFreq))
 	       || (m_Beta.IsConnected () && m_Beta.RecentlyUsed (nNow, m_pTiming->nClockFreq));
+}
+
+// Spec256: después de cada instrucción entera (z80cpp llama solo con
+// setExecDone, que está puesto solo con el motor)
+void CSpectrum::execDone (void)
+{
+	if (m_pSpec256 != 0)
+	{
+		m_pSpec256->End (Spec256State (), Spec256Read, this);
+		m_bSpec256Begin = TRUE;
+	}
+}
+
+TSpec256Master CSpectrum::Spec256State (void) const
+{
+	TSpec256Master M;
+	M.AF = m_CPU.getRegAF ();
+	M.BC = m_CPU.getRegBC ();
+	M.DE = m_CPU.getRegDE ();
+	M.HL = m_CPU.getRegHL ();
+	M.IX = m_CPU.getRegIX ();
+	M.IY = m_CPU.getRegIY ();
+	M.SP = m_CPU.getRegSP ();
+	M.PC = m_CPU.getRegPC ();
+	M.I = m_CPU.getRegI ();
+	M.R = m_CPU.getRegR ();
+	return M;
+}
+
+uint8_t CSpectrum::Spec256Read (uint16_t nAddress, void *pParam)
+{
+	return ((const CSpectrum *) pParam)->m_Mem.Read (nAddress);
+}
+
+uint8_t CSpectrum::Spec256ReadPhys (uint32_t nPhys, void *pParam)
+{
+	return ((const CSpectrum *) pParam)->m_Mem.Bank ((nPhys >> 14) & 7)[nPhys & 0x3FFF];
+}
+
+// Los planos de lo que hay paginado en cada cuarto (las ROM, de solo
+// lectura); lo que no es ni ROM del modelo ni RAM (un periférico), con los
+// de la ROM
+void CSpectrum::Spec256MapSlots (void)
+{
+	if (m_pSpec256 == 0)
+	{
+		return;
+	}
+	for (unsigned nSlot = 0; nSlot < 4; nSlot++)
+	{
+		const u8 *pPage = m_Mem.ReadPage (nSlot);
+		unsigned nRegion = SPEC256_REGION_ROM1;
+		for (unsigned b = 0; b < 8; b++)
+		{
+			if (pPage == m_Mem.Bank (b))
+			{
+				nRegion = SPEC256_REGION_BANK0 + b;
+			}
+		}
+		if (   m_pTiming->CodeModel == CodeModel128K && pPage == m_Mem.GetROMBank (0)
+		    && m_Mem.GetROMBank (0) != m_Mem.GetROMBank (1))
+		{
+			nRegion = SPEC256_REGION_ROM0;
+		}
+		m_pSpec256->SetSlot (nSlot, m_pSpec256Planes + nRegion * 0x4000, nRegion < SPEC256_REGION_BANK0);
+	}
+}
+
+boolean CSpectrum::AttachSpec256 (boolean bOn)
+{
+	if (!bOn)
+	{
+		if (m_pSpec256 != 0)
+		{
+			m_CPU.setExecDone (false);
+			delete m_pSpec256;
+			m_pSpec256 = 0;
+			delete [] m_pSpec256Planes;
+			m_pSpec256Planes = 0;
+		}
+		delete m_pSpec256Video;		// (y el juego, si lo había)
+		m_pSpec256Video = 0;
+		delete m_pSpec256Game;
+		m_pSpec256Game = 0;
+		m_bSpec256Issue2 = FALSE;
+		m_nSpec256Master = 0;
+		delete [] m_pSpec256BGRules;
+		m_pSpec256BGRules = 0;
+		m_nSpec256BGRules = 0;
+		m_nSpec256BG = 0;
+		return TRUE;
+	}
+
+	if (m_pSpec256 == 0)
+	{
+		m_pSpec256 = new CSpec256;
+		m_pSpec256Planes = new u64[SPEC256_REGIONS * 0x4000];
+		if (m_pSpec256 == 0 || m_pSpec256Planes == 0)
+		{
+			delete m_pSpec256;
+			m_pSpec256 = 0;
+			delete [] m_pSpec256Planes;
+			m_pSpec256Planes = 0;
+			return FALSE;
+		}
+	}
+
+	// los planos, la memoria de ahora (las ROM y los 8 bancos); los
+	// carriles, los registros
+	for (unsigned r = 0; r < SPEC256_REGIONS; r++)
+	{
+		const u8 *pFrom =   r == SPEC256_REGION_ROM1 ? m_Mem.GetROMBank (1)
+				  : r == SPEC256_REGION_ROM0 ? m_Mem.GetROMBank (0) : m_Mem.Bank (r - SPEC256_REGION_BANK0);
+		u64 *pTo = m_pSpec256Planes + r * 0x4000;
+		for (unsigned a = 0; a < 0x4000; a++)
+		{
+			pTo[a] = TSpec256Swar::Rep (pFrom[a]);
+		}
+	}
+	Spec256MapSlots ();
+	m_pSpec256->SetFromMaster (Spec256State (), m_CPU.getRegAFx (), m_CPU.getRegBCx (),
+				   m_CPU.getRegDEx (), m_CPU.getRegHLx ());
+	m_bSpec256Begin = TRUE;
+	m_CPU.setExecDone (true);
+	return TRUE;
+}
+
+const char *CSpectrum::LoadSpec256 (const TSpec256Game *pGame)
+{
+	TModel Model = pGame->b128K ? ModelSpec256_128 : ModelSpec256;
+	if (m_Model != Model)
+	{
+		SetModel (Model);
+	}
+	Reset ();				// (quita el juego de antes)
+
+	CSpec256Video *pVideo = new CSpec256Video;
+	TSpec256Game *pCopy = new TSpec256Game;
+	if (pVideo == 0 || pCopy == 0)
+	{
+		delete pVideo;
+		delete pCopy;
+		return N_("Spec256: no hay memoria");
+	}
+	*pCopy = *pGame;
+
+	// el Z80: la memoria, la paginación y los registros
+	for (unsigned b = 0; b < 8; b++)
+	{
+		memcpy (m_Mem.Bank (b), pGame->Mem[b], 0x4000);
+	}
+	if (pGame->b128K)
+	{
+		OutPort (0x7FFD, pGame->nPort7FFD);
+	}
+	m_CPU.setRegAF (pGame->AF);
+	m_CPU.setRegBC (pGame->BC);
+	m_CPU.setRegDE (pGame->DE);
+	m_CPU.setRegHL (pGame->HL);
+	m_CPU.setRegAFx (pGame->AF2);
+	m_CPU.setRegBCx (pGame->BC2);
+	m_CPU.setRegDEx (pGame->DE2);
+	m_CPU.setRegHLx (pGame->HL2);
+	m_CPU.setRegIX (pGame->IX);
+	m_CPU.setRegIY (pGame->IY);
+	m_CPU.setRegSP (pGame->SP);
+	m_CPU.setRegPC (pGame->PC);
+	m_CPU.setRegI (pGame->I);
+	m_CPU.setRegR (pGame->R);
+	m_CPU.setIFF1 (pGame->bIFF1);
+	m_CPU.setIFF2 (pGame->bIFF2);
+	m_CPU.setIM ((Z80::IntMode) (pGame->IM <= 2 ? pGame->IM : 0));
+	m_CPU.setHalted (false);
+	OutPort (0x00FE, pGame->nBorder);
+
+	// el AY, como lo dejó el juego (AYS1)
+	if (pGame->bAY)
+	{
+		for (unsigned r = 0; r < 16; r++)
+		{
+			OutPort (0xFFFD, (u8) r);
+			OutPort (0xBFFD, pGame->AYRegs[r]);
+		}
+		OutPort (0xFFFD, pGame->nAYSelected);
+	}
+
+	// los 8 carriles, con los registros del Z80, y los planos del juego
+	if (!AttachSpec256 (TRUE))
+	{
+		delete pVideo;
+		delete pCopy;
+		return N_("Spec256: no hay memoria");
+	}
+	for (unsigned b = 0; b < 8; b++)
+	{
+		memcpy (m_pSpec256Planes + (SPEC256_REGION_BANK0 + b) * 0x4000, pGame->Planes[b], 0x4000 * sizeof (u64));
+	}
+	for (unsigned r = 0; r < 2; r++)
+	{
+		// las ROM en color (la palabra a 0: sin color, la de la ROM)
+		u64 *pTo = m_pSpec256Planes + (r == 0 ? SPEC256_REGION_ROM1 : SPEC256_REGION_ROM0) * 0x4000;
+		for (unsigned a = 0; a < 0x4000 && pGame->bROM[r]; a++)
+		{
+			if (pGame->ROM[r][a] != 0)
+			{
+				pTo[a] = pGame->ROM[r][a];
+			}
+		}
+	}
+	m_pSpec256->SetMonoArith (pGame->bMono);
+	m_pSpec256->SetRules (pGame->Rules, pGame->nRules);
+	m_pSpec256->SetKeepF (pGame->bKeepF);
+	m_bSpec256Issue2 = pGame->bIssue2;
+	m_nSpec256Master = pGame->nMaster;
+	memcpy (m_Spec256Master, pGame->Master, sizeof m_Spec256Master);
+	if (pGame->nBGRules > 0)
+	{
+		m_pSpec256BGRules = new TSpec256BGRule[pGame->nBGRules];
+		if (m_pSpec256BGRules != 0)
+		{
+			memcpy (m_pSpec256BGRules, pGame->BGRules, pGame->nBGRules * sizeof (TSpec256BGRule));
+			m_nSpec256BGRules = pGame->nBGRules;
+		}
+	}
+	m_nSpec256BGDefault = pGame->nBGDefault;
+	m_nSpec256BG = 0;
+
+	pVideo->SetGame (pGame);
+	pVideo->SetMix (m_bSpec256Mix);
+	m_pSpec256Video = pVideo;
+	m_pSpec256Game = pCopy;
+	return 0;
+}
+
+boolean CSpectrum::SaveSpec256 (uint8_t *pOut)
+{
+	if (m_pSpec256Game == 0 || m_pSpec256 == 0)
+	{
+		return FALSE;
+	}
+	// lo de ahora: la memoria y sus planos, la paginación, los registros y
+	// el AY (las ROM en color y lo demás, como se cargó)
+	TSpec256Game *pGame = m_pSpec256Game;
+	for (unsigned b = 0; b < 8; b++)
+	{
+		memcpy (pGame->Mem[b], m_Mem.Bank (b), 0x4000);
+		memcpy (pGame->Planes[b], m_pSpec256Planes + (SPEC256_REGION_BANK0 + b) * 0x4000, 0x4000 * sizeof (u64));
+	}
+	pGame->nPort7FFD = pGame->b128K ? m_Mem.GetPort7FFD () : 0x30;
+	pGame->AF = m_CPU.getRegAF ();
+	pGame->BC = m_CPU.getRegBC ();
+	pGame->DE = m_CPU.getRegDE ();
+	pGame->HL = m_CPU.getRegHL ();
+	pGame->AF2 = m_CPU.getRegAFx ();
+	pGame->BC2 = m_CPU.getRegBCx ();
+	pGame->DE2 = m_CPU.getRegDEx ();
+	pGame->HL2 = m_CPU.getRegHLx ();
+	pGame->IX = m_CPU.getRegIX ();
+	pGame->IY = m_CPU.getRegIY ();
+	pGame->SP = m_CPU.getRegSP ();
+	pGame->PC = m_CPU.getRegPC ();
+	pGame->I = m_CPU.getRegI ();
+	pGame->R = m_CPU.getRegR ();
+	pGame->bIFF1 = m_CPU.isIFF1 ();
+	pGame->bIFF2 = m_CPU.isIFF2 ();
+	pGame->IM = (uint8_t) m_CPU.getIM ();
+	pGame->nBorder = m_nPortFE & 7;
+	pGame->bAY = TRUE;
+	pGame->nAYSelected = m_AY.GetAddressLatch ();
+	for (unsigned r = 0; r < 16; r++)
+	{
+		pGame->AYRegs[r] = m_AY.GetRegister (r);
+	}
+	Spec256Save256 (pGame, pOut);
+	return TRUE;
+}
+
+void CSpectrum::SetSpec256Mix (boolean bMix)
+{
+	m_bSpec256Mix = bMix;
+	if (m_pSpec256Video != 0)
+	{
+		m_pSpec256Video->SetMix (bMix);
+	}
 }

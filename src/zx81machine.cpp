@@ -100,9 +100,15 @@ static u8 s_Buffer[0x10000];		// lo que se carga o se graba
 CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 :	m_pKeyboard (pKeyboard),
 	m_pFiles (0),
+	m_bSaveTrap (TRUE),
+	m_bSaveAlsoSD (FALSE),
 	m_bRealLoad (FALSE),
 	m_bTapePlaying (FALSE),
 	m_CPU (this),
+	m_pDebug (0),
+	m_pWatch (0),
+	m_bFrameOpen (FALSE),
+	m_nDebugFrames (0),
 	m_bPrinter (FALSE),
 	m_bChroma (FALSE),
 	m_nChromaMode (0),
@@ -118,6 +124,12 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 	m_nLines (ZX81_LINES_PAL),
 	m_nVSyncTolMin (ZX81_LINES_PAL - VTOL),
 	m_nVSyncTolMax (ZX81_LINES_PAL + VTOL),
+	m_bVHoldAuto (FALSE),
+	m_nVHoldCenter (ZX81_LINES_PAL),
+	m_nVHoldCandidate (0),
+	m_nVHoldCount (0),
+	m_nVHoldClock (0),
+	m_nVHoldLast (0),
 	m_nResets (0),
 	m_nFrames (0),
 	m_WRXOption (WRXAuto),
@@ -181,12 +193,68 @@ void CZX81Machine::SetROM (const u8 *pROM)
 	Reset ();
 }
 
+// La retención vertical (ver zx81machine.h)
+void CZX81Machine::SetVHoldAuto (boolean bAuto)
+{
+	m_bVHoldAuto = bAuto;
+	m_nVHoldCount = 0;
+	if (!bAuto)
+	{
+		VHoldCenter (m_nLines);
+	}
+}
+
+void CZX81Machine::VHoldCenter (int nLines)
+{
+	m_nVHoldCenter = nLines;
+	m_nVSyncTolMin = nLines - VTOL;
+	m_nVSyncTolMax = nLines + VTOL;
+}
+
+// Una sincronía vertical tras nLines líneas (por el tiempo, no por las que
+// ha contado el televisor). Con la automática: tres seguidas con el mismo
+// periodo (±2 líneas) fuera del margen, de 40 a 62 Hz, lo centran en él;
+// tres a su sitio (el de la placa ±25), lo devuelven
+#define VHOLD_SAME		2
+#define VHOLD_FRAMES		3
+void CZX81Machine::VHoldObserve (int nLines)
+{
+	if (!m_bVHoldAuto)
+	{
+		return;
+	}
+	int nMin = m_nLines * 4 / 5, nMax = m_nLines * 5 / 4;	// (de 40 a 62 Hz)
+	if (nLines < nMin || nLines > nMax)
+	{
+		m_nVHoldCount = 0;			// (una sincronía suelta o ninguna: el mando no se toca)
+		return;
+	}
+	int nTarget = nLines >= m_nLines - VTOL && nLines <= m_nLines + VTOL ? m_nLines : nLines;
+	if (nTarget == m_nVHoldCenter || (nTarget != m_nLines && nLines >= m_nVSyncTolMin && nLines <= m_nVSyncTolMax))
+	{
+		m_nVHoldCount = 0;			// ya engancha
+		return;
+	}
+	if (m_nVHoldCount > 0 && nLines >= m_nVHoldCandidate - VHOLD_SAME && nLines <= m_nVHoldCandidate + VHOLD_SAME)
+	{
+		if (++m_nVHoldCount >= VHOLD_FRAMES)
+		{
+			VHoldCenter (nTarget);
+			m_nVHoldCount = 0;
+		}
+	}
+	else
+	{
+		m_nVHoldCandidate = nLines;
+		m_nVHoldCount = 1;
+	}
+}
+
 void CZX81Machine::SetNTSC (boolean bNTSC)
 {
 	m_bNTSC = bNTSC;
 	m_nLines = bNTSC ? ZX81_LINES_NTSC : ZX81_LINES_PAL;
-	m_nVSyncTolMin = m_nLines - VTOL;
-	m_nVSyncTolMax = m_nLines + VTOL;
+	VHoldCenter (m_nLines);
 	ConfigureAudio ();
 	Reset ();
 }
@@ -319,6 +387,135 @@ const TFileType *CZX81Machine::GetFileTypes (void) const
 }
 
 
+////////////////////////////////////////////////////////////////////////////////
+// El depurador de la web (CDebugTarget)
+
+void CZX81Machine::DebugPoke (uint16_t nAddress, int nBank, uint8_t nValue)
+{
+	WriteMemory (nAddress, nValue);		// (como el Z80: la ROM no se escribe)
+}
+
+// La memoria por KB, como la ve la CPU al leer datos: la ROM (8K; 4K en el
+// ZX80) y sus ecos, la RAM y sus ecos (con 1K a 4K se repite hasta 0x7FFF, y
+// todo se repite arriba sin 32K o 48K), la RAM baja (0x2000-0x3FFF) y la del
+// QS UDG. Seguido lo mismo, junto, dentro de cada trozo de 16 KB
+unsigned CZX81Machine::DebugRegions (TDebugRegion *pRegions, unsigned nMax) const
+{
+	unsigned n = 0;
+	unsigned nROM = IsZX80 () && m_Board == BoardZX80 ? 4 : 8;	// KB
+	for (unsigned f = 0; f < 64 && n < nMax; f++)
+	{
+		const u8 *p = m_pPage[f];
+		TDebugRegion R;
+		R.nFrom = (uint16_t) (f * 1024);
+		R.nSize = 1024;
+		R.n = -1;
+		R.bReadOnly = !m_bWritable[f];
+		R.bScreen = FALSE;
+		if (p >= m_QSRAM && p < m_QSRAM + sizeof m_QSRAM)
+		{
+			R.pKind = "qsudg";
+		}
+		else
+		{
+			unsigned nOffset = (unsigned) (p - m_Memory);
+			if (nOffset < 0x2000)
+			{
+				R.pKind = nOffset == f * 1024 && f < nROM ? "zrom" : "zromm";
+			}
+			else if (nOffset < 0x4000)
+			{
+				R.pKind = "zlow";
+			}
+			else
+			{
+				R.pKind = nOffset == f * 1024 ? "zram" : "zramm";
+			}
+		}
+		TDebugRegion *pLast = n > 0 ? &pRegions[n - 1] : 0;
+		if (   pLast != 0 && (pLast->nFrom >> 14) == (R.nFrom >> 14) && pLast->pKind == R.pKind
+		    && pLast->bReadOnly == R.bReadOnly)
+		{
+			pLast->nSize += R.nSize;
+		}
+		else
+		{
+			pRegions[n++] = R;
+		}
+	}
+	return n;
+}
+
+// Lo propio del ZX80/ZX81 en el estado: qué es (para las variables del
+// sistema: con la ROM de 8K son las del ZX81), el modo SLOW (el bit 7 de
+// CDFLAG: el generador de NMI se apaga y enciende en cada cuadro), M1NOT (para saber si se ejecuta la pantalla) y el AY de la tarjeta
+unsigned CZX81Machine::DebugJSON (char *pBuffer, unsigned nSize) const
+{
+	unsigned n = 0;
+#define DBG_ADD(...)	DebugJSONAdd (pBuffer, nSize, &n, __VA_ARGS__)
+	if (nSize > 0) pBuffer[0] = 0;
+	DBG_ADD ("\"nb\":0,\"zx\":%u,\"zrom8\":%u,\"slow\":%u,\"m1n\":%u,", IsZX80 () ? 80 : 81,
+		 m_Board != BoardZX80 ? 1 : 0, m_Board != BoardZX80 && (ReadMemory (0x403B) & 0x80) ? 1 : 0, m_bM1NOT ? 1 : 0);
+	if (m_SoundBoard != SoundNone)
+	{
+		DBG_ADD ("\"ay\":[[\"");
+		for (unsigned r = 0; r < 16; r++)
+		{
+			DBG_ADD ("%02X", m_AY.GetRegister (r));
+		}
+		DBG_ADD ("\",%u]],\"ayc\":%u,\"ayk\":0,", m_AY.GetAddressLatch (),
+			 m_SoundBoard == SoundZONX ? 1625000U : 812500U);
+	}
+#undef DBG_ADD
+	return n;
+}
+
+uint16_t CZX81Machine::DebugReg (unsigned nReg, void *pParam)
+{
+	const Z80 &CPU = ((CZX81Machine *) pParam)->m_CPU;
+	switch (nReg)
+	{
+	case DebugRegA:		return CPU.getRegA ();
+	case DebugRegF:		return CPU.getFlags ();
+	case DebugRegB:		return CPU.getRegB ();
+	case DebugRegC:		return CPU.getRegC ();
+	case DebugRegD:		return CPU.getRegD ();
+	case DebugRegE:		return CPU.getRegE ();
+	case DebugRegH:		return CPU.getRegH ();
+	case DebugRegL:		return CPU.getRegL ();
+	case DebugRegAF:	return CPU.getRegAF ();
+	case DebugRegBC:	return CPU.getRegBC ();
+	case DebugRegDE:	return CPU.getRegDE ();
+	case DebugRegHL:	return CPU.getRegHL ();
+	case DebugRegIX:	return CPU.getRegIX ();
+	case DebugRegIY:	return CPU.getRegIY ();
+	case DebugRegSP:	return CPU.getRegSP ();
+	case DebugRegPC:	return CPU.getRegPC ();
+	case DebugRegI:		return CPU.getRegI ();
+	case DebugRegR:		return CPU.getRegR ();
+	default:		return 0;
+	}
+}
+
+// Qué contesta en un puerto (como inPort y outPort)
+const char *CZX81Machine::DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam)
+{
+	const CZX81Machine *pThis = (const CZX81Machine *) pParam;
+	u8 nLow = nPort & 0xFF;
+	if (pThis->m_bPrinter && !(nPort & 4))		return "zxprn";
+	if (pThis->m_bChroma && nPort == 0x7FEF)		return "chroma";
+	if (nKind & WATCH_IN)
+	{
+		return nPort & 1 ? "float" : "zxula";
+	}
+	if (pThis->m_SoundBoard == SoundZONX)
+	{
+		if (nLow == 0x0F || nLow == 0x1F)	return "zonxd";
+		if (nLow == 0xBF || nLow == 0xCF || nLow == 0xDF)	return "zonxr";
+	}
+	return nLow == 0xFE ? "nmion" : nLow == 0xFD ? "nmioff" : "vsyncend";
+}
+
 void CZX81Machine::WriteMemory (u16 nAddress, u8 nValue)
 {
 	if (m_CharBoard == CharQSUDG && (nAddress & 0xFC00) == 0x8400)
@@ -333,6 +530,8 @@ void CZX81Machine::WriteMemory (u16 nAddress, u8 nValue)
 
 void CZX81Machine::Reset (void)
 {
+	m_bFrameOpen = FALSE;			// (un cuadro a medias del depurador: de nuevo)
+	m_nDebugFrames = 0;
 	m_CPU.reset ();
 	m_nTstates = 0;
 	m_nDone = 0;
@@ -387,22 +586,104 @@ void CZX81Machine::ResetULA (void)
 void CZX81Machine::RunFrame (void)
 {
 	const int nFrame = (int) GetFrameTstates ();
-	m_Audio.SetFrameStart (m_nFrames * nFrame);
+	if (m_pDebug != 0)			// (el depurador, de quien corre)
+	{
+		m_pDebug->SetRegReader (DebugReg, this);
+		m_pDebug->SetPortNamer (DebugPortName, this);
+	}
+	if (m_bFrameOpen)			// (paró a medias: sigue donde iba)
+	{
+		if (m_pDebug != 0)
+		{
+			m_pDebug->SkipNext ();
+		}
+	}
+	else
+	{
+		m_Audio.SetFrameStart (m_nFrames * nFrame);
+	}
+	m_bFrameOpen = TRUE;
 	while (m_nTstates < nFrame)
 	{
+		// el depurador: antes de cada instrucción, si hay que parar aquí
+		if (   m_pDebug != 0 && m_pDebug->IsArmed ()
+		    && m_pDebug->Check (m_CPU.getRegPC (), m_CPU.getRegSP (), m_nTstates, DebugBankOf, this))
+		{
+			return;			// (el cuadro sigue abierto)
+		}
 		m_CPU.execute ();
+	}
+	m_bFrameOpen = FALSE;
+	m_nDebugFrames++;
+	if (m_pDebug != 0)
+	{
+		m_pDebug->EndFrame ();		// (el mapa de memoria del cuadro)
 	}
 	m_Audio.EndFrame (nFrame);
 
 	m_nTstates -= nFrame;
 	m_nDone -= nFrame;
 	m_nFrames++;
+
+	if (!m_bSaveTrap && m_bSaveAlsoSD && m_pFiles != 0 && m_TapeOut.Poll (Now ()))
+	{
+		TapeOutSave ();			// (ha acabado un SAVE de verdad)
+	}
+}
+
+// Lo que ha salido por la cinta, a un fichero: en el ZX81, el nombre (hasta
+// el carácter con el bit 7) y el programa, en .P; en el ZX80, todo, en .O
+// con el nombre como lo pone TrapSave (el de un REM SAVE "..." o zx80prog.o)
+void CZX81Machine::TapeOutSave (void)
+{
+	const u8 *pData = m_TapeOut.GetData ();
+	unsigned nSize = m_TapeOut.GetSize ();
+	char Name[64];
+	if (m_Board == BoardZX80)
+	{
+		ZX80SaveName (Name, sizeof Name);
+	}
+	else
+	{
+		unsigned n = 0, i = 0;
+		while (i < nSize && n < sizeof Name - 5)
+		{
+			u8 c = pData[i++];
+			Name[n++] = ZX2ASCII[c & 63];
+			if (c & 0x80)
+			{
+				break;
+			}
+		}
+		Name[n] = '\0';
+		if (i >= nSize || n == 0)
+		{
+			return;			// (solo un nombre, o nada: no era un SAVE)
+		}
+		if (strchr (Name, '.') == 0)
+		{
+			strcat (Name, ".p");
+		}
+		pData += i;
+		nSize -= i;
+	}
+	m_pFiles->Save (Name, pData, nSize);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // El Z80
 
 uint8_t CZX81Machine::fetchOpcode (uint16_t address)
+{
+	uint8_t nOpcode = FetchOpcode (address);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_EXEC, address, nOpcode);	// (el mapa de memoria)
+	}
+	return nOpcode;
+}
+
+uint8_t CZX81Machine::FetchOpcode (uint16_t address)
 {
 	if (m_bNMITaking)			// la lectura que hace la NMI al entrar
 	{
@@ -505,12 +786,21 @@ void CZX81Machine::DrawChar (u8 nOpcode, u16 nAddress)
 uint8_t CZX81Machine::peek8 (uint16_t address)
 {
 	m_nTstates += 3;
-	return m_pPage[address >> 10][address & 0x3FF];
+	uint8_t nValue = m_pPage[address >> 10][address & 0x3FF];
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_READ, address, nValue);
+	}
+	return nValue;
 }
 
 void CZX81Machine::poke8 (uint16_t address, uint8_t value)
 {
 	m_nTstates += 3;
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_WRITE, address, value);
+	}
 	if (m_CharBoard == CharQSUDG && (address & 0xFC00) == 0x8400)
 	{
 		m_bQSEnabled = TRUE;
@@ -549,6 +839,16 @@ void CZX81Machine::poke16 (uint16_t address, RegisterPair word)
 // la VSYNC
 uint8_t CZX81Machine::inPort (uint16_t port)
 {
+	uint8_t nValue = InPort (port);
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_IN, port, nValue);
+	}
+	return nValue;
+}
+
+uint8_t CZX81Machine::InPort (uint16_t port)
+{
 	m_nTstates += 4;
 	if (m_bPrinter && !(port & 4))		// la ZX Printer (FB: solo mira A2)
 	{
@@ -577,8 +877,16 @@ uint8_t CZX81Machine::inPort (uint16_t port)
 // la VSYNC
 void CZX81Machine::outPort (uint16_t port, uint8_t value)
 {
+	if (m_pWatch != 0)
+	{
+		m_pWatch->Access (WATCH_OUT, port, value);
+	}
 	m_nTstates += 4;
 	TVSound (1);				// (acaba la VSYNC)
+	if (!m_bSaveTrap && m_bSaveAlsoSD && m_pFiles != 0)
+	{
+		m_TapeOut.Pulse (Now ());	// (el SAVE de verdad: un pulso por la cinta)
+	}
 	if (m_bPrinter && !(port & 4))
 	{
 		m_Printer.Write (value, Now ());
@@ -704,6 +1012,7 @@ void CZX81Machine::Advance (int nTstates, boolean bFourStates)
 	{
 		int nInc = nRemaining > MAX_JMP ? MAX_JMP : nRemaining;
 		nRemaining -= nInc;
+		m_nVHoldClock += nInc;
 
 		m_nHSyncCounter += nInc;
 		m_nRasterX += nInc << 1;
@@ -821,6 +1130,12 @@ void CZX81Machine::CheckHSync (boolean bTolerance)
 
 void CZX81Machine::CheckVSync (boolean bTolerance)
 {
+	if (!bTolerance && m_nSyncLen >= VSYNC_MINLEN)
+	{
+		// (una sincronía vertical de verdad: cuánto ha pasado desde la otra)
+		VHoldObserve ((int) ((m_nVHoldClock - m_nVHoldLast) / HLEN));
+		m_nVHoldLast = m_nVHoldClock;
+	}
 	if (   (!bTolerance && m_nSyncLen >= VSYNC_MINLEN && m_nRasterY >= m_nVSyncTolMin)
 	    || (bTolerance && m_nRasterY >= m_nVSyncTolMax))
 	{
@@ -1116,6 +1431,7 @@ void CZX81Machine::ZX80Step (int nTstates, unsigned nM1Cycles, boolean bInt)
 	{
 		if (m_nSyncType == SYNC_V)
 		{
+			VHoldObserve (m_nScanlineCounter);	// (la retención vertical)
 			// cuadros en sincronía tras la segunda VSYNC a su tiempo
 			if (m_bVSyncFound)
 			{
@@ -1259,7 +1575,7 @@ uint8_t CZX81Machine::breakpoint (uint16_t address, uint8_t opcode)
 				return opcode;		// carga real: la ROM sigue
 			}
 		}
-		else if (address == SAVE_TRAP_4K)
+		else if (address == SAVE_TRAP_4K && m_bSaveTrap)
 		{
 			TrapSave (0);
 		}
@@ -1284,7 +1600,7 @@ uint8_t CZX81Machine::breakpoint (uint16_t address, uint8_t opcode)
 			m_CPU.setRegHL (nName);
 			TrapLoad (nName);
 		}
-		else if (address == SAVE_TRAP_8K)
+		else if (address == SAVE_TRAP_8K && m_bSaveTrap)
 		{
 			TrapSave (m_CPU.getRegHL ());
 		}
@@ -1414,6 +1730,40 @@ void CZX81Machine::TrapLoad (u16 nName)
 	PutProgram (s_Buffer, (unsigned) nSize, bP81);
 }
 
+// El nombre del SAVE del ZX80 (que no tiene): el de un REM SAVE "..." en el
+// programa o, si no, zx80prog.o
+void CZX81Machine::ZX80SaveName (char *Name, unsigned nSize)
+{
+	strcpy (Name, "zx80prog.o");
+	unsigned nVars = ReadMemory (0x4008) | (ReadMemory (0x4009) << 8);
+	for (unsigned i = 0x4028; i + 3 < nVars; i++)
+	{
+		// REM (0xFE) SAVE (0xEA) " (0x01)
+		if (ReadMemory (i) == 0xFE && ReadMemory (i + 1) == 0xEA && ReadMemory (i + 2) == 0x01)
+		{
+			unsigned n = 0;
+			for (unsigned j = i + 3; j < nVars && n < nSize - 3; j++)
+			{
+				u8 c = ReadMemory (j);
+				if (c == 0x01 || c >= 0x80 || c == 0x76)
+				{
+					break;
+				}
+				Name[n++] = ZX2ASCII[c & 63];
+			}
+			if (n > 0)
+			{
+				Name[n] = '\0';
+				if (strchr (Name, '.') == 0)
+				{
+					strcat (Name, ".o");
+				}
+			}
+			break;
+		}
+	}
+}
+
 // SAVE: el programa (ZX81: de 0x4009 a E_LINE; ZX80: de 0x4000 a E_LINE) o,
 // con «nombre;dirección,longitud», esos bytes. El ZX80 de 4K no tiene
 // nombres: el de un «REM SAVE "nombre"» del programa, o zx80prog.o
@@ -1423,34 +1773,7 @@ void CZX81Machine::TrapSave (u16 nName)
 	unsigned nStart, nLength;
 	if (m_Board == BoardZX80)
 	{
-		strcpy (Name, "zx80prog.o");
-		unsigned nVars = ReadMemory (0x4008) | (ReadMemory (0x4009) << 8);
-		for (unsigned i = 0x4028; i + 3 < nVars; i++)
-		{
-			// REM (0xFE) SAVE (0xEA) " (0x01)
-			if (ReadMemory (i) == 0xFE && ReadMemory (i + 1) == 0xEA && ReadMemory (i + 2) == 0x01)
-			{
-				unsigned n = 0;
-				for (unsigned j = i + 3; j < nVars && n < sizeof Name - 3; j++)
-				{
-					u8 c = ReadMemory (j);
-					if (c == 0x01 || c >= 0x80 || c == 0x76)
-					{
-						break;
-					}
-					Name[n++] = ZX2ASCII[c & 63];
-				}
-				if (n > 0)
-				{
-					Name[n] = '\0';
-					if (strchr (Name, '.') == 0)
-					{
-						strcat (Name, ".o");
-					}
-				}
-				break;
-			}
-		}
+		ZX80SaveName (Name, sizeof Name);
 		nStart = 0x4000;
 		nLength = (ReadMemory (0x400A) | (ReadMemory (0x400B) << 8)) - 0x4000;
 	}

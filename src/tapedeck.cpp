@@ -19,6 +19,8 @@
 #define AUTOSTOP_FRAMES		100	// 2 s sin cargar -> se para la cinta
 #define AUTOPLAY_FRAMES		10
 #define LOADER_READS_PLAY	500	// lecturas de cargador por cuadro para arrancar la cinta
+#define LOADER_RUN_PLAY		200	// o una racha así de lecturas seguidas en su bucle
+#define AUTOPLAY_GAP		4	// cuadros sin ellas que no cortan la cuenta
 #define LOADER_READS_ACTIVE	20	// por debajo, durante 2 s, se para
 
 CTapeDeck::CTapeDeck (CTape *pTape, Z80 &rCPU, const CMemory &rMem, const CDivMMC &rDiv,
@@ -52,6 +54,9 @@ CTapeDeck::CTapeDeck (CTape *pTape, Z80 &rCPU, const CMemory &rMem, const CDivMM
 	m_nFrameEdges (0),
 	m_nObservedEdges (0),
 	m_nLoaderReads (0),
+	m_nLoaderRun (0),
+	m_nLoaderRunMax (0),
+	m_nQuietFrames (0),
 	m_nLastFEPC (0),
 	m_nLastFEPort (0)
 {
@@ -246,14 +251,20 @@ void CTapeDeck::EndFrame (u64 nNow)
 		// Un cargador propio está esperando la señal: se arranca la cinta.
 		// Antes bastaba con muchas lecturas, y un menú que mira el teclado sin
 		// parar la arrancaba sola (The Coin-Op, en carga instantánea).
-		if (m_nLoaderReads > LOADER_READS_PLAY)
+		// También vale una racha larga de lecturas seguidas en el bucle de
+		// espera de un flanco, aunque haya cuadros sin ellas: el cargador de
+		// Invasion of the Body Snatchas! vuelve a empezar (y borra la
+		// pantalla, dos cuadros) cada vez que no ve un flanco, y en carga
+		// instantánea la cinta no arrancaba nunca
+		if (m_nLoaderReads > LOADER_READS_PLAY || m_nLoaderRunMax >= LOADER_RUN_PLAY)
 		{
+			m_nQuietFrames = 0;
 			if (++m_nLoadingFrames >= AUTOPLAY_FRAMES)
 			{
 				Play (nNow);
 			}
 		}
-		else
+		else if (++m_nQuietFrames > AUTOPLAY_GAP)
 		{
 			m_nLoadingFrames = 0;
 		}
@@ -262,6 +273,7 @@ void CTapeDeck::EndFrame (u64 nNow)
 	m_nAccelEdges = 0;
 	m_nObservedEdges = 0;
 	m_nLoaderReads = 0;
+	m_nLoaderRunMax = 0;
 	m_nFrameEdges = m_pTape->GetEdgeCount ();
 }
 
@@ -849,9 +861,21 @@ void CTapeDeck::CountLoaderRead (u16 nPort)
 			if (nDiff == 1 || nDiff == 0xFF)
 			{
 				m_nLoaderReads++;
+				if (++m_nLoaderRun > m_nLoaderRunMax)
+				{
+					m_nLoaderRunMax = m_nLoaderRun;
+				}
 				break;
 			}
+			if (i == 5)
+			{
+				m_nLoaderRun = 0;
+			}
 		}
+	}
+	else
+	{
+		m_nLoaderRun = 0;
 	}
 
 	m_nLastFEPC = nPC;

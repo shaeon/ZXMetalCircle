@@ -58,6 +58,7 @@ Countries[] =
 	{"PL", N_("Polonia")},
 	{"PT", N_("Portugal")},
 	{"GB", N_("Reino Unido")},
+	{"RU", N_("Rusia")},
 	{"SE", N_("Suecia")},
 	{"CH", N_("Suiza")},
 	{"UY", N_("Uruguay")},
@@ -85,6 +86,7 @@ static const char *DefaultCountry (void)
 	if (strcmp (pLang, "pt-BR") == 0)	return "BR";
 	if (strcmp (pLang, "pt") == 0)		return "PT";
 	if (strcmp (pLang, "en") == 0)		return "GB";
+	if (strcmp (pLang, "ru") == 0)		return "RU";
 	return "ES";
 }
 

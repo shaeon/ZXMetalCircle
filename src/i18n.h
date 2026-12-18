@@ -86,9 +86,9 @@ private:
 	static CI18n *s_pThis;
 };
 
-// Nombre de fichero de la SD (página de códigos 850 de FatFs) en UTF-8, para
-// verlo con sus acentos en los menús
-void CP850ToUTF8 (const char *pIn, char *pOut, unsigned nSize);
+// Nombre de fichero de la SD (FatFs en UTF-8) para los menús: sin cortar una
+// letra por la mitad y con '?' en lo que no sea UTF-8 válido
+void SDNameToUTF8 (const char *pIn, char *pOut, unsigned nSize);
 
 // Número de caracteres (no de bytes) de un texto UTF-8
 unsigned UTF8Length (const char *p);

@@ -19,12 +19,14 @@
 // Si el firmware no da tres, se prueba con dos y luego con una.
 //
 // El firmware de la Pi 5 no cambia de página: muestra el framebuffer virtual
-// entero, con las páginas una encima de otra. Allí se usa una sola página
-// (puede verse algún corte de imagen).
+// entero, con las páginas una encima de otra. Allí las páginas las cambia el
+// HVS con una lista nuestra (pi5plane.h); si no se puede, una sola página
+// (con algún corte de imagen, como antes).
+#define FB_MAX_PAGES	VIDEO_MAX_PAGES
 #if RASPPI >= 5
-	#define FB_MAX_PAGES	1
-#else
-	#define FB_MAX_PAGES	3
+#include "pi5plane.h"
+#include <circle/memory.h>
+#include <circle/synchronize.h>
 #endif
 
 // La GPU escala el framebuffer a la pantalla, salvo en la Pi 5: allí el
@@ -93,9 +95,18 @@ CVideo::CVideo (void)
 	m_pWideLine (0),
 	m_nPage (0),
 	m_nPages (1),
+	m_nPagePitch (0),
+#if RASPPI >= 5
+	m_bOwnPages (FALSE),
+	m_bHvsScale (FALSE),
+#endif
+	m_bSmooth (FALSE),
+	m_bIntegerScale (FALSE),
+	m_bMenuMode (FALSE),
 	m_pFont (0)
 {
 	m_nExtGlyphs = 0;
+	memset (m_CyrIndex, 0xFF, sizeof m_CyrIndex);
 	m_Visible = BorderRects[BorderFull];
 
 	memset (m_Palette, 0, sizeof m_Palette);
@@ -111,6 +122,10 @@ CVideo::CVideo (void)
 
 CVideo::~CVideo (void)
 {
+#if RASPPI >= 5
+	CPi5Plane::Get ()->Release ();
+	FreeOwnPages ();
+#endif
 	delete m_pFrameBuffer;
 	m_pFrameBuffer = 0;
 	delete [] m_pXMap;
@@ -127,13 +142,23 @@ const char *CVideo::GetBorderName (TBorderSize Border)
 	return Border < BorderSizeCount ? BorderNames[Border] : "?";
 }
 
-boolean CVideo::Initialize (TBorderSize Border, boolean bScanlines)
+boolean CVideo::Initialize (TBorderSize Border, boolean bScanlines,
+			    unsigned nDisplayWidth, unsigned nDisplayHeight)
 {
+	// (tras cambiar de modo con el servicio de TV, el firmware ya no da el
+	// tamaño de la pantalla sino el del framebuffer que había, p. ej. 528 x
+	// 296 en un 1080p: las scanlines no cabían. Entonces lo da quien llama)
 	CBcmPropertyTags Tags;
 	TPropertyTagDisplayDimensions Dimensions;
-	if (   Tags.GetTag (PROPTAG_GET_DISPLAY_DIMENSIONS, &Dimensions, sizeof Dimensions)
-	    && Dimensions.nWidth >= 320 && Dimensions.nHeight >= 200
-	    && Dimensions.nWidth <= 8192 && Dimensions.nHeight <= 4320)
+	if (   nDisplayWidth >= 320 && nDisplayHeight >= 200
+	    && nDisplayWidth <= 8192 && nDisplayHeight <= 4320)
+	{
+		m_nDisplayWidth = nDisplayWidth;
+		m_nDisplayHeight = nDisplayHeight;
+	}
+	else if (   Tags.GetTag (PROPTAG_GET_DISPLAY_DIMENSIONS, &Dimensions, sizeof Dimensions)
+		 && Dimensions.nWidth >= 320 && Dimensions.nHeight >= 200
+		 && Dimensions.nWidth <= 8192 && Dimensions.nHeight <= 4320)
 	{
 		m_nDisplayWidth = Dimensions.nWidth;
 		m_nDisplayHeight = Dimensions.nHeight;
@@ -166,8 +191,34 @@ unsigned CVideo::MeasureRefresh (void)
 	return (5 * 1000000 + nMicros / 2) / nMicros;
 }
 
+unsigned CVideo::MeasureRefreshMilli (unsigned nFrames)
+{
+	if (m_pFrameBuffer == 0 || nFrames == 0 || !m_pFrameBuffer->WaitForVerticalSync ())
+	{
+		return 0;
+	}
+	unsigned nStart = CTimer::Get ()->GetClockTicks ();
+	for (unsigned i = 0; i < nFrames; i++)
+	{
+		if (!m_pFrameBuffer->WaitForVerticalSync ())
+		{
+			return 0;
+		}
+	}
+	unsigned nMicros = CTimer::Get ()->GetClockTicks () - nStart;
+	if (nMicros < nFrames * (1000000 / 150) || nMicros > nFrames * (1000000 / 20))
+	{
+		return 0;			// más de 150 Hz o menos de 20 Hz: no ha esperado
+	}
+	return (unsigned) (((u64) nFrames * 1000000000 + nMicros / 2) / nMicros);
+}
+
 boolean CVideo::ScanlinesAvailable (void) const
 {
+	if (IsTV ())
+	{
+		return FALSE;		// la tele ya dibuja las suyas
+	}
 	TScanlineLayout Layout = {};
 	return ComputeScanlineLayout (m_nDisplayWidth, m_nDisplayHeight,
 				      m_Visible.nWidth, m_Visible.nHeight, &Layout, true, GPU_NO_SCALE);
@@ -201,19 +252,49 @@ boolean CVideo::SetMode (TBorderSize Border, boolean bScanlines)
 
 boolean CVideo::CreateFrameBuffer (void)
 {
-	delete m_pFrameBuffer;
-	m_pFrameBuffer = 0;
-
 	unsigned nWidth = m_Visible.nWidth;
 	unsigned nHeight = m_Visible.nHeight;
 
 	TScanlineLayout Layout = {};
-	if (   m_bScanlines
+	if (IsTV () && !(m_bMenuMode && m_nDisplayHeight < 2 * (unsigned) BorderRects[BorderFull].nHeight - 16))
+	{
+		// Una tele (ver IsTVFrame): framebuffer de su tamaño justo, cada píxel
+		// del Spectrum en 2 x 2. Lo que no cabe (360 x 288 en PAL, 360 x 240
+		// en NTSC) se recorta, con la pantalla del Spectrum centrada
+		m_bScanlines = FALSE;
+		m_nRepeat = 2;
+		m_nFBWidth = m_nDisplayWidth;
+		m_nFBHeight = m_nDisplayHeight;
+		int nMaxW = (int) m_nFBWidth / 2, nMaxH = (int) m_nFBHeight / 2;
+		if (m_Visible.nWidth > nMaxW)
+		{
+			m_Visible.x = BORDER_LEFT - (nMaxW - 256) / 2;
+			m_Visible.nWidth = nMaxW;
+		}
+		if (m_Visible.nHeight > nMaxH)
+		{
+			m_Visible.y = BORDER_TOP - (nMaxH - 192) / 2;
+			m_Visible.nHeight = nMaxH;
+		}
+		nWidth = m_Visible.nWidth;
+		nHeight = m_Visible.nHeight;
+	}
+	else if (   m_bScanlines
 	    && ComputeScanlineLayout (m_nDisplayWidth, m_nDisplayHeight, nWidth, nHeight, &Layout,
-				      RASPPI >= 2, GPU_NO_SCALE))
+				      RASPPI >= 2, GPU_NO_SCALE, m_bIntegerScale))
 	{
 		// Framebuffer con la proporción de la pantalla; cada píxel del Spectrum
 		// ocupa r x r y la GPU aplica una escala entera (ver videolayout.h)
+		m_nRepeat = Layout.nRepeat;
+		m_nFBWidth = Layout.nFBWidth;
+		m_nFBHeight = Layout.nFBHeight;
+	}
+	else if (   m_bIntegerScale
+		 && ComputeScanlineLayout (m_nDisplayWidth, m_nDisplayHeight, nWidth, nHeight, &Layout,
+					   RASPPI >= 2, GPU_NO_SCALE, true))
+	{
+		// Escalado entero sin scanlines: como con ellas (r x r en la CPU y una
+		// escala entera en la GPU), sin oscurecer líneas; con marco negro
 		m_nRepeat = Layout.nRepeat;
 		m_nFBWidth = Layout.nFBWidth;
 		m_nFBHeight = Layout.nFBHeight;
@@ -322,8 +403,86 @@ boolean CVideo::CreateFrameBuffer (void)
 		}
 	}
 
+#if RASPPI >= 5
+	// En la Pi 5 el framebuffer suele ser del tamaño de la pantalla, sea cual
+	// sea el borde (abrir el menú con el borde estándar pone el completo): si
+	// no cambia, se sigue con el mismo, sin soltar las páginas del HVS ni
+	// pedirle otro al firmware
+	if (   m_pFrameBuffer != 0
+	    && CPi5Plane::Get ()->IsTaken ()
+	    && m_pFrameBuffer->GetWidth () == m_nFBWidth
+	    && m_pFrameBuffer->GetHeight () == m_nFBHeight)
+	{
+		ClearPages ();
+		SetupHvsScale ();
+		return TRUE;
+	}
+	m_bHvsScale = FALSE;
+	CPi5Plane::Get ()->Release ();
+	FreeOwnPages ();
+#endif
+	delete m_pFrameBuffer;
+	m_pFrameBuffer = 0;
+
 	// Tres páginas; si el firmware no las da, dos, y si no, una
-	for (m_nPages = FB_MAX_PAGES; m_nPages >= 1; m_nPages--)
+	if (!AllocFrameBuffer (FB_MAX_PAGES))
+	{
+		return FALSE;
+	}
+
+#if RASPPI >= 5
+	// El firmware de la Pi 5 no suele dar más de una página (a 1920x1080 no
+	// da ni dos): entonces tres propias en la memoria. Las páginas solo
+	// sirven si el HVS las cambia: si no, una sola
+	if (m_nPages < FB_MAX_PAGES)
+	{
+		if (m_nPages > 1)
+		{
+			delete m_pFrameBuffer;
+			m_pFrameBuffer = 0;
+			if (!AllocFrameBuffer (1))
+			{
+				return FALSE;
+			}
+		}
+		AllocOwnPages ();
+	}
+	if (   m_nPages > 1
+	    && !CPi5Plane::Get ()->Take (m_pFrameBuffer, m_nFBWidth, m_nFBHeight, m_nPages,
+					 m_bOwnPages ? m_pPageBase : 0))
+	{
+		if (m_bOwnPages)
+		{
+			FreeOwnPages ();
+		}
+		else
+		{
+			delete m_pFrameBuffer;
+			m_pFrameBuffer = 0;
+			if (!AllocFrameBuffer (1))
+			{
+				return FALSE;
+			}
+		}
+	}
+#endif
+
+	// Se ve la página 0; se dibuja en la siguiente
+	m_nPage = m_nPages > 1 ? 1 : 0;
+#if RASPPI >= 5
+	SetupHvsScale ();
+#endif
+
+	CLogger::Get ()->Write ("video", LogNotice, "Framebuffer %ux%u, %u pagina%s",
+				m_nFBWidth, m_nFBHeight, m_nPages, m_nPages > 1 ? "s" : "");
+
+	return TRUE;
+}
+
+// El framebuffer con hasta nMaxPages páginas, limpias
+boolean CVideo::AllocFrameBuffer (unsigned nMaxPages)
+{
+	for (m_nPages = nMaxPages; m_nPages >= 1; m_nPages--)
 	{
 		m_pFrameBuffer = new CBcmFrameBuffer (m_nFBWidth, m_nFBHeight, 16,
 						      m_nFBWidth, m_nFBHeight * m_nPages);
@@ -353,18 +512,143 @@ boolean CVideo::CreateFrameBuffer (void)
 		return FALSE;
 	}
 
-	// Limpia las páginas
 	u8 *pBuffer = (u8 *) (uintptr) m_pFrameBuffer->GetBuffer ();
-	memset (pBuffer, 0, m_pFrameBuffer->GetPitch () * m_nFBHeight * m_nPages);
-
-	// Se ve la página 0; se dibuja en la siguiente
-	m_nPage = m_nPages > 1 ? 1 : 0;
-
-	CLogger::Get ()->Write ("video", LogNotice, "Framebuffer %ux%u, %u pagina%s",
-				m_nFBWidth, m_nFBHeight, m_nPages, m_nPages > 1 ? "s" : "");
+	m_nPagePitch = m_pFrameBuffer->GetPitch ();
+	for (unsigned i = 0; i < m_nPages; i++)
+	{
+		m_pPageBase[i] = pBuffer + i * m_nPagePitch * m_nFBHeight;
+	}
+	ClearPages ();
 
 	return TRUE;
 }
+
+boolean CVideo::IsHvsScaled (void) const
+{
+#if RASPPI >= 5
+	return m_bHvsScale;
+#else
+	return FALSE;
+#endif
+}
+
+boolean CVideo::SetIntegerScale (boolean bInteger)
+{
+	if (bInteger == m_bIntegerScale)
+	{
+		return FALSE;
+	}
+	m_bIntegerScale = bInteger;
+	return TRUE;
+}
+
+boolean CVideo::SetSmooth (boolean bSmooth)
+{
+	if (bSmooth == m_bSmooth)
+	{
+		return FALSE;
+	}
+	m_bSmooth = bSmooth;
+	return TRUE;
+}
+
+#if RASPPI >= 5
+// La imagen la amplía el HVS en vez de la CPU: la del Spectrum se copia tal
+// cual arriba a la izquierda de la página y el HVS la lleva al mismo sitio y
+// tamaño en que la dibujaba la CPU. Con scanlines, la CPU pone las líneas
+// y el HVS amplía en horizontal. Con líneas de 512, la CPU como antes (el
+// HVS no mezcla anchos)
+void CVideo::SetupHvsScale (void)
+{
+	m_bHvsScale = FALSE;
+	CPi5Plane *pPlane = CPi5Plane::Get ();
+	if (!pPlane->IsTaken ())
+	{
+		return;
+	}
+	if (m_bWideMode)
+	{
+		pPlane->SetScale (0, 0, 0, 0, 0, 0, TRUE);
+		return;
+	}
+
+	unsigned nWidth = m_Visible.nWidth;
+	unsigned nHeight = m_Visible.nHeight;
+	unsigned nOutWidth = m_nRepeat == 0 ? m_nOutWidth : nWidth * m_nRepeat;
+	unsigned nOutHeight = m_nRepeat == 0 ? m_nOutHeight : nHeight * m_nRepeat;
+	// Con scanlines, las líneas ya las pone la CPU (con la oscura de cada
+	// grupo, como antes) y el HVS solo amplía en horizontal: así el filtro
+	// no las emborrona
+	unsigned nSrcHeight = m_bScanlines ? nOutHeight : nHeight;
+	m_bHvsScale = pPlane->SetScale (nWidth, nSrcHeight, m_nOffsetX, m_nOffsetY,
+					nOutWidth, nOutHeight, !m_bSmooth);
+}
+#endif
+
+// Limpia las páginas
+void CVideo::ClearPages (void)
+{
+	for (unsigned i = 0; i < m_nPages; i++)
+	{
+		memset (m_pPageBase[i], 0, m_nPagePitch * m_nFBHeight);
+#if RASPPI >= 5
+		if (m_bOwnPages)
+		{
+			CleanAndInvalidateDataCacheRange ((uintptr) m_pPageBase[i],
+							  m_nPagePitch * m_nFBHeight);
+		}
+#endif
+	}
+}
+
+#if RASPPI >= 5
+// Tres páginas propias, con el paso del framebuffer del firmware y alineadas
+// a 4 KB (líneas de caché enteras). FALSE: se sigue con la del firmware
+boolean CVideo::AllocOwnPages (void)
+{
+	unsigned nBytes = (m_nPagePitch * m_nFBHeight + 4095) & ~4095U;
+	for (unsigned i = 0; i < FB_MAX_PAGES; i++)
+	{
+		m_pOwnBlock[i] = CMemorySystem::HeapAllocate (nBytes + 4096, HEAP_DMA30);
+		if (m_pOwnBlock[i] == 0)
+		{
+			while (i-- > 0)
+			{
+				CMemorySystem::HeapFree (m_pOwnBlock[i]);
+			}
+			CLogger::Get ()->Write ("video", LogWarning, "No memory for the pages");
+			return FALSE;
+		}
+	}
+	for (unsigned i = 0; i < FB_MAX_PAGES; i++)
+	{
+		m_pPageBase[i] = (u8 *) (((uintptr) m_pOwnBlock[i] + 4095) & ~(uintptr) 4095);
+	}
+	m_bOwnPages = TRUE;
+	m_nPages = FB_MAX_PAGES;
+	ClearPages ();
+	return TRUE;
+}
+
+// Vuelve a la página del firmware
+void CVideo::FreeOwnPages (void)
+{
+	if (!m_bOwnPages)
+	{
+		return;
+	}
+	for (unsigned i = 0; i < FB_MAX_PAGES; i++)
+	{
+		CMemorySystem::HeapFree (m_pOwnBlock[i]);
+	}
+	m_bOwnPages = FALSE;
+	m_nPages = 1;
+	if (m_pFrameBuffer != 0)
+	{
+		m_pPageBase[0] = (u8 *) (uintptr) m_pFrameBuffer->GetBuffer ();
+	}
+}
+#endif
 
 void CVideo::Present (const TPixel *pScreen, const TWideLines *pWide)
 {
@@ -391,6 +675,10 @@ void CVideo::Flip (void)
 	}
 	if (m_nPages > 1)
 	{
+#if RASPPI >= 5
+		m_nPage = CPi5Plane::Get ()->Flip (m_nPage);
+		return;
+#endif
 		m_pFrameBuffer->SetVirtualOffset (0, m_nPage * m_nFBHeight);
 		m_nPage = (m_nPage + 1) % m_nPages;	// la siguiente: ni la que se ve ni la que se va a ver
 	}
@@ -502,11 +790,62 @@ void CVideo::Render (const TPixel *pScreen, const TWideLines *pWide)
 		pWide = 0;
 	}
 
-	unsigned nPitch = m_pFrameBuffer->GetPitch ();
-	u8 *pBase = (u8 *) (uintptr) m_pFrameBuffer->GetBuffer ()
-		    + (m_nPage * m_nFBHeight + m_nOffsetY) * nPitch + m_nOffsetX * sizeof (TPixel);
-
+	unsigned nPitch = m_nPagePitch;
 	unsigned nWidth = m_Visible.nWidth;
+
+#if RASPPI >= 5
+	if (m_bHvsScale)
+	{
+		// tal cual, arriba a la izquierda: la amplía el HVS
+		u8 *pPage = m_pPageBase[m_nPage];
+		unsigned nLineBytes = nWidth * sizeof (TPixel);
+		unsigned nRows = m_Visible.nHeight;
+		if (!m_bScanlines)
+		{
+			for (unsigned y = 0; y < nRows; y++)
+			{
+				memcpy (pPage + y * nPitch,
+					pScreen + (m_Visible.y + y) * SCREEN_WIDTH + m_Visible.x,
+					nLineBytes);
+			}
+		}
+		else
+		{
+			// las líneas de pantalla, con su ancho del Spectrum: cada una
+			// es la de su línea de origen o, la última del grupo, oscura
+			nRows = m_nRepeat == 0 ? m_nOutHeight : m_Visible.nHeight * m_nRepeat;
+			for (unsigned y = 0; y < nRows; y++)
+			{
+				unsigned nSrc;
+				boolean bDim;
+				if (m_nRepeat == 0)
+				{
+					nSrc = m_pYMap[y];
+					bDim = m_pYDim[y];
+				}
+				else
+				{
+					nSrc = y / m_nRepeat;
+					bDim = y % m_nRepeat == m_nRepeat - 1;
+				}
+				const TPixel *pSrc = pScreen + (m_Visible.y + nSrc) * SCREEN_WIDTH + m_Visible.x;
+				TPixel *pDest = (TPixel *) (pPage + y * nPitch);
+				if (bDim)
+				{
+					DimPixels (pDest, pSrc, nWidth);
+				}
+				else
+				{
+					memcpy (pDest, pSrc, nLineBytes);
+				}
+			}
+		}
+		CleanAndInvalidateDataCacheRange ((uintptr) pPage, nRows * nPitch);
+		return;
+	}
+#endif
+
+	u8 *pBase = m_pPageBase[m_nPage] + m_nOffsetY * nPitch + m_nOffsetX * sizeof (TPixel);
 
 	if (m_nRepeat == 1)
 	{
@@ -624,6 +963,21 @@ void CVideo::Render (const TPixel *pScreen, const TWideLines *pWide)
 			CopyPixels (pDest, m_bScanlines ? m_pDimBuf : pRow, nLineBytes);
 		}
 	}
+
+#if RASPPI >= 5
+	// Las páginas propias tienen caché: a la memoria, para el HVS
+	// (solo las líneas dibujadas: el resto de la página sigue en negro)
+	if (m_bOwnPages)
+	{
+		unsigned nRows = m_nRepeat == 0 ? m_nOutHeight : m_Visible.nHeight * m_nRepeat;
+		if (m_nOffsetY + nRows > m_nFBHeight)
+		{
+			nRows = m_nFBHeight - m_nOffsetY;
+		}
+		CleanAndInvalidateDataCacheRange ((uintptr) (m_pPageBase[m_nPage] + m_nOffsetY * nPitch),
+						  nRows * nPitch);
+	}
+#endif
 }
 
 void CVideo::FillRect (TPixel *pScreen, int x, int y, int w, int h, u8 nColor)
@@ -681,6 +1035,10 @@ const u8 *CVideo::GetGlyph (unsigned nCode) const
 	{
 		return m_pFont + (nCode - 32) * 8;
 	}
+	if (nCode >= 0x400 && nCode < 0x460)
+	{
+		return m_CyrIndex[nCode - 0x400] != 0xFF ? m_ExtGlyph[m_CyrIndex[nCode - 0x400]] : m_pFont + ('?' - 32) * 8;
+	}
 	for (unsigned i = 0; i < m_nExtGlyphs; i++)
 	{
 		if (m_ExtCode[i] == nCode)
@@ -692,13 +1050,20 @@ const u8 *CVideo::GetGlyph (unsigned nCode) const
 }
 
 // El texto va en UTF-8 (nMaxChars cuenta caracteres, no bytes). Un byte que
-// no forma UTF-8 válido se toma como Latin-1.
+// no forma UTF-8 válido se toma como Latin-1, menos el principio de una letra
+// cortada al final (un texto copiado en un búfer que se ha quedado corto: en
+// ruso cada letra son dos bytes), que no se dibuja.
 void CVideo::DrawText (TPixel *pScreen, int x, int y, const char *pText, u8 nInk, u8 nPaper,
 		       int nMaxChars)
 {
 	const u8 *p = (const u8 *) pText;
 	for (int n = 0; *p != '\0' && n < nMaxChars; n++, x += 8)
 	{
+		if (   (*p >= 0xC0 && p[1] == '\0')
+		    || (*p >= 0xE0 && (p[1] & 0xC0) == 0x80 && p[2] == '\0'))
+		{
+			break;
+		}
 		unsigned nCode = *p++;
 		if (nCode >= 0xC0 && nCode < 0xF0 && (*p & 0xC0) == 0x80)
 		{
@@ -760,6 +1125,7 @@ static const struct { u16 nCode; char cBase; u8 nMark; } Composed[] =
 	{0x179, 'Z', MarkAcute}, {0x17A, 'z', MarkAcute}, {0x17B, 'Z', MarkDot}, {0x17C, 'z', MarkDot},
 	{0x17D, 'Z', MarkCaron}, {0x17E, 'z', MarkCaron},
 	{0x218, 'S', MarkCedilla}, {0x219, 's', MarkCedilla}, {0x21A, 'T', MarkCedilla}, {0x21B, 't', MarkCedilla},
+	{0x401, 'E', MarkDiaer}, {0x451, 'e', MarkDiaer},		// Ё ё (cirílico)
 };
 
 // Marcas de arriba: dos filas (0 y 1)
@@ -815,6 +1181,67 @@ static const struct { u16 nCode; u8 Rows[8]; } Drawn[] =
 	{0x2193, {0x00, 0x10, 0x10, 0x10, 0x54, 0x38, 0x10, 0x00}},	// ↓
 };
 
+
+// Cirílico (ruso): las letras que son iguales que una latina (o el 3, para la
+// З) salen de la ROM; las demás, dibujadas aquí al estilo de la ROM (no
+// copiadas de ninguna ROM rusa). Ё y ё, con la diéresis (ver Composed).
+static const struct { u16 nCode; char cROM; } CyrROM[] =
+{
+	{0x410, 'A'}, {0x412, 'B'}, {0x415, 'E'}, {0x417, '3'}, {0x41A, 'K'}, {0x41C, 'M'},
+	{0x41D, 'H'}, {0x41E, 'O'}, {0x420, 'P'}, {0x421, 'C'}, {0x422, 'T'}, {0x425, 'X'},
+	{0x430, 'a'}, {0x435, 'e'}, {0x43E, 'o'}, {0x440, 'p'}, {0x441, 'c'}, {0x443, 'y'},
+	{0x445, 'x'},
+};
+
+static const struct { u16 nCode; u8 Rows[8]; } CyrDrawn[] =
+{
+	{0x411, {0x00, 0x7E, 0x40, 0x7C, 0x42, 0x42, 0x7C, 0x00}},	// Б
+	{0x413, {0x00, 0x7E, 0x40, 0x40, 0x40, 0x40, 0x40, 0x00}},	// Г
+	{0x414, {0x00, 0x1C, 0x24, 0x24, 0x24, 0x24, 0x7E, 0x42}},	// Д
+	{0x416, {0x00, 0x92, 0x54, 0x38, 0x38, 0x54, 0x92, 0x00}},	// Ж
+	{0x418, {0x00, 0x42, 0x46, 0x4A, 0x52, 0x62, 0x42, 0x00}},	// И
+	{0x419, {0x24, 0x18, 0x42, 0x46, 0x4A, 0x62, 0x42, 0x00}},	// Й
+	{0x41B, {0x00, 0x3E, 0x22, 0x22, 0x22, 0x22, 0x62, 0x00}},	// Л
+	{0x41F, {0x00, 0x7E, 0x42, 0x42, 0x42, 0x42, 0x42, 0x00}},	// П
+	{0x423, {0x00, 0x42, 0x42, 0x42, 0x3E, 0x02, 0x3C, 0x00}},	// У
+	{0x424, {0x00, 0x10, 0x7C, 0x92, 0x92, 0x7C, 0x10, 0x00}},	// Ф
+	{0x426, {0x00, 0x44, 0x44, 0x44, 0x44, 0x44, 0x7E, 0x02}},	// Ц
+	{0x427, {0x00, 0x42, 0x42, 0x42, 0x3E, 0x02, 0x02, 0x00}},	// Ч
+	{0x428, {0x00, 0x92, 0x92, 0x92, 0x92, 0x92, 0xFE, 0x00}},	// Ш
+	{0x429, {0x00, 0x92, 0x92, 0x92, 0x92, 0x92, 0xFE, 0x02}},	// Щ
+	{0x42A, {0x00, 0xC0, 0x40, 0x78, 0x44, 0x44, 0x78, 0x00}},	// Ъ
+	{0x42B, {0x00, 0x82, 0x82, 0xF2, 0x8A, 0x8A, 0xF2, 0x00}},	// Ы
+	{0x42C, {0x00, 0x40, 0x40, 0x7C, 0x42, 0x42, 0x7C, 0x00}},	// Ь
+	{0x42D, {0x00, 0x3C, 0x42, 0x1E, 0x02, 0x42, 0x3C, 0x00}},	// Э
+	{0x42E, {0x00, 0x9C, 0xA2, 0xE2, 0xA2, 0xA2, 0x9C, 0x00}},	// Ю
+	{0x42F, {0x00, 0x3E, 0x42, 0x42, 0x3E, 0x22, 0x42, 0x00}},	// Я
+	{0x431, {0x00, 0x0C, 0x30, 0x78, 0x44, 0x44, 0x38, 0x00}},	// б
+	{0x432, {0x00, 0x00, 0x78, 0x44, 0x78, 0x44, 0x78, 0x00}},	// в
+	{0x433, {0x00, 0x00, 0x7C, 0x40, 0x40, 0x40, 0x40, 0x00}},	// г
+	{0x434, {0x00, 0x00, 0x18, 0x28, 0x28, 0x28, 0x7C, 0x44}},	// д
+	{0x436, {0x00, 0x00, 0x92, 0x54, 0x38, 0x54, 0x92, 0x00}},	// ж
+	{0x437, {0x00, 0x00, 0x78, 0x04, 0x38, 0x04, 0x78, 0x00}},	// з
+	{0x438, {0x00, 0x00, 0x44, 0x4C, 0x54, 0x64, 0x44, 0x00}},	// и
+	{0x439, {0x44, 0x38, 0x44, 0x4C, 0x54, 0x64, 0x44, 0x00}},	// й
+	{0x43A, {0x00, 0x00, 0x48, 0x50, 0x60, 0x50, 0x48, 0x00}},	// к
+	{0x43B, {0x00, 0x00, 0x3C, 0x24, 0x24, 0x24, 0x64, 0x00}},	// л
+	{0x43C, {0x00, 0x00, 0x44, 0x6C, 0x54, 0x44, 0x44, 0x00}},	// м
+	{0x43D, {0x00, 0x00, 0x44, 0x44, 0x7C, 0x44, 0x44, 0x00}},	// н
+	{0x43F, {0x00, 0x00, 0x7C, 0x44, 0x44, 0x44, 0x44, 0x00}},	// п
+	{0x442, {0x00, 0x00, 0x7C, 0x10, 0x10, 0x10, 0x10, 0x00}},	// т
+	{0x444, {0x00, 0x10, 0x7C, 0x92, 0x92, 0x92, 0x7C, 0x10}},	// ф
+	{0x446, {0x00, 0x00, 0x48, 0x48, 0x48, 0x48, 0x7C, 0x04}},	// ц
+	{0x447, {0x00, 0x00, 0x44, 0x44, 0x3C, 0x04, 0x04, 0x00}},	// ч
+	{0x448, {0x00, 0x00, 0x92, 0x92, 0x92, 0x92, 0xFE, 0x00}},	// ш
+	{0x449, {0x00, 0x00, 0x92, 0x92, 0x92, 0x92, 0xFE, 0x02}},	// щ
+	{0x44A, {0x00, 0x00, 0xC0, 0x40, 0x78, 0x44, 0x78, 0x00}},	// ъ
+	{0x44B, {0x00, 0x00, 0x84, 0x84, 0xE4, 0x94, 0xE4, 0x00}},	// ы
+	{0x44C, {0x00, 0x00, 0x40, 0x40, 0x78, 0x44, 0x78, 0x00}},	// ь
+	{0x44D, {0x00, 0x00, 0x78, 0x04, 0x3C, 0x04, 0x78, 0x00}},	// э
+	{0x44E, {0x00, 0x00, 0x98, 0xA4, 0xE4, 0xA4, 0x98, 0x00}},	// ю
+	{0x44F, {0x00, 0x00, 0x3C, 0x44, 0x3C, 0x24, 0x44, 0x00}},	// я
+};
+
 void CVideo::BuildExtFont (void)
 {
 	m_nExtGlyphs = 0;
@@ -835,6 +1262,17 @@ void CVideo::BuildExtFont (void)
 	{
 		m_ExtCode[m_nExtGlyphs] = Drawn[i].nCode;
 		memcpy (m_ExtGlyph[m_nExtGlyphs++], Drawn[i].Rows, 8);
+	}
+
+	for (unsigned i = 0; i < sizeof CyrROM / sizeof CyrROM[0] && m_nExtGlyphs < EXT_GLYPHS; i++)
+	{
+		m_ExtCode[m_nExtGlyphs] = CyrROM[i].nCode;
+		memcpy (m_ExtGlyph[m_nExtGlyphs++], m_pFont + (CyrROM[i].cROM - 32) * 8, 8);
+	}
+	for (unsigned i = 0; i < sizeof CyrDrawn / sizeof CyrDrawn[0] && m_nExtGlyphs < EXT_GLYPHS; i++)
+	{
+		m_ExtCode[m_nExtGlyphs] = CyrDrawn[i].nCode;
+		memcpy (m_ExtGlyph[m_nExtGlyphs++], CyrDrawn[i].Rows, 8);
 	}
 
 	for (unsigned i = 0; i < sizeof Composed / sizeof Composed[0] && m_nExtGlyphs < EXT_GLYPHS; i++)
@@ -890,5 +1328,16 @@ void CVideo::BuildExtFont (void)
 
 		m_ExtCode[m_nExtGlyphs] = Composed[i].nCode;
 		memcpy (m_ExtGlyph[m_nExtGlyphs++], Rows, 8);
+	}
+
+	// el cirílico (0400-045F), sin buscar en la lista: un texto en ruso
+	// tiene casi todas las letras ahí
+	memset (m_CyrIndex, 0xFF, sizeof m_CyrIndex);
+	for (unsigned i = 0; i < m_nExtGlyphs; i++)
+	{
+		if (m_ExtCode[i] >= 0x400 && m_ExtCode[i] < 0x460)
+		{
+			m_CyrIndex[m_ExtCode[i] - 0x400] = (u8) i;
+		}
 	}
 }

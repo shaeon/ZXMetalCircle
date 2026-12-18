@@ -101,6 +101,7 @@ public:
 	// m_ROMSink (en los demás modelos se pierde)
 	const u8 *GetLowRAM (void) const		{ return m_ROMSink; }
 	const u8 *GetBasicROM (void) const		{ return m_pBasicROM; }	// la de LD-BYTES
+	const u8 *GetROMBank (unsigned n) const		{ return m_ROM[n & 3]; }	// (Spec256)
 	const u8 *GetScreenPage (void) const		{ return m_pScreenPage; }
 
 	// TC2068/TS2068: puerto F4 (HSR) y bit 7 del FF (EXROM en lugar de DOCK);
@@ -152,6 +153,10 @@ public:
 	// Después, UpdatePaging
 	void SetTKMEM (boolean bOn)			{ m_bTKMEM = bOn; }
 	boolean IsTKMEM (void) const			{ return m_bTKMEM; }
+	// Pantalla sombra con la TKMEM-128 (tkshadow=, no está en la placa
+	// real): el bit 3 del 7FFD pone en la pantalla el banco 7 de fuera, como
+	// en el 128K. Después, UpdatePaging
+	void SetTKShadow (boolean bOn)			{ m_bTKShadow = bOn; }
 	// Pentagon 1024: el puerto EFF7 (se guarda en el sitio del 1FFD, como
 	// en el .SZX de Fuse): bit 0, 16 colores; bit 2, modo 128K (el bit 5 del
 	// 7FFD bloquea, como siempre); bit 3, la RAM 0 en lugar de la ROM
@@ -187,6 +192,26 @@ public:
 	// La ROM que se ve abajo (0-1 en el 128K, 0-3 en el +2A/+3; 0 en el 48K)
 	unsigned GetROMNumber (void) const;
 
+	// Para el depurador: el banco de RAM de esa página de 16 KB (-1: no es RAM)
+	int RAMBankOf (const u8 *pPage) const
+	{
+		return pPage >= m_RAM[0] && pPage < m_RAM[RAM_BANKS] ? (int) ((pPage - m_RAM[0]) / 0x4000) : -1;
+	}
+	// Para el depurador: un trozo sin memoria detrás (16K) y de qué ROM es
+	// un puntero (0-3; -1: de ninguna)
+	boolean IsNoRAM (const u8 *p) const	{ return p >= m_NoRAM && p < m_NoRAM + sizeof m_NoRAM; }
+	int ROMIndexOf (const u8 *p) const
+	{
+		for (unsigned i = 0; i < 4; i++)
+		{
+			if (m_ROM[i] != 0 && p >= m_ROM[i] && p < m_ROM[i] + 0x4000)
+			{
+				return (int) i;
+			}
+		}
+		return -1;
+	}
+
 private:
 	// Los dos trozos de 8 KB de la página de 16 KB nSlot
 	void SyncChunks (unsigned nSlot)
@@ -205,6 +230,7 @@ private:
 	const TMachineTiming *m_pTiming;
 
 	boolean m_bTKMEM;
+	boolean m_bTKShadow;
 	u8 m_RAM[RAM_BANKS][0x4000];	// 8 en los 128K; 32 en el Pentagon 512; 64 en el 1024
 	u8 m_ROMSink[0x4000];		// destino de las escrituras en ROM
 	u8 m_NoRAM[0x4000];		// memoria inexistente (16K): se lee 0xFF

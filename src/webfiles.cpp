@@ -142,3 +142,157 @@ bool WebIsSystem (const char *pPath)
 	       || HasExt (Path, ".bin") || HasExt (Path, ".hlp")
 	       || StartsWith (Path, "LICENCE") || StartsWith (Path, "wpa_supplicant.conf");
 }
+
+// El editor de textos
+
+bool WebIsTextName (const char *pName)
+{
+	static const char *Exts[] = {".txt", ".cfg", ".ini", ".conf", ".pok", ".md", ".log", ".csv",
+				     ".json", ".xml", ".nfo", ".diz", ".asm", ".htm", ".html", ".sh"};
+	for (unsigned i = 0; i < sizeof Exts / sizeof Exts[0]; i++)
+	{
+		if (HasExt (pName, Exts[i]))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool WebTextIsBinary (const unsigned char *pData, unsigned nLength)
+{
+	return memchr (pData, 0, nLength) != 0;
+}
+
+// Bytes de la secuencia UTF-8 que empieza en p (0: no es una válida)
+static unsigned UTF8Sequence (const unsigned char *p, unsigned nLeft)
+{
+	unsigned n = p[0] < 0x80 ? 1 : (p[0] & 0xE0) == 0xC0 ? 2 : (p[0] & 0xF0) == 0xE0 ? 3
+		   : (p[0] & 0xF8) == 0xF0 ? 4 : 0;
+	if (n == 0 || n > nLeft || (n == 2 && p[0] < 0xC2))
+	{
+		return 0;
+	}
+	for (unsigned i = 1; i < n; i++)
+	{
+		if ((p[i] & 0xC0) != 0x80)
+		{
+			return 0;
+		}
+	}
+	return n;
+}
+
+void WebTextDetect (const unsigned char *pData, unsigned nLength, TWebTextFormat *pFormat)
+{
+	pFormat->bLatin1 = false;
+	for (unsigned i = 0; i < nLength; )
+	{
+		unsigned n = UTF8Sequence (pData + i, nLength - i);
+		if (n == 0)
+		{
+			pFormat->bLatin1 = true;
+			break;
+		}
+		i += n;
+	}
+	// CRLF si la primera línea acaba así
+	const unsigned char *pLF = (const unsigned char *) memchr (pData, '\n', nLength);
+	pFormat->bCRLF = pLF != 0 && pLF > pData && pLF[-1] == '\r';
+	pFormat->bFinalNewline = nLength > 0 && pData[nLength - 1] == '\n';
+}
+
+unsigned WebTextToEditor (const unsigned char *pData, unsigned nLength, const TWebTextFormat &rFormat,
+			  char *pOut, unsigned nOutSize)
+{
+	unsigned nOut = 0;
+	for (unsigned i = 0; i < nLength && nOut + 3 <= nOutSize; i++)
+	{
+		unsigned char c = pData[i];
+		if (c == '\r' && i + 1 < nLength && pData[i + 1] == '\n')
+		{
+			continue;			// (el '\n' va solo)
+		}
+		if (rFormat.bLatin1 && c >= 0x80)
+		{
+			pOut[nOut++] = (char) (0xC0 | (c >> 6));
+			pOut[nOut++] = (char) (0x80 | (c & 0x3F));
+		}
+		else
+		{
+			pOut[nOut++] = (char) c;
+		}
+	}
+	if (nOutSize > 0)
+	{
+		pOut[nOut < nOutSize ? nOut : nOutSize - 1] = '\0';
+	}
+	return nOut;
+}
+
+unsigned WebTextFromEditor (const char *pText, unsigned nLength, const TWebTextFormat &rFormat,
+			    bool bOneLine, unsigned char *pOut, unsigned nOutSize)
+{
+	const unsigned char *p = (const unsigned char *) pText;
+	unsigned nOut = 0;
+	auto Put = [&] (unsigned char c) { if (nOut < nOutSize) pOut[nOut++] = c; };
+	for (unsigned i = 0; i < nLength; )
+	{
+		unsigned char c = p[i];
+		if (c == '\r')
+		{
+			// "\r\n" o "\r" solo: un salto de línea
+			i += i + 1 < nLength && p[i + 1] == '\n' ? 2 : 1;
+			c = '\n';
+		}
+		else
+		{
+			i++;
+		}
+		if (c == '\n')
+		{
+			if (bOneLine)
+			{
+				Put (' ');
+			}
+			else
+			{
+				if (rFormat.bCRLF)
+				{
+					Put ('\r');
+				}
+				Put ('\n');
+			}
+			continue;
+		}
+		if (rFormat.bLatin1 && c >= 0x80)
+		{
+			unsigned n = UTF8Sequence (p + i - 1, nLength - (i - 1));
+			unsigned nCode = 0;
+			if (n == 2)
+			{
+				nCode = ((c & 0x1F) << 6) | (p[i] & 0x3F);
+			}
+			Put (n == 2 && nCode <= 0xFF ? (unsigned char) nCode : '?');
+			i += n > 1 ? n - 1 : 0;
+			continue;
+		}
+		Put (c);
+	}
+	if (bOneLine)
+	{
+		while (nOut > 0 && pOut[nOut - 1] == ' ')
+		{
+			nOut--;
+		}
+		if (rFormat.bFinalNewline)
+		{
+			if (rFormat.bCRLF)
+			{
+				Put ('\r');
+			}
+			Put ('\n');
+		}
+	}
+	return nOut;
+}

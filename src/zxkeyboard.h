@@ -190,6 +190,11 @@ public:
 	void TickHeld (void);			// una vez por cuadro emulado
 	boolean IsHolding (void) const		{ return m_nHeldFrames != 0; }
 
+	// ¿Hay algo pulsado de verdad? (teclas del PC, del GPIO o de los mandos,
+	// y el joystick; no lo que se teclea solo): el modo kiosco, para volver a
+	// empezar si nadie juega
+	boolean IsAnyInput (void) const;
+
 private:
 	u8 GetJoystickState (unsigned nPlayer) const;	// 0 = jugador 1, 1 = jugador 2
 	unsigned PlayerWithMode (TJoystickMode Mode) const;	// el jugador con ese joystick, o 2

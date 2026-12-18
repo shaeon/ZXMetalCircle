@@ -14,6 +14,7 @@
 #define _zx_spectrum_h
 
 #include "machine.h"
+#include "debugtarget.h"
 #include "machinebase.h"
 #include "ula.h"
 #include "zxmemory.h"
@@ -38,13 +39,16 @@
 #include "zxkeyboard.h"
 #include "z80.h"
 #include "z80operations.h"
+#include "spec256.h"
+#include "spec256file.h"
+#include "spec256video.h"
 #include <circle/types.h>
 
 class CSnapshot;
 
 // final: nadie hereda de CSpectrum, así que sus propias llamadas a lo de
 // CMachine (RunFrame, WriteMemory...) siguen siendo directas, sin tabla virtual
-class CSpectrum final : public Z80operations, public CMachine
+class CSpectrum final : public Z80operations, public CMachine, public CDebugTarget
 {
 	friend class CSnapshot;		// carga y grabación de snapshots
 
@@ -66,7 +70,7 @@ public:
 	const TFileType *GetFileTypes (void) const override;
 	CMachineInput *GetInput (void) override			{ return m_pKeyboard; }
 	// Estado: .Z80, .SNA y .SZX (y se cargan .SP); en snapshot.cpp
-	unsigned GetStateFormats (void) const override			{ return 3; }
+	unsigned GetStateFormats (void) const override			{ return 4; }	// (el 3, el .256 de Spec256)
 	const char *GetStateExt (unsigned nFormat) const override;
 	const char *LoadState (const u8 *pData, unsigned nSize, const char *pFileName) override;
 	const char *CanSaveState (void) const override;
@@ -88,6 +92,69 @@ public:
 
 	// Ejecuta un cuadro completo (50 Hz) y genera imagen y sonido
 	void RunFrame (void) override;
+
+	// Para el depurador de la web (kerneldebug.cpp): la CPU, el t-state del
+	// cuadro y la memoria, solo para mirar
+	const Z80 *GetCPU (void) const		{ return &m_CPU; }
+	int GetFrameTstate (void) const		{ return m_nTstates; }
+	const CMemory *GetMemory (void) const	{ return &m_Mem; }
+	// Puntos de parada y paso a paso (los del kernel; 0: ninguno). Si paran,
+	// RunFrame vuelve con el cuadro a medias (IsFrameOpen) y la siguiente
+	// llamada sigue desde ahí
+	void SetDebug (CDebugControl *pDebug)
+	{
+		m_pDebug = pDebug;
+		if (pDebug != 0)
+		{
+			pDebug->SetRegReader (DebugReg, this);
+			pDebug->SetPortNamer (DebugPortName, this);
+		}
+	}
+	boolean IsFrameOpen (void) const	{ return m_bFrameOpen; }
+	// Cuadros desde el último reset (o cambio de modelo): el del depurador
+	unsigned GetFrameCount (void) const	{ return m_nFrameCount; }
+	static int DebugBankOf (uint16_t nAddress, void *pParam);
+	// Qué ve la CPU en la memoria, por zonas (debugtarget.h): pKind "ram",
+	// "rom", "none", "mfrom", "mfram", "divrom", "divram", "trdos", "if1",
+	// "if2", "lec", "dock", "exrom", "prof", "snflash", "snram", "snw5100" u
+	// "other". Dentro de cada trozo de 16 KB
+	typedef ::TDebugRegion TDebugRegion;
+	unsigned DebugRegions (TDebugRegion *pRegions, unsigned nMax) const override;
+
+	// CDebugTarget (el depurador de la web)
+	const Z80 *DebugCPU (void) const override	{ return &m_CPU; }
+	Z80 *DebugCPUWrite (void) override		{ return &m_CPU; }
+	const char *DebugModelName (void) const override	{ return m_pTiming->pName; }
+	int DebugTstate (void) const override		{ return GetFrameTstate (); }
+	unsigned DebugFrameTstates (void) const override	{ return m_pTiming->nTstatesFrame; }
+	unsigned DebugLineTstates (void) const override	{ return m_pTiming->nTstatesLine; }
+	int DebugFirstPaperTstate (void) const override	{ return m_pTiming->nFirstScrByte; }
+	unsigned DebugFrameCount (void) const override	{ return m_nFrameCount; }
+	boolean DebugIsFrameOpen (void) const override	{ return m_bFrameOpen; }
+	uint8_t DebugPeek (uint16_t nAddress) const override	{ return DebugRead (nAddress, (void *) this); }
+	void DebugPoke (uint16_t nAddress, int nBank, uint8_t nValue) override	{ DebugWrite (nAddress, nBank, nValue); }
+	int DebugBank (uint16_t nAddress) const override	{ return DebugBankOf (nAddress, (void *) this); }
+	unsigned DebugBankCount (void) const override;
+	uint8_t DebugBankPeek (unsigned nBank, uint16_t nOffset) const override;
+	uint8_t DebugPlanePeek (unsigned nPlane, int nBank, uint16_t nAddress) const override;
+	void DebugAttach (CDebugControl *pDebug) override	{ SetDebug (pDebug); }
+	void DebugWatch (CDebugControl *pWatch) override	{ SetWatch (pWatch); }
+	unsigned DebugJSON (char *pBuffer, unsigned nSize) const override;
+	unsigned DebugScreen (u8 *pBuffer, unsigned nSize) override;
+	// Qué contesta en un puerto ahora (código para la página; ver PortDevice)
+	static const char *DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam);
+	const char *PortDevice (uint16_t nPort, boolean bIn, uint8_t nValue) const;
+	const char *PortDeviceOne (uint16_t nPort, boolean bIn, uint8_t nValue) const;	// (el primero)
+private:
+	void DebugPart (unsigned nPart, TDebugRegion *pR) const;
+public:
+	static uint8_t DebugRead (uint16_t nAddress, void *pParam);
+	static uint16_t DebugReg (unsigned nReg, void *pParam);
+	void DebugWrite (uint16_t nAddress, int nBank, uint8_t nValue);
+	Z80 *GetCPUForDebug (void)		{ return &m_CPU; }
+	// Vigilancias del depurador: cada acceso a la memoria y a los puertos se
+	// le cuenta (0: ninguna; el kernel la pone solo si hay alguna)
+	void SetWatch (CDebugControl *pWatch)	{ m_pWatch = pWatch; }
 
 	// Imagen: SCREEN_WIDTH x SCREEN_HEIGHT píxeles RGB565
 	TPixel *GetScreenBuffer (void) override	{ return m_ULA.GetScreen (); }
@@ -278,6 +345,11 @@ public:
 	// puesto, cambiarla hace un reset
 	void SetTKMEM (boolean bOn);
 	boolean GetTKMEM (void) const		{ return m_bTKMEMWanted; }
+	// y la pantalla sombra con ella (tkshadow=; el bit 3 del 7FFD, como en
+	// el 128K: no lo hace la placa real, es para juegos como La abadía del
+	// crimen). Sin reset
+	void SetTKShadow (boolean bOn);
+	boolean GetTKShadow (void) const	{ return m_bTKShadow; }
 	boolean IsTKMEMActive (void) const	{ return m_Mem.IsTKMEM (); }
 	// Scorpion con la ProfROM (scorpprof=, roms/profrom.rom de 256 KB): cuatro
 	// juegos de las cuatro ROMs de 16 KB; con el monitor puesto, leer de
@@ -370,7 +442,7 @@ public:
 	// ULAplus (64 colores, puertos 0xBF3B/0xFF3B)
 	// ULAplus (ulaplus=): no en los Timex, que llevan otro chip
 	void SetULAplusEnabled (boolean bEnabled)
-		{ m_bULAplusWanted = bEnabled; m_ULA.SetULAplusEnabled (bEnabled && !m_bTimex); }
+		{ m_bULAplusWanted = bEnabled; m_ULA.SetULAplusEnabled (bEnabled && !m_bTimex && !ModelHas (m_Model, MODEL_SPEC256)); }
 	// SCLD de los Timex: puerto FF (modo de vídeo, INT, DOCK/EXROM) y F4 (HSR)
 	u8 GetSCLDPortFF (void) const		{ return m_nSCLD; }
 	// Timex: los puertos FF y F4 del SCLD (snapshots; nada en los demás)
@@ -437,10 +509,71 @@ public:
 	void poke16 (uint16_t address, RegisterPair word) override;
 	uint8_t inPort (uint16_t port) override;
 	void outPort (uint16_t port, uint8_t value) override;
+	// lo de verdad (los de arriba avisan a las vigilancias)
+	uint8_t FetchOpcode (uint16_t address);
+	uint8_t Peek8 (uint16_t address);
+	uint16_t Peek16 (uint16_t address);
+	uint8_t InPort (uint16_t port);
+	void OutPort (uint16_t port, uint8_t value);
 	void addressOnBus (uint16_t address, int32_t wstates) override;
 	void interruptHandlingTime (int32_t wstates) override;
 	bool isActiveINT (void) override;
 	uint8_t breakpoint (uint16_t address, uint8_t opcode) override;
+	void execDone (void) override;
+
+	// Spec256, los planos: 0 la ROM del 48K (en el 128K, la 1), 1 la 0 del 128K, y
+	// los 8 bancos de RAM, de 16K cada uno
+#define SPEC256_REGION_ROM1	0
+#define SPEC256_REGION_ROM0	1
+#define SPEC256_REGION_BANK0	2
+#define SPEC256_REGIONS		10
+	// Spec256: los 8 carriles detrás del Z80, con los planos de la memoria
+	// (los de las ROM, de solo lectura) copia de ella (bench=2). Con FALSE,
+	// fuera
+	boolean AttachSpec256 (boolean bOn);
+	boolean IsSpec256Attached (void) const	{ return m_pSpec256 != 0; }
+
+	// Un juego de Spec256 (spec256file.h): pasa al modelo Spec256 (o al
+	// Spec256 128K) y lo arranca con sus colores. 0 si va bien; si no, el
+	// error (sin memoria). Un reset u otro modelo lo quitan (queda el 48K con
+	// AY, o el 128K)
+	const char *LoadSpec256 (const TSpec256Game *pGame);
+	// F8: el juego como está ahora, en un .256 (SPEC256_256_SIZE bytes)
+	boolean SaveSpec256 (uint8_t *pOut);
+	boolean IsSpec256Game (void) const	{ return m_pSpec256Video != 0; }
+	unsigned GetSpec256Background (void) const	{ return m_nSpec256BG; }
+	// Los planos de una dirección (0 sin el motor), para las pruebas y el depurador
+	uint64_t GetSpec256Planes (uint16_t nAddress) const	{ return m_pSpec256 != 0 ? m_pSpec256->Peek (nAddress) : 0; }
+	// Los de un banco de RAM (0-7)
+	uint64_t GetSpec256BankPlanes (unsigned nBank, uint16_t nOffset) const
+		{ return m_pSpec256 != 0 && nBank < 8 ? m_pSpec256Planes[(SPEC256_REGION_BANK0 + nBank) * 0x4000 + (nOffset & 0x3FFF)] : 0; }
+	// «Colores»: los del juego (FALSE) o los originales (TRUE)
+	void SetSpec256Original (boolean bOriginal)	{ m_bSpec256Original = bOriginal; }
+	boolean IsSpec256Original (void) const	{ return m_bSpec256Original; }
+	// «Mezcla de atributos»: según el juego (TRUE) o ninguna
+	void SetSpec256Mix (boolean bMix);
+	boolean IsSpec256Mix (void) const	{ return m_bSpec256Mix; }
+
+private:
+	typedef CSpec256Engine<TSpec256Swar> CSpec256;
+	CSpec256 *m_pSpec256;
+	u64 *m_pSpec256Planes;
+	void Spec256MapSlots (void);		// los de lo paginado, en el motor
+	TSpec256Game *m_pSpec256Game;		// lo del juego (para F8)
+	boolean m_bSpec256Begin;		// la siguiente execute empieza instrucción
+	CSpec256Video *m_pSpec256Video;		// con un juego cargado
+	boolean m_bSpec256Original;
+	boolean m_bSpec256Mix;
+	boolean m_bSpec256Issue2;		// el juego quiere el puerto FE como un Issue 2
+	unsigned m_nSpec256Master;		// códigos cambiados para el maestro (RUL1)
+	TSpec256MasterRule m_Spec256Master[SPEC256_MAX_MASTER];
+	unsigned m_nSpec256BGRules;		// las reglas que eligen el fondo (BGX1)
+	TSpec256BGRule *m_pSpec256BGRules;
+	uint8_t m_nSpec256BGDefault;
+	unsigned m_nSpec256BG;			// el fondo de ahora
+	TSpec256Master Spec256State (void) const;
+	static uint8_t Spec256Read (uint16_t nAddress, void *pParam);
+	static uint8_t Spec256ReadPhys (uint32_t nPhys, void *pParam);
 
 private:
 	void UpdatePaging (void);
@@ -496,6 +629,10 @@ private:
 	CZXKeyboard *m_pKeyboard;
 	CTape *m_pTape;
 	Z80 m_CPU;
+	CDebugControl *m_pDebug;	// el depurador (SetDebug)
+	CDebugControl *m_pWatch;	// el mismo, si hay vigilancias (SetWatch)
+	boolean m_bFrameOpen;		// RunFrame paró a medias (el depurador)
+	unsigned m_nFrameCount;		// cuadros desde el reset (GetFrameCount)
 	CAY8912 m_AY;
 	CAudioMixer m_Audio;
 	CULA m_ULA;			// imagen, borde, colores y contención
@@ -542,6 +679,7 @@ private:
 	boolean m_bCPUTurbo;		// la CPU a 7 MHz ahora
 	boolean m_bScorpionTurbo;	// Scorpion: con el Turbo+ (scorpturbo=)
 	boolean m_bEvenM1;
+	boolean m_bTKShadow;		// la pantalla sombra con la TKMEM (tkshadow=)
 	boolean m_bTKMEMWanted;		// la TKMEM-128 en los TK (tkmem=)		// Scorpion: los M1 de la RAM, en t-state par
 	boolean m_bScorpionFast;	// y con los 7 MHz elegidos (lectura del 7FFD)
 	u8 *m_pProfROM;			// la ProfROM (256 KB) o 0

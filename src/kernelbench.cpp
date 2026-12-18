@@ -1,5 +1,6 @@
 //
-// kernelbench.cpp - Medida de la velocidad de la emulación (bench=1)
+// kernelbench.cpp - Medida de la velocidad de la emulación (bench=1; bench=2,
+// la del motor de Spec256, abajo)
 //
 // Con bench=1 en cmdline.txt, al arrancar se ejecuta siempre el mismo
 // programa (el de abajo, hecho para esto: no depende de ningún fichero) en
@@ -166,6 +167,9 @@ void CKernel::RunBenchmark (void)
 			Report.Append (Line);
 			continue;
 		}
+		// en ese modelo (con el Inves, el 48ES o el TC2048 puestos, un .Z80
+		// de 48K se cargaría en ellos; y desde el ZX81, vuelta al Spectrum)
+		SetModel (Tests[t].Model);
 		unsigned nSize = MakeSnapshot (pSnapshot, Tests[t].nHardware);
 		const char *pError = m_pMachine->LoadState (pSnapshot, nSize, "bench.z80");
 		if (pError != 0)
@@ -175,42 +179,8 @@ void CKernel::RunBenchmark (void)
 		}
 
 		unsigned nFrameUs = m_pMachine->GetFrameUs ();
-		u64 nSum = 0;
-		unsigned nMin = ~0U, nMax = 0;
-		CString Busy;
-		for (unsigned nFrame = 0; nFrame < BENCH_WARMUP + BENCH_FRAMES; nFrame++)
-		{
-			unsigned nStart = CTimer::GetClockTicks ();
-			m_pMachine->RunFrame ();
-			unsigned nUs = CTimer::GetClockTicks () - nStart;
-			m_pMachine->GetAudio ()->ClearBuffer ();	// sin sonido
-
-			if (nFrame >= BENCH_WARMUP)
-			{
-				nSum += nUs;
-				if (nUs < nMin) nMin = nUs;
-				if (nUs > nMax) nMax = nUs;
-			}
-
-			// se ve (con el aviso), fuera de la medida, a 50 cuadros por segundo
-			if (nFrame % 25 == 0)
-			{
-				Busy.Format (T ("Midiendo la velocidad: %s (%u s)"), Tests[t].pName,
-					     (BENCH_WARMUP + BENCH_FRAMES - nFrame) / 50);
-				ShowMessage (Busy);
-			}
-			memcpy (m_pOverlay, m_pMachine->GetScreenBuffer (),
-				SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
-			m_nMessageFrames = 1;
-			DrawMessage (m_pOverlay);
-			ShowFrame (m_pOverlay);
-			while (CTimer::GetClockTicks () - nStart < nFrameUs)
-			{
-				m_Scheduler.Yield ();
-			}
-		}
-
-		unsigned nAvg = (unsigned) (nSum / BENCH_FRAMES);
+		unsigned nMin, nMax;
+		unsigned nAvg = MeasureFrames (Tests[t].pName, BENCH_WARMUP, &nMin, &nMax);
 		unsigned nPercent10 = nAvg * 1000 / nFrameUs;
 		CString Line;
 		Line.Format ("%-6s media %5u us  min %5u  max %5u  (%u,%u %% de %u us)\r\n",
@@ -235,12 +205,222 @@ void CKernel::RunBenchmark (void)
 	Report.Append ("\r\n");
 	WriteFile ("SD:/medida.txt", (const u8 *) (const char *) Report, Report.GetLength (), TRUE);
 
-	m_pSpectrum->SetModel (SavedModel);		// y vuelta a empezar, como al arrancar
+	SetModel (SavedModel);		// y vuelta a empezar, como al arrancar
 
 	strncpy (m_OptionWarning, Summary, sizeof m_OptionWarning - 1);
 	m_OptionWarning[sizeof m_OptionWarning - 1] = '\0';
 	ShowMessage (m_OptionWarning);
 	m_nWarningFrames = 1500;			// unos 30 s (también en medida.txt)
+	m_nMessageFrames = m_nWarningFrames;
+}
+
+// Lo que tarda en emularse cada cuadro (RunFrame), como en bench=1: nWarmup
+// cuadros para empezar y BENCH_FRAMES medidos, a 50 por segundo y en pantalla
+unsigned CKernel::MeasureFrames (const char *pName, unsigned nWarmup, unsigned *pMin, unsigned *pMax)
+{
+	unsigned nFrameUs = m_pMachine->GetFrameUs ();
+	u64 nSum = 0;
+	unsigned nMin = ~0U, nMax = 0;
+	CString Busy;
+	for (unsigned nFrame = 0; nFrame < nWarmup + BENCH_FRAMES; nFrame++)
+	{
+		unsigned nStart = CTimer::GetClockTicks ();
+		m_pMachine->RunFrame ();
+		unsigned nUs = CTimer::GetClockTicks () - nStart;
+		m_pMachine->GetAudio ()->ClearBuffer ();	// sin sonido
+
+		if (nFrame >= nWarmup)
+		{
+			nSum += nUs;
+			if (nUs < nMin) nMin = nUs;
+			if (nUs > nMax) nMax = nUs;
+		}
+
+		if (nFrame % 25 == 0)
+		{
+			Busy.Format (T ("Midiendo la velocidad: %s (%u s)"), pName,
+				     (nWarmup + BENCH_FRAMES - nFrame) / 50);
+			ShowMessage (Busy);
+		}
+		memcpy (m_pOverlay, m_pMachine->GetScreenBuffer (),
+			SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		m_nMessageFrames = 1;
+		DrawMessage (m_pOverlay);
+		ShowFrame (m_pOverlay);
+		while (CTimer::GetClockTicks () - nStart < nFrameUs)
+		{
+			m_Scheduler.Yield ();
+		}
+	}
+	*pMin = nMin;
+	*pMax = nMax;
+	return (unsigned) (nSum / BENCH_FRAMES);
+}
+
+// bench=2: el motor de Spec256 (los 8 carriles detrás del Z80; fase 1, sin
+// juego: los planos, copia de la memoria). En el 48K, dos cargas: el programa
+// de bench=1 (mucho LDIR, OUT e IX) y la ROM esperando una tecla (lo normal
+// de un programa en BASIC o un juego en su menú), cada una sin el motor y con
+// él; y el programa con el motor y el sonido encima (AY, TurboSound y
+// TurboSound FM). El resultado, abajo y en SD:/spec256.txt
+void CKernel::RunSpec256Benchmark (void)
+{
+	if (!m_pSpectrum->IsModelAvailable (Model48K))
+	{
+		return;
+	}
+	TModel SavedModel = m_pSpectrum->GetModel ();
+	u8 *pSnapshot = new u8[32 + 54 + 3 + 0x4000];
+	if (pSnapshot == 0)
+	{
+		return;
+	}
+
+	CString Report;
+	Report.Format ("ZXMetalCircle %s - %s, %u bits, %u MHz, %u C - motor Spec256\r\n",
+		       ZXCIRCLE_VERSION, CMachineInfo::Get ()->GetMachineName (),
+#if AARCH == 64
+		       64,
+#else
+		       32,
+#endif
+		       GetCPUMHz (), GetCelsius ());
+	CString Summary;
+
+	// sin sonido del AY en las cuatro primeras (como se tenga puesto, al final)
+	boolean bAYInterface = m_pSpectrum->GetAYInterface ();
+	unsigned nTSModels = m_pSpectrum->GetTurboSoundModels ();
+	unsigned nTSFMModels = m_pSpectrum->GetTSFMModels ();
+	m_pSpectrum->SetAYInterface (FALSE);
+	m_pSpectrum->SetTurboSoundModels (0);
+	m_pSpectrum->SetTSFMModels (0);
+
+	static const char *Loads[] = {"programa", "ROM"};
+	for (unsigned w = 0; w < 2; w++)
+	{
+		unsigned Avg[2];
+		for (unsigned e = 0; e < 2; e++)
+		{
+			SetModel (Model48K);		// (el 48K de verdad: ver RunBenchmark)
+			unsigned nSize = MakeSnapshot (pSnapshot, 0);
+			const char *pError = m_pMachine->LoadState (pSnapshot, nSize, "bench.z80");
+			if (pError != 0)
+			{
+				m_Logger.Write (FromBench, LogError, "%s", pError);
+				delete [] pSnapshot;
+				m_pSpectrum->SetAYInterface (bAYInterface);
+				m_pSpectrum->SetTurboSoundModels (nTSModels);
+				m_pSpectrum->SetTSFMModels (nTSFMModels);
+				return;
+			}
+			unsigned nWarmup = BENCH_WARMUP;
+			if (w == 1)
+			{
+				// la ROM, desde el reset hasta el mensaje del copyright
+				m_pSpectrum->Reset ();
+				for (unsigned i = 0; i < 150; i++)
+				{
+					m_pMachine->RunFrame ();
+					m_pMachine->GetAudio ()->ClearBuffer ();
+				}
+			}
+			if (e == 1 && !m_pSpectrum->AttachSpec256 (TRUE))
+			{
+				m_Logger.Write (FromBench, LogError, "sin memoria para el motor");
+				delete [] pSnapshot;
+				m_pSpectrum->SetAYInterface (bAYInterface);
+				m_pSpectrum->SetTurboSoundModels (nTSModels);
+				m_pSpectrum->SetTSFMModels (nTSFMModels);
+				return;
+			}
+
+			CString Name;
+			Name.Format ("%s%s", Loads[w], e == 1 ? " + Spec256" : "");
+			unsigned nMin, nMax;
+			Avg[e] = MeasureFrames (Name, nWarmup, &nMin, &nMax);
+			m_pSpectrum->AttachSpec256 (FALSE);
+
+			unsigned nFrameUs = m_pMachine->GetFrameUs ();
+			unsigned nPercent10 = Avg[e] * 1000 / nFrameUs;
+			CString Line;
+			Line.Format ("%-19s media %5u us  min %5u  max %5u  (%u,%u %% de %u us)\r\n",
+				     (const char *) Name, Avg[e], nMin, nMax, nPercent10 / 10, nPercent10 % 10, nFrameUs);
+			Report.Append (Line);
+			m_Logger.Write (FromBench, LogNotice, "%s", (const char *) Line);
+		}
+
+		// lo que cuesta el motor: cuántas veces más
+		unsigned nTimes10 = Avg[0] != 0 ? (Avg[1] * 10 + Avg[0] / 2) / Avg[0] : 0;
+		CString Line;
+		Line.Format ("%-19s x%u,%u\r\n", "con el motor:", nTimes10 / 10, nTimes10 % 10);
+		Report.Append (Line);
+		CString Part;
+		Part.Format ("%s%s %u,%u>%u,%u ms", Summary.GetLength () > 0 ? "  " : "", Loads[w],
+			     Avg[0] / 1000, Avg[0] % 1000 / 100, Avg[1] / 1000, Avg[1] % 1000 / 100);
+		Summary.Append (Part);
+	}
+	// el sonido encima (los juegos con música AY en el .256, o TurboSound):
+	// el programa, que escribe los 14 registros del AY 16 veces por cuadro,
+	// con el motor y el interfaz AY, la TurboSound y la TurboSound FM (con el
+	// FM encendido en los dos chips)
+	static const char *Sounds[] = {"programa + S256 + AY", "programa + S256 + TS", "programa + S256 + TSFM"};
+	for (unsigned n = 0; n < 3; n++)
+	{
+		SetModel (Model48K);
+		unsigned nSize = MakeSnapshot (pSnapshot, 0);
+		if (m_pMachine->LoadState (pSnapshot, nSize, "bench.z80") != 0)
+		{
+			break;
+		}
+		m_pSpectrum->SetAYInterface (TRUE);
+		m_pSpectrum->SetTurboSound (n >= 1);
+		m_pSpectrum->SetTSFM (n >= 2);
+		if (n >= 2)
+		{
+			// 11111FSC: FM encendido en cada chip (C = 0, el 2.º), y un
+			// registro del FM escrito (el FM de un chip solo trabaja desde
+			// que se usa)
+			static const u8 Chips[] = {0xFA, 0xFB};
+			for (u8 nChip : Chips)
+			{
+				m_pSpectrum->OutPort (0xFFFD, nChip);
+				m_pSpectrum->OutPort (0xFFFD, 0x27);
+				m_pSpectrum->OutPort (0xBFFD, 0x00);
+			}
+		}
+		if (!m_pSpectrum->AttachSpec256 (TRUE))
+		{
+			break;
+		}
+		unsigned nMin, nMax;
+		unsigned nAvg = MeasureFrames (Sounds[n], BENCH_WARMUP, &nMin, &nMax);
+		m_pSpectrum->AttachSpec256 (FALSE);
+
+		unsigned nFrameUs = m_pMachine->GetFrameUs ();
+		unsigned nPercent10 = nAvg * 1000 / nFrameUs;
+		CString Line;
+		Line.Format ("%-22s media %5u us  min %5u  max %5u  (%u,%u %% de %u us)  [AY %u TS %u FM %u]\r\n",
+			     Sounds[n], nAvg, nMin, nMax, nPercent10 / 10, nPercent10 % 10, nFrameUs,
+			     m_pSpectrum->HasAY () ? 1 : 0, m_pSpectrum->HasTurboSound () ? 1 : 0,
+			     m_pSpectrum->HasTSFM () ? 1 : 0);
+		Report.Append (Line);
+		m_Logger.Write (FromBench, LogNotice, "%s", (const char *) Line);
+	}
+	m_pSpectrum->SetAYInterface (bAYInterface);
+	m_pSpectrum->SetTurboSoundModels (nTSModels);
+	m_pSpectrum->SetTSFMModels (nTSFMModels);
+
+	delete [] pSnapshot;
+
+	Report.Append ("\r\n");
+	WriteFile ("SD:/spec256.txt", (const u8 *) (const char *) Report, Report.GetLength (), TRUE);
+
+	SetModel (SavedModel);
+
+	strncpy (m_OptionWarning, Summary, sizeof m_OptionWarning - 1);
+	m_OptionWarning[sizeof m_OptionWarning - 1] = '\0';
+	ShowMessage (m_OptionWarning);
+	m_nWarningFrames = 1500;
 	m_nMessageFrames = m_nWarningFrames;
 }
 

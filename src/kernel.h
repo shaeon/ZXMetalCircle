@@ -21,6 +21,8 @@
 #include <circle/logger.h>
 #include <circle/usb/usbhcidevice.h>
 #include <circle/usb/usbkeyboard.h>
+#include <circle/usb/usbendpoint.h>
+#include <circle/usb/usbrequest.h>
 #include <circle/usb/usbgamepad.h>
 #include <circle/input/mouse.h>
 #include <circle/sound/soundbasedevice.h>
@@ -30,6 +32,7 @@
 
 #include "download/zxinfo.h"	// TZXInfoResult (búsqueda en ZXDB)
 #include "video.h"
+#include "usbport.h"
 #include "zxkeyboard.h"
 #include "padprofile.h"
 #include "tape.h"
@@ -46,6 +49,7 @@
 #include "exclusions.h"
 #include "snetcircle.h"
 #include "settings.h"
+#include "displaymode.h"
 #include "esxfolder.h"
 #include "if1link.h"
 #include "i18n.h"
@@ -124,6 +128,9 @@ private:
 	boolean MountUSBAsSD (void);		// sin microSD: un pincho USB como SD:
 	void ShowUSBSearch (unsigned nSeconds);	// su aviso mientras lo busca
 	static boolean HasGPIO26Pins (void);	// Pi 1 A/B: conector de 26 pines
+	unsigned ResetButtonPin (void);		// GPIO del pulsador de reset (0 = ninguno)
+	void StartResetButton (void);
+	void ResetMachine (void);		// F12, Alt+R y el pulsador
 	void HandleKeyEvent (const TKeyEvent &rEvent);
 	void UpdateKeyRepeat (void);		// repetición de los cursores en los menús
 	boolean LoadTape (const char *pPath);
@@ -143,6 +150,9 @@ private:
 	boolean LoadCartridge (const char *pPath);
 	boolean LoadDock (const char *pPath);
 	boolean LoadScreen (const char *pPath);
+	boolean LoadSpec256 (const char *pPath);	// .256 o .GFX (kernelspectrum.cpp)
+	int ReadSpec256Part (const char *pGFX, const char *pExt, u8 *pBuffer, unsigned nMax);
+	static int Spec256PartCallback (const char *pExt, uint8_t *pBuffer, unsigned nMax, void *pParam);
 	// ZX81 con el emulador de Paul Farrow (kernelzx81.cpp)
 	boolean StartZX81 (const char *pProgram);	// 0: solo arrancarlo; si no, un .P
 	// El ZX81 de verdad (kernelzx81.cpp, zx81machine.h): otra máquina
@@ -152,11 +162,22 @@ private:
 	void StopRealZX81 (void);			// vuelve al Spectrum (si no lo estaba)
 	boolean IsRealZX81Active (void) const		{ return m_pMachine == m_pZX81Machine && m_pZX81Machine != 0; }
 	boolean IsRealZX81ROMPresent (TOtherModel Model = OtherZX81);
+	// Cargar algo al encender y el modo kiosco (kernelautorun.cpp)
+	void AutorunInit (void);
+	void AutorunFrame (void);			// tras cada cuadro emulado
+	void AutorunLoad (void);			// el fichero de autorun= (y su carga tecleada)
+	void KioskEscapeCheck (void);			// la K al arrancar
+	boolean IsKioskKeyHeld (void);
+	void KioskReset (void);
+	void TypistAdd (u8 nKey1, u8 nKey2);
+	void TypistAddText (const char *pText);
+	boolean AutorunMenuResult (TMenuResult Result);	// la fila de la configuración
 	boolean IsSpectrumActive (void) const		{ return m_pMachine == m_pSpectrum; }
 	boolean SpectrumOnly (void);			// con otra máquina, avisa y da FALSE
 	void SetMachine (CMachine *pMachine);
 	void ConfigureZX81 (void);			// sus opciones (zx81rom=...), con reset
 	void ConfigureZX81Edition (void);		// (su ROM, según zx81rom=)
+	void ConfigureZX81Save (void);
 	void ConfigureZX81Sound (void);		// (zx81sound=, zx81tv= y zx81printer=)
 	boolean TearPrinterPaper (void);		// F11: graba el papel de la ZX Printer
 	void ZX81Frame (void);				// tras cada cuadro: la carga del .P
@@ -183,6 +204,12 @@ private:
 	void StartMIDI (void);
 	void SendMIDI (void);
 	void LoadAnyFile (const char *pPath);
+	void LoadAnyFileNow (const char *pPath);
+	// la máquina de ahora y el fichero que la ha puesto (CSettings::SetRunningModel)
+	const char *CurrentModelKey (void);
+	static void NetStatsContext (CString *pContext);	// (netstats: el modelo y la red)
+	void NoteModelFrom (const char *pBefore, const char *pPath);
+	void UpdateRunningModel (void);
 	// Búsqueda en ZXDB desde el navegador (la línea de la raíz o F3)
 	void ZXDBAsk (void);				// pide el título
 	void ZXDBSearchTitle (const char *pQuery);	// busca y enseña los resultados
@@ -217,12 +244,35 @@ private:
 	static boolean FindCmdLineOption (const char *pCmdLine, const char *pKey, char *pValue, unsigned nSize);
 	void SetVolume (int nVolume);
 	void SyncSetting (const char *pKey);
+	CString			m_ModelFrom;		// el fichero que ha cambiado la máquina ("" ninguno)
+	unsigned		m_nLoadDepth;		// (un ZIP carga lo de dentro: cuenta el de dentro)
+	boolean			m_bModelNoted;
 	void SyncPeripheralSettings (void);
 	void ApplySpeaker (void);
 	char			m_Speaker[8];		// speaker=: auto, beeper, tv u off
 	void ApplySetting (unsigned nIndex);
+	void WebConfigPoll (void);		// la configuración desde la web (ver webserver.h)
+	// el depurador de la web (kerneldebug.cpp)
+	boolean DebugState (CString *pJSON);
+	unsigned DebugRead (unsigned nAddress, int nBank, int nPlane, u8 *pBuffer, unsigned nCount);
+	void DebugCommand (const char *pCommand);
+	boolean DebugSetRegister (const char *p);
+	CDebugTarget *DebugTarget (void);		// la máquina que se depura (0: ninguna)
+	void UpdateDebugHooks (void);
+	boolean DebugPauseAfterInterrupt (void);	// (ver kerneldebug.cpp)
+	boolean DebugFrameOpen (void) const;
+	boolean DebugSetMemory (const char *p);
+	static boolean WebDebugState (CString *pJSON, void *pParam);
+	static unsigned WebDebugRead (unsigned nAddress, int nBank, int nPlane, u8 *pBuffer, unsigned nCount, void *pParam);
+	static unsigned WebDebugScreen (u8 *pBuffer, unsigned nSize, void *pParam);
+	static void WebDebugCommand (const char *pCommand, void *pParam);
+	static unsigned WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam);
+	boolean			m_bDebugFrame;		// avanzar un cuadro y volver a la pausa
+	unsigned		m_nIntReturnFrames;	// pausa tras la interrupción: cuadros que le quedan para volver
+	CDebugControl		m_Debug;		// puntos de parada y paso a paso (debugctl.h)
 	void SaveSettings (void);
 	boolean WriteConfigTxt (const char *pKey, const char *pValue);
+	boolean WriteConfigTxtText (const char *pNew);
 	void SetupEsxFolder (void);
 	void SetupLanguages (void);
 	void OpenUnitsScreen (void);
@@ -249,10 +299,12 @@ private:
 	CString			m_HDDNames;
 	void UpdateUnitLines (void);
 	void MountUnit (unsigned nUnit, const char *pPath);
+	void MountUnitNow (unsigned nUnit, const char *pPath);
 	void EjectUnit (unsigned nUnit);
 	void ShowFrame (const TPixel *pScreen, const TWideLines *pWide = 0);
 	void SetVideoMode (TBorderSize Border, boolean bScanlines);
-	void SetWideMode (boolean bWide);	// imagen preparada para las líneas de 512
+	void SetWideMode (boolean bWide);
+	void ApplyHvsScaling (void);	// imagen preparada para las líneas de 512
 	static void FillWideTest (TWideLines *pWide);	// test512=1 (kernelbench.cpp)
 	void PollVideo (void);
 	void CheckTapeModel (void);
@@ -266,6 +318,8 @@ private:
 	void RebootPi (boolean bSaveSettings);
 	void LoadPadAlias (unsigned nPad);		// joysticks/VVVV-PPPP/alias.txt
 	unsigned PadInstance (unsigned nPad) const;	// 1 = el primero de su modelo, 2 = el segundo...
+	CString PadId (unsigned nPad) const;		// lo de pad1=: «045e:028e@1-1.3»
+	CString PadPortName (unsigned nPad) const;	// el alias (o el código) y su puerto USB
 	CString PadName (unsigned nPad) const;		// el alias (o "Mando N (VVVV:PPPP)"), con su número
 	void PadEditStart (void);
 	void PadEditOpen (unsigned nPad);
@@ -333,11 +387,56 @@ private:
 	void PokeAskSearch (void);
 	void PokeShowResults (unsigned nSelected);
 	void PadEditPoll (void);
+	void PadPickPoll (void);		// «Mando del jugador»: un botón pulsado lo elige
 	// «Probar mandos» (página 5; kernelpadtest.cpp)
 	boolean PadTestMenuResult (TMenuResult Result);
 	void PadTestPoll (void);
 	static void PadTestDrawHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
 	void PadTestDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
+	// «Modo HDMI» (página 2), su cuenta atrás y la recuperación con R al
+	// arrancar (kernelhdmi.cpp)
+	static const char *HDMIModeName (const char *pMode);
+	void LoadHDMIConfig (const char *pConfig);
+	boolean SaveDisplay (const char *pMode, const char *pVideo);
+	static const char *VideoName (const char *pVideo);
+	void PiAction (const char *pKey);		// página 10: reiniciar, apagar, imagen segura, fábrica
+	boolean PiChoiceResult (TMenuResult Result);
+	void PowerOffPi (boolean bSaveSettings);
+	void WebPiPoll (void);
+	void HDMIBootCheck (void);
+	void HDMIConfirmFooter (void);
+	boolean HDMIKeyEvent (const TKeyEvent &rEvent);
+	void HDMIPoll (void);
+	void RescueCheck (void);
+	void DoRescue (boolean bFactory);
+	void RescueReboot (unsigned nBlinks);
+	boolean CopyTextFile (const char *pFrom, const char *pTo, char *pBuffer, unsigned nSize);
+	static void HDMIDrawHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
+	void HDMIDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
+	// «Frecuencia de la pantalla» (kernelrefresh.cpp)
+	static unsigned RefreshModeFromString (const char *pValue);
+	static const char *RefreshModeString (unsigned nMode);
+	unsigned RefreshTarget (void);
+	boolean RefreshInit (void);
+	boolean DisplayGoTo (unsigned nTarget, CString *pResult);
+	void AfterDisplayModeChange (void);
+	void RestartHDMISound (void);
+	void RefreshPoll (void);
+	void SetRefreshMode (unsigned nMode);
+	// «Frecuencia exacta» (kernelrefresh.cpp)
+	void GenlockSetClock (int nPPM);
+	void GenlockApply (unsigned nMachineMilliHz);
+	void GenlockPoll (void);
+	void SetGenlock (boolean bOn);
+	// la frecuencia de la pantalla en milésimas de Hz (en la Pi 5, con el
+	// contador de cuadros del HVS)
+	unsigned MeasureDisplayMilli (unsigned nFrames);
+	// Prueba de 50/60 Hz (kernelhztest.cpp)
+	boolean HzTestKeyEvent (const TKeyEvent &rEvent);
+	void HzTestOpen (void);
+	void HzTestUpdate (void);
+	static void HzTestHook (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows, void *pParam);
+	void HzTestDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsigned nRows);
 	void UpdatePadPlayers (void);
 	void LoadPadProfile (unsigned nPad, TJoystickMode Mode);	// joysticks/VVVV-PPPP/<tipo>.txt		// a qué jugador va cada mando (pad1, pad2, padextra)
 	void NextJoystick (unsigned nPlayer);
@@ -360,6 +459,8 @@ private:
 			 WiFiStepReboot, WiFiStepCountry };
 	void RunBenchmark (void);		// bench=1 (kernelbench.cpp)
 	void RunRenderBenchmark (CString *pReport);
+	void RunSpec256Benchmark (void);	// bench=2 (kernelbench.cpp)
+	unsigned MeasureFrames (const char *pName, unsigned nWarmup, unsigned *pMin, unsigned *pMax);
 
 	void WiFiRows (void);
 	boolean WiFiLoad (void);
@@ -476,12 +577,31 @@ private:
 	boolean			m_bLogitech[MAX_KEYBOARDS];	// en un receptor Unifying
 	volatile boolean	m_bLogitechResend[MAX_KEYBOARDS];
 	volatile unsigned	m_nLogitechLastReport[MAX_KEYBOARDS];
+	// la interfaz HID++ del receptor: avisos y respuestas (kernellogitech.cpp)
+	void LogitechAttach (unsigned nIndex);
+	boolean LogitechStartRead (unsigned nIndex);
+	static void LogitechCompletion (CUSBRequest *pURB, void *pParam, void *pContext);
+	void LogitechPoll (void);
+	int SendLogitechReport (unsigned nIndex, const u8 *pReport);
+	u8			m_nLogitechDevice[MAX_KEYBOARDS];	// aparato del K400 Plus
+	unsigned		m_nLogitechTries[MAX_KEYBOARDS];
+	unsigned		m_nLogitechRetryAt[MAX_KEYBOARDS];	// (0: ninguna)
+	volatile unsigned	m_nLogitechGen[MAX_KEYBOARDS];		// cambia al desconectar
+	unsigned		m_nLogitechErrors[MAX_KEYBOARDS];
+	CUSBEndpoint		*m_pLogitechEndpoint[MAX_KEYBOARDS];
+	u8			*m_pLogitechBuffer[MAX_KEYBOARDS];
+#define LOGITECH_QUEUE		8
+#define LOGITECH_REPORT		20
+	u8			m_LogitechQueue[LOGITECH_QUEUE][LOGITECH_REPORT + 1];	// [0] = teclado
+	volatile unsigned	m_nLogitechQueueIn;
+	volatile unsigned	m_nLogitechQueueOut;
 
 	// Mandos USB
 	CUSBGamePadDevice * volatile m_pGamePads[MAX_GAMEPADS];
 	unsigned		m_GamePadProps[MAX_GAMEPADS];
 	u16			m_PadVID[MAX_GAMEPADS];		// fabricante y modelo de cada mando
 	u16			m_PadPID[MAX_GAMEPADS];
+	char			m_PadPort[MAX_GAMEPADS][USB_PORT_PATH_LEN];	// su puerto USB ("1-1.3", usbport.h)
 	u8			m_PadLED[MAX_GAMEPADS];		// luz de jugador puesta (0xFF = ninguna aún)
 	CPadProfile		m_PadProfile[MAX_GAMEPADS];	// qué hace cada botón (joysticks/VVVV-PPPP/)
 	unsigned		m_PadButtonCount[MAX_GAMEPADS];	// botones de cada mando (genéricos)
@@ -509,6 +629,8 @@ private:
 	unsigned		m_nPadEditKind;
 	unsigned		m_nPadEditButton;
 	unsigned		m_PadEditChoice[MAX_GAMEPADS];
+	volatile boolean	m_bPadPicking;			// la lista de «Mando del jugador» abierta
+	volatile int		m_nPadPicked;			// el mando en el que se pulsó un botón (-1)
 	volatile unsigned	m_nPadEditPressed;		// botón pulsado + 1 (desde el USB)
 	u8			m_PadProfileMode[MAX_GAMEPADS];	// tipo de joystick del perfil cargado (0xFF = ninguno)
 	volatile boolean	m_bPadsChanged;		// mandos conectados o quitados: repartir
@@ -523,9 +645,12 @@ private:
 	boolean			m_bGPIOKeyboard;
 	boolean			m_bExtendedMode;	// 1-0 = F1-F10, SYMBOL SHIFT = Alt
 	boolean			m_bWaitRelease;
+	boolean			m_bGPIOWasCaptured;	// había un menú (o pantalla) en el cuadro anterior
 	boolean			m_bPrevButton;
 	boolean			m_bPrevCombo;
 	unsigned		m_nNMIReleased;		// cuadros con el botón de NMI suelto
+	CGPIOPin		*m_pResetButton;	// pulsador de reset (ResetButtonPin)
+	unsigned		m_nResetReleased;	// cuadros con él suelto
 
 	// Audio PWM también por GPIO12 (pin 32)
 	CGPIOPin		*m_pAudioGPIO;
@@ -542,7 +667,7 @@ private:
 	u8			*m_pWork;		// ficheros: snapshots, microdrives
 #define WORK_BUFFER_SIZE	(2 * 1024 * 1024)
 	boolean			m_bPaused;
-	char			m_Message[44];
+	char			m_Message[160];	// (cabe en dos líneas: DrawMessageText)
 	unsigned		m_nMessageFrames;
 	char			m_TapePath[MENU_PATH_LEN];	// fichero de la cinta actual
 	boolean			m_bSaveTape;			// la cinta actual es de grabaciones
@@ -588,7 +713,51 @@ private:
 	boolean			m_bConfigRebootChoice;	// ... o la de reiniciar por config.txt
 	boolean			m_bConfigTxtSaved;	// el último guardado cambió config.txt
 	CString			m_ConfigScaling;	// scaling_kernel= de config.txt (8, 6 o 3)
-	char			m_OptionWarning[44];	// aviso de cmdline.txt al arrancar
+	CString			m_ConfigHDMI;		// el modo HDMI de config.txt (auto, 31... o safe)
+	CString			m_ConfigVideo;		// la salida de vídeo de config.txt (hdmi, pal...)
+	boolean			m_bHDMISaved;		// el último guardado cambió el modo HDMI
+	boolean			m_bVideoSaved;		// o la salida de vídeo (a compuesto: m_bJackChoice)
+	boolean			m_bJackChoice;
+	unsigned		m_nPiChoice;
+	unsigned		m_nWebPiAction;		// desde la web: 1 reiniciar, 2 apagar, 3 imagen segura, 4 fábrica (+8: guardar antes)
+	unsigned		m_nWebPiTicks;		// cuándo se pidió (se hace un poco después: la página ya ha contestado)		// la pregunta de reiniciar/apagar/imagen segura/fábrica (0: ninguna)		// en la pregunta de reiniciar, «sonido por el jack»
+	CDisplayMode		m_DisplayMode;		// el modo HDMI al vuelo (kernelrefresh.cpp)
+	// «Frecuencia de la pantalla» (kernelrefresh.cpp)
+	unsigned		m_nRefreshMode;		// 0 sin cambiar, 1 auto, 50, 60
+	unsigned		m_nRefreshTarget;	// los Hz de la última vez (0 = el arranque)
+	boolean			m_bRefreshInit;
+	boolean			m_bRefreshReady;	// hay servicio de TV
+	boolean			m_bRefreshChanged;	// la pantalla no está en el modo del arranque
+	boolean			m_bHDMISafeBoot;	// este arranque, con hdmi_safe=1: nunca
+	boolean			m_bCompositeBoot;	// este arranque, por el compuesto: tampoco
+	boolean			m_bHDMIBootKnown;
+	TDisplayState		m_RefreshBoot;
+	TEDIDInfo		m_RefreshEDID;
+	// «Frecuencia exacta» (genlock=)
+	boolean			m_bGenlock;
+	boolean			m_bGenlockDirty;	// mirar otra vez (opción, modo nuevo)
+	int			m_nGenlockPPM;		// el retoque del reloj de ahora
+	boolean			m_bPi5CTSFixed;			// Pi 5: el CTS del sonido HDMI, ya corregido
+	unsigned		m_nGenlockMachineMilliHz;
+	unsigned		m_nDisplayMilliHz;	// la pantalla sin retocar (0: sin medir)
+	unsigned		m_nDisplayExactMilliHz;	// y retocada (0: sin retoque)
+	boolean			m_bHzTest;		// la pantalla de prueba abierta
+#define HZTEST_LINES	8
+	CString			m_HzTestLine[HZTEST_LINES];
+	CString			m_HzTestResult;
+	unsigned		m_nHDMIScreen;		// pantalla de kernelhdmi.cpp abierta (o 0)
+	CString			m_HDMINew;		// la cuenta atrás: el modo nuevo y el de antes
+	CString			m_HDMIPrev;
+	CString			m_VideoNew;		// ídem, la salida de vídeo
+	CString			m_VideoPrev;
+	unsigned		m_nHDMIStart;
+	unsigned		m_nHDMILeft;		// segundos que le quedan
+	unsigned		m_nRescueStart;		// R al arrancar: desde cuándo se mira,
+	unsigned		m_nRescueHeld;		// desde cuándo está pulsada (o 0)
+	boolean			m_bRescueDone;		// y si ya no hay que mirarla
+	boolean			m_bRescueShift;		// con mayúsculas
+	u8			m_KeyMatrix[8];		// la matriz de los teclados de GPIO y Recreated
+	char			m_OptionWarning[96];	// aviso de cmdline.txt al arrancar
 	unsigned		m_nWarningFrames;	// cuadros que le quedan al aviso
 	CEarSource		*m_pEarSource;
 	CSoundBaseDevice	*m_pUSBInput;		// tarjeta USB solo para la entrada
@@ -616,6 +785,8 @@ private:
 	unsigned		m_nZipChoices;
 	const u8		*m_pTKROM;		// ROMs del TK cargadas (LoadTKROMs)
 	const u8		*m_pTK95ROM;
+	boolean			m_bTKROMv3;		// la ROM del TK90X es la v3 (tkrom=)
+	boolean			m_bTKTurbo;		// tiempos turbo de la v3 en la cinta (tkturbo=)
 	const u8		*m_pModelROMFile[ModelROMCount];	// ROMs de modelo cargadas de roms/ (LoadModelROM)
 	boolean			m_bSettingsLoaded;	// desde entonces, las ROMs según la configuración
 	boolean			m_bModelList;		// pregunta: F7, lista de modelos
@@ -627,6 +798,16 @@ private:
 	const u8		*m_pZX81EdROM[3];	// roms/zx81-ed1.rom, -ed2 y -ed3 (al usarlas)
 	unsigned		m_nStartOther;		// model=zx81 (o zx80...): arrancarlo al empezar
 	const u8		*m_pZX80ROM;		// roms/zx80.rom (al usarla)
+	// autorun= y el modo kiosco (kernelautorun.cpp)
+	boolean			m_bKiosk;		// kiosk=1 (y sin quitar con la K)
+	unsigned		m_nKioskIdleFrames;	// kioskidle= (0: no)
+	unsigned		m_nIdleFrames;		// cuadros sin tocar nada
+	int			m_nAutorunWait;		// cuadros hasta cargar el autorun (-1: ya)
+	unsigned		m_nKioskEscapeStart, m_nKioskEscapeHeld;
+	boolean			m_bKioskEscapeDone;
+	u8			m_Typist[48][2];	// lo que se teclea solo (matriz: fila * 8 + bit)
+	unsigned		m_nTypistCount, m_nTypistPos, m_nTypistFrame;
+	int			m_nTypistDelay;
 	// LOAD y SAVE del ZX81 y el ZX80 (kernelzx81.cpp): la «cinta» es el
 	// último programa cargado desde el navegador o la web
 	class CZX8xSD : public CZX8xFiles
@@ -679,10 +860,10 @@ private:
 	// F2 en el navegador (kernelfiles.cpp)
 	unsigned		m_nFileStage;
 	char			m_FileDir[MENU_PATH_LEN];	// la carpeta del navegador
-	char			m_FileName[MENU_NAME_LEN];	// lo elegido (CP850, como en la SD)
+	char			m_FileName[MENU_NAME_LEN];	// lo elegido (UTF-8, como en la SD)
 	boolean			m_bFileHasEntry;	// hay algo elegido (no "..")
 	boolean			m_bFileIsDir;
-	unsigned		m_FileOption[8];	// línea de la lista -> opción
+	unsigned		m_FileOption[10];	// línea de la lista -> opción
 	char			m_ClipPath[MENU_PATH_LEN];	// marcado para copiar o mover ("" = nada)
 	boolean			m_bClipMove;
 	char			m_PasteName[MENU_NAME_LEN];	// con qué nombre se copia
@@ -733,8 +914,23 @@ private:
 	unsigned		m_nZipPending;
 	int			m_nZipUnit;		// ZIP abierto desde Alt+U: su unidad (o -1)
 	boolean			m_bIndicators;		// indicators=1: D, H, M1-M8 y grabación
+	boolean			m_bSpec256Credit;	// spec256credit=1: los créditos del juego al cargarlo
 	boolean			m_bF5Files;		// f5=files: F5 abre los ficheros y Alt+F5 hace la NMI
 	volatile u8		m_LastReport[8];	// último informe USB (modificadores + 6 teclas)
+
+	// Registro en la SD (logsd=, kernellogsd.cpp): 0 = no, 1 = el registro
+	// (lo mismo que sale por el puerto serie) en SD:/registro.txt, 2 =
+	// además cada informe de los teclados USB y del receptor Logitech
+	void FlushLogSD (void);
+	void LogKeyReport (unsigned nIndex, u8 ucModifiers, const u8 *pKeys);
+	unsigned		m_nLogSD;
+	unsigned		m_nLogSDBytes;
+	unsigned		m_nLogSDNext;		// segundo de la siguiente escritura
+#define KEYLOG_RING		32
+	u8			m_KeyLog[KEYLOG_RING][9];	// [0] = teclado, modificadores, 6 teclas, [8] = 1 lleno
+	volatile unsigned	m_nKeyLogIn;
+	unsigned		m_nKeyLogOut;
+	unsigned		m_nKeyLogLost;
 	unsigned		m_nSkippedFrames;	// cuadros no mostrados por ir con retraso
 	u64			m_nLastMDRSave;
 	TBorderSize		m_BorderSize;		// tamaño de borde elegido

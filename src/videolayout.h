@@ -31,16 +31,36 @@ struct TScanlineLayout
 	unsigned nOutWidth, nOutHeight;
 };
 
+// Escala de la GPU para un aumento total n: la mayor potencia de 2 que lo
+// divide dejando r >= 2 para la CPU, y solo si la pantalla se divide exacto
+// por ella (con el ancho del framebuffer par); si no, 1 (la GPU no escala)
+static inline unsigned GPUScaleFor (unsigned nDisplayWidth, unsigned nDisplayHeight, unsigned nTotal)
+{
+	unsigned s = 1;
+	while (nTotal % (s * 2) == 0 && nTotal / (s * 2) >= 2)
+	{
+		s *= 2;
+	}
+	while (   s > 1
+	       && (nDisplayWidth % (2 * s) != 0 || nDisplayHeight % s != 0))
+	{
+		s /= 2;
+	}
+	return s;
+}
+
 // Devuelve false si la pantalla no es lo bastante grande (hace falta r * s >= 2)
 // bFast: la Pi puede escribir un framebuffer a resolución nativa en cada cuadro
 // (Pi 2, 3 y 4). Entonces se usa siempre el mayor aumento entero posible; en la
 // Pi 1/Zero se prefiere un framebuffer pequeño aunque la imagen quede algo menor.
 // bCPUOnly: la GPU no escala el framebuffer (Pi 5: lo muestra tal cual, arriba a
 // la izquierda), así que todo el aumento lo hace la CPU (s = 1)
+// bInteger: solo aumentos enteros, aunque la imagen quede pequeña (escalado
+// entero sin scanlines: todos los píxeles del mismo tamaño)
 static inline bool ComputeScanlineLayout (unsigned nDisplayWidth, unsigned nDisplayHeight,
 					  unsigned nImageWidth, unsigned nImageHeight,
 					  TScanlineLayout *pLayout, bool bFast = true,
-					  bool bCPUOnly = false)
+					  bool bCPUOnly = false, bool bInteger = false)
 {
 	// mayor aumento total entero que cabe en la pantalla
 	unsigned nTotalV = nDisplayHeight / nImageHeight;
@@ -52,35 +72,40 @@ static inline bool ComputeScanlineLayout (unsigned nDisplayWidth, unsigned nDisp
 	}
 
 	// Se reparte entre la CPU (r) y la GPU (s). Interesa que la CPU haga poco
-	// (r = 2) para que el framebuffer sea pequeño; si el total es impar y mayor
-	// que 3, compensa perder un escalón para poder usar r = 2.
-	unsigned nRepeat, nScale;
-	if (bCPUOnly)
+	// (r = 2) para que el framebuffer sea pequeño. Pero la GPU solo amplía
+	// exacto x2 o x4 (potencias de 2): guarda el factor con un bit menos (1/3
+	// queda en 0x5554; el controlador de Linux también lo hace) y con x3 sale
+	// alguna columna de más (medido por David Crespo). Y estira cada eje por
+	// su cuenta, así que el framebuffer tiene que dividir la pantalla exacto,
+	// o la escala ya no es entera (1366 / 682 = 2,003)
+	unsigned nRepeat = nTotal, nScale = 1;
+	if (!bCPUOnly)
 	{
-		nRepeat = nTotal;
-		nScale = 1;
+		nScale = GPUScaleFor (nDisplayWidth, nDisplayHeight, nTotal);
+		if (nScale > 1)
+		{
+			nRepeat = nTotal / nScale;
+		}
+		else if (!bFast && nTotal > 3)
+		{
+			// Pi 1/Zero: el framebuffer a resolución nativa gasta mucho; se
+			// pierde algún escalón para poder usar r = 2 con la GPU (x5 -> x4)
+			for (unsigned t = nTotal - 1; t >= 4; t--)
+			{
+				unsigned s = GPUScaleFor (nDisplayWidth, nDisplayHeight, t);
+				if (s > 1 && t / s == 2)
+				{
+					nTotal = t;
+					nScale = s;
+					nRepeat = 2;
+					break;
+				}
+			}
+		}
 	}
-	else if (nTotal % 2 == 0)
-	{
-		nRepeat = 2;
-		nScale = nTotal / 2;
-	}
-	else if (nTotal == 3 || bFast)
-	{
-		// impar: framebuffer a resolución nativa, la CPU hace todo el aumento
-		// (por ejemplo 1080p con borde completo: x3; 1200p con borde estándar: x5)
-		nRepeat = nTotal;
-		nScale = 1;
-	}
-	else
-	{
-		nRepeat = 2;		// Pi 1/Zero: se pierde un escalón, pero gasta mucho menos
-		nScale = (nTotal - 1) / 2;
-	}
-
 	pLayout->nRepeat = nRepeat;
 	pLayout->nGPUScale = nScale;
-	pLayout->nFBWidth = (nDisplayWidth / nScale) & ~1U;	// misma proporción que la pantalla
+	pLayout->nFBWidth = (nDisplayWidth / nScale) & ~1U;
 	pLayout->nFBHeight = nDisplayHeight / nScale;
 	pLayout->nOutWidth = nImageWidth * nTotal;
 	pLayout->nOutHeight = nImageHeight * nTotal;
@@ -93,7 +118,7 @@ static inline bool ComputeScanlineLayout (unsigned nDisplayWidth, unsigned nDisp
 	unsigned nFill1000V = nDisplayHeight * 1000 / nImageHeight;
 	unsigned nFill1000H = nDisplayWidth * 1000 / nImageWidth;
 	unsigned nFill1000 = nFill1000V < nFill1000H ? nFill1000V : nFill1000H;
-	if (bFast && nTotal * 1000 * 100 < nFill1000 * 90)
+	if (bFast && !bInteger && nTotal * 1000 * 100 < nFill1000 * 90)
 	{
 		pLayout->nRepeat = 0;
 		pLayout->nGPUScale = 1;
@@ -129,6 +154,17 @@ static inline bool ComputeFillLayout (unsigned nDisplayWidth, unsigned nDisplayH
 	pLayout->nOutHeight = nImageHeight * nFill1000 / 1000;
 
 	return true;
+}
+
+// Una tele: compuesto (el firmware da 720 x 576 en PAL y 720 x 480 en NTSC,
+// también en los modos progresivos, que sacan una fila de cada dos) o HDMI
+// 576p/480p, con las mismas 720 muestras por línea. Ahí cada píxel del
+// Spectrum va en 2 x 2 de un framebuffer del tamaño de la pantalla (que la
+// GPU no escala): en progresivo, una línea de tele por línea del Spectrum
+// (análisis de David Crespo, de RaspMetal)
+static inline bool IsTVFrame (unsigned nDisplayWidth, unsigned nDisplayHeight)
+{
+	return nDisplayWidth == 720 && (nDisplayHeight == 576 || nDisplayHeight == 480);
 }
 
 #endif

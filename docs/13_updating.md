@@ -31,3 +31,18 @@ When there is a new version, the help (F1) says so on its last line: "New versio
 - As a last resort, the package in `update/` is the release's own zip: it can be unzipped onto the SD card by hand from a PC.
 
 GitHub limits anonymous queries to 60 per hour; if the limit is reached, the emulator finds out the version from the release page.
+
+## Restarting or turning off the Pi
+
+At the end of the same page 10 there are four rows for the Pi itself. Each one asks first, with "No" first:
+
+| Row | What it does |
+| --- | --- |
+| Restart the Pi | starts again; if there are unsaved settings changes, it offers "Yes, and save the changes first" |
+| Turn off the Pi | saves anything pending (disks, Microdrives, hard disk), closes the card and leaves the Pi stopped; the screen says it can be unplugged. With unsaved changes, it also offers to save them first |
+| Safe picture | restarts as with **R** at boot: removes the HDMI mode and the composite settings from `config.txt` and starts at 640x480 (the copy goes to `config.rescate`) |
+| Factory settings | as **Shift + R** at boot: puts back the factory `config.txt` and `cmdline.txt`; yours go to `config.rescate` and `cmdline.rescate` |
+
+On the Pi 0-4 there is no real power-off: "Turn off" leaves the four cores stopped and waiting (`WFE`, with interrupts masked and the VideoCore paused), using very little power; to turn it on again, unplug it and plug it back in. The Pi 5 and 500 do turn off, and turn on again with their button.
+
+The same is on the web page, in the settings, page 10, under "The Pi" (if the web is not read-only and settings via web are on): four buttons that ask first on the page and, to restart or turn off with unsaved changes, let you choose whether to save them. After turning off, the page says so and no longer answers; after restarting, it reloads by itself.

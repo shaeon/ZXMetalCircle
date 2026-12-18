@@ -141,6 +141,52 @@ void CSpectranet::Write (u16 nAddress, u8 nValue)
 	WritePage (nSlot, m_Page[nSlot], nAddress & 0x0FFF, nValue);
 }
 
+u8 CSpectranet::Peek (u16 nAddress) const
+{
+	u8 nPage = m_Page[(nAddress >> 12) & 3];
+	u16 nOffset = nAddress & 0x0FFF;
+	if (nPage < PAGE_FLASH_END)
+	{
+		return m_pFlash[((u32) nPage * 0x1000 + nOffset) & (SNET_FLASH_SIZE - 1)];
+	}
+	if (nPage >= PAGE_RAM && nPage < PAGE_RAM_END)
+	{
+		return m_pRAM[(u32) (nPage - PAGE_RAM) * 0x1000 + nOffset];
+	}
+	return 0xFF;
+}
+
+const char *CSpectranet::DebugKind (unsigned nSlot, int *pPage) const
+{
+	u8 nPage = m_Page[nSlot & 3];
+	if (nPage < PAGE_FLASH_END)
+	{
+		*pPage = nPage;
+		return "snflash";
+	}
+	if (nPage >= PAGE_W5100 && nPage < PAGE_W5100_END)
+	{
+		*pPage = nPage - PAGE_W5100;
+		return "snw5100";
+	}
+	if (nPage >= PAGE_RAM && nPage < PAGE_RAM_END)
+	{
+		*pPage = nPage - PAGE_RAM;
+		return "snram";
+	}
+	*pPage = nPage;
+	return "none";
+}
+
+void CSpectranet::Poke (u16 nAddress, u8 nValue)
+{
+	u8 nPage = m_Page[(nAddress >> 12) & 3];
+	if (nPage >= PAGE_RAM && nPage < PAGE_RAM_END)
+	{
+		m_pRAM[(u32) (nPage - PAGE_RAM) * 0x1000 + (nAddress & 0x0FFF)] = nValue;
+	}
+}
+
 u8 CSpectranet::ReadPage (u8 nPage, u16 nOffset)
 {
 	if (nPage < PAGE_FLASH_END)

@@ -343,6 +343,46 @@ int main (void)
 	     && U->m_Mem.GetPort1FFD () == 0x10 && U->m_Mem.m_RAM[13][0x100] == 0xA5 && U->m_Mem.m_RAM[8][0x200] == 0x5A);
 	chk (".SNA: no (va en .SZX)", S->SaveState (1, Buffer, sizeof Buffer) == 0);
 
+	// Desde el TC2068 (sin periféricos con su ROM): el Beta 128 vuelve a
+	// conectarse y el Scorpion arranca igual que desde el 48K (José Luis:
+	// del UK2086 al Scorpion se quedaba grabando en la ROM de 48K, ni con
+	// reset). Lo mismo en el Pentagon
+	std::vector<u8> TS = ReadFile (ROMDIR "ts2068.rom"), PE = ReadFile (ROMDIR "pentagon.rom");
+	chk ("ts2068.rom y pentagon.rom", TS.size () == 0x6000 && PE.size () == 0x8000);
+	if (TS.size () == 0x6000 && PE.size () == 0x8000)
+	{
+		CSpectrum *V = new CSpectrum (&kb, &tape);
+		CSpectrum *W = new CSpectrum (&kb, &tape);
+		for (CSpectrum *p : {V, W})
+		{
+			p->SetModelROM (ModelTC2068, TS.data ());
+			p->SetModelROM (ModelScorpion, ROM.data ());
+			p->SetModelROM (ModelPentagon, PE.data ());
+		}
+		V->SetModel (ModelTC2068);
+		W->SetModel (Model48K);
+		chk ("en el TC2068, sin Beta 128", !V->HasBeta128 ());
+		V->SetModel (ModelScorpion);
+		W->SetModel (ModelScorpion);
+		chk ("del TC2068 al Scorpion: el Beta 128 conectado", V->HasBeta128 ());
+		for (unsigned i = 0; i < 200; i++)
+		{
+			V->RunFrame (); V->GetAudio ()->ClearBuffer ();
+			W->RunFrame (); W->GetAudio ()->ClearBuffer ();
+		}
+		chk ("del TC2068 al Scorpion: arranca como desde el 48K (no en la ROM de 48K)",
+		     V->m_CPU.getRegPC () == W->m_CPU.getRegPC () && V->m_CPU.getRegSP () == W->m_CPU.getRegSP ()
+		     && V->m_Mem.GetPort7FFD () == W->m_Mem.GetPort7FFD () && V->m_Mem.GetPort1FFD () == W->m_Mem.GetPort1FFD ()
+		     && memcmp (V->m_Mem.Bank (5), W->m_Mem.Bank (5), 0x4000) == 0);
+		std::vector<u8> TR = ReadFile (ROMDIR "trdos.rom");
+		V->SetBeta128ROM (TR.size () == 0x4000 ? TR.data () : 0);
+		V->SetModel (ModelTC2068);
+		V->SetModel (ModelPentagon);
+		chk ("del TC2068 al Pentagon (con trdos.rom): el Beta 128 conectado", TR.size () == 0x4000 && V->HasBeta128 ());
+		delete V;
+		delete W;
+	}
+
 	printf ("%s\n", fails ? "FALLOS" : "todo bien");
 	return fails != 0;
 }

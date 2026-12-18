@@ -44,6 +44,7 @@ The licence and the credits can also be seen in the emulator itself: F1 and then
 - **WD1793** (the Pentagon's Beta 128 controller, `src/wd1793.cpp`): ESPectrum's, © 2017 Juan Carlos González Amestoy, adapted to ESPectrum by Víctor Iborra (MIT); here with the disks in memory. The TR-DOS paging follows Fuse.
 - **ZX81 and ZX80**: the ULA (the picture made by the CPU, the NMI and its wait states, and the TV that looks for the syncs) is picozx81's (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 or later), which comes from sz81/z81 (Russell Marks and others) and EightyOne (Michael D. Wynne and others); ported to z80cpp. The ZX81 ROMs (1st, 2nd and 3rd edition) and the ZX80 one (© Sinclair Research, written by Nine Tiles) are included as in those emulators.
 - **ymfm** (https://github.com/aaronsgiles/ymfm): the FM part of the YM2203 for TurboSound FM (BSD-3-Clause, Aaron Giles), in `third_party/ymfm` with its licence text.
+- **HDMI mode switching on the Pi 5**: `src/kms` from BMC64 (Randy Rossi, https://github.com/randyrossi/bmc64), written by aminch for BMA800XL (GPL 3); also used to flip pages. Small additions marked in the files (the firmware's pixel format, `Hvs::Replace`).
 - **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, with a fix by its author (the Q register after the DD and FD prefixes).
 - **ULA, contention, floating bus, paging and AY-3-8912**: ported to C++ from José Luis Sánchez's [JSpeccy](https://github.com/jsanchezv/JSpeccy).
 - **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish Spectrum+, Spanish 128K, Spanish +2A/+3, Inves Spectrum+ and Pentagon 128 ones and TR-DOS 5.04T, ZEsarUX's (César Hernández; the Pentagon's, also in MAME and ESPectrum, and TR-DOS have an unclear copyright); the Gluk 6.61 service ROM of the Pentagon 512 and 1024 (Mr Gluk), the one in Unreal Speccy Portable and MiSTer (same situation); ZEsarUX's Scorpion ZS-256 2.95 ROM and the Scorpion ProfROM 4.01 (MOA), the one in Unreal Speccy (same situation); the General Sound 1.05a ROM (Stinger, 1997, with the 2007 fixes), the one in ZEsarUX (same situation). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
@@ -69,12 +70,13 @@ This project is provided **"as is", without warranty of any kind**, express or i
 
 ZX Spectrum and Sinclair are trademarks of their respective owners; Raspberry Pi is a trademark of Raspberry Pi Ltd. This project is not affiliated with or endorsed by them.
 
-## Status (version 1.14)
+## Status (version 1.15)
 
 Done:
 
 - 16K, 48K, Spanish Spectrum+, 128K, Spanish 128K, +2 (grey), +2A, +3 and +3e models, with JSpeccy's timings.
 - Investrónica's Inves Spectrum+: no contention, its own frame timings (imd.guru's logic analyser measurements), RAM under the ROM, the OUT to port 254 ANDed with memory and the other quirks of its TAHC10 chip (see guide 12).
+- Spec256 (in F7, "Other"): 48K and 128K games in 256 colours with no attribute clash, with Alberto Conde's `.256`, the classic Spec256 and EmuZWin package (`.GFX` + `.SNA` + `.CFG` + `.B00`…) or EmuZWin's `.ezx`, with their backgrounds and colour mixing; F8 saves them as a `.256` (see guide 12; the games do not come with the emulator).
 - Timex TC2048, TC2068, Timex Sinclair 2068 and Unipolbrit Komputer 2086: the SCLD's video modes (second screen, 8×1 colour and 512-pixel high resolution), the AY and Timex joysticks of the 2068, .DCK cartridges (DOCK, EXROM and HOME), snapshots with their video mode, silent loading as on the real machines and the 2068's own keyboard (see guide 12).
 - Pentagon 128, 512 and 1024, the most widespread Russian clone: its timings (71680 T, 48.83 frames a second), no contention, port FF stock or with the "port #FF" mod, 512 KB on the 512 and 1 MB with port EFF7, 16 colours, the CMOS clock and the 7 MHz turbo on the 1024, Covox, its ROM with the Pentagon menu and its **Beta 128 with TR-DOS** (also on the 48K and 128K, as in ESPectrum): .TRD and .SCL disks that boot when opened and saving to the disk (see guide 12).
 - Scorpion ZS-256, the other big Russian clone (in F7, with the Pentagons under "Russian"): 256 KB with port 1FFD, its 64 KB ROM with the service monitor and its built-in Beta 128 with its own TR-DOS, the MAGIC button (F5) with the service monitor, Covox on DD, no contention; optionally the Turbo+ (7 MHz), ProfROM 4.01 and the SMUC hard disk interface.
@@ -130,12 +132,12 @@ Done:
 - Spectrum +3e (Garry Lancaster's ROMs) with a hard disk on a ZXMMC card: .VHD, .IMG, .RAW and .HDF images.
 - divMMC with esxDOS 0.9.0: its card is an image (`hdd/esxdos.img`) and whatever is left in the `esxdos_i` folder is copied into it; divMMC ports on the +3e; on the TC2068 with its ROM, esxDOS's TC2068 version. Or a divIDE (`divmmc=divide`) with the same disk as IDE master.
 - Spectranet network card, with the official firmware.
-- Your own ROMs for any machine (`roms` folder of the SD card). OpenSE BASIC 3.2.1, a free ROM, is included as an alternative ROM for the 16K and 48K.
-- Network over WiFi or cable: web server to manage the SD card from a browser (it can be turned off, made read-only or protected with a password), time by NTP, and search and download of programs from ZXDB over HTTPS, from the web page or from the emulator's own file browser (F3).
+- Your own ROMs for any machine (`roms` folder of the SD card). OpenSE BASIC 3.2.1, a free ROM, is included as an alternative ROM for the 16K and 48K, and ZX48k_HSP by ruijtunes, the 48K ROM with faster and more accurate routines (CC BY-NC 4.0: not for sale; see `roms/README.txt`).
+- Network over WiFi or cable: web server to manage the SD card from a browser, with the emulator settings and a text editor (`cmdline.txt`, `.pok`…) (it can be turned off, made read-only or protected with a password), time by NTP, and search and download of programs from ZXDB over HTTPS, from the web page or from the emulator's own file browser (F3).
 - Settings screens in the emulator (F1, C), with saving to `cmdline.txt` and Pi restart. F7 chooses the model by brand (Sinclair, Amstrad, Investrónica, Timex, Microdigital...), and each model has its own options (its ROM, among them).
 - WiFi network chosen from the Pi itself (settings, page 7), with a list of the nearby networks by signal strength and the connection step on screen.
 - System screen (F1, S): Pi model and RAM, CPU and temperature (with undervoltage and throttling warnings), screen, sound, version and SD card. The time now shows the seconds everywhere.
-- Menus and web page in Spanish and English (more languages can be added without recompiling).
+- Menus and web page in Spanish, English, Portuguese and Russian (more languages can be added without recompiling).
 - On the 4-core Pis, the image scaling runs on core 1.
 - The GPU's scaling filter can be chosen in the settings: sharp, smooth or very smooth (`scaling_kernel` in `config.txt`).
 - SD card file browser with folders and jump by letter; when reopened, the cursor stays on the last file chosen. With F2: rename, delete, create folders, copy and move (with a progress bar), protected like the web page (`filechanges=0` turns it off).
@@ -153,6 +155,10 @@ Done:
 - Recreated ZX Spectrum USB keyboard in the game layer (Layer A): through a cable it is recognised when connected (VID:PID), otherwise by automatic detection.
 - Multiface One (48K), Multiface 128 (128K) and Multiface 3 (+2A). Triggered with F5 or with the GPIO NMI button.
 - **Note**: F5 does the NMI, which the Multiface, the divMMC (the esxDOS browser) or the Spectranet answer. If none is connected (for instance, with the Multiface turned off), F5 opens the emulator's file browser: on the real machine an NMI nobody answers resets the 48K (its ROM jumps to 0) and does nothing on the 128K. Up to 1.13 it was sent anyway and the 48K reset.
+- **Debugger in the web page** (`debugweb=1`): pause, steps (with "Step over interrupts"), breakpoints and watchpoints with conditions and a counter, disassembly with the names of the ROM routines, memory, stack, AY registers, the ports used and what answers each one, and the screen viewer; also on the ZX80/ZX81. And the **log** on the web (`weblog=1`) or on the SD (`logsd=1`).
+- **Picture**: HDMI or **composite video** (PAL or NTSC) through the four-pole jack; "HDMI mode" with 1080p, 720p, 576p and 480p at 50 or 60 Hz; the screen at 50 or 60 Hz on the fly, with "Exact refresh" so it keeps pace with the Spectrum; "Equal pixels" (integer scaling with a black frame); and, if there is no picture, holding **R** for two seconds at power-on recovers it.
+- **Loading something at power-on** (a snapshot, or a tape whose load is typed by itself) and **kiosk mode**, with no menus, which loads it again after some minutes without playing (settings, page 1; see guide 5).
+- **Restarting and shutting down the Pi** from the settings (page 10) and from the web, and a **reset button** on the GPIO.
 - Options in `cmdline.txt`.
 
 **RS232** (`FORMAT "t";9600`, `OPEN #4;"t"`, `PRINT #4`, `INPUT #4`, and `OPEN #3;"t"` so that `LPRINT` and `LLIST` go through it):
@@ -177,21 +183,21 @@ The same code is built for 32 bits (AArch32) and 64 bits (AArch64). `config.txt`
 
 - **Pi 1, Zero and Pi 2**: 32 bits.
 - **Pi 3, Zero 2 W, 4 and 400**: 64 bits. The 32-bit kernels are also on the SD card: to use them, set `arm_64bit=0` and the 32-bit kernel in the `[pi3]`, `[pi02]` or `[pi4]` section of `config.txt` (the file itself explains the lines).
-- **Pi 5 and 500**: 64 bits (Circle does not support 32 bits on them). First tests on a real Pi 5 (0.76): it boots, USB keyboard and help work. Differences from the other models:
-  - **Single-page image**: the Pi 5 firmware does not flip pages (`SetVirtualOffset`) and showed both, one above the other and small. The image is drawn straight into the visible page; some tearing may be seen.
-  - **The CPU scales the image**: the GPU does not scale the framebuffer (it shows it as it is, at the top left), so the framebuffer is always at the display resolution and the CPU does all the scaling, with or without scanlines. With scanlines and full border at 1080p, core 0 takes 7.9 ms per frame including the image.
+- **Pi 5 and 500**: 64 bits (Circle does not support 32 bits on them). Differences from the other models:
+  - **Page flipping by the HVS**: the Pi 5 firmware does not flip pages (`SetVirtualOffset`) and showed all of them, one above the other and small. The emulator shows the right page itself through the HVS (the display controller), with code from BMC64 (`src/kms`), so there is triple buffering as on the Pi 1 to 4. If that cannot be done, a single page is used and some tearing may be seen.
+  - **The HVS scales the image**: the Pi 5's GPU does not scale the framebuffer as on the other models, so the emulator leaves the image at its own size and the HVS enlarges it to the display, sharp or filtered as set in "GPU scaling". With scanlines, the CPU draws the lines (the normal one and the dark one) at the Spectrum's width and the HVS enlarges only horizontally; the Timex 512-pixel lines are enlarged by the CPU.
   - **Sound through HDMI0** (the connector next to the power input): Circle's HDMI sound does not work on HDMI1. With no jack, PWM goes out through GPIO12 and GPIO13, which are GPIO keyboard lines, so it is only used with `gpiokbd=0` (before, on HDMI1, PWM made the keyboard look as if it were typing by itself).
   - No multi-core yet: the image is scaled on core 0.
 
-**No tearing**: on the Pi 1 to 4 the image is drawn with triple buffering (three pages that take turns), so it is never drawn into the page being shown or the one about to be shown, and no tearing is seen at normal speed. At x2 speed or more some may be seen. The Pi 5 has a single page (see above).
+**No tearing**: on the Pi 1 to 4 the image is drawn with triple buffering (three pages that take turns), so it is never drawn into the page being shown or the one about to be shown, and no tearing is seen at normal speed. At x2 speed or more some may be seen. On the Pi 5 the HVS flips the pages (see above).
 
 **Smooth scrolling (optional)**: the Spectrum produces 50 frames per second and many screens run at 60 Hz, so some frames last longer than others and scrolling judders. If your screen accepts 50 Hz, it can be forced in `config.txt`, for example `hdmi_group=1` and `hdmi_mode=31` (1080p at 50 Hz) or `hdmi_mode=19` (720p at 50 Hz). Those lines are already in `config.txt`, commented out: just remove the `#` from `hdmi_group` and from one `hdmi_mode`.
 
-Both versions have the same Spectrum features. In 64 bits the code is somewhat larger and the compiler has more registers to optimise the Z80 with; the real speed difference is still to be measured on a Pi with Alt+D.
+Both versions have the same Spectrum features. In 64 bits the code is somewhat larger and the compiler has more registers to optimise the Z80 with; to compare speeds there is `bench=1` in `cmdline.txt`, which measures how long each frame takes to emulate on the 48K, 128K, +3 and TC2048 (with 1.13, on a 64-bit Pi 3B: 3.8 ms the 48K and 4.4 ms the 128K and +3, out of the 20 ms of a frame) and saves it to `SD:/medida.txt`.
 
 **Testing in QEMU**: `QEMU=1 ./build.sh "1 3-64"` leaves in `qemu/` kernels built with `ZX_QEMU` (no sound, because QEMU does not emulate HDMI or PWM and Circle hangs when trying, and a fixed IP for QEMU's user network). The Pi Zero is tested in 32 bits (`qemu-system-arm -M raspi0 -bios qemu/kernel.img`, no options) and the Pi 3 in 64 bits (`qemu-system-aarch64 -M raspi3b -kernel qemu/kernel8.img`, with the `cmdline.txt` options in `-append`). Those kernels do not go on the SD card.
 
-- **Tested**: the 64-bit Pi 3 kernel in QEMU (`qemu-system-aarch64 -M raspi3b`), with the image on core 1, the USB keyboard, the F1 help, the 48K and the +3. It still has to be tested on a real Pi 3 and 4, and the Pi 5 entirely.
+- **Tested**: in QEMU (32-bit Pi Zero and 64-bit Pi 3) and on real Raspberry Pis: Pi 1 (also the 26-pin one), Pi 3, Pi 4, Pi 5 and 500.
 
 ## Installing
 
@@ -212,7 +218,7 @@ Everything about how to use the emulator is in the [`docs`](docs/README.md) fold
 | 02 | [Writing programs and saving to tape](docs/02_basic_and_tape.md) | BASIC programs, `SAVE` to the SD card, loading them |
 | 03 | [GPIO pins](docs/03_gpio.md) | pins, real keyboard and joysticks through GPIO, real cassette |
 | 04 | [Joysticks and USB gamepads](docs/04_usb_gamepads.md) | two players, which gamepad belongs to whom, button profiles |
-| 05 | [Settings](docs/05_settings.md) | `cmdline.txt` options, the settings (Alt+F1), languages, `excluir.txt` |
+| 05 | [Settings](docs/05_settings.md) | `cmdline.txt` options, the settings (F1, C), languages, `excluir.txt` |
 | 06 | [Keyboard and mouse](docs/06_keyboard_and_mouse.md) | keys, simultaneous keys, diagnostics, Recreated ZX, Kempston mouse |
 | 07 | [Files and tapes](docs/07_files_and_tapes.md) | drives, ZIP files, snapshots, Interface 2 cartridges |
 | 08 | [Disks](docs/08_disks.md) | +3 and .DSK disks, +3e and hard disk, divMMC and divIDE with esxDOS |
@@ -225,43 +231,101 @@ Everything about how to use the emulator is in the [`docs`](docs/README.md) fold
 ## Structure
 
 ```
-src/kernel.*       boot, main loop, audio sync, function keys, settings
-src/main.cpp       entry point (creates the kernel and starts it)
-src/spectrum.*     machine: memory, ULA, ports, contention, tape traps
-src/ay8912.*       AY-3-8912 sound chip
-src/audiomixer.*   sample generation (beeper + AY) per t-state, speaker model
-src/tape.*         TAP/TZX/PZX/CSW tape (pulses, instant loading and blocks)
-src/inflate.*      zlib decompressor (CSW Z-RLE blocks and .SZX pages)
-src/zipfile.*      ZIP file reader (central directory, deflate and CRC)
-src/snapshot.*     .Z80/.SNA/.SZX/.SP snapshots
-src/interface1.*   Interface 1, microdrives (.MDR and .MDV) and RS232
-src/zxnet.*        Interface 1 ZX Net network (from SpectRusty)
-src/if1link.*      RS232 (TCP 2323) and ZX Net (UDP 5050) over the Pi's network
-src/spectranet.*   Spectranet card (flash, W5100) and snetcircle.* (Circle sockets)
-src/esxfolder.*    esxDOS card (image) and import from the esxdos_i folder
-src/settings.*     settings screens (F1, C) and saving to cmdline.txt
-src/optcheck.*     checks cmdline.txt and warns about unknown options or values
-src/exclusions.*   files and folders that are not shown (SD:/excluir.txt)
-src/i18n.*         languages (locales/*.json)
-src/videocore.*    image scaling on core 1 (Pi 2/3/4)
-src/network.*      network: WiFi/cable, NTP, summer time, mDNS
-src/earinput.*     EAR input from a real cassette; earsource.* (GPIO with a comparator or USB sound card)
-src/webserver.*    web server to manage the SD card
-src/plus3disk.*    +3 disk drive (wrapper around MAME's code)
-src/sdcard.*       SD card in SPI mode (+3e ZXMMC, divMMC)
-src/harddisk.*     hard disk image in a file (VHD, IMG, HDF) with fast seek
-src/tnfs.*         TNFS client (read) with a pluggable transport
-src/tnfsbrowser.*  TNFS servers in the file browser (Circle UDP)
-src/download/      HTTPS client, ZXDB search, ZIP; circleglue.* joins Mbed TLS with Circle
+Boot and kernel
+src/main.cpp         entry point (creates the kernel and starts it)
+src/kernel.*         boot, main loop, audio sync, function keys
+src/kernel*.cpp      the rest of the kernel by topic: tape, files, pokes, gamepads (and "Test
+                     gamepads"), ZX81, Spectrum, system, WiFi, updating, HDMI mode, screen
+                     refresh rate, logging to the SD card, K400 Plus and bench=1
+src/factory.S        factory config.txt and cmdline.txt (recovery with Shift+R)
+src/version.h        emulator version
+
+Machines
+src/machine.h        models and their timings; machinebase.h: what the kernel sees of a machine
+src/spectrum.*       the Spectrum: joins memory, ULA, ports and peripherals
+src/zxmemory.*       RAM, ROMs and paging
+src/ula.*            ULA (and the +2A/+3 Gate Array, the TK ULA): picture, contention, floating bus
+src/pagers.*         peripherals that page memory
+src/timexdock.*      Timex .DCK cartridges
+src/cmos.*           Pentagon 1024 CMOS clock
+src/zx81.*           Paul Farrow's ZX81+ (the ZX81 on a 128K)
+src/zx81machine.*    real ZX81 and ZX80 (picozx81's ULA)
+src/zxprinter.*      ZX Printer
+src/palette.h        Spectrum and ULAplus colours (RGB565)
+src/roms.S           embedded ROMs
+
+Sound
+src/ay8912.*         AY-3-8912 (and TurboSound's two)
+src/tsfm.*           TurboSound FM (two YM2203, with ymfm)
+src/gsound.*         General Sound (its own 12 MHz Z80); gsavail.h: which builds have it
+src/audiomixer.*     samples (beeper, AY, DACs) per t-state, speaker model
+src/midiout.*        128K MIDI Out (USB or serial)
+
+Tapes and files
+src/tape.*           TAP/TZX/PZX/CSW tape (pulses, instant loading and blocks)
+src/tapedeck.*       what the Spectrum does with the tape (traps, acceleration, start and stop)
+src/snapshot.*       .Z80/.SNA/.SZX/.SP snapshots
+src/filetypes.*      what each extension is (for the browser, the web page and ZIP files)
+src/inflate.*        zlib decompressor (CSW Z-RLE blocks and .SZX pages)
+src/zipfile.*        ZIP file reader (central directory, deflate and CRC)
+src/pokfile.*        pokes from .POK files and typed by hand
+src/filecopy.*       copying in chunks, without stopping the emulator
+src/exclusions.*     files and folders that are not shown (SD:/excluir.txt)
+
+Disks
+src/plus3disk.*      +3 disk drive (wrapper around MAME's code)
+src/beta128.*        Beta 128 with TR-DOS; wd1793.*: its controller (ESPectrum's)
+src/divmmc.*         divMMC and divIDE
+src/ata.*            IDE disk (divIDE and SMUC)
+src/smuc.*           Scorpion SMUC
+src/sdcard.*         SD card in SPI mode (+3e ZXMMC and divMMC)
+src/harddisk.*       hard disk image in a file (VHD, IMG, HDF) with fast seek
+src/esxfolder.*      esxDOS card (image) and import from the esxdos_i folder
+
+Network and peripherals
+src/interface1.*     Interface 1, microdrives (.MDR and .MDV) and RS232
+src/zxnet.*          Interface 1 ZX Net network (from SpectRusty)
+src/if1link.*        RS232 (TCP 2323) and ZX Net (UDP 5050) over the Pi's network
+src/spectranet.*     Spectranet (flash, W5100); snetcircle.*: its sockets on Circle
+src/network.*        network: WiFi/cable, NTP, summer time, mDNS
+src/wificonfig.*     saved WiFi networks (wpa_supplicant's file)
+src/webdaemon.*      own HTTP server, in chunks and with 4 workers
+src/webserver.*      the web page to manage the SD card and the text editor; webfiles.*: its rules for files and text
+src/tnfs.*           TNFS client (read); tnfsbrowser.*: TNFS servers in the file browser
+src/download/        HTTPS client and ZXDB search; circleglue.* joins Mbed TLS with Circle
+src/updater.*        updating from a GitHub release; updatefs.*: its files on the SD card
+
+Keyboards, gamepads and cassette
+src/hostinput.*      gathers the USB keyboards and dispatches what arrives
+src/zxkeyboard.*     USB keyboard -> Spectrum matrix and joysticks
+src/recreated.*      Recreated ZX Spectrum keyboard (game layer, by VID:PID or detection)
+src/gpiokeyboard.*   real keyboard, joysticks and buttons through GPIO
+src/padassign.*      which gamepad belongs to each player; padprofile.*: what each button does
+src/usbport.*        each device's USB port ("1-1.3")
+src/earinput.*       EAR input from a real cassette; earsource.*: GPIO with a comparator or USB card
+
+Picture and display
+src/video.*          framebuffer with triple buffering and text drawing (UTF-8, European letters)
+src/videolayout.h    framebuffer size for scanlines; widelines.h: the Timex 512-pixel lines
+src/videocore.*      image scaling on core 1 (Pi 2/3/4)
+src/displaymode.*    HDMI mode and pixel clock on the fly (Pi 1-4 through the firmware, Pi 5 with src/kms)
+src/displaychoose.*  which mode to ask for to run at 50 or 60 Hz, and the EDID
+src/pi5plane.*       page flipping and image scaling by the HVS on the Pi 5
+src/kms/             Pi 5 HVS and modes (from BMC64)
+src/configtxt.*      changes to config.txt
+
+Menus and settings
+src/menu.*           file browser, help, settings and credits screens
+src/settings.*       settings screens (F1, C) and saving to cmdline.txt
+src/optcheck.*       checks cmdline.txt and warns about unknown options or values
+src/i18n.*           languages (locales/*.json)
+
+Libraries, tools and tests
+third_party/z80cpp/  José Luis Sánchez's Z80
+third_party/mame/    MAME's uPD765 and PLL, compatibility layer, .DSK images
+third_party/ymfm/    ymfm (YM2203 FM, TurboSound FM)
 third_party/mbedtls/ Mbed TLS 3.6 (zxmc_config.h: reduced configuration)
-third_party/mame/  MAME's uPD765 and PLL, compatibility layer, .DSK images
-third_party/ymfm/  ymfm (YM2203 FM, TurboSound FM)
-src/zxkeyboard.*   USB keyboard -> Spectrum matrix and joysticks
-src/recreated.*    Recreated ZX Spectrum keyboard (game layer, by VID:PID or detection)
-src/gpiokeyboard.* real keyboard and joysticks through GPIO
-src/video.*        GPU framebuffer with triple buffering and text drawing (UTF-8, European letters)
-src/palette.h      Spectrum and ULAplus colours (RGB565)
-src/menu.*         file browser, help, settings and credits screens
-src/roms.S         embedded ROMs
-tools/i18n/        actualizar.py: keeps the translations up to date
+tools/i18n/          actualizar.py: keeps the translations up to date
+tools/circle/        patches build.sh applies to Circle
+test/host/           tests on the PC (the ones GitHub Actions runs)
 ```

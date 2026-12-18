@@ -2158,7 +2158,7 @@ void Z80::decodeOpcode(uint8_t opCode) {
             REG_PC++;
             REG_WZ = regA << 8;
             Z80opsImpl->outPort(REG_WZ | work8, regA);
-            REG_WZ |= (work8 + 1);
+            REG_WZ |= (uint8_t) (work8 + 1);	// (con n = FFh, Z = 00h y W sigue = A)
             break;
         }
         case 0xD4:

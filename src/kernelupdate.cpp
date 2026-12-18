@@ -376,8 +376,20 @@ boolean CKernel::UpdateMenuResult (TMenuResult Result)
 {
 	if (Result == MenuResultSettingAction)
 	{
-		UpdateAction (m_Settings.GetDef (m_Menu.GetChangedSetting ()).pKey);
+		const char *pKey = m_Settings.GetDef (m_Menu.GetChangedSetting ()).pKey;
+		if (strncmp (pKey, "_upd", 4) == 0)
+		{
+			UpdateAction (pKey);
+		}
+		else
+		{
+			PiAction (pKey);
+		}
 		return TRUE;
+	}
+	if (m_nPiChoice != 0)
+	{
+		return PiChoiceResult (Result);
 	}
 	if (Result != MenuResultChoice && Result != MenuResultChoiceCancel)
 	{

@@ -162,16 +162,30 @@ void CI18n::ScanLanguages (void)
 }
 
 // Letra sin acento y en minúscula, para ordenar: las latinas con tilde (UTF-8
-// C3 xx) cuentan como la letra sin ella ("Español" va tras "English"). Avanza
-// el puntero.
-static char BaseLetter (const char *&p)
+// C3 xx) cuentan como la letra sin ella ("Español" va tras "English"); el
+// cirílico (D0/D1 xx), sin mayúsculas, en el orden del alfabeto (la ё tras la
+// е) y detrás de las latinas. Avanza el puntero.
+static unsigned BaseLetter (const char *&p)
 {
 	unsigned char c = *p++;
 	if (c == 0xC3 && *p != '\0')
 	{
 		unsigned char d = (unsigned char) *p++ | 0x20;	// À-Þ (80-9E) como à-þ (A0-BE)
 		static const char Base[] = "aaaaaaaceeeeiiiidnooooo/ouuuuyty";	// à-ÿ
-		return d >= 0xA0 && d <= 0xBF ? Base[d - 0xA0] : '?';
+		return (unsigned char) (d >= 0xA0 && d <= 0xBF ? Base[d - 0xA0] : '?');
+	}
+	if ((c == 0xD0 || c == 0xD1) && ((unsigned char) *p & 0xC0) == 0x80)
+	{
+		unsigned nCode = ((c & 0x1F) << 6) | ((unsigned char) *p++ & 0x3F);
+		if (nCode == 0x401 || nCode == 0x451)
+		{
+			return 0x100 + 5 * 2 + 1;		// Ё ё: tras la е
+		}
+		if (nCode >= 0x410 && nCode <= 0x44F)
+		{
+			return 0x100 + ((nCode - 0x410) & 31) * 2;	// А-Я y а-я
+		}
+		return 0x200 + nCode;
 	}
 	return (c >= 'A' && c <= 'Z') ? c - 'A' + 'a' : c;
 }
@@ -180,10 +194,10 @@ int CI18n::CompareNames (const char *pA, const char *pB)
 {
 	while (*pA != '\0' && *pB != '\0')
 	{
-		char a = BaseLetter (pA), b = BaseLetter (pB);
+		unsigned a = BaseLetter (pA), b = BaseLetter (pB);
 		if (a != b)
 		{
-			return (unsigned char) a - (unsigned char) b;
+			return (int) a - (int) b;
 		}
 	}
 	return (unsigned char) *pA - (unsigned char) *pB;
@@ -383,37 +397,42 @@ const char *CI18n::Translate (const char *pSpanish) const
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static unsigned PutUTF8 (unsigned u, char *pOut)
-{
-	if (u < 0x80)
-	{
-		pOut[0] = (char) u;
-		return 1;
-	}
-	if (u < 0x800)
-	{
-		pOut[0] = (char) (0xC0 | (u >> 6));
-		pOut[1] = (char) (0x80 | (u & 0x3F));
-		return 2;
-	}
-	pOut[0] = (char) (0xE0 | (u >> 12));
-	pOut[1] = (char) (0x80 | ((u >> 6) & 0x3F));
-	pOut[2] = (char) (0x80 | (u & 0x3F));
-	return 3;
-}
-
-void CP850ToUTF8 (const char *pIn, char *pOut, unsigned nSize)
+// Los nombres de la SD ya vienen en UTF-8 (FatFs con FF_LFN_UNICODE = 2):
+// se copian sin cortar una letra por la mitad, y lo que no sea UTF-8 válido
+// (un nombre que vino de fuera mal puesto) sale como '?'
+void SDNameToUTF8 (const char *pIn, char *pOut, unsigned nSize)
 {
 	unsigned n = 0;
-	for (; *pIn != '\0' && n + 4 < nSize; pIn++)
+	const u8 *p = (const u8 *) pIn;
+	while (*p != '\0')
 	{
-		u8 c = (u8) *pIn;
-		unsigned u = c < 0x80 ? c : ff_oem2uni (c, FF_CODE_PAGE);
-		if (u == 0)
+		unsigned nSeq =   *p < 0x80 ? 1
+				: (*p & 0xE0) == 0xC0 && *p >= 0xC2 ? 2
+				: (*p & 0xF0) == 0xE0 ? 3
+				: (*p & 0xF8) == 0xF0 && *p <= 0xF4 ? 4 : 0;
+		for (unsigned i = 1; i < nSeq; i++)
 		{
-			u = '?';
+			if ((p[i] & 0xC0) != 0x80)
+			{
+				nSeq = 0;
+				break;
+			}
 		}
-		n += PutUTF8 (u, pOut + n);
+		unsigned nOut = nSeq != 0 ? nSeq : 1;
+		if (n + nOut >= nSize)
+		{
+			break;
+		}
+		if (nSeq == 0)
+		{
+			pOut[n++] = '?';
+			p++;
+			continue;
+		}
+		for (unsigned i = 0; i < nSeq; i++)
+		{
+			pOut[n++] = (char) *p++;
+		}
 	}
 	pOut[n] = '\0';
 }

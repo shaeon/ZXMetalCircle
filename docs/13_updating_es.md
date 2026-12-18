@@ -31,3 +31,18 @@ Cuando hay una versión nueva, la ayuda (F1) lo dice en la última línea: «Nue
 - Como último recurso, el paquete de `update/` es el mismo zip de la release: se puede descomprimir a mano en la SD desde un PC.
 
 GitHub limita las consultas sin cuenta a 60 por hora; si se llega al límite, el emulador averigua la versión por la página de la release.
+
+## Reiniciar o apagar la Pi
+
+Al final de la misma página 10 hay cuatro filas para la propia Pi. Cada una pregunta antes, con «No» el primero:
+
+| Fila | Qué hace |
+| --- | --- |
+| Reiniciar la Pi | vuelve a arrancar; si hay cambios de la configuración sin guardar, ofrece «Sí, y guardar antes los cambios» |
+| Apagar la Pi | graba lo pendiente (discos, Microdrives, disco duro), cierra la tarjeta y deja la Pi parada; la pantalla dice que ya se puede desenchufar. Con cambios sin guardar, también ofrece guardarlos antes |
+| Imagen segura | reinicia como con la **R** al arrancar: quita de `config.txt` el modo HDMI y lo del compuesto, y arranca a 640x480 (la copia, en `config.rescate`) |
+| Config. de fábrica | como **mayúsculas + R** al arrancar: pone `config.txt` y `cmdline.txt` de fábrica; los tuyos quedan en `config.rescate` y `cmdline.rescate` |
+
+En la Pi 0-4 no hay un apagado de verdad: «Apagar» deja los cuatro núcleos parados en espera (`WFE`, con las interrupciones cortadas y la VideoCore en pausa), que gastan muy poco; para encenderla otra vez, desenchúfala y vuelve a enchufarla. La Pi 5 y la 500 sí se apagan, y se encienden con su botón.
+
+Lo mismo está en la página web, en la configuración, página 10, en «La Pi» (si la web no es de solo lectura y la configuración por web está puesta): cuatro botones que preguntan antes en la página y, para reiniciar o apagar con cambios sin guardar, dejan elegir si guardarlos. Tras apagar, la página lo dice y ya no contesta; tras reiniciar, se vuelve a cargar sola.

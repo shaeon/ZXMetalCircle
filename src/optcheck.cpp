@@ -42,19 +42,28 @@ static const TOptionDef Options[] =
 	{"logifn",	"0|1"},
 	{"multiface",	"0|1"},
 	{"gpiokbd",	"0|off|1|48|128|plus3|plus2a|+3|+2a"},
+	{"resetbtn",	"0|1"},
 	{"zx81kbd",	"zx81|128"},
 	{"zx81rom",	"3|2|1"},
 	{"zx81ram",	"16|1|2|3|4|32|48"},
 	{"zx81hz",	"50|60"},
 	{"zx81fps",	"smooth|exact"},
+	{"zx81vhold",	"fixed|auto"},
+	{"autorun",	0},
+	{"kiosk",	"0|1"},
+	{"kioskidle",	"0|2|5|10|30"},
+	{"zx81savesd",	"0|1"},
 	{"gpioaudio",	"0|1"},
 	{"ulaplus",	"0|1"},
 	{"snow",	"0|1"},
-	{"bench",	"0|1"},
+	{"bench",	"0|1|2"},
 	{"test512",	"0|1"},
 	{"pureblack",	"0|1"},
 	{"invesbright",	"0|1"},
 	{"spectrumcart", "0|1"},
+	{"spec256col",	"0|1"},
+	{"spec256mix",	"0|1"},
+	{"spec256credit", "0|1"},
 	{"aystereo",	"abc|acb|bac|mono"},
 	{"tapesound",	"0|1"},
 	{"volume",	"0|10|20|30|40|50|60|70|80|90|100"},
@@ -66,6 +75,7 @@ static const TOptionDef Options[] =
 	{"covox",	"0|1"},
 	{"pentturbo",	"0|1"},
 	{"tkmem",	"0|1"},
+	{"tkshadow",	"0|1"},
 	{"scorpturbo",	"0|1"},
 	{"scorpprof",	"0|1"},
 	{"smuc",	"0|1"},
@@ -81,6 +91,10 @@ static const TOptionDef Options[] =
 	{"speed",	"1|2|4|10"},
 	{"border",	"none|standard|full|huge"},
 	{"scanlines",	"0|1"},
+	{"intscale",	"0|1"},
+	{"refresh",	"0|auto|50|60"},
+	{"genlock",	"0|1"},
+	{"ntp",		0},
 	{"if1",		"auto|0|1"},
 	{"rs232",	"0|1"},
 	{"zxnet",	"0|1"},
@@ -90,19 +104,21 @@ static const TOptionDef Options[] =
 	{"snapformat",	"z80|sna|szx"},
 	{"net",		"auto|wifi|eth|0"},
 	{"tz",		0},
-	{"dst",		"0|1|on|off|auto"},
+	{"dst",		"0|1|on|off|auto|us"},
 	{"ip",		0},
 	{"mask",	0},
 	{"gw",		0},
 	{"dns",		0},
 	{"tlsverify",	"0|1"},
 	{"wifilog",	"0|1|2"},
+	{"logsd",	"0|1|2"},
 	{"hdd",		0},
 	{"p3elang",	"es|en"},
 	{"plus2aver",	"41|40|es"},
 	{"plus3ver",	"41|40|es"},
 	{"tkula",	"50|60|ferranti"},
 	{"tkrom",	"v3|v1|v2"},
+	{"tkturbo",	"0|1"},
 	{"tklang",	"auto|es|en|pt|ca|cs|de|eo|eu|gl|it|nl|no|pl|ro|ru|sv|vl"},
 	{"updboot",	"0|1"},
 	{"updkeep",	"2|all"},
@@ -115,6 +131,10 @@ static const TOptionDef Options[] =
 	{"web",		0},
 	{"webpass",	0},
 	{"webprotect",	0},
+	{"webedit",	"1|ro|0"},
+	{"webconfig",	"0|1"},
+	{"weblog",	"0|1"},
+	{"debugweb",	"0|1"},
 	{"romsnet",	0},
 	{"ear",		"0|gpio|usb"},
 	{"earpin",	0},
@@ -261,10 +281,7 @@ unsigned CheckOptions (const char *pCmdLine, char *pMessage, unsigned nSize, TOp
 		}
 
 		const char *pToken = p;
-		while (*p != '\0' && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n')
-		{
-			p++;
-		}
+		p = CmdLineTokenEnd (p);		// (entre comillas, con espacios)
 		unsigned nToken = p - pToken;
 
 		const char *pEq = pToken;
@@ -276,7 +293,7 @@ unsigned CheckOptions (const char *pCmdLine, char *pMessage, unsigned nSize, TOp
 		const char *pValue = pEq < p ? pEq + 1 : p;
 		unsigned nValue = p - pValue;
 
-		char Problem[80];
+		char Problem[128];
 		Problem[0] = '\0';
 
 		const TOptionDef *pDef = 0;

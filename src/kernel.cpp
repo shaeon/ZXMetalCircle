@@ -9,6 +9,7 @@
 #include "kernel.h"
 #include <circle/usb/usbmidi.h>
 #include "configtxt.h"
+#include "netstats.h"
 
 extern "C" const u8 rom_48[];		// roms.S (su letra, para el aviso del USB)
 
@@ -294,6 +295,7 @@ CKernel::CKernel (void)
 	for (unsigned i = 0; i < MAX_GAMEPADS; i++)
 	{
 		m_PadVID[i] = m_PadPID[i] = 0;
+		m_PadPort[i][0] = '\0';
 		m_PadLED[i] = 0xFF;
 		m_PadProfileMode[i] = 0xFF;
 		m_PadButtonCount[i] = 0;
@@ -311,6 +313,8 @@ CKernel::CKernel (void)
 	}
 	m_nPadEditStage = 0;
 	m_nPadEditPressed = 0;
+	m_bPadPicking = FALSE;
+	m_nPadPicked = -1;
 	m_nPadEditProfiles = 0;
 	m_nPadEditRows = 0;
 	m_bPadEditDirty = FALSE;
@@ -334,15 +338,35 @@ CKernel::CKernel (void)
 	}
 	m_bSettingsLoaded = FALSE;
 	m_pTK95ROM = 0;
+	m_nLogSD = 0;
+	m_nLogSDBytes = 0;
+	m_nLogSDNext = 0;
+	m_nKeyLogIn = 0;
+	m_nLoadDepth = 0;
+	m_bModelNoted = FALSE;
+	m_bDebugFrame = FALSE;
+	m_nIntReturnFrames = 0;
+	m_nKeyLogOut = 0;
+	m_nKeyLogLost = 0;
+	m_bTKROMv3 = TRUE;
+	m_bTKTurbo = FALSE;
 	m_pZX81ROM = 0;
 	m_bZX81 = FALSE;
 	m_bStartZX81 = FALSE;
 	m_pZX81Machine = 0;
+	m_bKiosk = FALSE;
+	m_nKioskIdleFrames = m_nIdleFrames = 0;
+	m_nAutorunWait = -1;
+	m_nKioskEscapeStart = m_nKioskEscapeHeld = 0;
+	m_bKioskEscapeDone = TRUE;
+	m_nTypistCount = m_nTypistPos = m_nTypistFrame = 0;
+	m_nTypistDelay = 0;
 	m_pZX81EdROM[0] = m_pZX81EdROM[1] = m_pZX81EdROM[2] = 0;
 	m_nStartOther = OtherModelCount;
 	m_pZX80ROM = 0;
 	m_ZX8xSD.m_pKernel = this;
 	m_bIndicators = TRUE;
+	m_bSpec256Credit = TRUE;
 	m_pZipData = 0;
 	m_pZipEntry = 0;
 	m_nZipEntrySize = 0;
@@ -419,6 +443,38 @@ CKernel::CKernel (void)
 	m_bRebootChoice = FALSE;
 	m_bConfigRebootChoice = FALSE;
 	m_bConfigTxtSaved = FALSE;
+	m_bHDMISaved = FALSE;
+	m_bVideoSaved = FALSE;
+	m_bJackChoice = FALSE;
+	m_nPiChoice = 0;
+	m_nWebPiAction = 0;
+	m_nWebPiTicks = 0;
+	m_nHDMIScreen = 0;
+	m_nRefreshMode = 0;
+	m_bGenlock = FALSE;
+	m_bHzTest = FALSE;
+	m_bGenlockDirty = FALSE;
+	m_nGenlockPPM = 0;
+	m_bPi5CTSFixed = FALSE;
+	m_nGenlockMachineMilliHz = 0;
+	m_nDisplayMilliHz = 0;
+	m_nDisplayExactMilliHz = 0;
+	m_nRefreshTarget = 0;
+	m_bRefreshInit = FALSE;
+	m_bRefreshReady = FALSE;
+	m_bRefreshChanged = FALSE;
+	m_bHDMISafeBoot = FALSE;
+	m_bCompositeBoot = FALSE;
+	m_bHDMIBootKnown = FALSE;
+	memset (&m_RefreshBoot, 0, sizeof m_RefreshBoot);
+	memset (&m_RefreshEDID, 0, sizeof m_RefreshEDID);
+	m_nHDMIStart = 0;
+	m_nHDMILeft = 0;
+	m_nRescueStart = 0;
+	m_nRescueHeld = 0;
+	m_bRescueDone = TRUE;			// (hasta Run)
+	m_bRescueShift = FALSE;
+	memset (m_KeyMatrix, 0, sizeof m_KeyMatrix);
 	m_MIDIOut = GetMIDIOutOption (m_Options.GetAppOptionString ("midi", "0"));
 	m_pMIDISerial = 0;
 	m_WiFiStep = WiFiStepNone;
@@ -453,26 +509,39 @@ CKernel::CKernel (void)
 	m_RecreatedMode = RecreatedOff;
 	m_bLogitechFn = FALSE;
 	m_bLogitechRestore = FALSE;
+	m_nLogitechQueueIn = 0;
+	m_nLogitechQueueOut = 0;
 	for (unsigned i = 0; i < MAX_KEYBOARDS; i++)
 	{
 		m_bLogitech[i] = FALSE;
 		m_bLogitechResend[i] = FALSE;
 		m_nLogitechLastReport[i] = 0;
+		m_nLogitechDevice[i] = 1;
+		m_nLogitechTries[i] = 0;
+		m_nLogitechRetryAt[i] = 0;
+		m_nLogitechGen[i] = 0;
+		m_nLogitechErrors[i] = 0;
+		m_pLogitechEndpoint[i] = 0;
+		m_pLogitechBuffer[i] = 0;
 	}
 	m_bScanlines = FALSE;
 	m_RecreatedMode = RecreatedOff;
 	m_bGPIOKeyboard = FALSE;
 	m_bExtendedMode = FALSE;
 	m_bWaitRelease = FALSE;
+	m_bGPIOWasCaptured = FALSE;
 	m_bPrevButton = FALSE;
 	m_bPrevCombo = FALSE;
 	m_nNMIReleased = 0;
+	m_pResetButton = 0;
+	m_nResetReleased = 0;
 	m_pAudioGPIO = 0;
 	m_bMonoAudio = FALSE;
 	m_nVolume = 100;
 	m_bMute = FALSE;
 	memset (m_PrevGPIOMatrix, 0, sizeof m_PrevGPIOMatrix);
 	s_pThis = this;
+	CNetStats::s_pContext = NetStatsContext;
 
 	for (unsigned i = 0; i < MAX_KEYBOARDS; i++)
 	{
@@ -516,15 +585,17 @@ CKernel::~CKernel (void)
 boolean CKernel::Initialize (void)
 {
 	// con el MIDI por el GPIO14 (el TX del puerto serie), el puerto es suyo
-	// (StartMIDI) y el registro no va al puerto serie
-	boolean bOK = m_MIDIOut == MIDIOutGPIO14 || m_Serial.Initialize (115200);
+	// (StartMIDI) y el registro no va al puerto serie; con el pulsador de reset
+	// en el GPIO14 (teclado del +3, ResetButtonPin), tampoco
+	boolean bSerialFree = m_MIDIOut == MIDIOutGPIO14 || ResetButtonPin () == 14;
+	boolean bOK = bSerialFree || m_Serial.Initialize (115200);
 
 	if (bOK)
 	{
 		CDevice *pTarget = m_DeviceNameService.GetDevice (m_Options.GetLogDevice (), FALSE);
 		if (pTarget == 0)
 		{
-			pTarget = m_MIDIOut == MIDIOutGPIO14 ? (CDevice *) &m_NullLog : &m_Serial;
+			pTarget = bSerialFree ? (CDevice *) &m_NullLog : &m_Serial;
 		}
 		bOK = m_Logger.Initialize (pTarget);
 	}
@@ -551,6 +622,9 @@ boolean CKernel::Initialize (void)
 			}
 		}
 		m_bScanlines = m_Options.GetAppOptionDecimal ("scanlines", 0) != 0;
+		m_Video.SetIntegerScale (m_Options.GetAppOptionDecimal ("intscale", 0) != 0);
+		m_nRefreshMode = RefreshModeFromString (m_Options.GetAppOptionString ("refresh", "0"));
+		m_bGenlock = m_Options.GetAppOptionDecimal ("genlock", 0) == 1;
 
 		bOK = m_Video.Initialize (m_BorderSize, m_bScanlines);
 		if (!bOK)
@@ -733,6 +807,12 @@ int CUSBDiskAdapter::IOCtl (unsigned long ulCmd, void *pData)
 // SD:. FatFs busca la unidad SD: con el nombre "emmc1", así que el pincho se
 // apunta también con ese nombre, y todo lo que usa SD:/... (ajustes, ROMs,
 // WiFi, juegos) va al pincho sin cambiar nada más.
+// webedit=: 1 (sí), ro (solo ver) o 0 (no), como lo quiere CNetworkManager
+static unsigned WebEditValue (const char *pValue)
+{
+	return strcmp (pValue, "0") == 0 ? 0 : (strcasecmp (pValue, "ro") == 0 ? 1 : 2);
+}
+
 static void USBDiskRemoved (CDevice *pDevice, void *pContext)
 {
 	CDeviceNameService::Get ()->RemoveDevice ("emmc1", TRUE);	// no dejarlo apuntando a nada
@@ -865,6 +945,7 @@ void CKernel::ParseOptions (void)
 	{
 		m_nStartOther = FindOtherModel (pModel);	// el ZX81 o el ZX80, al empezar (Run)
 	}
+	m_bKiosk = m_Options.GetAppOptionDecimal ("kiosk", 0) == 1;	// (modo kiosco: kernelautorun.cpp)
 
 	// Idioma (lang=, SD:/locales): antes de los avisos de las opciones
 	SetupLanguages ();
@@ -1027,6 +1108,8 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetSpecDrumModels (ModelMaskFromList (m_Options.GetAppOptionString ("specdrum", "0"), ModelCanSpecDrum));
 	m_pSpectrum->SetPentagonTurbo (m_Options.GetAppOptionDecimal ("pentturbo", 0) != 0);
 	m_pSpectrum->SetTKMEM (m_Options.GetAppOptionDecimal ("tkmem", 0) != 0);
+	m_pSpectrum->SetTKShadow (m_Options.GetAppOptionDecimal ("tkshadow", 0) != 0);
+	m_bTKTurbo = m_Options.GetAppOptionDecimal ("tkturbo", 0) != 0;
 	m_pSpectrum->SetScorpionTurbo (m_Options.GetAppOptionDecimal ("scorpturbo", 0) != 0);
 	m_pSpectrum->SetScorpionProfROM (m_Options.GetAppOptionDecimal ("scorpprof", 0) != 0);
 	m_pSpectrum->SetGluk (m_Options.GetAppOptionDecimal ("gluk", 1) != 0);
@@ -1049,6 +1132,11 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetPureBlack (m_Options.GetAppOptionDecimal ("pureblack", 0) != 0);
 	m_pSpectrum->SetInvesBrightError (m_Options.GetAppOptionDecimal ("invesbright", 0) != 0);
 	m_pSpectrum->SetSpectrumCartridge (m_Options.GetAppOptionDecimal ("spectrumcart", 0) != 0);
+	// Spec256: los colores del juego u originales, la mezcla con los
+	// atributos y los créditos al cargar
+	m_pSpectrum->SetSpec256Original (m_Options.GetAppOptionDecimal ("spec256col", 0) != 0);
+	m_pSpectrum->SetSpec256Mix (m_Options.GetAppOptionDecimal ("spec256mix", 1) != 0);
+	m_bSpec256Credit = m_Options.GetAppOptionDecimal ("spec256credit", 1) != 0;
 
 	// Recreated ZX: recreated=0 (por defecto: teclado normal sin ningún retardo),
 	// auto (detección automática) o 1 (todos los teclados USB son Recreated)
@@ -1191,6 +1279,7 @@ boolean CKernel::InitSound (const char *pDevice)
 	{
 		m_pSound = new CHDMISoundBaseDevice (&m_Interrupt, AUDIO_SAMPLE_RATE, SOUND_CHUNK_SIZE);
 		m_pSoundName = "HDMI";
+		m_bPi5CTSFixed = FALSE;		// (Pi 5: su CTS, en RefreshPoll)
 	}
 
 	if (   m_pSound == 0
@@ -1265,6 +1354,10 @@ void CKernel::KeyStatusHandlerRaw (unsigned char ucModifiers, const unsigned cha
 	}
 
 	unsigned nIndex = (unsigned) (uintptr) pArg;
+	if (s_pThis->m_nLogSD >= 2)
+	{
+		s_pThis->LogKeyReport (nIndex, ucModifiers, RawKeys);
+	}
 	if (nIndex >= MAX_KEYBOARDS)
 	{
 		s_pThis->m_Input.UpdateFromReport (ucModifiers, RawKeys);
@@ -1278,6 +1371,7 @@ void CKernel::KeyStatusHandlerRaw (unsigned char ucModifiers, const unsigned cha
 	    && nNow - s_pThis->m_nLogitechLastReport[nIndex] > LOGITECH_IDLE_US)
 	{
 		s_pThis->m_bLogitechResend[nIndex] = TRUE;
+		s_pThis->m_nLogitechTries[nIndex] = 0;
 	}
 	s_pThis->m_nLogitechLastReport[nIndex] = nNow;
 
@@ -1304,6 +1398,8 @@ void CKernel::KeyboardRemovedHandler (CDevice *pDevice, void *pContext)
 		s_pThis->m_pKeyboards[nIndex] = 0;
 		s_pThis->m_bLogitech[nIndex] = FALSE;
 		s_pThis->m_bLogitechResend[nIndex] = FALSE;
+		s_pThis->m_nLogitechRetryAt[nIndex] = 0;
+		s_pThis->m_nLogitechGen[nIndex]++;	// (su lectura se para)
 		s_pThis->m_Recreated[nIndex].Reset (s_pThis->m_RecreatedMode);
 	}
 
@@ -1329,30 +1425,26 @@ void CKernel::KeyboardRemovedHandler (CDevice *pDevice, void *pContext)
 // colección 0xFF00/1 del receptor 046D:C52B). La interfaz HID++ del receptor
 // (la 2) no tiene punto de salida: se manda con SET_REPORT (informe de salida
 // 0x10), que es lo que hacen hidapi y hidraw al escribir en ella.
-// No se lee la respuesta: Circle no tiene controlador para esa interfaz.
+// La respuesta y los avisos del receptor (al despertar el teclado) se leen
+// en kernellogitech.cpp.
 void CKernel::SendLogitechFn (unsigned nIndex)
 {
-	CUSBKeyboardDevice *pKeyboard = m_pKeyboards[nIndex];
-	if (pKeyboard == 0 || !m_bLogitech[nIndex])
+	if (m_pKeyboards[nIndex] == 0 || !m_bLogitech[nIndex])
 	{
 		return;
 	}
 
-	DMA_BUFFER (u8, Report, 7);
+	u8 Report[7];
 	Report[0] = 0x10;			// HID++ corto
-	Report[1] = 0x01;			// aparato 1 del receptor
+	Report[1] = m_nLogitechDevice[nIndex];	// aparato del receptor (1, o el del aviso)
 	Report[2] = 0x09;			// FN_INVERSION en el K400 Plus
 	Report[3] = m_bLogitechFn ? 0x19 : 0x18;	// función 1 (y el programa)
 	Report[4] = m_bLogitechFn ? 0x00 : 0x01;
 	Report[5] = 0x00;
 	Report[6] = 0x00;
 
-	int nResult = pKeyboard->GetHost ()->ControlMessage (pKeyboard->GetEndpoint0 (),
-				REQUEST_OUT | REQUEST_CLASS | REQUEST_TO_INTERFACE,
-				0x09,		// SET_REPORT
-				0x0210,		// informe de salida 0x10
-				2,		// interfaz HID++ del receptor
-				Report, 7);
+	m_nLogitechTries[nIndex]++;
+	int nResult = SendLogitechReport (nIndex, Report);
 	m_Logger.Write (FromKernel, LogNotice, "Logitech ukbd%u: F1-F12 %s (%d)",
 			nIndex + 1, m_bLogitechFn ? "sin Fn" : "con Fn", nResult);
 }
@@ -1373,6 +1465,7 @@ void CKernel::UpdateUSB (void)
 		}
 	}
 	m_bLogitechRestore = FALSE;
+	LogitechPoll ();			// avisos del receptor y repeticiones
 
 	if (m_bPadsChanged)
 	{
@@ -1416,8 +1509,15 @@ void CKernel::UpdateUSB (void)
 			m_nLogitechLastReport[i] = CTimer::GetClockTicks ();
 			pKeyboard->RegisterKeyStatusHandlerRaw (KeyStatusHandlerRaw, FALSE, (void *) (uintptr) i);
 			m_pKeyboards[i] = pKeyboard;
+			if (m_bLogitech[i])
+			{
+				LogitechAttach (i);	// la interfaz HID++ (kernellogitech.cpp)
+			}
 
-			m_Logger.Write (FromKernel, LogNotice, "Keyboard %s attached", (const char *) Name);
+			char Port[USB_PORT_PATH_LEN];
+			USBPortPath (pKeyboard->GetDevice (), Port, sizeof Port);
+			m_Logger.Write (FromKernel, LogNotice, "Keyboard %s attached (USB port %s)", (const char *) Name,
+					Port[0] != '\0' ? Port : "?");
 		}
 	}
 
@@ -1441,6 +1541,7 @@ void CKernel::UpdateUSB (void)
 		const TUSBDeviceDescriptor *pPadDesc = pGamePad->GetDevice ()->GetDeviceDescriptor ();
 		m_PadVID[i] = pPadDesc != 0 ? pPadDesc->idVendor : 0;
 		m_PadPID[i] = pPadDesc != 0 ? pPadDesc->idProduct : 0;
+		USBPortPath (pGamePad->GetDevice (), m_PadPort[i], sizeof m_PadPort[i]);
 		m_PadLED[i] = 0xFF;			// la luz se pone al asignarle jugador
 		m_PadProfile[i].SetDefault ((m_GamePadProps[i] & GamePadPropertyIsKnown) != 0);
 		m_PadProfileMode[i] = 0xFF;		// el suyo, al asignarle jugador
@@ -1454,8 +1555,10 @@ void CKernel::UpdateUSB (void)
 
 		const TGamePadState *pState = pGamePad->GetInitialState ();
 		m_PadButtonCount[i] = pState != 0 ? pState->nbuttons : 0;
-		m_Logger.Write (FromKernel, LogNotice, "Gamepad %u attached (%s mapping, %d buttons, %d axes, %d hats)",
-				i + 1, (m_GamePadProps[i] & GamePadPropertyIsKnown) ? "known" : "generic",
+		m_Logger.Write (FromKernel, LogNotice, "Gamepad %u attached (%04x:%04x at USB port %s, %s mapping, "
+				"%d buttons, %d axes, %d hats)", i + 1, m_PadVID[i], m_PadPID[i],
+				m_PadPort[i][0] != '\0' ? m_PadPort[i] : "?",
+				(m_GamePadProps[i] & GamePadPropertyIsKnown) ? "known" : "generic",
 				pState->nbuttons, pState->naxes, pState->nhats);
 
 		CString Message;
@@ -1554,6 +1657,20 @@ void CKernel::GamePadStatusHandler (unsigned nDeviceIndex, const TGamePadState *
 	if (nY > 0) nJoy |= JOY_DOWN;
 
 	unsigned nOldButtons = pThis->m_PrevPadButtons[nDeviceIndex];
+
+	// La lista de «Mando del jugador» abierta: un botón nuevo elige este
+	// mando (y no navega ni juega)
+	if (pThis->m_bPadPicking)
+	{
+		if ((nButtons & ~nOldButtons) != 0)
+		{
+			pThis->m_nPadPicked = nDeviceIndex;
+		}
+		pThis->m_PrevPadButtons[nDeviceIndex] = nButtons;
+		pThis->m_PrevPadJoy[nDeviceIndex] = 0;
+		pThis->m_Keyboard.SetGamePadState (nDeviceIndex, 0);
+		return;
+	}
 
 	// "Botones del mando" abierto para este mando: sus botones solo marcan
 	// su fila (ni juegan ni navegan)
@@ -1853,17 +1970,7 @@ void CKernel::UpdatePadPlayers (void)
 	unsigned nPads = 0;
 	for (unsigned i = 0; i < MAX_GAMEPADS; i++)
 	{
-		CString Id;
-		// el código del modelo; los mandos iguales, con su número (045e:028e#2)
-		unsigned nInstance = m_pGamePads[i] != 0 ? PadInstance (i) : 1;
-		if (nInstance > 1)
-		{
-			Id.Format ("%04x:%04x#%u", m_PadVID[i], m_PadPID[i], nInstance);
-		}
-		else
-		{
-			Id.Format ("%04x:%04x", m_PadVID[i], m_PadPID[i]);
-		}
+		CString Id (PadId (i));
 		strncpy (Ids[i], Id, SETTING_PAD_ID - 1);
 		Ids[i][SETTING_PAD_ID - 1] = '\0';
 	}
@@ -1908,7 +2015,7 @@ void CKernel::UpdatePadPlayers (void)
 		if (nPads < MAX_GAMEPADS)
 		{
 			strcpy (Ids[nPads], Ids[i]);
-			CString Name (PadName (i));
+			CString Name (PadPortName (i));
 			strncpy (Names[nPads], Name, SETTING_NAME_LEN - 1);
 			Names[nPads][SETTING_NAME_LEN - 1] = '\0';
 			nPads++;
@@ -1917,19 +2024,153 @@ void CKernel::UpdatePadPlayers (void)
 	m_Settings.SetPads (nPads, Ids, Names);
 }
 
+// Copia el aviso sin dejar a medias un carácter UTF-8 si no cabe entero
+static void CopyMessage (char *pOut, unsigned nSize, const char *pText)
+{
+	strncpy (pOut, pText, nSize - 1);
+	pOut[nSize - 1] = '\0';
+	if (strlen (pText) >= nSize)
+	{
+		unsigned n = nSize - 1;
+		while (n > 0 && ((u8) pOut[n - 1] & 0xC0) == 0x80)
+		{
+			n--;			// (los bytes de continuación)
+		}
+		if (n > 0 && ((u8) pOut[n - 1] & 0xC0) == 0xC0)
+		{
+			n--;			// (y el primero del carácter cortado)
+		}
+		pOut[n] = '\0';
+	}
+}
+
 void CKernel::ShowMessage (const char *pMessage)
 {
-	strncpy (m_Message, pMessage, sizeof m_Message - 1);
-	m_Message[sizeof m_Message - 1] = '\0';
+	if (m_bKiosk)
+	{
+		return;				// (el modo kiosco: sin avisos)
+	}
+	CopyMessage (m_Message, sizeof m_Message, pMessage);
 	m_nMessageFrames = MESSAGE_FRAMES;
 }
 
-// Las líneas de la imagen que ocupa el aviso de abajo: [*pFirst, *pEnd)
+// Los primeros nBytes de p (CString::Format de Circle no entiende "%.*s")
+static void CopyPrefix (CString *pOut, const char *p, unsigned nBytes)
+{
+	char Buf[256];
+	if (nBytes > sizeof Buf - 1)
+	{
+		nBytes = sizeof Buf - 1;
+	}
+	memcpy (Buf, p, nBytes);
+	Buf[nBytes] = '\0';
+	*pOut = Buf;
+}
+
+// Bytes de los primeros nChars caracteres (UTF-8) de p
+static unsigned UTF8Bytes (const char *p, unsigned nChars)
+{
+	const char *pStart = p;
+	while (*p != '\0' && nChars > 0)
+	{
+		p++;
+		while ((*p & 0xC0) == 0x80)
+		{
+			p++;
+		}
+		nChars--;
+	}
+	return p - pStart;
+}
+
+// El aviso de abajo, en una o dos líneas de como mucho nMax caracteres: si
+// no cabe, lo que va entre paréntesis al final (los KB de «Red: guardando
+// fichero (512 de 5120 KB)») o lo que sigue al último espacio que cabe pasa
+// a la segunda; un nombre que sigue sin caber se corta por en medio (con
+// «...»), para que se vea el principio y la extensión. Cuenta caracteres, no
+// bytes (UTF-8). Devuelve las líneas
+static unsigned SplitMessage (const char *pText, unsigned nMax, CString *pLine1, CString *pLine2)
+{
+	*pLine2 = "";
+	if (UTF8Length (pText) <= nMax || nMax < 8)
+	{
+		*pLine1 = pText;
+		return 1;
+	}
+
+	// dónde se parte (en bytes): antes del último " (", o en el último
+	// espacio que cabe
+	unsigned nCut = 0;
+	const char *pParen = strrchr (pText, '(');
+	if (pParen != 0 && pParen > pText && pParen[-1] == ' ' && UTF8Length (pParen) <= nMax)
+	{
+		nCut = pParen - pText;
+	}
+	else
+	{
+		unsigned nMaxBytes = UTF8Bytes (pText, nMax);
+		for (unsigned i = nMaxBytes; i > 0; i--)
+		{
+			if (pText[i] == ' ')
+			{
+				nCut = i;
+				break;
+			}
+		}
+		if (nCut == 0)
+		{
+			nCut = nMaxBytes;
+		}
+	}
+
+	const char *pRest = pText + nCut;
+	while (nCut > 0 && pText[nCut - 1] == ' ')
+	{
+		nCut--;
+	}
+	CString First;
+	CopyPrefix (&First, pText, nCut);
+	while (*pRest == ' ')
+	{
+		pRest++;
+	}
+
+	// primera línea: si no cabe, se corta por en medio
+	unsigned nFirst = UTF8Length (First);
+	if (nFirst > nMax)
+	{
+		unsigned nTail = (nMax - 3) / 2;
+		unsigned nHead = nMax - 3 - nTail;
+		const char *pFirst = First;
+		unsigned nTailStart = UTF8Bytes (pFirst, nFirst - nTail);
+		CopyPrefix (pLine1, pFirst, UTF8Bytes (pFirst, nHead));
+		pLine1->Append ("...");
+		pLine1->Append (pFirst + nTailStart);
+	}
+	else
+	{
+		*pLine1 = First;
+	}
+
+	// segunda: lo que quede, cortado al final si hace falta
+	CopyPrefix (pLine2, pRest, UTF8Bytes (pRest, nMax));
+	return pLine2->GetLength () > 0 ? 2 : 1;
+}
+
+// Las líneas de la imagen que ocupa el aviso de abajo: [*pFirst, *pEnd). Con
+// dos líneas de texto, la de arriba sube 12 y la de abajo sigue en su sitio
 void CKernel::MessageRows (int *pFirst, int *pEnd)
 {
 	const TVisibleRect &rVisible = m_Video.GetVisibleRect ();
 	*pFirst = rVisible.y + rVisible.nHeight - 20 - 3;
 	*pEnd = *pFirst + 14;
+
+	const char *pText = m_bPaused ? T ("PAUSA - Pausa o Alt+P para seguir") : m_Message;
+	CString Line1, Line2;
+	if (SplitMessage (pText, rVisible.nWidth / 8 - 1, &Line1, &Line2) == 2)
+	{
+		*pFirst -= 12;
+	}
 }
 
 // Las del panel de Alt+D (12 líneas de texto y una por mando)
@@ -1962,19 +2203,26 @@ void CKernel::DrawMessageText (TPixel *pScreen)
 	const char *pText = m_bPaused ? T ("PAUSA - Pausa o Alt+P para seguir") : m_Message;
 
 	const TVisibleRect &rVisible = m_Video.GetVisibleRect ();
-	int nLen = strlen (pText);
-	int nMaxLen = rVisible.nWidth / 8 - 1;
-	if (nLen > nMaxLen)
-	{
-		nLen = nMaxLen;
-	}
-	int x = rVisible.x + (rVisible.nWidth - nLen * 8) / 2;
+	CString Lines[2];
+	unsigned nLines = SplitMessage (pText, rVisible.nWidth / 8 - 1, &Lines[0], &Lines[1]);
 	int nFirst, nEnd;
 	MessageRows (&nFirst, &nEnd);
-	int y = nFirst + 3;
 
-	m_Video.FillRect (pScreen, x - 4, y - 3, nLen * 8 + 8, 14, COLOR_UI_PANEL);
-	m_Video.DrawText (pScreen, x, y, pText, COLOR_UI_TITLE, COLOR_UI_PANEL, nLen);
+	// un solo fondo del ancho de la más larga, con las líneas centradas
+	int nWidest = 0;
+	for (unsigned i = 0; i < nLines; i++)
+	{
+		int n = UTF8Length (Lines[i]);
+		nWidest = n > nWidest ? n : nWidest;
+	}
+	int x0 = rVisible.x + (rVisible.nWidth - nWidest * 8) / 2;
+	m_Video.FillRect (pScreen, x0 - 4, nFirst, nWidest * 8 + 8, nEnd - nFirst, COLOR_UI_PANEL);
+	for (unsigned i = 0; i < nLines; i++)
+	{
+		int nLen = UTF8Length (Lines[i]);
+		int x = rVisible.x + (rVisible.nWidth - nLen * 8) / 2;
+		m_Video.DrawText (pScreen, x, nFirst + 3 + 12 * i, Lines[i], COLOR_UI_TITLE, COLOR_UI_PANEL, nLen);
+	}
 }
 
 void CKernel::UpdateStatusLines (void)
@@ -2393,6 +2641,7 @@ void CKernel::StartEarInput (void)
 		static const unsigned Keyboard48[] = {18, 23, 24, 25, 22, 27, 17, 4, 26, 19, 13, 6, 5, 21, 16};
 		static const unsigned Plus3Extra[] = {20, 21, 16, 12, 7, 8, 9, 10, 11, 2, 3};
 		boolean bBusy =    nPin < 2 || nPin > 27 || nPin == 14 || (nPin == 12 && m_pAudioGPIO != 0)
+				|| nPin == ResetButtonPin ()	// el pulsador de reset (StartResetButton)
 				|| (m_MIDIOut == MIDIOutGPIO8 && (nPin == 8 || nPin == 9));	// (su TX y su RX)
 		if (m_bGPIOKeyboard)
 		{
@@ -2520,12 +2769,36 @@ void CKernel::StartNetwork (void)
 
 	m_Network.SetTLSVerify (m_Options.GetAppOptionDecimal ("tlsverify", 1) != 0);
 	m_Network.SetWiFiLog (m_Options.GetAppOptionDecimal ("wifilog", 0));
+	m_nLogSD = m_Options.GetAppOptionDecimal ("logsd", 0);
 	// web=1 (completa), ro (solo lectura) o 0 (apagada); webpass= contraseña
 	const char *pWeb = m_Options.GetAppOptionString ("web", "1");
 	WebSetInUseCheck (WebInUse, this);
-	m_Network.SetWebOptions (strcmp (pWeb, "0") == 0 ? 0 : (strcasecmp (pWeb, "ro") == 0 ? 2 : 1),
-				 m_Options.GetAppOptionString ("webpass", ""));
+	unsigned nWebMode = strcmp (pWeb, "0") == 0 ? 0 : (strcasecmp (pWeb, "ro") == 0 ? 2 : 1);
+	if (m_bKiosk && nWebMode == 1)
+	{
+		nWebMode = 2;			// (el kiosco: la web, en solo lectura)
+	}
+	m_Network.SetWebOptions (nWebMode, m_Options.GetAppOptionString ("webpass", ""));
 	m_Network.SetWebProtect (strcmp (m_Options.GetAppOptionString ("webprotect", "1"), "0") != 0);
+	m_Network.SetWebEdit (WebEditValue (m_Options.GetAppOptionString ("webedit", "1")));
+	m_Network.SetWebConfig (!m_bKiosk && strcmp (m_Options.GetAppOptionString ("webconfig", "1"), "0") != 0);
+	m_Network.SetWebLog (strcmp (m_Options.GetAppOptionString ("weblog", "0"), "1") == 0);
+	WebSetSettings (&m_Settings);
+	m_Network.SetWebDebug (!m_bKiosk && strcmp (m_Options.GetAppOptionString ("debugweb", "0"), "1") == 0);
+	static const TWebDebug Debug = {WebDebugState, WebDebugRead, WebDebugCommand, WebDebugHeat, WebDebugScreen, 0};
+	static TWebDebug DebugHere;
+	DebugHere = Debug;
+	DebugHere.pParam = this;
+	WebSetDebug (&DebugHere);
+	m_pSpectrum->SetDebug (&m_Debug);
+	// ntp=: el servidor de hora (un nombre o una IP; si no, pool.ntp.org)
+	const char *pNTP = m_Options.GetAppOptionString ("ntp", "");
+	if (!CSettings::IsValidHost (pNTP))
+	{
+		m_Logger.Write (FromKernel, LogWarning, "ntp=%s is not a valid server: using pool.ntp.org", pNTP);
+		pNTP = "";
+	}
+	m_Network.SetNTPServer (pNTP);
 	m_Network.Start (Mode, "zxmetalcircle", nTimeZone, DST,
 			 bStatic ? IP : 0, Mask, Gateway, DNS);
 
@@ -2582,7 +2855,91 @@ bool CKernel::WebInUse (const char *pPath, void *pParam)
 	return static_cast<CKernel *> (pParam)->IsPathInUse (pPath);
 }
 
+// Cargar un fichero puede cambiar la máquina (un snapshot de otro modelo, un
+// disco duro, un cartucho…): se apunta cuál, para decirlo en la configuración
+// (ver CSettings::SetRunningModel)
 void CKernel::LoadAnyFile (const char *pPath)
+{
+	CString Before (CurrentModelKey ());
+	if (m_nLoadDepth == 0)
+	{
+		m_bModelNoted = FALSE;
+	}
+	m_nLoadDepth++;
+	LoadAnyFileNow (pPath);
+	m_nLoadDepth--;
+	NoteModelFrom (Before, pPath);
+}
+
+void CKernel::MountUnit (unsigned nUnit, const char *pPath)
+{
+	CString Before (CurrentModelKey ());
+	if (m_nLoadDepth == 0)
+	{
+		m_bModelNoted = FALSE;
+	}
+	m_nLoadDepth++;
+	MountUnitNow (nUnit, pPath);
+	m_nLoadDepth--;
+	NoteModelFrom (Before, pPath);
+}
+
+// El modelo que va ahora, como en cmdline.txt (model=)
+// Para la línea de cada copia por la red (netstats.h)
+void CKernel::NetStatsContext (CString *pContext)
+{
+	CKernel *pThis = s_pThis;
+	pContext->Format ("%s, model %s, %s, %u MHz", CMachineInfo::Get ()->GetMachineName (),
+			  pThis->CurrentModelKey (), pThis->m_Network.IsWiFi () ? "WiFi" : "cable",
+			  CMachineInfo::Get ()->GetClockRate (CLOCK_ID_ARM) / 1000000);
+}
+
+const char *CKernel::CurrentModelKey (void)
+{
+	if (IsRealZX81Active ())
+	{
+		return OtherModelList[m_pZX81Machine->GetBoard ()].pKey;	// (en el orden de TZX8xBoard)
+	}
+	if (IsZX81Active ())
+	{
+		return OtherModelList[OtherZX81Plus].pKey;
+	}
+	return GetModelInfo (m_pSpectrum->GetModel ()).pKey;
+}
+
+// Tras cargar: si la máquina ha cambiado, el nombre del fichero (sin carpetas;
+// el de dentro del ZIP, que es el que se carga el último)
+void CKernel::NoteModelFrom (const char *pBefore, const char *pPath)
+{
+	if (strcmp (pBefore, CurrentModelKey ()) == 0 || m_bModelNoted)
+	{
+		return;
+	}
+	m_bModelNoted = TRUE;
+	const char *pName = pPath;
+	for (const char *p = pPath; *p != '\0'; p++)
+	{
+		if (*p == '/' || *p == ':' || *p == '|')
+		{
+			pName = p + 1;
+		}
+	}
+	m_ModelFrom = pName;
+}
+
+// En cada vuelta: la máquina de ahora, para la configuración (menú y web)
+void CKernel::UpdateRunningModel (void)
+{
+	const char *pKey = CurrentModelKey ();
+	int nModel = m_Settings.Find ("model");
+	if (nModel >= 0 && strcasecmp (pKey, m_Settings.GetValue (nModel)) == 0)
+	{
+		m_ModelFrom = "";		// (vuelve a ser la de arrancar)
+	}
+	m_Settings.SetRunningModel (pKey, m_ModelFrom);
+}
+
+void CKernel::LoadAnyFileNow (const char *pPath)
 {
 	// "SD:/carpeta/pack.zip|dentro/juego.tap" (desde la web): ese fichero del ZIP
 	for (const char *p = pPath; *p != '\0'; p++)
@@ -2624,6 +2981,7 @@ void CKernel::LoadAnyFile (const char *pPath)
 	case FileZip:		OpenZip (pPath);		break;
 	case FileHardDisk:	MountHardDisk (pPath);		break;
 	case FileScreen:	LoadScreen (pPath);		break;
+	case FileSpec256:	LoadSpec256 (pPath);		break;
 
 	case FileTape:
 	case FileUnknown:	// lo demás, como cinta (ella dice si no la entiende)
@@ -3273,11 +3631,25 @@ void CKernel::LoadSettings (void)
 		}
 	}
 	m_Settings.SetGPIO26Pins (HasGPIO26Pins ());
+	m_Settings.SetTV (m_Video.IsTV ());
+	switch (CMachineInfo::Get ()->GetMachineModel ())	// (sin compuesto sin Linux)
+	{
+	case MachineModel400:
+	case MachineModel5:
+	case MachineModel500:
+	case MachineModelCM5:
+	case MachineModelCM5Lite:
+		m_Settings.SetComposite (FALSE);
+		break;
+	default:
+		break;
+	}
 
 	// el escalado de la GPU, de config.txt (sin la línea, la GPU usa el 6;
 	// con otro valor, sale el parecido, pero solo se escribe si se cambia)
 	m_ConfigScaling = "6";
 	static char Config[CONFIG_TXT_MAX] CACHE_ALIGN;
+	Config[0] = '\0';
 	if (m_bSDMounted && ReadTextFile ("SD:/config.txt", Config, sizeof Config))
 	{
 		char Value[8];
@@ -3288,6 +3660,19 @@ void CKernel::LoadSettings (void)
 		}
 	}
 	m_Settings.SetValue ("scaling_kernel", m_ConfigScaling);
+	ApplyHvsScaling ();
+
+	// el modo HDMI, también de config.txt (con hdmi_safe=1, «seguro», que en
+	// el menú es «automático»: guardar entonces quita hdmi_safe)
+	LoadHDMIConfig (m_bSDMounted && Config[0] != '\0' ? Config : 0);
+	if (!m_bHDMIBootKnown)			// (el de este arranque: «Frecuencia de la pantalla»)
+	{
+		m_bHDMIBootKnown = TRUE;
+		m_bHDMISafeBoot = strcmp (m_ConfigHDMI, "safe") == 0;
+		m_bCompositeBoot = strcmp (m_ConfigVideo, "hdmi") != 0;
+	}
+	m_Settings.SetValue ("hdmi_mode", strcmp (m_ConfigHDMI, "safe") == 0 ? "auto" : (const char *) m_ConfigHDMI);
+	m_Settings.SetValue ("video", m_ConfigVideo);
 
 	m_Settings.ClearDirty ();
 	m_bSettingsLoaded = TRUE;
@@ -3308,20 +3693,11 @@ boolean CKernel::FindCmdLineOption (const char *pCmdLine, const char *pKey, char
 			p++;
 		}
 		const char *pToken = p;
-		while (*p != '\0' && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n')
-		{
-			p++;
-		}
+		p = CmdLineTokenEnd (p);		// (autorun="a b.tap": una sola)
 		if (   (unsigned) (p - pToken) > nKey && strncmp (pToken, pKey, nKey) == 0
 		    && pToken[nKey] == '=')
 		{
-			unsigned n = p - pToken - nKey - 1;
-			if (n > nSize - 1)
-			{
-				n = nSize - 1;
-			}
-			memcpy (pValue, pToken + nKey + 1, n);
-			pValue[n] = '\0';
+			CmdLineUnquote (pToken + nKey + 1, p - pToken - nKey - 1, pValue, nSize);
 			bFound = TRUE;
 		}
 	}
@@ -3355,6 +3731,9 @@ void CKernel::SyncSetting (const char *pKey)
 	else if (strcmp (pKey, "covox") == 0)		pValue = m_pSpectrum->GetCovox () ? "1" : "0";
 	else if (strcmp (pKey, "pentturbo") == 0)	pValue = m_pSpectrum->GetPentagonTurbo () ? "1" : "0";
 	else if (strcmp (pKey, "tkmem") == 0)		pValue = m_pSpectrum->GetTKMEM () ? "1" : "0";
+	else if (strcmp (pKey, "tkshadow") == 0)	pValue = m_pSpectrum->GetTKShadow () ? "1" : "0";
+	else if (strcmp (pKey, "tkturbo") == 0)		pValue = m_bTKTurbo ? "1" : "0";
+	else if (strcmp (pKey, "logsd") == 0)		pValue = m_nLogSD >= 2 ? "2" : m_nLogSD == 1 ? "1" : "0";
 	else if (strcmp (pKey, "scorpturbo") == 0)	pValue = m_pSpectrum->GetScorpionTurbo () ? "1" : "0";
 	else if (strcmp (pKey, "scorpprof") == 0)	pValue = m_pSpectrum->GetScorpionProfROM () ? "1" : "0";
 	else if (strcmp (pKey, "smuc") == 0)		pValue = m_pSpectrum->GetSMUC () ? "1" : "0";
@@ -3406,9 +3785,15 @@ void CKernel::SyncSetting (const char *pKey)
 		pValue = Borders[m_BorderSize % 4];
 	}
 	else if (strcmp (pKey, "scanlines") == 0)	pValue = m_bScanlines ? "1" : "0";
+	else if (strcmp (pKey, "intscale") == 0)	pValue = m_Video.GetIntegerScale () ? "1" : "0";
+	else if (strcmp (pKey, "refresh") == 0)		pValue = RefreshModeString (m_nRefreshMode);
+	else if (strcmp (pKey, "genlock") == 0)		pValue = m_bGenlock ? "1" : "0";
 	else if (strcmp (pKey, "pureblack") == 0)	pValue = m_pSpectrum->IsPureBlack () ? "1" : "0";
 	else if (strcmp (pKey, "invesbright") == 0)	pValue = m_pSpectrum->IsInvesBrightError () ? "1" : "0";
 	else if (strcmp (pKey, "spectrumcart") == 0)	pValue = m_pSpectrum->IsSpectrumCartridge () ? "1" : "0";
+	else if (strcmp (pKey, "spec256col") == 0)	pValue = m_pSpectrum->IsSpec256Original () ? "1" : "0";
+	else if (strcmp (pKey, "spec256mix") == 0)	pValue = m_pSpectrum->IsSpec256Mix () ? "1" : "0";
+	else if (strcmp (pKey, "spec256credit") == 0)	pValue = m_bSpec256Credit ? "1" : "0";
 	else if (strcmp (pKey, "indicators") == 0)	pValue = m_bIndicators ? "1" : "0";
 	else if (strcmp (pKey, "volume") == 0)
 	{
@@ -3488,6 +3873,33 @@ void CKernel::ApplySetting (unsigned nIndex)
 	{
 		m_Network.SetWebProtect (strcmp (pValue, "0") != 0);
 	}
+	else if (strcmp (pKey, "webedit") == 0)
+	{
+		m_Network.SetWebEdit (WebEditValue (pValue));
+	}
+	else if (strcmp (pKey, "webconfig") == 0)
+	{
+		m_Network.SetWebConfig (strcmp (pValue, "0") != 0);
+	}
+	else if (strcmp (pKey, "weblog") == 0)
+	{
+		m_Network.SetWebLog (strcmp (pValue, "1") == 0);
+	}
+	else if (strcmp (pKey, "debugweb") == 0)
+	{
+		m_Network.SetWebDebug (strcmp (pValue, "1") == 0);
+		if (strcmp (pValue, "1") != 0)
+		{
+			m_Debug.ClearBreaks ();		// (apagado: que no pare nada)
+			m_Debug.ClearWatches ();
+			m_Debug.ClearRasters ();
+			m_Debug.SetTrace (false);
+			m_Debug.SetHeat (false);
+			m_Debug.SetPortLog (false);
+			UpdateDebugHooks ();
+			m_Debug.Stop ();
+		}
+	}
 	else if (strcmp (pKey, "lang") == 0)
 	{
 		m_I18n.SetLanguage (pValue);
@@ -3525,6 +3937,9 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "covox") == 0)		m_pSpectrum->SetCovox (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "pentturbo") == 0)	m_pSpectrum->SetPentagonTurbo (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "tkmem") == 0)		m_pSpectrum->SetTKMEM (strcmp (pValue, "1") == 0);	// (con un TK, reset)
+	else if (strcmp (pKey, "tkshadow") == 0)	m_pSpectrum->SetTKShadow (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "tkturbo") == 0)		m_bTKTurbo = strcmp (pValue, "1") == 0;	// (desde el bloque siguiente)
+	else if (strcmp (pKey, "logsd") == 0)		m_nLogSD = atoi (pValue);
 	else if (strcmp (pKey, "scorpturbo") == 0)	m_pSpectrum->SetScorpionTurbo (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "scorpprof") == 0)	m_pSpectrum->SetScorpionProfROM (strcmp (pValue, "1") == 0);	// (reset)
 	else if (strcmp (pKey, "smuc") == 0)		m_pSpectrum->SetSMUC (strcmp (pValue, "1") == 0);
@@ -3541,6 +3956,9 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "snow") == 0)		m_pSpectrum->SetSnowEnabled (strcmp (pValue, "0") != 0);
 	else if (strcmp (pKey, "pureblack") == 0)	m_pSpectrum->SetPureBlack (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "invesbright") == 0)	m_pSpectrum->SetInvesBrightError (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "spec256col") == 0)	m_pSpectrum->SetSpec256Original (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "spec256mix") == 0)	m_pSpectrum->SetSpec256Mix (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "spec256credit") == 0)	m_bSpec256Credit = strcmp (pValue, "1") == 0;
 	else if (strcmp (pKey, "spectrumcart") == 0)
 	{
 		m_pSpectrum->SetSpectrumCartridge (strcmp (pValue, "1") == 0);
@@ -3550,8 +3968,9 @@ void CKernel::ApplySetting (unsigned nIndex)
 		}
 	}
 	else if (strcmp (pKey, "indicators") == 0)	m_bIndicators = strcmp (pValue, "1") == 0;
-	else if (strcmp (pKey, "border") == 0 || strcmp (pKey, "scanlines") == 0)
+	else if (strcmp (pKey, "border") == 0 || strcmp (pKey, "scanlines") == 0 || strcmp (pKey, "intscale") == 0)
 	{
+		m_Video.SetIntegerScale (strcmp (m_Settings.GetValue (m_Settings.Find ("intscale")), "1") == 0);
 		static const char *Borders[] = {"none", "standard", "full", "huge"};
 		const char *pBorder = m_Settings.GetValue (m_Settings.Find ("border"));
 		for (unsigned i = 0; i < 4; i++)
@@ -3573,6 +3992,14 @@ void CKernel::ApplySetting (unsigned nIndex)
 	{
 		SetVolume (atoi (pValue));
 		m_bMute = FALSE;
+	}
+	else if (strcmp (pKey, "refresh") == 0)
+	{
+		SetRefreshMode (RefreshModeFromString (pValue));
+	}
+	else if (strcmp (pKey, "genlock") == 0)
+	{
+		SetGenlock (strcmp (pValue, "1") == 0);
 	}
 	else if (strcmp (pKey, "aystereo") == 0)
 	{
@@ -3655,6 +4082,20 @@ void CKernel::ApplySetting (unsigned nIndex)
 		const char *pLang = strcmp (pKey, "tklang") == 0 ? pValue : m_Settings.GetValue (m_Settings.Find ("tklang"));
 		LoadTKROMs (pROM, pLang, m_Settings.GetValue (m_Settings.Find ("lang")), TRUE);
 	}
+	else if (strcmp (pKey, "zx81savesd") == 0)
+	{
+		if (m_pZX81Machine != 0)
+		{
+			ConfigureZX81Save ();
+		}
+	}
+	else if (strcmp (pKey, "zx81vhold") == 0)
+	{
+		if (m_pZX81Machine != 0)
+		{
+			m_pZX81Machine->SetVHoldAuto (strcmp (pValue, "auto") == 0);	// (el mando de la tele: sin reset)
+		}
+	}
 	else if (strcmp (pKey, "zx81sound") == 0 || strcmp (pKey, "zx81tv") == 0 || strcmp (pKey, "zx81printer") == 0)
 	{
 		if (m_pZX81Machine != 0)
@@ -3698,6 +4139,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "savetrap") == 0)
 	{
 		m_pSpectrum->SetSaveHandler (m_bSDMounted && strcmp (pValue, "1") == 0 ? this : 0);
+		if (m_pZX81Machine != 0)
+		{
+			ConfigureZX81Save ();	// (el ZX80/ZX81 de verdad)
+		}
 	}
 	else if (strcmp (pKey, "savefmt") == 0)		m_bSaveTZX = strcmp (pValue, "tzx") == 0;
 	else if (strcmp (pKey, "snapformat") == 0)
@@ -3827,6 +4272,160 @@ void CKernel::ApplySetting (unsigned nIndex)
 // puede, dice por qué (antes solo «No se ha podido guardar»); si cmdline.txt es de solo lectura (copiado de un ZIP,
 // marcado en Windows...), se le quita el atributo, porque guardar es
 // justo lo que se ha pedido.
+// La configuración desde la web: la página deja aquí lo que se cambia (o solo
+// pide volver a leer cmdline.txt antes de enseñarla) y se hace como desde el
+// menú: cada opción con ApplySetting y luego se guarda, como con G
+void CKernel::WebConfigPoll (void)
+{
+	CString Changes;
+	if (!WebConfigTake (&Changes))
+	{
+		return;
+	}
+	boolean bBusy = m_Menu.IsOpen () && m_Settings.IsDirty ();
+	const char *pBusy = T ("En la Pi hay cambios sin guardar en la configuración: guárdalos (G) o descártalos antes.");
+	if (!bBusy && !m_Settings.IsDirty ())
+	{
+		LoadSettings ();		// cmdline.txt puede haber cambiado (el editor de la web)
+	}
+	UpdateModelAvailable ();		// (los modelos con su ROM)
+	if (Changes.GetLength () == 0)
+	{
+		WebConfigDone (bBusy ? pBusy : "");
+		return;
+	}
+	if (bBusy)
+	{
+		WebConfigDone (pBusy);
+		return;
+	}
+
+	// "clave=valor" por línea; "!save": además, guardar (si no, solo aplicar)
+	unsigned nChanged = 0;
+	boolean bSave = FALSE;
+	CString Restart, Rejected;
+	const char *p = Changes;
+	while (*p != '\0')
+	{
+		const char *pEnd = p;
+		while (*pEnd != '\0' && *pEnd != '\n')
+		{
+			pEnd++;
+		}
+		char Line[SETTING_VALUE_LEN + 32];
+		unsigned nLen = pEnd - p < (int) sizeof Line - 1 ? pEnd - p : sizeof Line - 1;
+		memcpy (Line, p, nLen);
+		Line[nLen] = '\0';
+		p = *pEnd != '\0' ? pEnd + 1 : pEnd;
+
+		if (strcmp (Line, "!save") == 0)
+		{
+			bSave = TRUE;
+			continue;
+		}
+		if (strncmp (Line, "!pi=", 4) == 0)	// reiniciar, apagar... (ver WebPiPoll)
+		{
+			static const char *Actions[] = {"reboot", "poweroff", "safe", "factory"};
+			for (unsigned i = 0; i < sizeof Actions / sizeof Actions[0]; i++)
+			{
+				if (strncmp (Line + 4, Actions[i], strlen (Actions[i])) == 0)
+				{
+					m_nWebPiAction = (i + 1) | (strstr (Line, ",save") != 0 ? 8 : 0);
+					m_nWebPiTicks = CTimer::GetClockTicks ();
+					m_Logger.Write (FromKernel, LogNotice, "Web: %s", Line + 4);
+				}
+			}
+			continue;
+		}
+		char *pValue = strchr (Line, '=');
+		if (pValue == 0)
+		{
+			continue;
+		}
+		*pValue++ = '\0';
+		int nIndex = m_Settings.Find (Line);
+		if (nIndex < 0)
+		{
+			continue;
+		}
+		char Old[SETTING_VALUE_LEN];
+		strcpy (Old, m_Settings.GetValue (nIndex));
+		const TSettingDef &Def = m_Settings.GetDef (nIndex);
+		if (!m_Settings.SetFromWeb (nIndex, pValue))
+		{
+			if (strcmp (Old, pValue) != 0)
+			{
+				Rejected.Append (Rejected.GetLength () > 0 ? ", " : "");
+				Rejected.Append (T (Def.pLabel));
+			}
+			continue;
+		}
+		if (strcmp (Old, m_Settings.GetValue (nIndex)) == 0)
+		{
+			continue;			// (sin cambios)
+		}
+		nChanged++;
+		ApplySetting (nIndex);
+		if (!Def.bLive)
+		{
+			Restart.Append (Restart.GetLength () > 0 ? ", " : "");
+			Restart.Append (T (Def.pLabel));
+		}
+	}
+
+	CString Result, Part;
+	if (m_nWebPiAction != 0)
+	{
+		WebConfigDone ("");			// (lo hace WebPiPoll dentro de un momento)
+		return;
+	}
+	if (bSave && (nChanged > 0 || m_Settings.IsDirty ()))
+	{
+		SaveSettings ();
+		m_bConfigTxtSaved = FALSE;		// (en la Pi no se pregunta si reiniciar)
+		if (m_Settings.IsDirty ())
+		{
+			Result = T ("No se ha podido guardar cmdline.txt.");
+		}
+		else
+		{
+			if (nChanged > 0)
+			{
+				Result.Format (T ("Guardado: %u cambio(s)."), nChanged);
+			}
+			else
+			{
+				Result = T ("Guardado.");
+			}
+			if (Restart.GetLength () > 0)
+			{
+				Part.Format (T (" Al reiniciar la Pi: %s."), (const char *) Restart);
+				Result.Append (Part);
+			}
+		}
+	}
+	else if (nChanged > 0)
+	{
+		// solo aplicado, como en el menú sin G: se pierde al reiniciar
+		Result.Format (T ("Aplicado: %u cambio(s), sin guardar."), nChanged);
+		if (Restart.GetLength () > 0)
+		{
+			Part.Format (T (" Al reiniciar la Pi, si se guarda: %s."), (const char *) Restart);
+			Result.Append (Part);
+		}
+	}
+	else
+	{
+		Result = T ("Sin cambios.");
+	}
+	if (Rejected.GetLength () > 0)
+	{
+		Part.Format (T (" No se ha podido poner: %s."), (const char *) Rejected);
+		Result.Append (Part);
+	}
+	WebConfigDone (Result);
+}
+
 void CKernel::SaveSettings (void)
 {
 	static char Old[1024] CACHE_ALIGN;
@@ -3910,6 +4509,28 @@ void CKernel::SaveSettings (void)
 		}
 		m_ConfigScaling = m_Settings.GetValue (nScaling);
 		m_bConfigTxtSaved = TRUE;
+		ApplyHvsScaling ();
+	}
+	// el modo HDMI y la salida de vídeo, los últimos (su copia de config.txt
+	// ya lleva el escalado): en el arranque siguiente hay que confirmarlos
+	// (ver kernelhdmi.cpp)
+	m_bHDMISaved = FALSE;
+	m_bVideoSaved = FALSE;
+	int nHDMI = m_Settings.Find ("hdmi_mode");
+	int nVideo = m_Settings.Find ("video");
+	if (   nHDMI >= 0 && nVideo >= 0
+	    && (   strcmp (m_Settings.GetValue (nHDMI), m_ConfigHDMI) != 0
+		|| strcmp (m_Settings.GetValue (nVideo), m_ConfigVideo) != 0))
+	{
+		boolean bVideo = strcmp (m_Settings.GetValue (nVideo), m_ConfigVideo) != 0;
+		if (!SaveDisplay (m_Settings.GetValue (nHDMI), m_Settings.GetValue (nVideo)))
+		{
+			ShowMessage (T ("No se ha podido cambiar config.txt"));
+			return;
+		}
+		m_bConfigTxtSaved = TRUE;
+		m_bHDMISaved = !bVideo;
+		m_bVideoSaved = bVideo;
 	}
 	ShowMessage (m_bConfigTxtSaved ? T ("Guardado en cmdline.txt y config.txt")
 				       : T ("Guardado en cmdline.txt (copia: cmdline.bak)"));
@@ -3926,10 +4547,18 @@ boolean CKernel::WriteConfigTxt (const char *pKey, const char *pValue)
 	{
 		return FALSE;			// (o es más grande de lo que cabe)
 	}
-	if (!ConfigTxtSet (Old, pKey, pValue, New, sizeof New))
+	if (!ConfigTxtSet (Old, pKey, pValue, New, sizeof New) || !WriteConfigTxtText (New))
 	{
 		return FALSE;
 	}
+	m_Logger.Write (FromKernel, LogNotice, "config.txt: %s=%s", pKey, pValue);
+	return TRUE;
+}
+
+// config.txt nuevo entero (como en WriteConfigTxt: config.tmp, config.bak)
+boolean CKernel::WriteConfigTxtText (const char *pNew)
+{
+	const char *New = pNew;
 	unsigned nLength = strlen (New);
 
 	f_chmod ("SD:/config.tmp", 0, AM_RDO);
@@ -3957,7 +4586,6 @@ boolean CKernel::WriteConfigTxt (const char *pKey, const char *pValue)
 		f_rename ("SD:/config.bak", "SD:/config.txt");	// (el de antes, otra vez)
 		return FALSE;
 	}
-	m_Logger.Write (FromKernel, LogNotice, "config.txt: %s=%s", pKey, pValue);
 	return TRUE;
 }
 
@@ -4262,7 +4890,26 @@ void CKernel::SetupROMLists (void)
 				if (   (Info.fattrib & AM_DIR) || Info.fsize != ROMs[i].nSize
 				    || strchr (Info.fname, ' ') != 0 || strlen (Info.fname) > 60
 				    || strcasecmp (Info.fname, ZX81_ROM_NAME) == 0	// el ZX81 va por F7
-				    || strcasecmp (Info.fname, ROMs[i].pDefaultName) == 0)	// ya es la primera
+				    || strcasecmp (Info.fname, ROMs[i].pDefaultName) == 0	// ya es la primera
+				    || strncasecmp (Info.fname, "tk90x-", 6) == 0		// las de los TK (por
+				    || strncasecmp (Info.fname, "tk95-", 5) == 0)		// versión e idioma)
+				{
+					continue;
+				}
+
+				// ni las de otros modelos o periféricos (inves.rom, trdos.rom,
+				// gluk.rom...): con ellas la de 48K pasaba de 24 y las últimas
+				// (zx48k_hsp.rom) no salían
+				boolean bOther = FALSE;
+				for (unsigned k = 0; k < sizeof ROMs / sizeof ROMs[0]; k++)
+				{
+					if (   k != i && strchr (ROMs[k].pDefaultName, '.') != 0
+					    && strcasecmp (Info.fname, ROMs[k].pDefaultName) == 0)
+					{
+						bOther = TRUE;
+					}
+				}
+				if (bOther)
 				{
 					continue;
 				}
@@ -4288,7 +4935,7 @@ void CKernel::SetupROMLists (void)
 			for (unsigned j = 0; j < nFound && j < 24; j++)
 			{
 				char UTF8[128];
-				CP850ToUTF8 (Names[j], UTF8, sizeof UTF8);
+				SDNameToUTF8 (Names[j], UTF8, sizeof UTF8);
 				m_ROMValues[i].Append ("|");
 				m_ROMValues[i].Append (Names[j]);
 				m_ROMNames[i].Append ("|");
@@ -4324,7 +4971,7 @@ void CKernel::SetupROMLists (void)
 				continue;
 			}
 			char UTF8[96];
-			CP850ToUTF8 (Info.fname, UTF8, sizeof UTF8);
+			SDNameToUTF8 (Info.fname, UTF8, sizeof UTF8);
 			m_EsxDirValues.Append ("|");
 			m_EsxDirValues.Append (Info.fname);
 			m_EsxDirNames.Append ("|");
@@ -4387,7 +5034,7 @@ void CKernel::SetupHardDiskList (void)
 			continue;
 		}
 		char UTF8[128];
-		CP850ToUTF8 (pName, UTF8, sizeof UTF8);
+		SDNameToUTF8 (pName, UTF8, sizeof UTF8);
 		m_HDDValues.Append ("|hdd/");
 		m_HDDValues.Append (pName);
 		m_HDDNames.Append ("|");
@@ -4470,7 +5117,7 @@ void CKernel::UpdateUnitLines (void)
 
 // Monta un fichero en una unidad concreta (el selector ya solo muestra los de
 // su tipo)
-void CKernel::MountUnit (unsigned nUnit, const char *pPath)
+void CKernel::MountUnitNow (unsigned nUnit, const char *pPath)
 {
 	if (nUnit == UNIT_TAPE)
 	{
@@ -4850,7 +5497,9 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 		const char *pLang = pTKLang;
 		if (strcasecmp (pLang, "auto") == 0)
 		{
-			pLang = strcasecmp (pMenu, "en") == 0 ? "en" : strncasecmp (pMenu, "pt", 2) == 0 ? "pt" : "es";	// pt y pt-br
+			pLang = strcasecmp (pMenu, "en") == 0 ? "en" : strncasecmp (pMenu, "pt", 2) == 0 ? "pt"	// pt y pt-br
+			      : strcasecmp (pMenu, "ru") == 0 && strcasecmp (pTKROM, "v1") != 0 && strcasecmp (pTKROM, "v2") != 0 ? "ru"
+			      : "es";			// (la v3 también tiene el ruso)
 		}
 		boolean bPT = strcasecmp (pLang, "pt") == 0;
 
@@ -4869,6 +5518,7 @@ void CKernel::LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *p
 		{
 			TKName.Format ("tk90x-v3-%s.rom", pLang);
 		}
+		m_bTKROMv3 = strcasecmp (pTKROM, "v1") != 0 && strcasecmp (pTKROM, "v2") != 0;
 		m_pSpectrum->SetTKDiode (bDiode);
 
 		// las anteriores se liberan cuando ya no las usa el Spectrum
@@ -5377,8 +6027,7 @@ void CKernel::BusyHandler (const char *pText, void *pParam)
 	{
 		pThis->MenuClosed ();		// ver NetBusyHandler
 	}
-	strncpy (pThis->m_Message, pText, sizeof pThis->m_Message - 1);
-	pThis->m_Message[sizeof pThis->m_Message - 1] = '\0';
+	CopyMessage (pThis->m_Message, sizeof pThis->m_Message, pText);
 	pThis->m_nMessageFrames = 1;
 	pThis->DrawMessage (Overlay);
 	// al momento: con ShowFrame, si el núcleo 1 estaba ocupado el cuadro se
@@ -5858,6 +6507,19 @@ void CKernel::SetVideoMode (TBorderSize Border, boolean bScanlines)
 	}
 #endif
 	m_Video.SetMode (Border, bScanlines);
+}
+
+// Pi 5: el escalado de la GPU lo hace el HVS (CVideo), al momento: nítido
+// con el 8, filtrado con el 6 o el 3. En las otras Pi lo hace el firmware
+// con scaling_kernel de config.txt, al reiniciar
+void CKernel::ApplyHvsScaling (void)
+{
+#if RASPPI >= 5
+	if (m_Video.SetSmooth (m_ConfigScaling.Compare ("8") != 0))
+	{
+		SetVideoMode (m_Video.GetBorderSize (), m_Video.GetScanlines ());
+	}
+#endif
 }
 
 void CKernel::SetWideMode (boolean bWide)
@@ -6461,7 +7123,7 @@ boolean CKernel::SaveSnapshot (int nFormat)
 	{
 		nFormat = 0;
 	}
-	unsigned nSize = m_pMachine->SaveState ((unsigned) nFormat, Buffer, SNAPSHOT_MAX_SIZE);
+	unsigned nSize = m_pMachine->SaveState ((unsigned) nFormat, Buffer, WORK_BUFFER_SIZE);	// (el .256 de Spec256 no cabe en SNAPSHOT_MAX_SIZE)
 	if (nSize == 0)
 	{
 		ShowMessage (T ("Error al crear el snapshot"));
@@ -6701,13 +7363,19 @@ void CKernel::CheckTapeModel (void)
 
 // Modelo del altavoz (ver CAudioMixer::TSpeaker). Automático, como en Fuse:
 // el 16K y el 48K suenan por su altavoz interno; el 128K, el +2 y el +3, por
-// el televisor
+// el televisor. El ZX80 y el ZX81 no tienen altavoz: todo lo suyo (el
+// zumbido de la sincronía, la carga, el SAVE) suena por el televisor; con el
+// del 48K (paso alto de 750 Hz) el zumbido de 50 Hz se quedaba en chasquidos
 void CKernel::ApplySpeaker (void)
 {
 	CAudioMixer::TSpeaker Speaker;
 	if (strcmp (m_Speaker, "beeper") == 0)		Speaker = CAudioMixer::SpeakerBeeper;
 	else if (strcmp (m_Speaker, "tv") == 0)		Speaker = CAudioMixer::SpeakerTV;
 	else if (strcmp (m_Speaker, "off") == 0)	Speaker = CAudioMixer::SpeakerOff;
+	else if (m_pZX81Machine != 0 && m_pMachine == m_pZX81Machine)
+	{
+		Speaker = CAudioMixer::SpeakerTV;
+	}
 	else
 	{
 		TModel Model = m_pSpectrum->GetModel ();
@@ -6787,11 +7455,68 @@ void CKernel::UpdateKeyRepeat (void)
 	}
 }
 
+// F12, Alt+R y el pulsador de reset
+void CKernel::ResetMachine (void)
+{
+	m_ZX81Loader.Cancel (&m_Keyboard);	// una carga de .P a medias se abandona
+	EsxFolderToImage (TRUE);		// esxDOS: lo nuevo de la carpeta, antes de arrancar
+	m_pMachine->Reset ();
+	ShowMessage (T ("Reset"));
+}
+
+// Pulsador de reset (resetbtn=1, de fábrica): del GPIO a GND, con la resistencia
+// interna. En el GPIO10 (pin 19), libre sin teclado por GPIO o con el del
+// 48K/128; con el teclado del +2A/+3, que los ocupa todos, en el GPIO14 (pin
+// 8), el TX del puerto serie: entonces el registro no sale por él. Si el
+// GPIO14 es de la salida MIDI (midi=gpio14), no hay pulsador. 0 = sin pulsador
+unsigned CKernel::ResetButtonPin (void)
+{
+	if (m_Options.GetAppOptionDecimal ("resetbtn", 1) == 0)
+	{
+		return 0;
+	}
+	const char *pKbd = m_Options.GetAppOptionString ("gpiokbd", HasGPIO26Pins () ? "0" : "48");
+	boolean bPlus3 =    strcasecmp (pKbd, "plus3") == 0 || strcasecmp (pKbd, "plus2a") == 0
+			 || strcasecmp (pKbd, "+3") == 0 || strcasecmp (pKbd, "+2a") == 0;
+	if (!bPlus3)
+	{
+		return 10;
+	}
+	// (gana al registro por el puerto serie, que el cmdline.txt de fábrica
+	// pide con logdev=ttyS1: quien lo quiera, resetbtn=0)
+	if (GetMIDIOutOption (m_Options.GetAppOptionString ("midi", "0")) == MIDIOutGPIO14)
+	{
+		return 0;
+	}
+	return 14;
+}
+
+void CKernel::StartResetButton (void)
+{
+	unsigned nPin = ResetButtonPin ();
+	if (nPin == 0)
+	{
+		if (   m_Options.GetAppOptionDecimal ("resetbtn", 1) != 0
+		    && m_bGPIOKeyboard && m_GPIOKeyboard.GetType () == GPIOKeyboardPlus3)
+		{
+			m_Logger.Write (FromKernel, LogWarning, "Reset button: GPIO14 is used by MIDI");
+			ShowMessage (T ("Pulsador de reset: el GPIO14 ya se usa"));
+		}
+		return;
+	}
+	// (si earpin= lo pide a mano, el casete no se pone: StartEarInput)
+	m_pResetButton = new CGPIOPin (nPin, GPIOModeInputPullUp);
+	m_Logger.Write (FromKernel, LogNotice, "Reset button on GPIO%u", nPin);
+}
+
 void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 {
 	if (m_Menu.IsOpen ())
 	{
-		TMenuResult Result = m_Menu.HandleKey (rEvent);
+		// (la cuenta atrás del modo HDMI y las pantallas de recuperación
+		// van antes que el menú)
+		TMenuResult Result = HDMIKeyEvent (rEvent) || HzTestKeyEvent (rEvent)
+				     ? MenuResultNone : m_Menu.HandleKey (rEvent);
 		if (PadTestMenuResult (Result))
 		{
 			// página 5: «Probar mandos»
@@ -6804,6 +7529,10 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		else if (PokeMenuResult (Result))
 		{
 			// pokes (Alt+C, Alt+O, P en la ayuda): su lista y sus líneas de texto
+		}
+		else if (AutorunMenuResult (Result))
+		{
+			// «Cargar al arrancar»: quitarlo
 		}
 		else if (FileMenuResult (Result))
 		{
@@ -7030,6 +7759,12 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 			{
 				RebootPi (FALSE);		// (ya está todo guardado)
 			}
+			else if (Result == MenuResultChoice && m_Menu.GetChoice () == 2 && m_bJackChoice)
+			{
+				m_Settings.SetValue ("sounddev", "sndpwm");	// (en cmdline.txt)
+				SaveSettings ();
+				RebootPi (FALSE);
+			}
 			else
 			{
 				m_Menu.OpenSettings ();
@@ -7111,10 +7846,20 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 				// lo de config.txt (el escalado), al reiniciar: se pregunta
 				m_bConfigTxtSaved = FALSE;
 				m_bConfigRebootChoice = TRUE;
-				m_Menu.OpenChoice (T ("Escalado guardado en config.txt"));
+				m_Menu.OpenChoice (  m_bVideoSaved ? T ("Salida de vídeo guardada en config.txt")
+						   : m_bHDMISaved ? T ("Modo HDMI guardado en config.txt")
+						   : T ("Escalado guardado en config.txt"));
 				m_Menu.SetChoiceNote (T ("Se aplica al reiniciar la Pi"));
 				m_Menu.SetChoiceItem (0, T ("Reiniciar ahora"));
 				m_Menu.SetChoiceItem (1, T ("Más tarde"));
+				// al compuesto: el sonido por el mismo jack, si se quiere
+				int nSound = m_Settings.Find ("sounddev");
+				m_bJackChoice =    m_bVideoSaved && strcmp (m_ConfigVideo, "hdmi") != 0
+						&& nSound >= 0 && strcmp (m_Settings.GetValue (nSound), "sndpwm") != 0;
+				if (m_bJackChoice)
+				{
+					m_Menu.SetChoiceItem (2, T ("Sonido por el jack y reiniciar"));
+				}
 			}
 		}
 
@@ -7165,6 +7910,22 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	if (rEvent.nKey == HID_KEY_F1 + 4)
 	{
 		Action = (bAlt != m_bF5Files || !IsSpectrumActive ()) ? ActionFiles : ActionNMI;
+	}
+
+	// el modo kiosco: solo reset (que vuelve a cargar el autorun), pausa y
+	// volumen
+	if (m_bKiosk)
+	{
+		if (Action == ActionReset)
+		{
+			KioskReset ();
+			return;
+		}
+		if (   Action != ActionPause && Action != ActionVolumeUp && Action != ActionVolumeDown
+		    && Action != ActionMute)
+		{
+			return;
+		}
 	}
 
 	// F11 con el ZX81 o el ZX80: arrancar el papel de la impresora
@@ -7355,10 +8116,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		break;
 
 	case ActionReset:
-		m_ZX81Loader.Cancel (&m_Keyboard);	// una carga de .P a medias se abandona
-		EsxFolderToImage (TRUE);	// esxDOS: lo nuevo de la carpeta, antes de arrancar
-		m_pMachine->Reset ();
-		ShowMessage (T ("Reset"));
+		ResetMachine ();
 		break;
 
 	case ActionPokes:
@@ -7372,6 +8130,10 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	case ActionPause:
 		m_bPaused = !m_bPaused;
 		m_nNextFrameTime = 0;
+		if (m_bPaused && m_Network.GetWebDebug () && !DebugFrameOpen ())
+		{
+			DebugPauseAfterInterrupt ();	// (con el depurador: como «Pausa» en la web)
+		}
 		break;
 
 	case ActionSaveSnapshot:
@@ -7618,6 +8380,7 @@ void CKernel::HandleGPIOKeyboard (void)
 		}
 	}
 
+	memcpy (m_KeyMatrix, Combined, sizeof m_KeyMatrix);	// (para RescueCheck)
 	if (!bAny)
 	{
 		return;
@@ -7641,6 +8404,27 @@ void CKernel::HandleGPIOKeyboard (void)
 	m_bPrevButton = bButton;
 	m_bPrevCombo = bCombo;
 
+	// Pulsador de reset (GPIO10, o GPIO14 con el teclado del +3), igual
+	if (m_pResetButton != 0 && m_pResetButton->Read () == LOW)
+	{
+		if (m_nResetReleased >= 3 && !m_Menu.IsOpen () && !m_bPaused)
+		{
+			if (m_bKiosk)
+			{
+				KioskReset ();		// (el kiosco: vuelve a cargar el autorun)
+			}
+			else
+			{
+				ResetMachine ();
+			}
+		}
+		m_nResetReleased = 0;
+	}
+	else if (m_nResetReleased < 3)
+	{
+		m_nResetReleased++;
+	}
+
 	// Pulsador de NMI, con antirrebote: hay que soltarlo 3 cuadros antes de repetir
 	if (m_bGPIOKeyboard && m_GPIOKeyboard.IsNMIPressed ())
 	{
@@ -7663,6 +8447,19 @@ void CKernel::HandleGPIOKeyboard (void)
 			bAnyKey = TRUE;
 		}
 	}
+
+	// Al cerrarse un menú (o cualquier pantalla del emulador) con una tecla del
+	// teclado por GPIO, esa tecla (el ENTER que elige el fichero) sigue pulsada
+	// unos cuadros: no se pasa al Spectrum hasta que se suelten todas. Si no,
+	// con la carga instantánea el juego ya cargado la veía y se saltaba su
+	// «pulsa una tecla». Con USB no pasa: al cerrarse se sueltan todas y el
+	// teclado solo vuelve a informar cuando cambia algo
+	boolean bCapturedNow = m_Input.IsCaptured ();
+	if (m_bGPIOWasCaptured && !bCapturedNow && bAnyKey)
+	{
+		m_bWaitRelease = TRUE;
+	}
+	m_bGPIOWasCaptured = bCapturedNow;
 
 	if (m_bWaitRelease)
 	{
@@ -7717,6 +8514,11 @@ void CKernel::HandleGPIOKeyboard (void)
 			if (bSS && nHID == 0x10 && m_Menu.IsOpen () && m_Menu.IsEditing ())
 			{
 				m_Input.InjectKeyEvent (0x37, 0);	// '.'
+				continue;
+			}
+			if (bSS && nHID == 0x0D && m_Menu.IsOpen () && m_Menu.IsEditing ())
+			{
+				m_Input.InjectKeyEvent (0x2D, 0);	// '-' (SYMBOL SHIFT + J; ntp=)
 				continue;
 			}
 
@@ -7891,7 +8693,8 @@ void CKernel::OpenModelOptionsScreen (void)
 
 void CKernel::OpenMenu (void)
 {
-	if (m_BorderSize == BorderNone || m_BorderSize == BorderStandard)
+	m_Video.SetMenuMode (TRUE);
+	if (m_BorderSize == BorderNone || m_BorderSize == BorderStandard || m_Video.IsTV ())
 	{
 		SetVideoMode (BorderFull, m_bScanlines);
 	}
@@ -7899,7 +8702,8 @@ void CKernel::OpenMenu (void)
 
 void CKernel::MenuClosed (void)
 {
-	if (m_Video.GetBorderSize () != m_BorderSize)
+	m_Video.SetMenuMode (FALSE);
+	if (m_Video.GetBorderSize () != m_BorderSize || m_Video.IsTV ())
 	{
 		SetVideoMode (m_BorderSize, m_bScanlines);
 	}
@@ -8059,6 +8863,11 @@ void CKernel::WaitFrame (void)
 	}
 
 	m_nNextFrameTime += nFrameNs;
+	u64 nWaitStart = CTimer::GetClockTicks64 ();
+	if (nWaitStart * 1000 > m_nNextFrameTime + 1000000)	// (netstats: el cuadro empieza tarde)
+	{
+		CNetStats::FrameLate ((unsigned) ((nWaitStart * 1000 - m_nNextFrameTime) / 1000));
+	}
 	while (CTimer::GetClockTicks64 () * 1000 < m_nNextFrameTime)
 	{
 		// mientras se espera, avanzan las tareas de red (si no hay, vuelve
@@ -8067,6 +8876,7 @@ void CKernel::WaitFrame (void)
 		PollVideo ();
 	}
 	m_nFrameStart = CTimer::GetClockTicks64 ();
+	CNetStats::s_Frames.nIdleUs += m_nFrameStart - nWaitStart;
 
 	// Medida de la velocidad real (cuadros emulados por segundo)
 	u64 nNowUs = CTimer::GetClockTicks64 ();
@@ -8137,6 +8947,7 @@ TShutdownMode CKernel::Run (void)
 	}
 
 	StartEarInput ();
+	StartResetButton ();
 	StartMIDI ();
 
 	if (m_bStartZX81)
@@ -8147,6 +8958,7 @@ TShutdownMode CKernel::Run (void)
 	{
 		StartRealZX81 ((TOtherModel) m_nStartOther);	// model=zx81, zx80...
 	}
+	AutorunInit ();				// autorun= y el kiosco (kernelautorun.cpp)
 
 	if (UpdateInit ())
 	{
@@ -8187,7 +8999,13 @@ TShutdownMode CKernel::Run (void)
 
 	// bench=1: medir la velocidad de la emulación (con la red aún parada,
 	// para que no moleste)
-	if (m_Options.GetAppOptionDecimal ("bench", 0) != 0)
+	// (bench=2: la del motor de Spec256)
+	unsigned nBench = m_Options.GetAppOptionDecimal ("bench", 0);
+	if (nBench == 2)
+	{
+		RunSpec256Benchmark ();
+	}
+	else if (nBench != 0)
 	{
 		RunBenchmark ();
 	}
@@ -8200,10 +9018,20 @@ TShutdownMode CKernel::Run (void)
 	m_Network.SetBusyHandler (NetBusyHandler, this);
 	m_Menu.SetRemoteSource (&m_TNFS);
 
+	HDMIBootCheck ();		// cuenta atrás del modo HDMI o aviso de la recuperación
+
 	while (TRUE)
 	{
 		UpdateUSB ();
+		FlushLogSD ();			// el registro, a la web y a la SD (logsd=)
 		HandleGPIOKeyboard ();
+		RescueCheck ();		// R al arrancar (los primeros segundos)
+		KioskEscapeCheck ();	// y la K, que quita el modo kiosco
+		RefreshPoll ();		// «Frecuencia de la pantalla»
+		GenlockPoll ();		// «Frecuencia exacta»
+		WebConfigPoll ();	// cambios de la configuración desde la web
+		WebPiPoll ();		// y reiniciar o apagar la Pi desde ella
+		UpdateRunningModel ();	// la máquina de ahora, para la configuración
 
 		TKeyEvent Event;
 		while (m_Input.GetKeyEvent (&Event))
@@ -8212,17 +9040,22 @@ TShutdownMode CKernel::Run (void)
 		}
 		UpdateKeyRepeat ();
 
-		// Menú abierto o pausa: la emulación se detiene
-		if (m_Menu.IsOpen () || m_bPaused)
+		// Menú abierto o pausa: la emulación se detiene (salvo un cuadro que
+		// pida el depurador de la web, que luego vuelve a la pausa)
+		boolean bDebugFrame = m_bDebugFrame && m_bPaused && !m_Menu.IsOpen ();
+		m_bDebugFrame = FALSE;
+		if ((m_Menu.IsOpen () || m_bPaused) && !bDebugFrame)
 		{
 			TPixel *Overlay = m_pOverlay;
 			const unsigned nOverlayBytes = SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel);
 
 			if (m_Menu.IsOpen ())
 			{
+				PadPickPoll ();		// «Mando del jugador»: el mando de un botón
 				PadEditPoll ();		// "Botones del mando": el botón pulsado (aquí,
 							// porque con el menú abierto el bucle no sigue)
 				PadTestPoll ();		// «Probar mandos»: salir con un botón
+				HDMIPoll ();		// la cuenta atrás del modo HDMI
 				FileCopyPoll ();	// copiar un fichero (F2), a trozos
 				NetworkHousekeeping ();	// (antes de pintar: su mensaje sale ya)
 				UpdateStatusLines ();
@@ -8247,6 +9080,7 @@ TShutdownMode CKernel::Run (void)
 
 			ShowFrame (Overlay);
 			YieldDelay (20);
+			CNetStats::s_Frames.nMenuFrames++;
 
 			// las medidas empiezan de nuevo al volver: si no, el tiempo con el
 			// menú abierto (sin emular) contaba como cuadros perdidos (c/s muy
@@ -8263,7 +9097,8 @@ TShutdownMode CKernel::Run (void)
 		}
 
 		// A velocidad xN se emulan N cuadros por cada cuadro real, sin sonido
-		unsigned nSpeed = GetEffectiveSpeed ();
+		u64 nEmuStart = CTimer::GetClockTicks64 ();	// (netstats)
+		unsigned nSpeed = bDebugFrame ? 1 : GetEffectiveSpeed ();
 		for (unsigned nFrame = 0; nFrame < nSpeed; nFrame++)
 		{
 			// Casete real: los cambios de su señal que caen en este cuadro (solo a
@@ -8284,6 +9119,29 @@ TShutdownMode CKernel::Run (void)
 			}
 
 			m_pMachine->RunFrame ();
+			if (DebugFrameOpen ())
+			{
+				m_bPaused = TRUE;		// el depurador ha parado a mitad del cuadro
+				m_nIntReturnFrames = 0;
+				break;
+			}
+			if (m_nIntReturnFrames > 0)		// pausa tras la interrupción: si no ha vuelto
+			{
+				if (!m_Debug.IsIntReturning ())
+				{
+					m_nIntReturnFrames = 0;
+				}
+				else if (--m_nIntReturnFrames == 0)
+				{
+					m_Debug.Stop ();
+					m_Debug.SetReason (7);
+					m_bPaused = TRUE;
+				}
+			}
+			if (bDebugFrame)
+			{
+				DebugPauseAfterInterrupt ();	// «Avanzar un cuadro»: sin parar en la interrupción
+			}
 			m_Keyboard.TickHeld ();			// Alt+V: teclas mantenidas
 			MachineFrame ();			// lo propio de la máquina (kernelspectrum.cpp)
 
@@ -8306,7 +9164,12 @@ TShutdownMode CKernel::Run (void)
 
 		// Al menos una vez por cuadro se cede el control a las tareas de red,
 		// aunque la emulación vaya justa y WaitFrame no llegue a esperar
+		u64 nYieldStart = CTimer::GetClockTicks64 ();
 		m_Scheduler.Yield ();
+		u64 nYieldEnd = CTimer::GetClockTicks64 ();
+		CNetStats::s_Frames.nFrames++;
+		CNetStats::s_Frames.nEmuUs += nYieldStart - nEmuStart;
+		CNetStats::s_Frames.nYieldAfterUs += nYieldEnd - nYieldStart;
 
 		// Red: servicios al conectar, avisos de la WiFi
 		NetworkHousekeeping ();

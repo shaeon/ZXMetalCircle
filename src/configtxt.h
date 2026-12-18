@@ -24,4 +24,31 @@ bool ConfigTxtGet (const char *pText, const char *pKey, char *pValue, unsigned n
 // no cabe en pOut
 bool ConfigTxtSet (const char *pText, const char *pKey, const char *pValue, char *pOut, unsigned nOutSize);
 
+// pText sin las líneas de pKey de la parte de arriba (todas; las comentadas
+// y las de las secciones se quedan). false si no cabe en pOut
+bool ConfigTxtDelete (const char *pText, const char *pKey, char *pOut, unsigned nOutSize);
+
+// «Modo HDMI»: lo que dice pText (0 = no hay config.txt): «safe» con
+// hdmi_safe=1; el valor de la opción si hdmi_group y hdmi_mode son de la
+// lista (31, 19, 16, 4, 17, 18, 2, 3 de teles; dmt9, dmt16, dmt35 de
+// monitores); si no, «auto»
+const char *ConfigTxtHDMIMode (const char *pText);
+
+// pText con el modo pMode («auto», sin hdmi_group ni hdmi_mode, o uno de la
+// lista) y hdmi_safe=1 si bSafe. false si no cabe en pOut
+#define CONFIG_TXT_HDMI_MAX	(16384 + 64)	// lo más grande de pText
+bool ConfigTxtSetHDMI (const char *pText, const char *pMode, bool bSafe, char *pOut, unsigned nOutSize);
+
+// «Salida de vídeo»: «hdmi», o el compuesto si pText tiene sdtv_mode (18, 2,
+// 16 o 0) con hdmi_ignore_hotplug=1 o enable_tvout=1: «pal», «pali»,
+// «ntsc» o «ntsci»
+const char *ConfigTxtVideo (const char *pText);
+
+// pText con la salida pVideo: quita sdtv_mode, sdtv_aspect,
+// hdmi_ignore_hotplug y enable_tvout y, con compuesto, los vuelve a poner
+// (con sdtv_aspect=1); disable_overscan, detrás de ellas (con compuesto,
+// =1 si no estaba). Con «hdmi» queda sin nada del compuesto. false si no
+// cabe en pOut
+bool ConfigTxtSetVideo (const char *pText, const char *pVideo, char *pOut, unsigned nOutSize);
+
 #endif

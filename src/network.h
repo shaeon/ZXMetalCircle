@@ -62,7 +62,7 @@ public:
 	// Arranca la red sin esperar a que conecte (la conexión sigue en segundo plano)
 	// pIP == 0: DHCP; si no, IP fija (máscara, puerta de enlace y DNS)
 	// Horario de verano (dst=): no, el europeo automático o siempre (+1 hora)
-	enum TSummerTime { SummerTimeOff, SummerTimeEU, SummerTimeAlways };
+	enum TSummerTime { SummerTimeOff, SummerTimeEU, SummerTimeAlways, SummerTimeUS };
 	static TSummerTime ParseSummerTime (const char *pValue);
 
 	// Las redes WiFi guardadas (SD:/wpa_supplicant.conf, ver wificonfig.h).
@@ -87,6 +87,9 @@ public:
 	// Llamar una vez por cuadro: arranca los servicios cuando hay conexión y
 	// mantiene el horario de verano. Devuelve TRUE la primera vez que conecta.
 	boolean Process (void);
+
+	// ntp=: el servidor de hora (antes de Start; vacío = pool.ntp.org)
+	void SetNTPServer (const char *pServer)	{ m_NTPServer = pServer; }
 
 	TNetState GetState (void) const		{ return m_State; }
 	boolean IsWiFi (void) const		{ return m_bWiFi; }
@@ -136,6 +139,18 @@ public:
 	void SetWebOptions (unsigned nMode, const char *pPassword);
 	void SetWebProtect (bool bProtect)	{ m_bWebProtect = bProtect; }
 	bool GetWebProtect (void) const		{ return m_bWebProtect; }
+	// Editar textos por la web (webedit=): 0 = no, 1 = solo ver, 2 = sí
+	void SetWebEdit (unsigned nEdit)	{ m_nWebEdit = nEdit; }
+	unsigned GetWebEdit (void) const	{ return m_nWebEdit; }
+	// Configuración desde la web (webconfig=)
+	void SetWebConfig (bool bOn)		{ m_bWebConfig = bOn; }
+	bool GetWebConfig (void) const		{ return m_bWebConfig; }
+	// El registro en la web (weblog=)
+	void SetWebLog (bool bOn)		{ m_bWebLog = bOn; }
+	bool GetWebLog (void) const		{ return m_bWebLog; }
+	// El depurador en la web (debugweb=)
+	void SetWebDebug (bool bOn)		{ m_bWebDebug = bOn; }
+	bool GetWebDebug (void) const		{ return m_bWebDebug; }
 	unsigned GetWebMode (void) const	{ return m_nWebMode; }
 	const char *GetWebPassword (void) const	{ return m_WebPassword; }
 	boolean GetTLSVerify (void) const	{ return m_bTLSVerify; }
@@ -153,6 +168,7 @@ private:
 	boolean m_bWiFi;
 	boolean m_bServicesStarted;
 	int m_nTimeZone;
+	CString m_NTPServer;
 	TSummerTime m_SummerTime;
 	unsigned m_nLastDSTCheck;
 
@@ -171,6 +187,10 @@ private:
 	unsigned m_nWebMode;
 	char m_WebPassword[33];
 	bool m_bWebProtect;			// lo del sistema, protegido en la web
+	unsigned m_nWebEdit;			// editar textos: 0 no, 1 solo ver, 2 sí
+	bool m_bWebConfig;			// configuración desde la web
+	bool m_bWebLog;				// el registro en la web
+	bool m_bWebDebug;			// el depurador en la web
 	TBusyHandler *m_pBusyHandler;
 	void *m_pBusyParam;
 	CString m_LoadPath;

@@ -57,17 +57,19 @@ int main (void)
 	T->SetModelROM (Model128KEs, p128Es);
 
 	CMachine *pMachine = S;
-	chk ("tres formatos: z80, sna, szx", pMachine->GetStateFormats () == 3
+	chk ("cuatro formatos: z80, sna, szx y el .256 de Spec256", pMachine->GetStateFormats () == 4
 		&& strcmp (pMachine->GetStateExt (0), "z80") == 0
 		&& strcmp (pMachine->GetStateExt (1), "sna") == 0
-		&& strcmp (pMachine->GetStateExt (2), "szx") == 0);
+		&& strcmp (pMachine->GetStateExt (2), "szx") == 0
+		&& strcmp (pMachine->GetStateExt (3), "256") == 0);
 
 	static u8 Buffer[SNAPSHOT_MAX_SIZE];
+	chk ("el .256, sin un juego de Spec256: nada", pMachine->SaveState (3, Buffer, sizeof Buffer) == 0);
 	// el 128K español se graba como 128K (ningún formato lo distingue): se
 	// carga en el español si es el que está puesto (y en el 128K si no)
 	for (TModel Model : {Model48K, Model128K, ModelPlus3, Model128KEs})
 	{
-		for (unsigned nFormat = 0; nFormat < pMachine->GetStateFormats (); nFormat++)
+		for (unsigned nFormat = 0; nFormat < 3; nFormat++)	// (el .256, solo con un juego de Spec256)
 		{
 			S->SetModel (Model);
 			S->Reset ();

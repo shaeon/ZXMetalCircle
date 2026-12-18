@@ -203,7 +203,7 @@ void CKernel::PadTestDraw (TPixel *pScreen, int x, int y, unsigned nCols, unsign
 			PlayerJoy[nPlayer & 1] |= nJoy;
 			bPlayerPad[nPlayer & 1] = TRUE;
 		}
-		Line.Format ("%u %s", i + 1, (const char *) PadName (i));
+		Line.Format ("%u %s", i + 1, (const char *) PadPortName (i));
 		m_Video.DrawText (pScreen, x, y + nRow * 8, Line, COLOR_UI_TITLE, COLOR_UI_PANEL, nCols);
 		CString Info;
 		Info.Format ("%s%s", bKnown ? "" : T ("genérico, "), (const char *) Who);

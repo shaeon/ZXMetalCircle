@@ -9,7 +9,10 @@
 //  - Parada automática: cuando el programa deja de leer, la cinta se para
 //    sola a mitad del bloque que nadie lee.
 //  - Arranque automático: un cargador que no pasa por 0x0556 (entra en
-//    0x0562, como Cabal) la arranca; tras una parada manual, no.
+//    0x0562, como Cabal) la arranca; tras una parada manual, no. También
+//    uno que lee 256 veces seguidas y luego se pasa dos cuadros sin leer,
+//    una y otra vez (Invasion of the Body Snatchas!); un bucle de espera
+//    sin lecturas, no.
 //  - SAVE con un CTapeSaveHandler: bloques de cabecera y datos con su flag y
 //    su paridad, sin pasar por la rutina de la ROM (y no mientras se graba
 //    por pulsos).
@@ -121,6 +124,34 @@ static void JumpToLoader (void)
 	S->m_CPU.setRegPC (0x0562);
 }
 
+// Un cargador que vuelve a empezar cada vez que no ve un flanco: 256
+// lecturas seguidas de 0xFE (INC B) y unos dos cuadros sin leer (como
+// Invasion of the Body Snatchas!, que borra la pantalla). Con bReads = false,
+// solo la espera
+static void RestartingLoader (bool bReads)
+{
+	u8 Code[] = {
+		0xF3,			// 9000 DI
+		0x06, 0x00,		// 9001 LD B,0
+		0x3E, 0x7F,		// 9003 LD A,7F
+		0xDB, 0xFE,		// 9005 IN A,(FE)
+		0x04,			// 9007 INC B
+		0x20, 0xF9,		// 9008 JR NZ,9003
+		0x21, 0x18, 0x15,	// 900A LD HL,5400 (unos 140000 T)
+		0x2B,			// 900D DEC HL
+		0x7C,			// 900E LD A,H
+		0xB5,			// 900F OR L
+		0x20, 0xFB,		// 9010 JR NZ,900D
+		0x18, 0xED,		// 9012 JR 9001
+	};
+	if (!bReads)
+	{
+		Code[1] = 0x18; Code[2] = 0x07;		// 9001 JR 900A
+	}
+	for (unsigned i = 0; i < sizeof Code; i++) S->poke8 (0x9000 + i, Code[i]);
+	S->m_CPU.setRegPC (0x9000);
+}
+
 class CTestSave : public CTapeSaveHandler
 {
 public:
@@ -196,6 +227,16 @@ int main (void)
 	JumpToLoader ();
 	run (30);
 	chk ("tras parar a mano, un cargador propio no la arranca", !tape.IsPlaying ());
+
+	// el que vuelve a empezar: menos de 500 lecturas por cuadro, pero seguidas
+	Start (TapeModeFlash, TRUE);
+	RestartingLoader (true);
+	run (60);
+	chk ("un cargador que vuelve a empezar (Body Snatchas) arranca la cinta", tape.IsPlaying ());
+	Start (TapeModeFlash, TRUE);
+	RestartingLoader (false);
+	run (60);
+	chk ("un bucle de espera sin lecturas, no", !tape.IsPlaying ());
 
 	// SAVE instantáneo
 	CTestSave Save;

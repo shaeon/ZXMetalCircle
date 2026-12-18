@@ -56,6 +56,7 @@ public:
 	const u8 *GetPentagon16Page (void) const	{ return m_p16Page; }
 
 	TPixel *GetScreen (void)		{ return m_Screen; }
+	boolean GetFlash (void) const		{ return m_bFlash; }	// la fase del parpadeo
 
 	// Contención: t-states que espera la CPU si accede a memoria o puertos
 	// lentos en el t-state nTstates

@@ -28,14 +28,15 @@ struct TSettingDef
 	boolean bLive;			// se aplica al momento (si no, al reiniciar)
 };
 
-#define SETTINGS_MAX		140
+#define SETTINGS_MAX		170
 // Página de las opciones propias del modelo elegido (Issue, nieve, ULA y ROM
 // del TK...): no es una página más (RePág/AvPág no llegan), se abre con ENTER
 // en «Opciones del modelo» de la página 1 y solo enseña las de ese modelo
 #define SETTINGS_MODEL_PAGE	100
 #define SETTING_NAME_LEN	32
-#define SETTING_VALUE_LEN	96	// (rutas de hdd=)
-#define SETTING_PAD_ID		16	// "045e:028e" o, el segundo igual, "045e:028e#2"
+#define SETTING_VALUE_LEN	128	// (rutas de hdd=; las listas de modelos, turbosound=...)
+#define SETTING_HOST_LEN	47	// el nombre de ntp= más largo
+#define SETTING_PAD_ID		32	// "045e:028e@1-1.3": el modelo y el puerto USB
 #define SETTING_MAX_PADS	4
 
 class CSettings
@@ -61,6 +62,14 @@ public:
 	void StepModel (boolean bBrand, int nDirection);
 	// Nombre del modelo elegido (para el título de sus opciones)
 	const char *GetModelName (void) const;
+
+	// La máquina que va ahora (la pone el kernel): al cargar un snapshot, un
+	// disco duro… puede no ser la de «Modelo al arrancar», que no cambia sola.
+	// pFrom: el fichero que la ha puesto ("" si no se sabe)
+	void SetRunningModel (const char *pKey, const char *pFrom);
+	// Su nombre (el de F7) si no es la de «Modelo al arrancar»; 0 si lo es
+	const char *GetRunningModelName (void) const;
+	const char *GetRunningModelFrom (void) const	{ return m_RunningFrom; }
 	void SetValue (unsigned nIndex, const char *pValue);
 	void SetValue (const char *pKey, const char *pValue);
 	void Step (unsigned nIndex, int nDirection);		// siguiente o anterior valor
@@ -69,10 +78,15 @@ public:
 	// cuando están vacías
 	static boolean IsEditable (unsigned nIndex);
 	static boolean IsPassword (unsigned nIndex);
+	static boolean IsHost (unsigned nIndex);		// ntp=: un nombre o una IP
 	// Filas de acción (pValues = "*accion", clave con "_"): no tienen valores,
 	// se ejecutan con ENTER y nunca se escriben en cmdline.txt. Lo que se ve
 	// a la derecha lo pone el kernel con SetActionText.
 	static boolean IsAction (unsigned nIndex);
+	// Una ruta de la SD (pValues = "*fichero": autorun=); se elige en el
+	// navegador y en la Pi ENTER la quita; en la web se escribe
+	static boolean IsFile (unsigned nIndex);
+	static boolean IsValidPath (const char *p);
 	// Opciones que van en config.txt (las lee el firmware al arrancar), no
 	// en cmdline.txt: scaling_kernel=. Las lee y las escribe el kernel
 	static boolean IsConfigTxt (unsigned nIndex);
@@ -94,21 +108,45 @@ public:
 	void ChooseValue (unsigned nIndex, unsigned nItem);
 	int FindValueItem (unsigned nIndex, const char *pValue) const;	// -1 si no está
 	void SetPads (unsigned nCount, const char Ids[][SETTING_PAD_ID], const char Names[][SETTING_NAME_LEN]);
+	int FindPad (const char *pValue) const;	// el conectado de un valor de pad1=/pad2=, o -1
+	unsigned GetPadCount (void) const			{ return m_nPads; }
+	const char *GetPadName (unsigned nPad) const		{ return m_PadName[nPad]; }
+	void ChoosePad (unsigned nIndex, int nPad);	// pad1=/pad2=: ese mando conectado (-1 = auto)
 	void SetActionText (const char *pKey, const char *pText);
 	static boolean IsValidIP (const char *p);
+	static boolean IsValidHost (const char *p);
 
 	// Cambia la lista de valores de una opción (los idiomas, al arrancar)
 	static void SetValueList (const char *pKey, const char *pValues, const char *pNames);
+
+	// Configuración desde la página web: las filas que salen (ni acciones
+	// ni «Marca»: el modelo va en una lista con todos), las que solo se
+	// cambian en la Pi (las de la web), y los valores de cada una
+	static boolean IsWebRow (unsigned nIndex);
+	static boolean IsWebLocked (unsigned nIndex);
+	unsigned GetChoiceCount (unsigned nIndex) const;
+	// La opción nItem: su valor (el de cmdline.txt), lo que se ve y su grupo
+	// (la marca del modelo; "" si no hay). FALSE si ahora no se puede elegir
+	// (el joystick del otro jugador, un modelo sin su ROM)
+	boolean GetChoice (unsigned nIndex, unsigned nItem, char *pValue, unsigned nValueSize,
+			   char *pName, unsigned nNameSize, const char **ppGroup) const;
+	int GetChoiceSelected (unsigned nIndex) const;		// -1 si ninguna
+	// Pone un valor que llega de la web, comprobado: TRUE si vale (y lo pone)
+	boolean SetFromWeb (unsigned nIndex, const char *pValue);
+	void SetModelAvailable (unsigned nMask)		{ m_nModelAvailable = nMask; }
 
 	boolean IsDirty (void) const			{ return m_bDirty; }
 	void SetMousePresent (boolean bPresent)		{ m_bMousePresent = bPresent; }	// para IsApplicable
 	void SetWiFiPresent (boolean bPresent)		{ m_bWiFiPresent = bPresent; }	// ídem
 	void SetGPIO26Pins (boolean b26)		{ m_bGPIO26Pins = b26; }	// ídem
+	void SetTV (boolean bTV)			{ m_bTV = bTV; }		// compuesto o 576p/480p
+	void SetComposite (boolean bComposite)		{ m_bComposite = bComposite; }	// la Pi tiene compuesto
 	void ClearDirty (void)				{ m_bDirty = FALSE; }
 
 	// Línea nueva de cmdline.txt a partir de la que hay (pOld): cambia o
 	// añade las opciones de la tabla y conserva todo lo demás.
 	void Merge (const char *pOld, char *pOut, unsigned nOutSize) const;
+	void MergeItem (unsigned nIndex, char *pItem) const;	// clave=valor (con espacios, entre comillas)
 
 private:
 	char m_PadId[SETTING_MAX_PADS][SETTING_PAD_ID];	// mandos conectados
@@ -117,6 +155,11 @@ private:
 	boolean m_bMousePresent;
 	boolean m_bWiFiPresent;
 	boolean m_bGPIO26Pins;		// Pi 1 A/B: sin teclado por GPIO
+	boolean m_bTV;			// una tele (CVideo::IsTV): sin scanlines ni escalado entero
+	boolean m_bComposite;		// la Pi tiene vídeo compuesto (no la 400, la 5 ni la 500)
+	unsigned m_nModelAvailable;	// los modelos con su ROM (bit i: ModelList; luego OtherModelList)
+	char m_RunningModel[SETTING_VALUE_LEN];	// la máquina de ahora (SetRunningModel)
+	char m_RunningFrom[SETTING_VALUE_LEN];
 	char m_Value[SETTINGS_MAX][SETTING_VALUE_LEN];
 	boolean m_bDirty;
 

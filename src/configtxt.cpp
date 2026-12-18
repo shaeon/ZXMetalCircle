@@ -84,24 +84,86 @@ bool ConfigTxtGet (const char *pText, const char *pKey, char *pValue, unsigned n
 	return false;
 }
 
+static bool IsComment (const char *p, const char *pEnd)
+{
+	p = SkipSpaces (p, pEnd);
+	return p < pEnd && *p == '#';
+}
+
+static bool IsBlank (const char *p, const char *pEnd)
+{
+	return SkipSpaces (p, pEnd) == pEnd;
+}
+
 bool ConfigTxtSet (const char *pText, const char *pKey, const char *pValue, char *pOut, unsigned nOutSize)
 {
-	// dónde va la línea nueva: en lugar de la de la opción o antes de la
-	// primera sección (o al final)
-	const char *pFrom = 0, *pTo = 0;
+	// Dónde va la línea nueva: en lugar de la de la opción o, si no está,
+	// tras la última línea de la parte de arriba, antes de la primera sección
+	// (o al final). Si encima de la sección hay líneas en blanco y comentarios
+	// pegados a ella («# Pi 3 y Zero 2 W: ...» sobre [pi3]), van con la
+	// sección: la línea nueva queda delante. Una
+	// opción que se quedó ahí (lo hacían las versiones de antes) se lleva
+	// también arriba.
+	const char *pFound = 0, *pFoundEnd = 0;
+	const char *pTail = 0;			// blancos y comentarios seguidos antes de la sección
+	bool bTailComments = false;
+	const char *pSection = 0;
 	for (const char *p = pText; ; p = NextLine (p))
 	{
 		const char *pEnd = LineEnd (p);
 		if (*p == '\0' || IsSection (p, pEnd))
 		{
-			pFrom = pTo = p;		// (se añade)
+			pSection = p;
 			break;
 		}
 		if (MatchKey (p, pEnd, pKey) != 0)
 		{
-			pFrom = p;
-			pTo = pEnd;			// (sin el salto, que se queda)
-			break;
+			if (pFound == 0)
+			{
+				pFound = p;
+				pFoundEnd = pEnd;
+			}
+			continue;		// (no corta los blancos y comentarios de antes de la sección)
+		}
+		if (IsBlank (p, pEnd))
+		{
+			if (pTail == 0 || bTailComments)	// (los comentarios de antes de un blanco no van con la sección)
+			{
+				pTail = p;
+				bTailComments = false;
+			}
+		}
+		else if (IsComment (p, pEnd))
+		{
+			if (pTail == 0)
+			{
+				pTail = p;
+			}
+			bTailComments = true;
+		}
+		else
+		{
+			pTail = 0;
+		}
+	}
+	const char *pInsert = *pSection != '\0' && pTail != 0 ? pTail : pSection;
+
+	// la línea de la opción, si se cambia en su sitio (sin el salto, que se
+	// queda); o el sitio donde se añade y, si estaba pegada a la sección, la
+	// línea que se quita (con su salto)
+	const char *pFrom, *pTo, *pSkip = 0, *pSkipEnd = 0;
+	if (pFound != 0 && pFound < pInsert)
+	{
+		pFrom = pFound;
+		pTo = pFoundEnd;
+	}
+	else
+	{
+		pFrom = pTo = pInsert;
+		if (pFound != 0)
+		{
+			pSkip = pFound;
+			pSkipEnd = NextLine (pFound);
 		}
 	}
 
@@ -135,6 +197,222 @@ bool ConfigTxtSet (const char *pText, const char *pKey, const char *pValue, char
 		strcpy (q, pNewLine);
 		q += strlen (pNewLine);
 	}
-	strcpy (q, pTo);
+	if (pSkip != 0)
+	{
+		memcpy (q, pTo, pSkip - pTo);
+		q += pSkip - pTo;
+		strcpy (q, pSkipEnd);
+	}
+	else
+	{
+		strcpy (q, pTo);
+	}
+	return true;
+}
+
+bool ConfigTxtDelete (const char *pText, const char *pKey, char *pOut, unsigned nOutSize)
+{
+	char *q = pOut;
+	bool bTop = true;
+	for (const char *p = pText; *p != '\0'; )
+	{
+		const char *pEnd = LineEnd (p);
+		const char *pNext = NextLine (p);
+		if (bTop && IsSection (p, pEnd))
+		{
+			bTop = false;
+		}
+		if (!bTop || MatchKey (p, pEnd, pKey) == 0)
+		{
+			unsigned n = pNext - p;
+			if ((unsigned) (q - pOut) + n + 1 > nOutSize)
+			{
+				return false;
+			}
+			memcpy (q, p, n);
+			q += n;
+		}
+		p = pNext;
+	}
+	if ((unsigned) (q - pOut) + 1 > nOutSize)
+	{
+		return false;
+	}
+	*q = '\0';
+	return true;
+}
+
+// Los modos de «Modo HDMI»: el valor de la opción, el grupo y el número
+// (1 = CEA, de teles; 2 = DMT, de monitores de PC)
+static const struct { const char *pValue; const char *pGroup; const char *pMode; } HDMIModes[] =
+{
+	{"31", "1", "31"},	// 1080p 50 Hz 16:9
+	{"19", "1", "19"},	// 720p 50 Hz 16:9
+	{"16", "1", "16"},	// 1080p 60 Hz 16:9
+	{"4", "1", "4"},	// 720p 60 Hz 16:9
+	{"17", "1", "17"},	// 576p 50 Hz 4:3
+	{"18", "1", "18"},	// 576p 50 Hz 16:9
+	{"2", "1", "2"},	// 480p 60 Hz 4:3
+	{"3", "1", "3"},	// 480p 60 Hz 16:9
+	{"dmt9", "2", "9"},	// 800x600 60 Hz
+	{"dmt16", "2", "16"},	// 1024x768 60 Hz
+	{"dmt35", "2", "35"},	// 1280x1024 60 Hz
+};
+
+const char *ConfigTxtHDMIMode (const char *pText)
+{
+	char Value[8];
+	if (pText == 0)
+	{
+		return "auto";
+	}
+	if (ConfigTxtGet (pText, "hdmi_safe", Value, sizeof Value) && strcmp (Value, "1") == 0)
+	{
+		return "safe";
+	}
+	char Group[8];
+	if (   !ConfigTxtGet (pText, "hdmi_group", Group, sizeof Group)
+	    || !ConfigTxtGet (pText, "hdmi_mode", Value, sizeof Value))
+	{
+		return "auto";
+	}
+	for (unsigned i = 0; i < sizeof HDMIModes / sizeof HDMIModes[0]; i++)
+	{
+		if (strcmp (Group, HDMIModes[i].pGroup) == 0 && strcmp (Value, HDMIModes[i].pMode) == 0)
+		{
+			return HDMIModes[i].pValue;
+		}
+	}
+	return "auto";
+}
+
+bool ConfigTxtSetHDMI (const char *pText, const char *pMode, bool bSafe, char *pOut, unsigned nOutSize)
+{
+	static char A[CONFIG_TXT_HDMI_MAX];
+	static char B[CONFIG_TXT_HDMI_MAX];
+	if (   !ConfigTxtDelete (pText, "hdmi_safe", A, sizeof A)
+	    || !ConfigTxtDelete (A, "hdmi_mode", B, sizeof B)
+	    || !ConfigTxtDelete (B, "hdmi_group", A, sizeof A))
+	{
+		return false;
+	}
+	for (unsigned i = 0; i < sizeof HDMIModes / sizeof HDMIModes[0]; i++)
+	{
+		if (strcmp (pMode, HDMIModes[i].pValue) == 0)
+		{
+			if (   !ConfigTxtSet (A, "hdmi_group", HDMIModes[i].pGroup, B, sizeof B)
+			    || !ConfigTxtSet (B, "hdmi_mode", HDMIModes[i].pMode, A, sizeof A))
+			{
+				return false;
+			}
+			break;
+		}
+	}
+	if (bSafe)
+	{
+		return ConfigTxtSet (A, "hdmi_safe", "1", pOut, nOutSize);
+	}
+	if (strlen (A) + 1 > nOutSize)
+	{
+		return false;
+	}
+	strcpy (pOut, A);
+	return true;
+}
+
+// Los valores de «Salida de vídeo» con compuesto y su sdtv_mode
+static const struct { const char *pValue; const char *pMode; } VideoModes[] =
+{
+	{"pal",		"18"},		// PAL progresivo (288 líneas)
+	{"pali",	"2"},		// PAL entrelazado
+	{"ntsc",	"16"},		// NTSC progresivo (240 líneas)
+	{"ntsci",	"0"},		// NTSC entrelazado
+};
+
+const char *ConfigTxtVideo (const char *pText)
+{
+	char Value[8];
+	if (   pText == 0
+	    || !(   (ConfigTxtGet (pText, "hdmi_ignore_hotplug", Value, sizeof Value) && strcmp (Value, "1") == 0)
+		 || (ConfigTxtGet (pText, "enable_tvout", Value, sizeof Value) && strcmp (Value, "1") == 0))
+	    || !ConfigTxtGet (pText, "sdtv_mode", Value, sizeof Value))
+	{
+		return "hdmi";
+	}
+	for (unsigned i = 0; i < sizeof VideoModes / sizeof VideoModes[0]; i++)
+	{
+		if (strcmp (Value, VideoModes[i].pMode) == 0)
+		{
+			return VideoModes[i].pValue;
+		}
+	}
+	return "hdmi";
+}
+
+bool ConfigTxtSetVideo (const char *pText, const char *pVideo, char *pOut, unsigned nOutSize)
+{
+	static char A[CONFIG_TXT_HDMI_MAX];
+	static char B[CONFIG_TXT_HDMI_MAX];
+
+	// disable_overscan, si está, se vuelve a poner detrás (con las sdtv_
+	// delante no hace efecto); con compuesto, siempre
+	char Overscan[8];
+	bool bOverscan = ConfigTxtGet (pText, "disable_overscan", Overscan, sizeof Overscan);
+
+	// fuera todo lo del compuesto (también lo de antes, si cambia de modo)
+	static const char *Keys[] = {"sdtv_mode", "sdtv_aspect", "hdmi_ignore_hotplug", "enable_tvout", "disable_overscan"};
+	const char *pFrom = pText;
+	char *pTo = A;
+	for (unsigned i = 0; i < sizeof Keys / sizeof Keys[0]; i++)
+	{
+		if (!ConfigTxtDelete (pFrom, Keys[i], pTo, CONFIG_TXT_HDMI_MAX))
+		{
+			return false;
+		}
+		pFrom = pTo;
+		pTo = pTo == A ? B : A;
+	}
+
+	const char *pMode = 0;
+	for (unsigned i = 0; i < sizeof VideoModes / sizeof VideoModes[0]; i++)
+	{
+		if (strcmp (pVideo, VideoModes[i].pValue) == 0)
+		{
+			pMode = VideoModes[i].pMode;
+		}
+	}
+	if (pMode != 0)
+	{
+		// el compuesto: el modo, 4:3, aunque haya un HDMI enchufado (Pi 0-3)
+		// y encendido (la Pi 4 lo necesita y apaga el HDMI; en las demás ya
+		// es lo de siempre)
+		const char *Set[][2] =
+		{
+			{"sdtv_mode", pMode}, {"sdtv_aspect", "1"}, {"hdmi_ignore_hotplug", "1"}, {"enable_tvout", "1"}
+		};
+		for (unsigned i = 0; i < sizeof Set / sizeof Set[0]; i++)
+		{
+			if (!ConfigTxtSet (pFrom, Set[i][0], Set[i][1], pTo, CONFIG_TXT_HDMI_MAX))
+			{
+				return false;
+			}
+			pFrom = pTo;
+			pTo = pTo == A ? B : A;
+		}
+		if (!bOverscan)
+		{
+			strcpy (Overscan, "1");
+			bOverscan = true;
+		}
+	}
+	if (bOverscan)
+	{
+		return ConfigTxtSet (pFrom, "disable_overscan", Overscan, pOut, nOutSize);
+	}
+	if (strlen (pFrom) + 1 > nOutSize)
+	{
+		return false;
+	}
+	strcpy (pOut, pFrom);
 	return true;
 }

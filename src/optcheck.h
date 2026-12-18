@@ -15,6 +15,7 @@
 #define _zx_optcheck_h
 
 #include <circle/types.h>
+#include "cmdlinetok.h"
 
 // Comprueba la línea de opciones (texto de cmdline.txt). Devuelve el número de
 // problemas; en pMessage queda el aviso del primero ("" si no hay).

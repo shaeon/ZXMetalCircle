@@ -38,6 +38,8 @@ enum TBorderSize
 	BorderSizeCount
 };
 
+#include "videolayout.h"
+
 struct TVisibleRect
 {
 	int x, y;		// esquina dentro de la imagen generada
@@ -50,7 +52,10 @@ public:
 	CVideo (void);
 	~CVideo (void);
 
-	boolean Initialize (TBorderSize Border = BorderFull, boolean bScanlines = FALSE);
+	// nDisplayWidth/Height: el tamaño de la pantalla si se sabe (tras cambiar
+	// de modo, el del modo nuevo); 0: el que dice el firmware
+	boolean Initialize (TBorderSize Border = BorderFull, boolean bScanlines = FALSE,
+			    unsigned nDisplayWidth = 0, unsigned nDisplayHeight = 0);
 
 	// Cambia el tamaño del borde y/o las scanlines (recrea el framebuffer)
 	boolean SetMode (TBorderSize Border, boolean bScanlines);
@@ -61,6 +66,9 @@ public:
 	unsigned GetDisplayWidth (void) const	{ return m_nDisplayWidth; }	// la pantalla (HDMI)
 	unsigned GetDisplayHeight (void) const	{ return m_nDisplayHeight; }
 	unsigned MeasureRefresh (void);		// su frecuencia en Hz (0 = no se sabe); tarda ~0,1 s
+	// En milésimas de Hz, contando nFrames cuadros (0 si no se puede); para
+	// «Frecuencia exacta» (con 30 cuadros, unos 0,6 s, el error es de ~2 ppm)
+	unsigned MeasureRefreshMilli (unsigned nFrames);
 	static const char *GetBorderName (TBorderSize Border);
 
 	// Muestra la parte visible de la imagen (cambio de página en el siguiente
@@ -74,6 +82,22 @@ public:
 	// usa el fraccionario (recrea el framebuffer)
 	boolean SetWideMode (boolean bWide);
 	boolean IsWideMode (void) const		{ return m_bWideMode; }
+	unsigned GetPages (void) const		{ return m_nPages; }
+	// Pi 5: la imagen la amplía el HVS (sin scanlines ni líneas de 512) en
+	// vez de la CPU; bSmooth = filtrada (scaling_kernel 6 o 3), si no, nítida.
+	// SetSmooth: TRUE si cambia (se aplica con el SetMode siguiente)
+	boolean IsHvsScaled (void) const;
+	boolean SetSmooth (boolean bSmooth);
+	// Escalado entero sin scanlines (todos los píxeles iguales, con marco):
+	// TRUE si cambia (se aplica con el SetMode siguiente)
+	boolean SetIntegerScale (boolean bInteger);
+	boolean GetIntegerScale (void) const	{ return m_bIntegerScale; }
+	// Tele (compuesto, 576p/480p): cada píxel en 2 x 2, sin scanlines ni
+	// escalado entero, y lo que no cabe del borde se recorta
+	boolean IsTV (void) const		{ return IsTVFrame (m_nDisplayWidth, m_nDisplayHeight); }
+	// Con un menú abierto en una tele NTSC (240 líneas) el menú, que es de
+	// 296, no cabe en 2 x 2: se amplía como antes (se aplica con SetMode)
+	void SetMenuMode (boolean bMenu)	{ m_bMenuMode = bMenu; }
 	// Para la medida (bench=1): el framebuffer y cada cuánto se repite un
 	// píxel (0 = aumento fraccionario)
 	unsigned GetFBWidth (void) const	{ return m_nFBWidth; }
@@ -91,6 +115,13 @@ public:
 
 private:
 	boolean CreateFrameBuffer (void);
+	boolean AllocFrameBuffer (unsigned nMaxPages);
+	void ClearPages (void);
+#if RASPPI >= 5
+	void SetupHvsScale (void);
+	boolean AllocOwnPages (void);
+	void FreeOwnPages (void);
+#endif
 
 private:
 	CBcmFrameBuffer *m_pFrameBuffer;
@@ -115,18 +146,32 @@ private:
 	TPixel *m_pWideLine;			// una línea de 512 con su borde al doble
 	unsigned m_nPage;
 	unsigned	m_nPages;		// páginas del framebuffer (3, o menos si el firmware no las da)
+#define VIDEO_MAX_PAGES	3
+	u8 *m_pPageBase[VIDEO_MAX_PAGES];	// el principio de cada página
+	unsigned m_nPagePitch;
+#if RASPPI >= 5
+	// Pi 5: si el firmware no da más de una página, tres propias en la
+	// memoria (con caché: se limpia tras dibujar), que el HVS lee igual
+	boolean m_bOwnPages;
+	void *m_pOwnBlock[VIDEO_MAX_PAGES];
+	boolean m_bHvsScale;			// la amplía el HVS: se copia 1:1 arriba a la izquierda
+#endif
+	boolean m_bSmooth;
+	boolean m_bIntegerScale;
+	boolean m_bMenuMode;
 
 	u16 m_Palette[256];
 	const u8 *m_pFont;
 
 	// Letras acentuadas y signos (Latin-1 y parte de Latin Extended-A),
-	// hechos a partir de las letras de la ROM
+	// hechos a partir de las letras de la ROM, y el cirílico del ruso
 	void BuildExtFont (void);
 	const u8 *GetGlyph (unsigned nCode) const;
 	void DrawGlyph (TPixel *pScreen, int x, int y, const u8 *pGlyph, u8 nInk, u8 nPaper);
-	enum { EXT_GLYPHS = 160 };
+	enum { EXT_GLYPHS = 255 };
 	u16 m_ExtCode[EXT_GLYPHS];
 	u8 m_ExtGlyph[EXT_GLYPHS][8];
+	u8 m_CyrIndex[0x60];		// 0400-045F: el glifo (0xFF: ninguno)
 	unsigned m_nExtGlyphs;
 };
 
