@@ -99,7 +99,9 @@ CJupiterAce::CJupiterAce (CZXKeyboard *pKeyboard)
 		m_pFront[i] = m_pBack[i] = m_nPaper;
 	}
 	ConfigureAudio ();
-	m_CPU.setBreakpoint (true);		// (las trampas de la cinta, fase J3)
+	// las trampas de la cinta: z80cpp avisa (breakpoint) solo en ellas
+	m_CPU.setBreakpointAddress (ROM_LOAD_BYTES, true);
+	m_CPU.setBreakpointAddress (ROM_SAVE_BYTES, true);
 	Reset ();
 }
 

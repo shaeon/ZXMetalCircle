@@ -33,7 +33,7 @@ CGeneralSound::CGeneralSound (void)
 {
 	memset (m_pROM, 0xFF, GS_ROM_SIZE);
 	memset (m_Trash, 0xFF, sizeof m_Trash);
-	m_CPU.setBreakpoint (false);
+	m_CPU.clearBreakPoints ();		// (sin trampas: z80cpp no avisa nunca)
 	Configure (0);
 }
 
