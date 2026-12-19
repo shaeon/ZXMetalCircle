@@ -156,8 +156,12 @@ const TFileType *CJupiterAce::GetFileTypes (void) const
 ////////////////////////////////////////////////////////////////////////////////
 // La memoria
 
-// Lo que lee la CPU: la RAM de caracteres no se lee (FF, como en
-// Jupiter_MiSTer), ni la ampliación que no hay
+// Lo que lee la CPU (FF donde no hay nada, como la ampliación que falta). La
+// RAM de caracteres, «de solo escritura», se lee a medias: al leerla, su
+// dirección (A0-A9 de la CPU) llega también por el bus de la pantalla, cuyos
+// datos D0-D6 son las líneas A3-A9 de esa RAM, y se juntan en el bus de la
+// CPU por las resistencias de 1K: los bits 0-6, con OR esas líneas (como
+// los demás bits a medias del Ace, que su Z80 lee como 1); el 7 sale bien
 u8 CJupiterAce::Read (u16 nAddress) const
 {
 	switch (nAddress >> 12)
@@ -166,7 +170,8 @@ u8 CJupiterAce::Read (u16 nAddress) const
 		return m_ROM[nAddress];
 
 	case 2:
-		return nAddress & 0x0800 ? 0xFF : m_ScreenRAM[nAddress & 0x3FF];
+		return nAddress & 0x0800 ? (u8) (m_CharRAM[nAddress & 0x3FF] | ((nAddress >> 3) & 0x7F))
+					 : m_ScreenRAM[nAddress & 0x3FF];
 
 	case 3:
 		return m_UserRAM[nAddress & 0x3FF];
@@ -766,7 +771,7 @@ void CJupiterAce::TrapLoad (void)
 			{
 				WriteMemory (a, pBlock[i]);
 			}
-			else if (Read (a) != pBlock[i] && (a & 0xF800) != 0x2800)	// (los caracteres no se leen)
+			else if (Read (a) != pBlock[i] && (a & 0xF800) != 0x2800)	// (los caracteres no se leen bien)
 			{
 				bOK = FALSE;
 			}

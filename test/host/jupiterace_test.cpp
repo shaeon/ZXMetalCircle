@@ -164,7 +164,11 @@ int main (void)
 	A->WriteMemory (0x2000, 0x41);
 	chk ("2000 es la pantalla (2400)", A->ReadMemory (0x2400) == 0x41);
 	A->WriteMemory (0x2C08, 0x5A);
-	chk ("los caracteres no se leen (FF)", A->ReadMemory (0x2C08) == 0xFF && A->ReadMemory (0x2808) == 0xFF);
+	A->WriteMemory (0x2C11, 0x80);
+	A->WriteMemory (0x2FFF, 0x00);
+	// (2C08: A3-A9 = 01; 2C11: 02; 2FFF: 7F)
+	chk ("los caracteres se leen con OR los bits A3-A9 de la dirección; el 7, bien",
+	     A->ReadMemory (0x2C08) == 0x5B && A->ReadMemory (0x2808) == 0x5B && A->ReadMemory (0x2C11) == 0x82 && A->ReadMemory (0x2FFF) == 0x7F);
 	chk ("pero se escriben (y 2800 es 2C00)", A->GetCharRAM (8) == 0x5A);
 	A->WriteMemory (0x3C10, 0x77);
 	chk ("la RAM de 1K se repite en 3000, 3400 y 3800",
