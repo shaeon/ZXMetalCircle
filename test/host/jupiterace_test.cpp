@@ -135,6 +135,28 @@ static void Type (const char *p)
 	}
 }
 
+// Un .tap del Ace con el formato del Spectrum, como tools/jtap2sptap.py (el
+// byte de tipo delante de cada bloque: 00, FF, 00...); con bSpecSum, la suma
+// de los de datos con él, como la haría el Spectrum
+static std::vector<u8> SpecFormat (const std::vector<u8> &Tap, bool bSpecSum = false)
+{
+	std::vector<u8> Out;
+	bool bOdd = false;
+	for (size_t n = 0; n + 2 <= Tap.size (); )
+	{
+		unsigned nLen = Tap[n] | (Tap[n + 1] << 8);
+		u8 nFlag = bOdd ? 0xFF : 0x00;
+		Out.push_back ((u8) ((nLen + 1) & 0xFF));
+		Out.push_back ((u8) ((nLen + 1) >> 8));
+		Out.push_back (nFlag);
+		Out.insert (Out.end (), Tap.begin () + n + 2, Tap.begin () + n + 2 + nLen);
+		if (bSpecSum) Out.back () ^= nFlag;
+		bOdd = !bOdd;
+		n += 2 + nLen;
+	}
+	return Out;
+}
+
 // Los semiperiodos de lo que sale por el MIC durante nTstates (instrucción a
 // instrucción, sin acabar el cuadro: el SAVE va sin interrupciones)
 static std::vector<int> MicEdges (int nTstates)
@@ -409,6 +431,19 @@ int main (void)
 		SpecTZX.insert (SpecTZX.end (), Spec.begin () + 2, Spec.end ());
 		chk (".tzx del Spectrum: no", !CJupiterAce::IsAceTape (SpecTZX.data (), (unsigned) SpecTZX.size ()));
 		chk (".tzx: se pone como cinta", A->InsertTape (TZX.data (), (unsigned) TZX.size ()) && A->GetTapeBlocks () == 2);
+
+		// el mismo, en un .tap con el formato del Spectrum (jtap2sptap.py;
+		// o de un programa del Spectrum que lea el audio)
+		std::vector<u8> SpecTap = SpecFormat (Tap), SpecTap2 = SpecFormat (Tap, true);
+		nOut = CJupiterAce::SpectrumTapToAce (SpecTap.data (), (unsigned) SpecTap.size (), Out, sizeof Out);
+		chk (".tap del Ace con el formato del Spectrum: sus bloques, como el del Ace", nOut == Tap.size () && memcmp (Out, Tap.data (), nOut) == 0);
+		nOut = CJupiterAce::SpectrumTapToAce (SpecTap2.data (), (unsigned) SpecTap2.size (), Out, sizeof Out);
+		chk ("... también con la suma del Spectrum (con el byte de tipo)", nOut == Tap.size () && memcmp (Out, Tap.data (), nOut) == 0);
+		chk ("... se reconoce y se pone como cinta", CJupiterAce::IsAceTape (SpecTap.data (), (unsigned) SpecTap.size ())
+		     && A->InsertTape (SpecTap.data (), (unsigned) SpecTap.size ()) && A->GetTapeBlocks () == 2);
+		chk ("un .tap del Spectrum de verdad: no", CJupiterAce::SpectrumTapToAce (Spec.data (), (unsigned) Spec.size (), Out, sizeof Out) == 0
+		     && !CJupiterAce::IsAceTape (Spec.data (), (unsigned) Spec.size ()));
+		chk ("un .tap del Ace: no se toca", CJupiterAce::SpectrumTapToAce (Tap.data (), (unsigned) Tap.size (), Out, sizeof Out) == 0);
 		A->TapeRewind ();
 		chk ("F3: rebobinar", A->GetTapeBlock () == 0 && !A->IsTapePlaying ());
 		A->TapePlayStop ();
@@ -551,6 +586,19 @@ int main (void)
 		Type ("hi\n");
 		arun (10);
 		chk ("LOAD de la cinta, al instante", Screen ().find ("hi 4242") != std::string::npos && A->GetTapeBlock () == 2);
+
+		// lo mismo, con la cinta en el formato del Spectrum (con la ROM)
+		{
+			std::vector<u8> SpecTap = SpecFormat (Tap);
+			A->SetROM (ROM);
+			arun (60);
+			chk ("la cinta con el formato del Spectrum: se pone", A->InsertTape (SpecTap.data (), (unsigned) SpecTap.size ()) && A->GetTapeBlocks () == 2);
+			Type ("load prueba\n");
+			arun (20);
+			Type ("hi\n");
+			arun (10);
+			chk ("LOAD de la cinta con el formato del Spectrum", Screen ().find ("hi 4242") != std::string::npos && A->GetTapeBlock () == 2);
+		}
 
 		// los tiempos de la cinta: los de la ROM al grabar (SAVE de verdad)
 		A->SetROM (ROM);

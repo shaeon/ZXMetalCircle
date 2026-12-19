@@ -873,6 +873,8 @@
 	"MAME (Olivier Galibert): uPD765 del +3.": "MAME (Olivier Galibert): +3 uPD765.",
 	"picozx81 (Ian Jordan), sz81 y": "picozx81 (Ian Jordan), sz81 and",
 	"  EightyOne: la ULA del ZX81.": "  EightyOne: the ZX81's ULA.",
+	"Pedro Gimeno: el bus del Ace en modo": "Pedro Gimeno: the Ace IM2 bus value",
+	"  2 y jtap2sptap.py (CC0).": "  and jtap2sptap.py (CC0).",
 	"BMC64 (R. Rossi) y BMA800XL (aminch):": "BMC64 (R. Rossi) and BMA800XL (aminch):",
 	"  modo HDMI al vuelo en la Pi 5.": "  HDMI mode on the fly on the Pi 5.",
 	"Spectranet: firmware (c) Dylan Smith.": "Spectranet: firmware (c) Dylan Smith.",

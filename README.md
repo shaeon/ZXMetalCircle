@@ -48,6 +48,7 @@ The licence and the credits can also be seen in the emulator itself: F1 and then
 - **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, from its develop branch (December 2026: the new prefix decoding and breakpoints by address).
 - **ULA, contention, floating bus, paging and AY-3-8912**: ported to C++ from José Luis Sánchez's [JSpeccy](https://github.com/jsanchezv/JSpeccy).
 - **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish Spectrum+, Spanish 128K, Spanish +2A/+3, Inves Spectrum+ and Pentagon 128 ones and TR-DOS 5.04T, ZEsarUX's (César Hernández; the Pentagon's, also in MAME and ESPectrum, and TR-DOS have an unclear copyright); the Gluk 6.61 service ROM of the Pentagon 512 and 1024 (Mr Gluk), the one in Unreal Speccy Portable and MiSTer (same situation); ZEsarUX's Scorpion ZS-256 2.95 ROM and the Scorpion ProfROM 4.01 (MOA), the one in Unreal Speccy (same situation); the General Sound 1.05a ROM (Stinger, 1997, with the 2007 fixes), the one in ZEsarUX (same situation). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
+- **Jupiter Ace**: the interrupt mode 2 bus value (the two video RAMs, ORed) and the half-readable character RAM follow Pedro Gimeno's research (Retrocomputing Stack Exchange, question 20350); `tools/jtap2sptap.py` is his (CC0, public domain), tidied up.
 - **Circle**: Rene Stange (GPL 3). The Circle fix for DHCP with a wrong UDP checksum comes from **MetalNext**, by David Crespo (GPL 3).
 
 ## AI assistance and resources
@@ -328,5 +329,6 @@ third_party/ymfm/    ymfm (YM2203 FM, TurboSound FM)
 third_party/mbedtls/ Mbed TLS 3.6 (zxmc_config.h: reduced configuration)
 tools/i18n/          actualizar.py: keeps the translations up to date
 tools/circle/        patches build.sh applies to Circle
+tools/jtap2sptap.py  Jupiter Ace .tap to the Spectrum format and back (Pedro Gimeno, CC0)
 test/host/           tests on the PC (the ones GitHub Actions runs)
 ```

@@ -286,6 +286,8 @@ static const char *AboutLines[] =
 	N_("MAME (Olivier Galibert): uPD765 del +3."),
 	N_("picozx81 (Ian Jordan), sz81 y"),
 	N_("  EightyOne: la ULA del ZX81."),
+	N_("Pedro Gimeno: el bus del Ace en modo"),
+	N_("  2 y jtap2sptap.py (CC0)."),
 	N_("BMC64 (R. Rossi) y BMA800XL (aminch):"),
 	N_("  modo HDMI al vuelo en la Pi 5."),
 	N_("Spectranet: firmware (c) Dylan Smith."),
