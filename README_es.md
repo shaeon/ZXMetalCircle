@@ -54,6 +54,7 @@ La licencia y los créditos también se ven en el propio emulador: F1 y luego **
 - **CPU Z80**: [z80cpp](https://github.com/jsanchezv/z80cpp) de José Luis Sánchez (GPL 3), en `third_party/z80cpp`, de su rama develop (diciembre de 2026: la descodificación nueva de los prefijos y las trampas por dirección).
 - **ULA, contención, bus flotante, paginación y AY-3-8912**: portados a C++ desde [JSpeccy](https://github.com/jsanchezv/JSpeccy), de José Luis Sánchez.
 - **ROMs**: las de JSpeccy (Spectrum e Interface 1); las del Spectrum+ español, el 128K español, el +2A/+3 español, el Inves Spectrum+ y el Pentagon 128 y el TR-DOS 5.04T, las de ZEsarUX (César Hernández; la del Pentagon, también en MAME y ESPectrum, y la de TR-DOS tienen un copyright poco claro); la ROM de servicio Gluk 6.61 de los Pentagon 512 y 1024 (Mr Gluk), la de Unreal Speccy Portable y MiSTer (en la misma situación); la 2.95 del Scorpion ZS-256, la de ZEsarUX, y la ProfROM 4.01 del Scorpion (MOA), la de Unreal Speccy (en la misma situación); la ROM 1.05a del General Sound (Stinger, 1997, con los arreglos de 2007), la de ZEsarUX (en la misma situación). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
+- **Jupiter Ace**: el byte del bus en el modo 2 de interrupción (las dos RAM de vídeo, con OR) y la lectura a medias de la RAM de caracteres siguen lo que averiguó Pedro Gimeno (Retrocomputing Stack Exchange, pregunta 20350); `tools/jtap2sptap.py` es suyo (CC0, dominio público), limpio.
 - **Circle**: Rene Stange (GPL 3). El arreglo de Circle para el DHCP con un checksum UDP mal puesto viene de **MetalNext**, de David Crespo (GPL 3).
 
 ## Asistencia de IA y recursos
@@ -334,5 +335,6 @@ third_party/ymfm/    ymfm (FM del YM2203, TurboSound FM)
 third_party/mbedtls/ Mbed TLS 3.6 (zxmc_config.h: configuración reducida)
 tools/i18n/          actualizar.py: mantiene al día las traducciones
 tools/circle/        parches que build.sh aplica a Circle
+tools/jtap2sptap.py  .tap del Jupiter Ace al formato del Spectrum y al revés (Pedro Gimeno, CC0)
 test/host/           pruebas en el PC (las que pasa GitHub Actions)
 ```

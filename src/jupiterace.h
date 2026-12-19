@@ -96,6 +96,10 @@ public:
 	static unsigned TZXToTap (const u8 *pTZX, unsigned nSize, u8 *pOut, unsigned nMax);
 	// ¿Un .tap o un .tzx del Ace? (InsertTape acepta los dos)
 	static boolean IsAceTape (const u8 *pData, unsigned nSize);
+	// Un .tap del Ace con el formato del Spectrum (con el byte de tipo de
+	// cada bloque, como en la cinta) pasado al del Ace; 0 si no lo es
+	static unsigned SpectrumTapToAce (const u8 *pData, unsigned nSize, u8 *pOut, unsigned nOutSize);
+	static const u8 *TapeBlocks (const u8 *pData, unsigned *pSize);
 	// LOAD, LOAD "", VERIFY, BLOAD... al instante (por defecto) o de verdad,
 	// por la entrada de la cinta (se pone a andar sola con la carga de la
 	// ROM, con sus tiempos). Sin cinta, LOAD nombre busca nombre.tap

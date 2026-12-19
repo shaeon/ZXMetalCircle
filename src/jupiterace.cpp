@@ -617,27 +617,77 @@ boolean CJupiterAce::IsAceTap (const u8 *pData, unsigned nSize)
 	return n == nSize;
 }
 
-// Un .tap o un .tzx del Ace
+// Un .tap del Ace con el formato del Spectrum: cada bloque con el byte de
+// tipo que sale por la cinta delante (00 la cabecera, FF sus datos), como el
+// que da tools/jtap2sptap.py o un programa del Spectrum que lea el audio. La
+// cabecera, 27 bytes (la del Spectrum tiene 19). Pasa al del Ace en pOut
+// (sin ese byte; si la suma lo incluía, como en el Spectrum, se quita) o
+// devuelve 0 si no lo es
+unsigned CJupiterAce::SpectrumTapToAce (const u8 *pData, unsigned nSize, u8 *pOut, unsigned nOutSize)
+{
+	if (nSize < 29 || pData[0] != 27 || pData[1] != 0 || pData[2] != 0x00 || (pData[3] != 0x00 && pData[3] != 0x20))
+	{
+		return 0;
+	}
+	unsigned n = 0, nOut = 0;
+	while (n + 2 <= nSize)
+	{
+		unsigned nLen = pData[n] | (pData[n + 1] << 8);
+		u8 nFlag = n + 2 < nSize ? pData[n + 2] : 0x01;
+		if (nLen < 2 || n + 2 + nLen > nSize || (nFlag != 0x00 && nFlag != 0xFF) || nOut + 1 + nLen > nOutSize)
+		{
+			return 0;
+		}
+		const u8 *p = pData + n + 3;
+		unsigned nBlock = nLen - 1;
+		pOut[nOut] = (u8) (nBlock & 0xFF);
+		pOut[nOut + 1] = (u8) (nBlock >> 8);
+		memcpy (pOut + nOut + 2, p, nBlock);
+		u8 nSum = 0;
+		for (unsigned i = 0; i < nBlock; i++)
+		{
+			nSum ^= p[i];
+		}
+		if (nSum != 0 && (nSum ^ nFlag) == 0)
+		{
+			pOut[nOut + 2 + nBlock - 1] ^= nFlag;	// (la suma con el byte de tipo)
+		}
+		nOut += 2 + nBlock;
+		n += 2 + nLen;
+	}
+	return n == nSize ? nOut : 0;
+}
+
+// Los bloques de la cinta, como en un .tap del Ace: los de un .tzx y los de
+// un .tap con el formato del Spectrum, pasados (en un búfer propio)
+const u8 *CJupiterAce::TapeBlocks (const u8 *pData, unsigned *pSize)
+{
+	static u8 Tap[0x20000], Ace[0x20000];
+	unsigned n = TZXToTap (pData, *pSize, Tap, sizeof Tap);
+	if (n > 0)
+	{
+		pData = Tap;			// (un .tzx: sus bloques)
+		*pSize = n;
+	}
+	n = SpectrumTapToAce (pData, *pSize, Ace, sizeof Ace);
+	if (n > 0)
+	{
+		pData = Ace;
+		*pSize = n;
+	}
+	return pData;
+}
+
+// Un .tap o un .tzx del Ace (también con el formato del Spectrum)
 boolean CJupiterAce::IsAceTape (const u8 *pData, unsigned nSize)
 {
-	static u8 Tap[0x20000];
-	if (IsAceTap (pData, nSize))
-	{
-		return TRUE;
-	}
-	unsigned n = TZXToTap (pData, nSize, Tap, sizeof Tap);
-	return n > 0 && IsAceTap (Tap, n);
+	pData = TapeBlocks (pData, &nSize);
+	return IsAceTap (pData, nSize);
 }
 
 boolean CJupiterAce::InsertTape (const u8 *pData, unsigned nSize)
 {
-	static u8 Tap[0x20000];
-	unsigned nTap = TZXToTap (pData, nSize, Tap, sizeof Tap);
-	if (nTap > 0)
-	{
-		pData = Tap;			// (un .tzx: sus bloques)
-		nSize = nTap;
-	}
+	pData = TapeBlocks (pData, &nSize);
 	EjectTape ();
 	if (nSize > sizeof m_Tape)
 	{
