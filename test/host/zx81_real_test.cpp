@@ -199,14 +199,18 @@ int main (void)
 	// contador va de 0 a 7 y la imagen sale revuelta. Con un DI delante
 	// (hires.p), la HSYNC llega justo antes del IN A,(C) y sube el contador:
 	// la VSYNC lo tiene en reset, así que vuelve a 0 sin esperar a otra
-	for (int nDI = 0; nDI < 2; nDI++)	// sin y con DI delante (Manic Miner y hires.p)
+	// 0: como Manic Miner; 1: con DI delante (hires.p); 2 y 3: con I=70h, en
+	// la RAM (WRX «automática», que la pone, y sin WRX: negro)
+	for (int nCase = 0; nCase < 4; nCase++)
 	{
+		const int nDI = nCase == 1;
+		const u8 nI = nCase >= 2 ? 0x70 : 0x08;
 		const unsigned R = 0x4087, L = R + 18 + nDI, T = L + 12, U = T + 13, V = U + 1, DF = V + 7, LINES = 128;
 		std::vector<u8> Code = {0xDD, 0x21, R & 0xFF, R >> 8, 0xC9};			// 4082: LD IX,R; RET
 		if (nDI) Code.push_back (0xF3);						// R: (DI)
 		Code.insert (Code.end (), {
 			0x21, (u8) ((DF + 0x8000 - 33) & 0xFF), (u8) ((DF + 0x8000 - 33) >> 8),	// R: LD HL,DF-33 (con el bit 15)
-			0x11, 0x21, 0x00, 0x0E, 0xFE, 0x3E, 0x08, 0xED, 0x47,			// LD DE,33; LD C,FE; LD A,8; LD I,A
+			0x11, 0x21, 0x00, 0x0E, 0xFE, 0x3E, nI, 0xED, 0x47,			// LD DE,33; LD C,FE; LD A,nI; LD I,A
 			0x06, 0x05, 0x10, 0xFE, 0x06, LINES,					// LD B,5; DJNZ $; LD B,128
 			0xED, 0x78, 0xD3, 0xFF, 0x19, 0xCD, (u8) (U & 0xFF), (u8) (U >> 8), 0x05, 0xC2, (u8) (L & 0xFF), (u8) (L >> 8),	// L: IN A,(C)...
 			0xCD, 0x92, 0x02, 0xCD, (u8) (V & 0xFF), (u8) (V >> 8), 0xDD, 0x21, R & 0xFF, R >> 8, 0xC3, 0xA4, 0x02,
@@ -237,9 +241,21 @@ int main (void)
 		P[0x4029 - 0x4009] = n20 & 0xFF; P[0x402A - 0x4009] = n20 >> 8;		// NXTLIN: la línea 20 (se ejecuta sola)
 		CZX81Machine *Z4 = new CZX81Machine (&kb);
 		Z4->SetROM (ROM.data ());
+		if (nCase == 3) Z4->SetHiRes (CZX81Machine::WRXOff, FALSE, FALSE, CZX81Machine::CharNone);
 		chk ("pseudo-alta resolución: el programa se carga", Z4->LoadProgram (P.data (), P.size (), FALSE));
+		for (unsigned a = 0x7000; a < 0x7100; a++) Z4->WriteMemory (a, 0x55);	// (lo que leería el WRX: I:R)
 		for (int i = 0; i < 100; i++) { Z4->RunFrame (); Z4->GetAudio ()->ClearBuffer (); }
 		const TPixel *pScr = Z4->GetScreenBuffer ();
+		if (nCase >= 2)		// I en la RAM: con WRX, 55h (la mitad de tinta); sin él, todo tinta
+		{
+			unsigned nInk = 0;
+			for (unsigned i = 0; i < SCREEN_WIDTH * SCREEN_HEIGHT; i++) nInk += pScr[i] != pScr[0];
+			chk (nCase == 2 ? "WRX «automática» con 16K: se pone al apuntar I a la RAM" : "sin WRX, I en la RAM: tinta",
+			     nCase == 2 ? nInk > 14000 && nInk < 19000 : nInk >= 32000);
+			if (nCase == 2 ? !(nInk > 14000 && nInk < 19000) : nInk < 32000) printf ("      (%u píxeles de tinta)\n", nInk);
+			delete Z4;
+			continue;
+		}
 		TPixel nPaper = pScr[0];
 		auto Byte = [&] (int x, int y) { u8 b = 0; for (int i = 0; i < 8; i++) b = (b << 1) | (pScr[y * SCREEN_WIDTH + x + i] != nPaper); return b; };
 		auto Want = [&] (unsigned r, unsigned x) { return ROM[0x0800 + Code8 (r, x) * 8]; };
