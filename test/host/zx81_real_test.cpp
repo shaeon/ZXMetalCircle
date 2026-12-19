@@ -196,17 +196,22 @@ int main (void)
 	// la pantalla (con I=8, los dibujos de 0x0800 de la ROM). Con el mismo
 	// tiempo que Manic Miner, la HSYNC cae justo dentro del IN A,(C): la
 	// VSYNC tiene que llegarle (el prefijo ED no se cuenta aparte), o el
-	// contador va de 0 a 7 y la imagen sale revuelta
+	// contador va de 0 a 7 y la imagen sale revuelta. Con un DI delante
+	// (hires.p), la HSYNC llega justo antes del IN A,(C) y sube el contador:
+	// la VSYNC lo tiene en reset, así que vuelve a 0 sin esperar a otra
+	for (int nDI = 0; nDI < 2; nDI++)	// sin y con DI delante (Manic Miner y hires.p)
 	{
-		const unsigned R = 0x4087, L = R + 18, T = L + 12, U = T + 13, V = U + 1, DF = V + 7, LINES = 128;
-		std::vector<u8> Code = {0xDD, 0x21, R & 0xFF, R >> 8, 0xC9,			// 4082: LD IX,R; RET
+		const unsigned R = 0x4087, L = R + 18 + nDI, T = L + 12, U = T + 13, V = U + 1, DF = V + 7, LINES = 128;
+		std::vector<u8> Code = {0xDD, 0x21, R & 0xFF, R >> 8, 0xC9};			// 4082: LD IX,R; RET
+		if (nDI) Code.push_back (0xF3);						// R: (DI)
+		Code.insert (Code.end (), {
 			0x21, (u8) ((DF + 0x8000 - 33) & 0xFF), (u8) ((DF + 0x8000 - 33) >> 8),	// R: LD HL,DF-33 (con el bit 15)
 			0x11, 0x21, 0x00, 0x0E, 0xFE, 0x3E, 0x08, 0xED, 0x47,			// LD DE,33; LD C,FE; LD A,8; LD I,A
 			0x06, 0x05, 0x10, 0xFE, 0x06, LINES,					// LD B,5; DJNZ $; LD B,128
-			0xED, 0x78, 0xD3, 0xFF, 0x19, 0xCD, U & 0xFF, U >> 8, 0x05, 0xC2, L & 0xFF, L >> 8,	// L: IN A,(C)...
-			0xCD, 0x92, 0x02, 0xCD, V & 0xFF, V >> 8, 0xDD, 0x21, R & 0xFF, R >> 8, 0xC3, 0xA4, 0x02,
+			0xED, 0x78, 0xD3, 0xFF, 0x19, 0xCD, (u8) (U & 0xFF), (u8) (U >> 8), 0x05, 0xC2, (u8) (L & 0xFF), (u8) (L >> 8),	// L: IN A,(C)...
+			0xCD, 0x92, 0x02, 0xCD, (u8) (V & 0xFF), (u8) (V >> 8), 0xDD, 0x21, R & 0xFF, R >> 8, 0xC3, 0xA4, 0x02,
 			0xE9,									// U: JP (HL)
-			0xF5, 0xC5, 0xD5, 0xE5, 0xC3, 0x29, 0x02};				// V: (lo de la ROM)
+			0xF5, 0xC5, 0xD5, 0xE5, 0xC3, 0x29, 0x02});				// V: (lo de la ROM)
 		auto Code8 = [] (unsigned r, unsigned x) { return (u8) ((x * 5 + r * 3) & 0x3F); };
 		for (unsigned r = 0; r < LINES; r++)
 		{
@@ -253,7 +258,8 @@ int main (void)
 			for (unsigned c = 0; c < 32 && ok; c++) ok = Byte (x0 + 8 * c, y0 + r) == Want (r, c);
 			nGood += ok;
 		}
-		chk ("pseudo-alta resolución (como Manic Miner): las 128 líneas con el contador de línea a 0", x0 >= 0 && nGood == LINES);
+		chk (nDI ? "pseudo-alta resolución (como hires.p, con DI: la HSYNC justo antes de la VSYNC): las 128 líneas con el contador de línea a 0"
+			 : "pseudo-alta resolución (como Manic Miner): las 128 líneas con el contador de línea a 0", x0 >= 0 && nGood == LINES);
 		if (nGood != LINES) printf ("      (encontrada en %d,%d; %u de %u líneas bien)\n", x0, y0, nGood, LINES);
 		delete Z4;
 	}

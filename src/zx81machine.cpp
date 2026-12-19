@@ -994,6 +994,7 @@ void CZX81Machine::execDone (void)
 		if (!m_bNMIGenerator && !m_bVSync)
 		{
 			m_bVSync = TRUE;
+			m_nRowCounter = 0;	// (la VSYNC tiene el contador de línea en reset)
 			VSyncRaise (nTstates);
 		}
 		break;
