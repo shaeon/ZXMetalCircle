@@ -770,7 +770,10 @@ void CZX81Machine::DrawChar (u8 nOpcode, u16 nAddress)
 				nPattern = m_pPage[nAddr >> 10][nAddr & 0x3FF];
 			}
 		}
-		else if (m_bWRX)
+		// con WRX «automática» y más de 2K, también en cuanto I apunte a la
+		// RAM (de 4000 para arriba): sin la modificación sale basura, así que
+		// solo lo hacen los programas WRX
+		else if (m_bWRX || (m_WRXOption == WRXAuto && nI >= 0x40 && m_CharBoard != CharCHR128))
 		{
 			u16 nAddr = (nI << 8) | m_CPU.getRegR ();
 			nPattern = m_pPage[nAddr >> 10][nAddr & 0x3FF];
