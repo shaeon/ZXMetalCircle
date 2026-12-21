@@ -72,7 +72,7 @@ static TSettingDef Settings[] =
 	{"zx81chr",	N_("Gráficos"),		SETTINGS_MODEL_PAGE, "none|chr128|qsudg", N_("ninguno|CHR$128|QS UDG"), "none", TRUE},
 	{"zx81sound",	N_("Sonido"),		SETTINGS_MODEL_PAGE, "none|zonx|qs", N_("ninguno|ZON X-81|Quicksilva"), "none", TRUE},
 	{"zx81tv",	N_("Sonido del televisor"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
-	{"zx81vhold",	N_("Retención vertical"), SETTINGS_MODEL_PAGE, "fixed|auto", N_("fija|automática"), "fixed", TRUE},
+	{"zx81vhold",	N_("Retención vertical"), SETTINGS_MODEL_PAGE, "fixed|auto", N_("fija|automática"), "auto",	TRUE},
 	{"zx81tapemsg",	N_("Avisos de la carga"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"zx81printer",	N_("Impresora ZX Printer"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"zx81chroma",	N_("Color (Chroma)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},

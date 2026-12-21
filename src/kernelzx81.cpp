@@ -110,7 +110,7 @@ void CKernel::ConfigureZX81 (void)
 				  : strcmp (pChr, "qsudg") == 0 ? CZX81Machine::CharQSUDG : CZX81Machine::CharNone);
 	m_pZX81Machine->SetNTSC (strcmp (CurrentOption ("zx81hz", "50"), "60") == 0);
 	m_pZX81Machine->SetExactSpeed (strcmp (CurrentOption ("zx81fps", "smooth"), "exact") == 0);
-	m_pZX81Machine->SetVHoldAuto (strcmp (CurrentOption ("zx81vhold", "fixed"), "auto") == 0);
+	m_pZX81Machine->SetVHoldAuto (strcmp (CurrentOption ("zx81vhold", "auto"), "auto") == 0);
 	m_bZX8xTapeMessages = strcmp (CurrentOption ("zx81tapemsg", "0"), "1") == 0;
 	ConfigureZX81Save ();
 	ConfigureZX81Sound ();
