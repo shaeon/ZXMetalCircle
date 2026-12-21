@@ -32,6 +32,10 @@ void CKernel::MachineFrame (void)
 		{
 			TearPrinterPaper ();
 		}
+		if (IsRealZX81Active ())
+		{
+			ZX8xTapeFrame ();	// la carga real: cómo va
+		}
 		return;				// (lo demás es del Spectrum)
 	}
 

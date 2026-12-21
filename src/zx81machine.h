@@ -189,6 +189,13 @@ public:
 	void SetRealLoad (boolean bReal)	{ m_bRealLoad = bReal; }
 	boolean IsRealLoad (void) const		{ return m_bRealLoad; }
 	boolean IsTapePlaying (void) const	{ return m_bTapePlaying; }
+	// LOAD sin la cinta puesta (carga real, sin nombre): la ROM se queda
+	// esperando la señal, como el de verdad, hasta que se elige un programa
+	// (InsertTape) o BREAK
+	boolean IsTapeWaiting (void) const	{ return m_bTapeWaiting; }
+	void InsertTape (const u8 *pData, unsigned nSize, boolean bP81);
+	// lo que lleva la cinta en marcha, de 0 a 100
+	unsigned GetTapeProgress (void) const;
 
 	// Los bytes de un TZX del ZX81 (bloque 0x19, datos generalizados: el
 	// nombre y el programa, como van en la cinta); 0 si no tiene
@@ -307,6 +314,8 @@ private:
 	// la cinta de la carga real (picozx81: loadp.c)
 	boolean m_bRealLoad;
 	boolean m_bTapePlaying;
+	boolean m_bTapeWaiting;
+	u16 m_nTapeWaitName;
 	u8 m_TapeName[32];
 	unsigned m_nTapeNameLen, m_nTapeNamePos;
 	unsigned m_nTapeSize, m_nTapePos;

@@ -105,6 +105,8 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 	m_bSaveAlsoSD (FALSE),
 	m_bRealLoad (FALSE),
 	m_bTapePlaying (FALSE),
+	m_bTapeWaiting (FALSE),
+	m_nTapeWaitName (0x8000),
 	m_CPU (this),
 	m_pDebug (0),
 	m_pWatch (0),
@@ -547,6 +549,7 @@ void CZX81Machine::Reset (void)
 	m_bNMIRequest = FALSE;
 	m_LastIO = LastNone;
 	m_bTapePlaying = FALSE;
+	m_bTapeWaiting = FALSE;
 	m_bQSEnabled = FALSE;
 	ResetULA ();
 	m_AY.Reset ();
@@ -880,11 +883,23 @@ uint8_t CZX81Machine::InPort (uint16_t port)
 	}
 
 	m_LastIO = LastInFE;
-	TVSound (0);				// (empieza la VSYNC)
 	u8 nValue = (m_pKeyboard->ReadPort (port >> 8) & 0x1F) | (m_bNTSC ? 0x20 : 0x60);
-	if (m_bTapePlaying && TapeBit ())
+	boolean bPlaying = m_bTapePlaying;
+	int nBit = bPlaying ? TapeBit () : 0;
+	if (nBit)
 	{
 		nValue |= 0x80;
+	}
+	if (bPlaying && m_Board == BoardZX80 && m_Audio.GetTapeSound ())
+	{
+		// el ZX80 de 4K carga con la VSYNC puesta todo el rato (su ROM no
+		// hace OUT) y la tele no suena; con «Oír la carga», la cinta
+		m_Audio.AdvanceTo (m_nTstates);
+		m_Audio.SetBeeper (nBit ? 9000 : 0);
+	}
+	else
+	{
+		TVSound (0);			// (empieza la VSYNC)
 	}
 	return nValue;
 }
@@ -1602,7 +1617,7 @@ uint8_t CZX81Machine::breakpoint (uint16_t address, uint8_t opcode)
 		if (address == LOAD_TRAP_4K)
 		{
 			TrapLoad (0x8000);
-			if (m_bTapePlaying)
+			if (m_bTapePlaying || m_bTapeWaiting)
 			{
 				return opcode;		// carga real: la ROM sigue
 			}
@@ -1741,6 +1756,13 @@ void CZX81Machine::TrapLoad (u16 nName)
 
 	if (nSize <= 0)
 	{
+		if (m_bRealLoad && nAddress < 0 && (nName >= 0x8000 || m_Board == BoardZX80))
+		{
+			// sin la cinta puesta: la ROM la espera (InsertTape)
+			m_bTapeWaiting = TRUE;
+			m_nTapeWaitName = nName;
+			return;
+		}
 		SetError (ERROR_D);
 		return;
 	}
@@ -1974,6 +1996,26 @@ void CZX81Machine::StartTape (const u8 *pData, unsigned nSize, boolean bP81, u16
 	m_nTapeBitPos = -1;
 	m_nTapePulseCount = 0;
 	m_bTapePlaying = TRUE;
+	m_bTapeWaiting = FALSE;
+}
+
+// Un programa elegido con LOAD esperando la cinta: se pone en marcha
+void CZX81Machine::InsertTape (const u8 *pData, unsigned nSize, boolean bP81)
+{
+	if (m_bTapeWaiting)
+	{
+		StartTape (pData, nSize, bP81, m_nTapeWaitName);
+	}
+}
+
+unsigned CZX81Machine::GetTapeProgress (void) const
+{
+	unsigned nTotal = m_nTapeNameLen + m_nTapeSize;
+	if (!m_bTapePlaying || nTotal == 0)
+	{
+		return m_bTapePlaying ? 0 : 100;
+	}
+	return (m_nTapeNamePos + m_nTapePos) * 100 / nTotal;
 }
 
 int CZX81Machine::TapeBit (void)

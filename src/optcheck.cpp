@@ -49,6 +49,7 @@ static const TOptionDef Options[] =
 	{"zx81hz",	"50|60"},
 	{"zx81fps",	"smooth|exact"},
 	{"zx81vhold",	"fixed|auto"},
+	{"zx81tapemsg",	"0|1"},
 	{"aceram",	"0|16|32|48"},
 	{"acesound",	"speaker|mic|both"},
 	{"autorun",	0},

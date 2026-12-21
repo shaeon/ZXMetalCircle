@@ -369,6 +369,9 @@ CKernel::CKernel (void)
 	m_nStartOther = OtherModelCount;
 	m_pZX80ROM = 0;
 	m_ZX8xSD.m_pKernel = this;
+	m_bZX8xTapePlaying = FALSE;
+	m_bZX8xTapeMessages = FALSE;
+	m_nZX8xTapeFrames = 0;
 	m_bIndicators = TRUE;
 	m_bSpec256Credit = TRUE;
 	m_pZipData = 0;
@@ -4106,6 +4109,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 		{
 			ConfigureAceSound ();
 		}
+	}
+	else if (strcmp (pKey, "zx81tapemsg") == 0)
+	{
+		m_bZX8xTapeMessages = strcmp (pValue, "1") == 0;	// (los avisos de la carga real)
 	}
 	else if (strcmp (pKey, "zx81vhold") == 0)
 	{
@@ -7963,6 +7970,13 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	if (IsJupiterAceActive () && (Action == ActionTapePlayStop || Action == ActionTapeRewind))
 	{
 		AceTapeKey (Action == ActionTapeRewind);
+		return;
+	}
+
+	// F2 con el ZX81 o el ZX80: su cinta arranca sola con LOAD
+	if (Action == ActionTapePlayStop && IsRealZX81Active ())
+	{
+		ShowMessage (T ("La cinta arranca sola con LOAD"));
 		return;
 	}
 

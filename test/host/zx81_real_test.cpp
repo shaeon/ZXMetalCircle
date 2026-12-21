@@ -73,6 +73,20 @@ static void zpress (std::initializer_list<int> Keys, int nHold = 4, int nGap = 6
 	zrun (nGap);
 }
 
+// Los cuadros de sonido (muestras fuertes) en n cuadros
+static int Sound (int n)
+{
+	int nSound = 0;
+	for (int i = 0; i < n; i++)
+	{
+		Z->RunFrame ();
+		const s16 *pBuf = Z->GetAudio ()->GetBuffer ();
+		for (unsigned j = 0; j < Z->GetAudio ()->GetFrameCount () * 2; j++) nSound += pBuf[j] > 1000 || pBuf[j] < -1000;
+		Z->GetAudio ()->ClearBuffer ();
+	}
+	return nSound;
+}
+
 // Los píxeles negros de la celda (columna, fila) de los 32x24 de siempre
 static int Cell (unsigned nCol, unsigned nRow)
 {
@@ -359,6 +373,38 @@ int main (void)
 	chk ("carga real: el programa, de la señal (10 REM X), en su tiempo (unos 25 s)",
 	     !Z->IsTapePlaying () && Z->ReadMemory (0x4081) == 0xEA && Z->ReadMemory (0x4000) == 0xFF
 	     && nFrames > 1000 && nFrames < 2000);
+
+	// LOAD "" sin la cinta puesta: la ROM la espera; al elegir un programa,
+	// se pone en marcha
+	{
+		std::vector<u8> Prog = Files.Data;	// (el de LOAD "AB")
+		zpress ({key ('a')});		// NEW
+		zpress ({ENTER}, 4, 250);
+		chk ("carga real: tras NEW, sin el programa", Z->ReadMemory (0x4081) != 0xEA);
+		std::vector<u8> Saved = Files.Tape;
+		Files.Tape.clear ();
+		zpress ({key ('j')});		// LOAD ""
+		zpress ({CS, key ('p')});
+		zpress ({CS, key ('p')});
+		zpress ({ENTER}, 4, 100);
+		chk ("carga real: LOAD \"\" sin cinta, esperando (sin error)", Z->IsTapeWaiting () && !Z->IsTapePlaying ()
+		     && Z->GetCPU ()->getRegPC () < 0x2000);
+		Z->InsertTape (Prog.data (), (unsigned) Prog.size (), FALSE);
+		chk ("carga real: al elegir el programa, la cinta en marcha", Z->IsTapePlaying () && !Z->IsTapeWaiting ()
+		     && Z->GetTapeProgress () < 5);
+		int nHalf = 0;
+		nFrames = 0;
+		while (Z->IsTapePlaying () && nFrames < 3000)
+		{
+			zrun (10);
+			nFrames += 10;
+			if (nHalf == 0 && Z->GetTapeProgress () >= 50) nHalf = nFrames;
+		}
+		zrun (100);
+		chk ("carga real: lo carga, y el progreso va de 0 a 100", !Z->IsTapePlaying () && Z->ReadMemory (0x4081) == 0xEA
+		     && Z->GetTapeProgress () == 100 && nHalf > nFrames / 3 && nHalf < nFrames * 2 / 3);
+		Files.Tape = Saved;
+	}
 	Z->SetRealLoad (FALSE);
 
 	// TZX (bloque 0x19, como los hace EightyOne): el nombre y el programa
@@ -780,6 +826,41 @@ int main (void)
 	zpress ({key ('w')}, 3, 20);		// LOAD
 	zpress ({ENTER}, 4, 60);
 	chk ("ZX80: LOAD, la cinta puesta", Files.nLoads == nLoads + 1 && RowBlack (23) > 5);
+
+	// la carga real en el ZX80: LOAD sin cinta espera; la cinta se oye con
+	// «Oír la carga» (su ROM no hace OUT: la tele no suena) y no sin él
+	{
+		zpress ({key ('q')}, 3, 20);	// NEW
+		zpress ({ENTER}, 4, 60);
+		std::vector<u8> Prog = Files.Data;
+		Files.Tape.clear ();
+		Z->SetRealLoad (TRUE);
+		Z->GetAudio ()->SetTapeSound (TRUE);
+		zpress ({key ('w')}, 3, 20);	// LOAD
+		zpress ({ENTER}, 4, 100);
+		chk ("ZX80, carga real: LOAD sin cinta, esperando", Z->IsTapeWaiting () && !Z->IsTapePlaying ());
+		Z->InsertTape (Prog.data (), (unsigned) Prog.size (), FALSE);
+		chk ("ZX80, carga real: al elegirlo, en marcha", Z->IsTapePlaying ());
+		int nSound = Sound (200);	// (toda la carga: unos 3 s)
+		chk ("ZX80, carga real: con «Oír la carga», se oye la cinta", nSound > 1000);
+		printf ("      (%d muestras)\n", nSound);
+		int n = 0;
+		while (Z->IsTapePlaying () && n < 3000) { zrun (10); n += 10; }
+		zrun (100);
+		boolean bSame = TRUE;
+		for (unsigned i = 0x28; i < Prog.size (); i++) bSame = bSame && Z->ReadMemory ((u16) (0x4000 + i)) == Prog[i];
+		chk ("ZX80, carga real: lo carga", !Z->IsTapePlaying () && bSame && RowBlack (23) > 5);
+		Z->GetAudio ()->SetTapeSound (FALSE);
+		Files.Tape = Prog;
+		zpress ({key ('w')}, 3, 20);	// LOAD, con la cinta puesta
+		zpress ({ENTER}, 4, 10);
+		boolean bPlaying = Z->IsTapePlaying ();
+		nSound = 0;
+		for (n = 0; Z->IsTapePlaying () && n < 3000; n += 10) nSound += Sound (10);
+		chk ("ZX80, carga real: sin «Oír la carga», en silencio (toda la carga)", bPlaying && nSound == 0 && n > 50);
+		Z->GetAudio ()->SetTapeSound (TRUE);
+		Z->SetRealLoad (FALSE);
+	}
 	Z->SetFiles (0);
 	Z->SetBoard (BoardZX80ROM8K);
 	Z->SetROM (ROM.data ());

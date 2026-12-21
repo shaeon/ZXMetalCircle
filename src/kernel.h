@@ -194,6 +194,7 @@ private:
 	void ConfigureZX81Sound (void);		// (zx81sound=, zx81tv= y zx81printer=)
 	boolean TearPrinterPaper (void);		// F11: graba el papel de la ZX Printer
 	void ZX81Frame (void);				// tras cada cuadro: la carga del .P
+	void ZX8xTapeFrame (void);			// tras cada cuadro: la carga real del ZX81/ZX80
 	// Lo propio de la máquina en el bucle principal (kernelspectrum.cpp)
 	void MachineFrame (void);			// tras emular cada cuadro
 	void MachineHousekeeping (void);		// una vez por vuelta del bucle
@@ -841,6 +842,9 @@ private:
 		u8 m_Tape[0x10000];
 	};
 	CZX8xSD			m_ZX8xSD;
+	boolean			m_bZX8xTapePlaying;	// (ZX8xTapeFrame)
+	boolean			m_bZX8xTapeMessages;	// zx81tapemsg=
+	unsigned		m_nZX8xTapeFrames;
 	CZX81Loader		m_ZX81Loader;		// carga de un .P
 	char			m_UpdateVersion[16];	// versión nueva que hay en GitHub ("" = no se sabe)
 	char			m_UpdateURL[600];	// y la dirección de su paquete
