@@ -1354,6 +1354,7 @@ void CZX81Machine::ZX80Step (int nTstates, unsigned nM1Cycles, boolean bInt)
 		m_bFF1 = TRUE;
 	}
 
+	m_nVHoldClock += ts;
 	m_nRasterX += ts << 1;
 	m_nScanlineLen += ts << 1;
 	if (m_nRasterX >= HSCAN)
@@ -1457,17 +1458,22 @@ void CZX81Machine::ZX80Step (int nTstates, unsigned nM1Cycles, boolean bInt)
 	{
 		if (m_nSyncType == SYNC_V)
 		{
-			VHoldObserve (m_nScanlineCounter);	// (la retención vertical)
+			// el periodo, por el tiempo desde la otra VSYNC: las líneas de
+			// la VSYNC no tienen HSYNC y la cuenta de la tele no las ve
+			// (QS Defender hace una de unas 50 líneas en cuadros de 354)
+			int nPeriod = (int) ((m_nVHoldClock - m_nVHoldLast) / HLEN);
+			m_nVHoldLast = m_nVHoldClock;
+			VHoldObserve (nPeriod);		// (la retención vertical)
 			// cuadros en sincronía tras la segunda VSYNC a su tiempo
 			if (m_bVSyncFound)
 			{
 				m_bFrameNotSync = !(   m_nRasterY >= m_nVSyncTolMin && m_nRasterY < m_nVSyncTolMax
-						    && m_nScanlineCounter >= m_nVSyncTolMin && m_nScanlineCounter < m_nVSyncTolMax);
+						    && nPeriod >= m_nVSyncTolMin && nPeriod < m_nVSyncTolMax);
 				m_bVSyncFound = !m_bFrameNotSync;
 			}
 			else
 			{
-				m_bVSyncFound = m_nScanlineCounter >= m_nVSyncTolMin && m_nScanlineCounter < m_nVSyncTolMax;
+				m_bVSyncFound = nPeriod >= m_nVSyncTolMin && nPeriod < m_nVSyncTolMax;
 			}
 			m_nScanlineCounter = 0;
 

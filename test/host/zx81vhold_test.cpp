@@ -4,6 +4,9 @@
 // líneas (44 Hz) en vez de 310. Con la retención fija el televisor no
 // engancha (la imagen rueda, como en una tele de verdad con el mando sin
 // tocar); con la automática, sí; y al volver a 310 líneas, vuelve a su sitio.
+// Y lo mismo en el ZX80 (ROM de 4K), como QS Defender: sus líneas, con las
+// interrupciones (el ZX80 no tiene generador de HSYNC), y una sincronía
+// vertical larga, cuyas líneas no cuenta el televisor (no tienen HSYNC).
 //
 //   (con las mismas FLAGS y CORE que las demás pruebas de la Action, y
 //   zx81machine.cpp)
@@ -43,6 +46,39 @@ static void Program (unsigned n1, unsigned n2)
 	{
 		Z->WriteMemory (0x7000 + i, Code[i]);
 	}
+}
+
+// el del ZX80: una sincronía de n1 vueltas (26 t-states cada una) y nLines
+// líneas hechas como las de la ROM (32 caracteres y HALT desde F200h, R para
+// la interrupción) con IM 2 (el vector en 70FFh: 701Eh)
+static void Program80 (unsigned n1, unsigned nLines)
+{
+	const u8 Code[] =
+	{
+		0xF3, 0xED, 0x5E,		// 7000 DI: IM 2
+		0x3E, 0x70, 0xED, 0x47,		// 7003 LD A,70h: LD I,A
+		0xDB, 0xFE,			// 7007 IN A,(FE)	empieza la sincronía vertical
+		0x01, (u8) n1, (u8) (n1 >> 8),	// 7009 LD BC,n1
+		0x0B, 0x78, 0xB1, 0x20, 0xFB,	// 700C DEC BC: LD A,B: OR C: JR NZ,700C
+		0xD3, 0xFF,			// 7011 OUT (FF),A	acaba
+		0x06, (u8) nLines,		// 7013 LD B,nLines
+		0x21, 0x00, 0xF2,		// 7015 LD HL,F200h	(la línea, en 7200h)
+		0x3E, 0x5D, 0xED, 0x4F,		// 7018 LD A,5Dh: LD R,A
+		0xFB, 0xE9,			// 701C EI: JP (HL)
+		0xE1, 0x10, 0xF4,		// 701E POP HL: DJNZ 7015	(la interrupción)
+		0xC3, 0x07, 0x70		// 7021 JP 7007
+	};
+	for (unsigned i = 0; i < sizeof Code; i++)
+	{
+		Z->WriteMemory (0x7000 + i, Code[i]);
+	}
+	Z->WriteMemory (0x70FF, 0x1E);
+	Z->WriteMemory (0x7100, 0x70);
+	for (unsigned i = 0; i < 32; i++)
+	{
+		Z->WriteMemory (0x7200 + i, 0x00);
+	}
+	Z->WriteMemory (0x7220, 0x76);
 }
 
 // de los últimos n cuadros, en cuántos ha enganchado el televisor
@@ -98,6 +134,30 @@ int main (void)
 	zrun (100);
 	n = Synced (50);
 	chk ("el BASIC con la automática: engancha, en 310", n == 50 && Z->GetVHoldLines () == 310);
+
+	// el ZX80 (ROM de 4K): 354 líneas con unas 100 de sincronía
+	std::vector<u8> ROM80 = ReadFile (ROMDIR "zx80.rom");
+	if (ROM80.size () != 0x1000) { chk ("zx80.rom", false); return 1; }
+	Z->SetBoard (BoardZX80);
+	Z->SetROM (ROM80.data ());
+	Z->SetVHoldAuto (FALSE);
+	zrun (100);
+	Program80 (800, 248);
+	Z->m_CPU.setRegPC (0x7000);
+	zrun (20);
+	n = Synced (50);
+	chk ("ZX80, fija: a 44 Hz no engancha", n < 5);
+	printf ("      (enganchados %d de 50)\n", n);
+	Z->SetVHoldAuto (TRUE);
+	zrun (20);
+	n = Synced (50);
+	chk ("ZX80, automática: engancha, con el margen en 354 ±2 (por el tiempo, no por las líneas con HSYNC)",
+	     n == 50 && Z->GetVHoldLines () >= 352 && Z->GetVHoldLines () <= 356);
+	printf ("      (centro %d, enganchados %d de 50)\n", Z->GetVHoldLines (), n);
+	Program80 (800, 205);		// 310 líneas
+	zrun (20);
+	n = Synced (50);
+	chk ("ZX80, a 310 líneas: vuelve al de siempre y engancha", Z->GetVHoldLines () == 310 && n == 50);
 
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails ? 1 : 0;
