@@ -1208,6 +1208,7 @@ void CZXWebServer::RequestStart (void)
 {
 	if (m_bUploadOpen)
 	{
+		m_UploadWriter.End ();
 		f_close (&m_UploadFile);
 		f_unlink (m_UploadTemp);
 		m_bUploadOpen = FALSE;
@@ -1343,10 +1344,24 @@ boolean CZXWebServer::UploadBegin (const char *pPath, const char *pParams, const
 		return FALSE;
 	}
 	m_bUploadOpen = TRUE;
+	m_UploadWriter.Begin (&m_UploadFile);
 	m_nUploadBytes = 0;
 	m_NetStats.Begin ("upload", pBase, CTimer::GetClockTicks64 ());
 	BusyProgress (T ("Red: guardando %s (%u de %u KB)"), pBase, 0, GetContentLength ());
 	return TRUE;
+}
+
+// El bloque de la subida, a la SD
+boolean CZXWebServer::FlushUpload (void)
+{
+	if (m_UploadWriter.IsEmpty ())
+	{
+		return TRUE;
+	}
+	u64 nT0 = CTimer::GetClockTicks64 ();
+	boolean bOK = m_UploadWriter.Flush ();
+	m_NetStats.AddSD ((unsigned) (CTimer::GetClockTicks64 () - nT0));
+	return bOK;
 }
 
 boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
@@ -1367,17 +1382,21 @@ boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
 		m_nEdit += nLength;
 		return TRUE;
 	}
-	UINT nWritten = 0;
 	if (!m_bUploadOpen)
 	{
 		return FALSE;
 	}
-	u64 nT0 = CTimer::GetClockTicks64 ();
-	FRESULT Result = f_write (&m_UploadFile, pData, nLength, &nWritten);
-	m_NetStats.AddSD ((unsigned) (CTimer::GetClockTicks64 () - nT0));
-	if (Result != FR_OK || nWritten != nLength)
+	for (unsigned nDone = 0; nDone < nLength;)
 	{
-		return FALSE;
+		nDone += m_UploadWriter.Add (pData + nDone, nLength - nDone);
+		if (m_UploadWriter.IsFull ())
+		{
+			if (!FlushUpload ())
+			{
+				return FALSE;
+			}
+			CScheduler::Get ()->Yield ();	// que siga la emulación entre bloque y bloque
+		}
 	}
 	m_NetStats.AddBytes (nLength);
 	// (el aviso en pantalla, cada MB)
@@ -1409,6 +1428,8 @@ void CZXWebServer::UploadEnd (boolean bComplete)
 		return;
 	}
 	m_bUploadOpen = FALSE;
+	bComplete = bComplete && FlushUpload ();	// (el último trozo)
+	m_UploadWriter.End ();
 	u64 nT0 = CTimer::GetClockTicks64 ();
 	boolean bOK = f_close (&m_UploadFile) == FR_OK && bComplete;
 	if (bOK && m_bUploadExists)

@@ -223,6 +223,8 @@ jobs:
           ./logring_test
           g++ -O2 -std=c++17 -I. -Iweb/shim -I$S -o netstats_test netstats_test.cpp $S/netstats.cpp
           ./netstats_test
+          g++ -O2 -std=c++17 -I. -Iweb/shim -I$S -o blockwriter_test blockwriter_test.cpp
+          ./blockwriter_test
           g++ -O2 -std=c++17 -I. -I$S -o summertime_test summertime_test.cpp $S/summertime.cpp
           ./summertime_test
           g++ -O2 -std=c++17 -I. -I$S -o romlabels_test romlabels_test.cpp $S/romlabels.cpp $S/romlabels81.cpp

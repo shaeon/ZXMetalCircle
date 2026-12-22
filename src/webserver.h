@@ -9,6 +9,7 @@
 #ifndef _zx_webserver_h
 #define _zx_webserver_h
 
+#include "blockwriter.h"
 #include "webdaemon.h"
 #include "webfiles.h"
 #include <fatfs/ff.h>
@@ -118,6 +119,8 @@ private:
 
 	// la subida en curso (un fichero cada vez) y cómo va la petición
 	FIL m_UploadFile;
+	CBlockWriter m_UploadWriter;		// a la SD, en bloques de 64 KB
+	boolean FlushUpload (void);
 	boolean m_bUploadOpen;
 	CString m_UploadTemp, m_UploadPath, m_UploadName;
 	boolean m_bUploadExists;
