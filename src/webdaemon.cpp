@@ -830,10 +830,11 @@ void CWebDaemon::NetStatsEnd (boolean bComplete)
 		return;
 	}
 	CString Context, Line;
+	u64 nNow = CTimer::GetClockTicks64 ();	// (con la WiFi, el contexto pregunta al chip)
 	if (CNetStats::s_pContext != 0)
 	{
 		(*CNetStats::s_pContext) (&Context);
 	}
-	m_NetStats.End (CTimer::GetClockTicks64 (), bComplete, Context, &Line);
+	m_NetStats.End (nNow, bComplete, Context, &Line);
 	CLogger::Get ()->Write ("web", LogNotice, "%s", (const char *) Line);
 }

@@ -53,6 +53,9 @@ public:
 	static unsigned s_nActive;		// copias en curso
 	static void FrameLate (unsigned nLateUs);
 	static void (*s_pContext) (CString *pContext);	// lo pone el kernel (modelo, red)
+	// los de TCP (los pone el kernel; crecen siempre): segmentos que la Pi ha
+	// repetido y que le han llegado fuera de orden. Son de todas las conexiones
+	static const unsigned *s_pResent, *s_pOutOfOrder;
 
 	// La línea (pura, para la prueba en el PC)
 	static void Format (CString *pLine, const char *pKind, const char *pName, u64 nBytes,
@@ -69,6 +72,7 @@ private:
 	u64 m_nSDUs;
 	unsigned m_nSDOps;
 	unsigned m_nSDMaxUs;
+	unsigned m_nResent, m_nOutOfOrder;	// (los del principio)
 	TNetFrameCounters m_Start;
 };
 

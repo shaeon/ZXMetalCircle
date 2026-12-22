@@ -16,6 +16,9 @@ extern "C" const u8 rom_48[];		// roms.S (su letra, para el aviso del USB)
 #define CONFIG_TXT_MAX	16384		// lo más grande de config.txt que se lee
 
 extern unsigned g_nZXTCPWindow;		// la ventana de TCP de Circle (build.sh, tcpwin=)
+extern unsigned g_nZXTCPResent, g_nZXTCPOutOfOrder;	// sus contadores (build.sh, netstats.h)
+extern "C" int ether4330_get_rssi (void);		// la señal (dBm), 0 si no se sabe
+extern "C" int ether4330_get_link (int *pRate, int *pChannel);	// en 500 kbit/s; 0 si no hay WiFi
 
 // Los búferes estáticos en los que se lee al arrancar (cmdline.txt,
 // config.txt, perfiles de mandos), alineados a la línea de caché
@@ -549,6 +552,8 @@ CKernel::CKernel (void)
 	memset (m_PrevGPIOMatrix, 0, sizeof m_PrevGPIOMatrix);
 	s_pThis = this;
 	CNetStats::s_pContext = NetStatsContext;
+	CNetStats::s_pResent = &g_nZXTCPResent;
+	CNetStats::s_pOutOfOrder = &g_nZXTCPOutOfOrder;
 
 	for (unsigned i = 0; i < MAX_KEYBOARDS; i++)
 	{
@@ -2908,6 +2913,16 @@ void CKernel::NetStatsContext (CString *pContext)
 	pContext->Format ("%s, model %s, %s, %u MHz", CMachineInfo::Get ()->GetMachineName (),
 			  pThis->CurrentModelKey (), pThis->m_Network.IsWiFi () ? "WiFi" : "cable",
 			  CMachineInfo::Get ()->GetClockRate (CLOCK_ID_ARM) / 1000000);
+	CString Part;
+	Part.Format (", tcpwin %u", g_nZXTCPWindow / 1460);
+	pContext->Append (Part);
+	int nRate, nChannel;
+	if (pThis->m_Network.IsWiFi () && ether4330_get_link (&nRate, &nChannel))
+	{
+		Part.Format (", signal %d dBm, link %d Mbit/s, channel %d",
+			     ether4330_get_rssi (), nRate / 2, nChannel);
+		pContext->Append (Part);
+	}
 }
 
 const char *CKernel::CurrentModelKey (void)
