@@ -168,7 +168,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
   - If the file is not there, a warning is shown and it starts as usual. **Holding K** at power-on (when it is about to load, after 2 seconds) skips it.
 - **Kiosk mode** (`kiosk=1`, page 1, on restart): to leave the emulator at an exhibition or in a cabinet. No menus or emulator keys: only **reset** (F12, Alt+R or the button; it loads «Load at startup» again, or resets if there is nothing), **pause** and the **volume** remain. The web becomes read-only, without the settings or the debugger, and no messages appear on screen.
   - **Leaving it**: holding **K for 2 seconds** in the first seconds after power-on turns it off until restart (and, if nothing has loaded yet, nothing loads); or remove `kiosk=1` from `cmdline.txt` on the PC. Shift + R at power-on (factory settings) also removes it.
-  - **Idle: reload** (`kioskidle=`, 2, 5, 10 or 30 minutes; kiosk only): if nobody touches the keyboard, the gamepads or the joystick for that long, «Load at startup» is loaded again, ready for the next person.
+  - **Idle: reload** (`kioskidle=`, 2, 5, 10 or 30 minutes; kiosk only: greyed out without it): if nobody touches the keyboard, the gamepads or the joystick for that long, «Load at startup» is loaded again, ready for the next person.
 
 ## Hiding files: excluir.txt
 

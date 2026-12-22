@@ -168,7 +168,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
   - Si el fichero no está, se avisa y se arranca como siempre. **Manteniendo la K** al encender (cuando se va a cargar, a los 2 segundos), no se carga.
 - **Modo kiosco** (`kiosk=1`, página 1, al reiniciar): para dejar el emulador en una exposición o un mueble. Sin menús ni teclas del emulador: solo quedan **reset** (F12, Alt+R o el pulsador; vuelve a cargar lo de «Cargar al arrancar», o un reset si no hay nada), **pausa** y el **volumen**. La web queda en solo lectura, sin la configuración ni el depurador, y no salen avisos en la pantalla.
   - **Salir**: mantener la **K 2 segundos** en los primeros segundos tras encender lo quita hasta reiniciar (y, si aún no se ha cargado, tampoco carga nada); o quitar `kiosk=1` de `cmdline.txt` en el PC. Mayúsculas + R al encender (la configuración de fábrica) también lo quita.
-  - **Sin jugar, recargar** (`kioskidle=`, 2, 5, 10 o 30 minutos; solo con el kiosco): si nadie toca el teclado, los mandos ni el joystick en ese tiempo, vuelve a cargar lo de «Cargar al arrancar», para que quede listo para el siguiente.
+  - **Sin jugar, recargar** (`kioskidle=`, 2, 5, 10 o 30 minutos; solo con el kiosco: sin él sale en gris): si nadie toca el teclado, los mandos ni el joystick en ese tiempo, vuelve a cargar lo de «Cargar al arrancar», para que quede listo para el siguiente.
 
 ## Ocultar ficheros: excluir.txt
 

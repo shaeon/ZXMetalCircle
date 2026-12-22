@@ -372,6 +372,13 @@ int main (void)
 		S.SetValue ("autorun", "");
 	}
 
+	// «Sin jugar, recargar» (kioskidle), en gris sin el modo kiosco
+	S.SetValue ("kiosk", "0");
+	chk ("sin el modo kiosco, «Sin jugar, recargar» en gris", !Shows ("kioskidle"));
+	S.SetValue ("kiosk", "1");
+	chk ("con el modo kiosco, «Sin jugar, recargar» se usa", Shows ("kioskidle"));
+	S.SetValue ("kiosk", "0");
+
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails != 0;
 }

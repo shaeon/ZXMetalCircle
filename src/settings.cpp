@@ -1127,6 +1127,12 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return Is ("video", "hdmi");
 	}
 
+	// «Sin jugar, recargar», solo con el modo kiosco
+	if (strcmp (pKey, "kioskidle") == 0)
+	{
+		return Is ("kiosk", "1");
+	}
+
 	// el General Sound, de momento solo en la versión de 64 bits
 	if (strcmp (pKey, "gs") == 0 || strcmp (pKey, "romgs") == 0)
 	{
