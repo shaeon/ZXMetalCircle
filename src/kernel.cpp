@@ -2812,10 +2812,10 @@ void CKernel::StartNetwork (void)
 	}
 	m_Network.SetNTPServer (pNTP);
 	// tcpwin=: la ventana de recepción de TCP, en segmentos de 1460 bytes
-	// (Circle, 10; parcheada en build.sh). Para medir si las subidas por la
-	// web van más deprisa con una mayor; sin la opción, como siempre
-	unsigned nTCPWin = m_Options.GetAppOptionDecimal ("tcpwin", 10);
-	if (nTCPWin >= 10 && nTCPWin <= 44 && nTCPWin != 10)
+	// (Circle, 10; parcheada en build.sh). De fábrica la mayor, 44: por WiFi,
+	// las subidas por la web van más deprisa
+	unsigned nTCPWin = m_Options.GetAppOptionDecimal ("tcpwin", 44);
+	if (nTCPWin >= 10 && nTCPWin <= 44)
 	{
 		g_nZXTCPWindow = nTCPWin * 1460;
 		m_Logger.Write (FromKernel, LogNotice, "TCP window: %u segments (%u bytes)", nTCPWin, g_nZXTCPWindow);
