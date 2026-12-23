@@ -212,9 +212,12 @@ El **ZX81+** de Paul Farrow (http://www.fruitcake.plus.com) es un emulador de ZX
 
 ## Jupiter Ace
 
-El **Jupiter Ace** (Jupiter Cantab, 1982), de Richard Altwasser y Steven Vickers, que habían hecho el ZX81 y el Spectrum: un Z80 a 3,25 MHz con **Forth** en la ROM en vez de BASIC, 3K de RAM y texto de 32x24 con los caracteres redefinibles. Es su propia máquina, como el ZX81 (en marcha).
+El **Jupiter Ace** (Jupiter Cantab, 1982), de Richard Altwasser y Steven Vickers, que habían hecho el ZX81 y el Spectrum: un Z80 a 3,25 MHz con **Forth** en la ROM en vez de BASIC, 3K de RAM y texto de 32x24 con los caracteres redefinibles. Es su propia máquina, como el ZX81.
 
-- **La ROM no viene con el emulador**: hay que copiar la del Ace (8 KB) en `roms/jupiterace.rom`. Sin ella, sale «(falta la ROM)» en F7. Sus derechos son de Andrews UK Limited, a quien hemos pedido permiso para incluirla.
+- **La ROM no viene con el emulador**: sus derechos son de Andrews UK Limited, a quien hemos pedido permiso para incluirla. Mientras tanto, la tienes que poner tú; sin ella, sale «(falta la ROM)» en F7:
+  1. Entra en la página de ROMs del Jupiter Ace Archive: <https://jupiter-ace.co.uk/roms.html>.
+  2. Descarga «ACE ROM 8K» (`jupiter_ace_rom.zip`), la de un solo fichero, y descomprímela. No valen la de dos ficheros de 4K sin unir ni las del Deep Thought (DOS y BOOT).
+  3. Cambia el nombre del fichero de la ROM a **`jupiterace.rom`** (tiene que ocupar 8192 bytes; CRC32 `e5b1f5f6`) y cópialo en la carpeta `roms` de la SD.
 - **Arrancarlo**: F7, marca «Otros», «Jupiter Ace», o `model=ace`.
 - **Memoria** (opciones del modelo, `aceram=`): 3K como el de serie (`0`), o con la ampliación de 16K (19K, `16`), 32K (35K) o 48K (51K). Con reset.
 - **Sonido** (opciones del modelo, `acesound=`): lo que se oye: su **altavoz** (de fábrica, como el de verdad: alto con cada escritura en el puerto FE y bajo con cada lectura), la **salida de la cinta** (el MIC, el bit 3: lo que grabaría un casete; `SAVE` y `BSAVE` suenan distinto que por el altavoz, y con el SAVE real puede ir a un casete de verdad por la salida de sonido) o **los dos**, sumados. Sin reset.

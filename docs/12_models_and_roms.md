@@ -212,9 +212,12 @@ Paul Farrow's **ZX81+** (http://www.fruitcake.plus.com) is a ZX81 emulator for t
 
 ## Jupiter Ace
 
-The **Jupiter Ace** (Jupiter Cantab, 1982), by Richard Altwasser and Steven Vickers, who had made the ZX81 and the Spectrum: a 3.25 MHz Z80 with **Forth** in ROM instead of BASIC, 3K of RAM and 32x24 text with redefinable characters. It is its own machine, like the ZX81 (work in progress).
+The **Jupiter Ace** (Jupiter Cantab, 1982), by Richard Altwasser and Steven Vickers, who had made the ZX81 and the Spectrum: a 3.25 MHz Z80 with **Forth** in ROM instead of BASIC, 3K of RAM and 32x24 text with redefinable characters. It is its own machine, like the ZX81.
 
-- **The ROM is not included**: copy the Ace's (8 KB) to `roms/jupiterace.rom`. Without it, F7 shows «(ROM missing)». Its rights belong to Andrews UK Limited, whom we have asked for permission to include it.
+- **The ROM is not included**: its rights belong to Andrews UK Limited, whom we have asked for permission to include it. Meanwhile you have to add it yourself; without it, F7 shows «(ROM missing)»:
+  1. Go to the ROMs page of the Jupiter Ace Archive: <https://jupiter-ace.co.uk/roms.html>.
+  2. Download "ACE ROM 8K" (`jupiter_ace_rom.zip`), the single-file one, and unzip it. The two separate 4K files and the Deep Thought ROMs (DOS and BOOT) will not do.
+  3. Rename the ROM file to **`jupiterace.rom`** (it must be 8192 bytes; CRC32 `e5b1f5f6`) and copy it to the `roms` folder of the SD card.
 - **Starting it**: F7, «Other» brand, «Jupiter Ace», or `model=ace`.
 - **Memory** (model options, `aceram=`): 3K as standard (`0`), or with the 16K expansion (19K, `16`), 32K (35K) or 48K (51K). With reset.
 - **Sound** (model options, `acesound=`): what is heard: its **speaker** (the default, as on the real machine: high with each write to port FE and low with each read), the **tape output** (MIC, bit 3: what a cassette would record; `SAVE` and `BSAVE` sound different from the speaker, and with real SAVE it can go to a real cassette through the sound output) or **both**, added together. Without reset.
