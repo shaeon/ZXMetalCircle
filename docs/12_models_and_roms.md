@@ -230,14 +230,16 @@ The **Jupiter Ace** (Jupiter Cantab, 1982), by Richard Altwasser and Steven Vick
 
 ## SAM Coupé
 
-The **SAM Coupé** (Miles Gordon Technology, 1989), which wanted to be the Spectrum's successor: a 6 MHz Z80, 256K or 512K of RAM, 128 colours and screens of 256 x 192 with 16 colours or 512 x 192 with 4. It is its own machine, not a Spectrum model. **It comes in stages, and this is the first one**: it boots and its BASIC works, but it does not have the SAA1099 sound, disks, tapes or snapshots yet.
+The **SAM Coupé** (Miles Gordon Technology, 1989), which wanted to be the Spectrum's successor: a 6 MHz Z80, 256K or 512K of RAM, 128 colours and screens of 256 x 192 with 16 colours or 512 x 192 with 4. It is its own machine, not a Spectrum model. **It comes in stages**: its BASIC and its disks already work; it does not have the SAA1099 sound, tapes or snapshots yet.
 
 - **Starting it**: F7, brand «Other», «SAM Coupé», or `model=sam`. Its ROM (3.0, `roms/samcoupe.rom`) comes with the emulator. When the colour stripes appear, any key goes to BASIC.
 - **Memory** (in its options, `samram=`): 512K (default) or 256K. Changing it switches the machine off and on. F12 is its reset button (the memory stays as it was).
+- **Disks**: `.mgt`, `.sad` and `.dsk`, also inside a ZIP. Opening one from the browser or the web puts it in drive 1 and boots it (reset and F9, `BOOT`); from another machine, `.mgt` and `.sad` switch to the SAM (a `.dsk`, only with the SAM already running: otherwise it belongs to the +3). The disk must carry its DOS, as on the real machine (`53 No DOS` if it does not). Units (`Alt+U`) puts in and takes out both, without a reset; `Alt+F`, a new 800K one, already formatted and empty; `Alt+E` ejects them. What is written goes to the same file when the motor stops (new ones, to `saves/disk_NNN.mgt`). If a disk is formatted to a size that does not fit in a `.mgt` or a `.sad`, it is saved separately, in a `.dsk` next to it.
+- **Speed up disks** (in its options, `diskaccel=1`): while the disk is in use, the emulation runs as fast as it can. Without it, at the real speed: about 18 KB per second.
 - **PC keyboard**: each SAM key on its own. F0-F9 on the numeric keypad; the cursors, `ESC`, `TAB`, `CAPS` (Caps Lock) and `DELETE` (backspace) on theirs; `SYMBOL` is the left Ctrl; `CONTROL`, the right one; `EDIT`, the Menu key; `INV`, Insert; Del deletes to the right; Home and End go to those of the line.
 - **GPIO keyboard** (or any 40-key one): `SYMBOL SHIFT` and a key give the same sign as on the Spectrum. `CAPS SHIFT` + 5, 6, 7 and 8, the cursors; + 0, `DELETE`; + 1, `EDIT`; + 2, `CAPS`; + 3, `TAB`; + 4, `INV`; + SPACE, `ESC`. With `CAPS SHIFT` and `SYMBOL SHIFT` together, a number is F0-F9, and a letter, that letter with `CONTROL`.
 - **Gamepads**: Kempston and Fuller ones go to its joystick 1 (keys 6, 7, 8, 9 and 0).
-- **As on the real one**: the four screen modes, with colour and mode changes in the middle of the picture; the frame and line interrupts; the paging; and the ASIC's waits (the CPU gets into the RAM one out of every 8 t-states while drawing, and one out of every 4 in the border). The frame has 312 lines of 384 t-states (50.08 Hz; here, exactly 50).
+- **As on the real one**: the disk drive, byte by byte, with the disk spinning, the head steps, the motor spin-up, the errors and formatting; the four screen modes, with colour and mode changes in the middle of the picture; the frame and line interrupts; the paging; and the ASIC's waits (the CPU gets into the RAM one out of every 8 t-states while drawing, and one out of every 4 in the border). The frame has 312 lines of 384 t-states (50.08 Hz; here, exactly 50).
 - What belongs only to the Spectrum says «Not with the SAM».
 
 ## ROMs

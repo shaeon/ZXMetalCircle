@@ -62,7 +62,150 @@ boolean CKernel::StartSAM (void)
 void CKernel::ConfigureSAM (void)
 {
 	m_pSAM->SetRAMSize (atoi (CurrentOption ("samram", "512")));
+	m_pSAM->SetDiskAcceleration (strcmp (CurrentOption ("diskaccel", "0"), "1") == 0);
 	m_nNextFrameTime = 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Sus disquetes (.MGT, .SAD y .DSK)
+
+// Desde el navegador, la web o un ZIP va al 1 y arranca de él (reset y F9,
+// BOOT); también desde otra máquina, que pasa al SAM. Desde la pantalla de
+// unidades solo se pone. Sin ruta: disquete nuevo en la primera unidad libre
+void CKernel::InsertSAMDisk (const char *pPath, int nForceUnit)
+{
+	SaveDisks (TRUE);
+
+	unsigned nSize = 0;
+	if (pPath != 0)
+	{
+		nSize = ReadWholeFile (pPath, m_pWork, WORK_BUFFER_SIZE);
+		if (nSize == 0)
+		{
+			ShowMessage (T ("No se pudo leer el disquete"));
+			return;
+		}
+	}
+	boolean bChangeModel = !IsSAMActive ();
+	if (bChangeModel)
+	{
+		if (!StartSAM ())
+		{
+			return;
+		}
+		SyncSetting ("model");
+	}
+
+	unsigned nUnit = 0;
+	if (pPath == 0 && m_pSAM->HasDisk (0) && !m_pSAM->HasDisk (1))
+	{
+		nUnit = 1;
+	}
+	if (nForceUnit >= 0)
+	{
+		nUnit = (unsigned) nForceUnit;
+	}
+
+	if (pPath != 0)
+	{
+		const char *pError = m_pSAM->InsertDisk (nUnit, m_pWork, nSize);
+		if (pError != 0)
+		{
+			ShowMessage (T (pError));
+			return;
+		}
+		strncpy (m_SAMPath[nUnit], pPath, MENU_PATH_LEN - 1);
+		m_SAMPath[nUnit][MENU_PATH_LEN - 1] = '\0';
+	}
+	else
+	{
+		if (!m_pSAM->InsertBlankDisk (nUnit))
+		{
+			ShowMessage (T ("No se pudo crear el disquete"));
+			return;
+		}
+		m_SAMPath[nUnit][0] = '\0';	// (se le dará nombre al grabarlo)
+	}
+
+	if (pPath != 0 && nUnit == 0 && (nForceUnit < 0 || bChangeModel))
+	{
+		m_pSAM->BootDisk ();
+	}
+
+	const char *pName = pPath != 0 ? pPath : T ("disquete nuevo");
+	const char *pSlash = strrchr (pName, '/');
+	CString Message;
+	Message.Format ("%s%u: %s", bChangeModel ? "SAM Coupé  " : "", nUnit + 1, pSlash != 0 ? pSlash + 1 : pName);
+	ShowMessage (Message);
+}
+
+void CKernel::EjectSAMDisk (unsigned nUnit)
+{
+	if (nUnit < SAM_DRIVES && m_pSAM->HasDisk (nUnit))
+	{
+		SaveDisks (TRUE);
+		m_pSAM->EjectDisk (nUnit);
+		m_SAMPath[nUnit][0] = '\0';
+		ShowMessage (nUnit == 0 ? T ("Disquete 1: expulsado") : T ("Disquete 2: expulsado"));
+	}
+}
+
+// Los que se han escrito, a su fichero (los nuevos, a saves/disk_NNN.mgt). Si
+// lo escrito ya no cabe en un .MGT o un .SAD (otro formato), a un .DSK al
+// lado, y sigue en él
+void CKernel::SaveSAMDisks (void)
+{
+	for (unsigned i = 0; i < SAM_DRIVES; i++)
+	{
+		if (!m_pSAM->HasDisk (i) || !m_pSAM->GetDisk (i)->IsModified ())
+		{
+			continue;
+		}
+		const char *pExt;
+		unsigned nSize = m_pSAM->GetDisk (i)->Save (m_pWork, WORK_BUFFER_SIZE, &pExt);
+		CString Path (m_SAMPath[i]);
+		if (m_SAMPath[i][0] == '\0' || pExt[0] != '\0')
+		{
+			CString Base ("SD:/saves/disk");
+			if (m_SAMPath[i][0] == '\0')
+			{
+				f_mkdir ("SD:/saves");
+				pExt = pExt[0] != '\0' ? pExt : ".mgt";
+			}
+			else
+			{
+				char Name[MENU_PATH_LEN];
+				strcpy (Name, m_SAMPath[i]);
+				char *pDot = strrchr (Name, '.');
+				if (pDot != 0)
+				{
+					*pDot = '\0';
+				}
+				Base = Name;
+			}
+			FILINFO Info;
+			unsigned nNumber = 1;
+			do
+			{
+				Path.Format ("%s_%03u%s", (const char *) Base, nNumber++, pExt);
+			}
+			while (f_stat (Path, &Info) == FR_OK && nNumber < 1000);
+			strncpy (m_SAMPath[i], Path, MENU_PATH_LEN - 1);
+			m_SAMPath[i][MENU_PATH_LEN - 1] = '\0';
+		}
+
+		CString Message;
+		if (nSize != 0 && WriteFile (Path, m_pWork, nSize, FALSE))
+		{
+			m_pSAM->GetDisk (i)->ClearModified ();
+			Message.Format (T ("Disquete %c: grabado en %s"), '1' + i, m_SAMPath[i] + 4);
+		}
+		else
+		{
+			Message.Format (T ("Error al grabar el disquete %c:"), '1' + i);
+		}
+		ShowMessage (Message);
+	}
 }
 
 // F1: su estado
@@ -73,7 +216,9 @@ void CKernel::SAMStatusLines (void)
 	m_Menu.SetStatusLine (0, Line);
 	Line.Format (T ("Vel. |x%u|  |%u.%02u c/s|"), m_nSpeed, m_nFPSx100 / 100, m_nFPSx100 % 100);
 	m_Menu.SetStatusLine (1, Line);
-	for (unsigned i = 2; i < 8; i++)
+	Line.Format (T ("Disquetes: 1:|%s| 2:|%s|"), m_pSAM->HasDisk (0) ? T ("sí") : "-", m_pSAM->HasDisk (1) ? T ("sí") : "-");
+	m_Menu.SetStatusLine (2, Line);
+	for (unsigned i = 3; i < 8; i++)
 	{
 		m_Menu.SetStatusLine (i, "");
 	}

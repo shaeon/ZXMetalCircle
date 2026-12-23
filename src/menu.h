@@ -235,6 +235,7 @@ public:
 	// La ayuda ofrece el reset a TR-DOS (R): con el Pentagon y su Beta 128
 	// Unidades C: y D: en la pantalla de unidades (Beta 128 del Pentagon)
 	void SetFourDrives (boolean bOn)	{ m_bFourDrives = bOn; }
+	void SetSAMDrives (boolean bOn)		{ m_bSAMDrives = bOn; }	// solo dos disquetes, 1 y 2
 
 	// Lista de todas las teclas (T en la ayuda), por páginas, generada por el
 	// kernel: AddKeyListLine (0, título) es el título de un grupo y ("", "")
@@ -352,6 +353,7 @@ private:
 	char m_InputTitle[96];
 	boolean m_bUnitsFromShortcut;	// unidades abiertas con Alt+U
 	boolean m_bFourDrives;		// C: y D: en la pantalla de unidades
+	boolean m_bSAMDrives;		// el SAM Coupé: solo los disquetes 1 y 2
 	// Las unidades en el orden de la pantalla (C: y D: tras B:, si están)
 	unsigned UnitOrder (unsigned *pOrder) const;
 	boolean m_bSettingsFromShortcut;	// configuración abierta con Alt+F1

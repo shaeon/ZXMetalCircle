@@ -98,6 +98,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_nProgressDone = m_nProgressTotal = 0;
 	m_bUnitsFromShortcut = FALSE;
 	m_bFourDrives = FALSE;
+	m_bSAMDrives = FALSE;
 	m_bSettingsFromShortcut = FALSE;
 	m_nAboutTop = 0;
 	m_nKeyListPages = 0;
@@ -383,6 +384,12 @@ static void FormatTapeBlock (const CTape *pTape, unsigned nBlock, CString *pLine
 unsigned CMenu::UnitOrder (unsigned *pOrder) const
 {
 	unsigned n = 0;
+	if (m_bSAMDrives)
+	{
+		pOrder[n++] = UNIT_DISK_A;
+		pOrder[n++] = UNIT_DISK_B;
+		return n;
+	}
 	for (unsigned i = 0; i < UNIT_DISK_C; i++)
 	{
 		pOrder[n++] = i;
@@ -1708,7 +1715,7 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		}
 		if (Order[nPos] != m_nUnitSelected)
 		{
-			m_nUnitSelected = UNIT_TAPE;		// (C: o D: ya no están)
+			m_nUnitSelected = Order[0];		// (C: o D: ya no están)
 			nPos = 0;
 		}
 		if (nKey == HID_KEY_UP && nPos > 0)
@@ -2728,15 +2735,20 @@ void CMenu::Draw (TPixel *pScreen)
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), T ("Unidades"), COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		unsigned Order[UNIT_COUNT];
 		unsigned nUnits = UnitOrder (Order);
-		if (m_nUnitSelected >= UNIT_DISK_C && !m_bFourDrives)
+		if (   (m_nUnitSelected >= UNIT_DISK_C && !m_bFourDrives)
+		    || (m_bSAMDrives && !IS_UNIT_DISK (m_nUnitSelected)))
 		{
-			m_nUnitSelected = UNIT_TAPE;
+			m_nUnitSelected = Order[0];
 		}
 		for (unsigned nPos = 0; nPos < nUnits; nPos++)
 		{
 			unsigned i = Order[nPos];
 			CString Label;
-			if (i == UNIT_DISK_C || i == UNIT_DISK_D)
+			if (m_bSAMDrives)
+			{
+				Label = i == UNIT_DISK_A ? T ("Disquete 1:") : T ("Disquete 2:");
+			}
+			else if (i == UNIT_DISK_C || i == UNIT_DISK_D)
 			{
 				Label = i == UNIT_DISK_C ? T ("Disquete C:") : T ("Disquete D:");
 			}
@@ -3548,7 +3560,9 @@ void CMenu::Draw (TPixel *pScreen)
 			 N_("Elige una imagen de disco duro"), N_("Elige un cartucho del IF2"),
 			 N_("Elige un cartucho de microdrive")};
 		unsigned n = m_nUnitTarget < UNIT_MICRODRIVE ? m_nUnitTarget : UNIT_MICRODRIVE;
-		const char *pTitle =   m_nUnitTarget == UNIT_DISK_C ? T ("Elige un disquete para C:")
+		const char *pTitle =   m_bSAMDrives ? (  m_nUnitTarget == UNIT_DISK_A ? T ("Elige un disquete para el 1:")
+								       : T ("Elige un disquete para el 2:"))
+				     : m_nUnitTarget == UNIT_DISK_C ? T ("Elige un disquete para C:")
 				     : m_nUnitTarget == UNIT_DISK_D ? T ("Elige un disquete para D:") : T (Titles[n]);
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), pTitle, COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 	}

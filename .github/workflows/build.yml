@@ -194,7 +194,7 @@ jobs:
           g++ $FLAGS -o jupiterace_test jupiterace_test.cpp $CORE $S/jupiterace.cpp roms_host.S
           ./jupiterace_test
           # SAM Coupé: paginación, espera, imagen, teclado y el arranque de su ROM
-          g++ $FLAGS -o samcoupe_test samcoupe_test.cpp $CORE $S/samcoupe.cpp roms_host.S
+          g++ $FLAGS -o samcoupe_test samcoupe_test.cpp $CORE $S/samcoupe.cpp $S/wd1772.cpp $S/rawfloppy.cpp roms_host.S
           ./samcoupe_test
           g++ $FLAGS -o mdr_format_test mdr_format_test.cpp $CORE roms_host.S
           ./mdr_format_test

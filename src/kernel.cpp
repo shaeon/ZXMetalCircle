@@ -512,6 +512,7 @@ CKernel::CKernel (void)
 	m_nCore0Time = 0;
 	m_nFrameStart = 0;
 	m_DSKPath[0][0] = m_DSKPath[1][0] = '\0';
+	m_SAMPath[0][0] = m_SAMPath[1][0] = '\0';
 	for (unsigned i = 0; i < BETA_DRIVES; i++)
 	{
 		m_TRDPath[i][0] = '\0';
@@ -2871,7 +2872,7 @@ bool CKernel::IsPathInUse (const char *pPath)
 	};
 	for (unsigned i = 0; i < 2; i++)
 	{
-		if (Used (m_DSKPath[i]))
+		if (Used (m_DSKPath[i]) || Used (m_SAMPath[i]))
 		{
 			return true;
 		}
@@ -4074,7 +4075,14 @@ void CKernel::ApplySetting (unsigned nIndex)
 		}
 	}
 	else if (strcmp (pKey, "tapeaccel") == 0)	m_pSpectrum->SetLoaderAcceleration (strcmp (pValue, "1") == 0);
-	else if (strcmp (pKey, "diskaccel") == 0)	m_pSpectrum->SetDiskAcceleration (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "diskaccel") == 0)
+	{
+		m_pSpectrum->SetDiskAcceleration (strcmp (pValue, "1") == 0);
+		if (m_pSAM != 0)
+		{
+			m_pSAM->SetDiskAcceleration (strcmp (pValue, "1") == 0);
+		}
+	}
 	else if (   strcmp (pKey, "p3elang") == 0 || strncmp (pKey, "rom", 3) == 0
 		 || strcmp (pKey, "plus2aver") == 0 || strcmp (pKey, "plus3ver") == 0)
 	{
@@ -5139,6 +5147,16 @@ void CKernel::OpenUnitsScreen (void)
 
 void CKernel::UpdateUnitLines (void)
 {
+	m_Menu.SetSAMDrives (IsSAMActive ());
+	if (IsSAMActive ())
+	{
+		for (unsigned i = 0; i < SAM_DRIVES; i++)
+		{
+			m_Menu.SetUnitLine (UNIT_DISK_A + i, !m_pSAM->HasDisk (i) ? "" :
+							     m_SAMPath[i][0] != '\0' ? m_SAMPath[i] : T ("disquete nuevo"));
+		}
+		return;
+	}
 	m_Menu.SetUnitLine (UNIT_TAPE, m_Tape.IsInserted () ? m_Tape.GetName () : "");
 
 	CPlus3Disk *pDisk = m_pSpectrum->GetDisk ();
@@ -5233,6 +5251,10 @@ void CKernel::EjectUnit (unsigned nUnit)
 			m_Tape.Eject ();
 			ShowMessage (T ("Cinta sacada"));
 		}
+	}
+	else if (IS_UNIT_DISK (nUnit) && IsSAMActive ())
+	{
+		EjectSAMDisk (UNIT_DISK_INDEX (nUnit));
 	}
 	else if (IS_UNIT_DISK (nUnit) && UseBetaDisks ())
 	{
@@ -6216,6 +6238,14 @@ unsigned CKernel::ReadWholeFile (const char *pPath, u8 *pBuffer, unsigned nMaxSi
 // Sin ruta: disco nuevo formateado en la primera unidad libre (A:, luego B:).
 void CKernel::InsertDisk (const char *pPath, int nForceUnit)
 {
+	size_t nLen = pPath != 0 ? strlen (pPath) : 0;
+	if (   IsSAMActive ()
+	    || (nLen > 4 && (   strcasecmp (pPath + nLen - 4, ".mgt") == 0
+			     || strcasecmp (pPath + nLen - 4, ".sad") == 0)))
+	{
+		InsertSAMDisk (pPath, nForceUnit);
+		return;
+	}
 	if (pPath != 0 ? IsBetaDiskPath (pPath) : UseBetaDisks ())
 	{
 		InsertBetaDisk (pPath, nForceUnit);
@@ -6297,6 +6327,14 @@ void CKernel::InsertDisk (const char *pPath, int nForceUnit)
 void CKernel::EjectDisks (void)
 {
 	SaveDisks (TRUE);
+
+	if (IsSAMActive ())
+	{
+		EjectSAMDisk (0);
+		EjectSAMDisk (1);
+		ShowMessage (T ("Disquetes expulsados"));
+		return;
+	}
 
 	if (UseBetaDisks ())
 	{
@@ -6451,6 +6489,11 @@ void CKernel::InsertBetaDisk (const char *pPath, int nForceUnit)
 // o .trd)
 void CKernel::SaveDisks (boolean bForce)
 {
+	if (m_pSAM != 0 && (bForce || !m_pSAM->IsDiskSpinning ()))
+	{
+		SaveSAMDisks ();
+	}
+
 	CBeta128 *pBeta = m_pSpectrum->GetBeta128 ();
 	if (bForce || !m_pSpectrum->IsBetaInUse ())
 	{
@@ -8098,13 +8141,19 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	case ActionEjectMicrodrives:
 	case ActionRecord:
 	case ActionRecordEar:
-	case ActionBlankDisk:
-	case ActionEjectDisks:
-	case ActionUnits:
 	case ActionEjectCartridge:
 	case ActionIssue:
 	case ActionAYStereo:
 		if (!SpectrumOnly ())
+		{
+			return;
+		}
+		break;
+
+	case ActionBlankDisk:				// (el SAM Coupé también lleva disquetes)
+	case ActionEjectDisks:
+	case ActionUnits:
+		if (!IsSAMActive () && !SpectrumOnly ())
 		{
 			return;
 		}
@@ -8350,8 +8399,8 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		break;
 
 	case ActionBlankDisk:
-		// Pentagon: disco de TR-DOS de 80 pistas y dos caras
-		if (UseBetaDisks ())
+		// Pentagon: disco de TR-DOS de 80 pistas y dos caras; el SAM, de 800K
+		if (UseBetaDisks () || IsSAMActive ())
 		{
 			InsertDisk (0);
 			break;
@@ -8896,9 +8945,10 @@ void CKernel::DrawIndicators (TPixel *pScreen)
 					  COLOR_UI_HILITE_TEXT, 1 /* azul */);
 		}
 
-		if (m_pSpectrum->HasDiskDrive () && m_pSpectrum->GetDisk ()->IsMotorOn ())
+		if (  IsSAMActive () ? m_pSAM->IsDiskSpinning ()
+				     : m_pSpectrum->HasDiskDrive () && m_pSpectrum->GetDisk ()->IsMotorOn ())
 		{
-			// "D" arriba a la derecha mientras gira el disco del +3
+			// "D" arriba a la derecha mientras gira el disco del +3 o del SAM
 			const TVisibleRect &rVisible = m_Video.GetVisibleRect ();
 			m_Video.DrawText (pScreen, rVisible.x + rVisible.nWidth - 40, rVisible.y + 6, "D",
 					  COLOR_UI_HILITE_TEXT, 2 /* rojo */);
@@ -8992,7 +9042,7 @@ boolean CKernel::IsTyping (void) const
 {
 	return    m_nLastKeyTime != 0
 	       && CTimer::GetClockTicks64 () - m_nLastKeyTime < TYPING_SLOWDOWN_US
-	       && (m_Tape.IsPlaying () || m_pSpectrum->IsDiskAccelerating ());
+	       && (IsSAMActive () ? m_pSAM->IsAccelerating () : m_Tape.IsPlaying () || m_pSpectrum->IsDiskAccelerating ());
 }
 
 // Cinta en carga rápida o instantánea, o disco acelerado (diskaccel=1) con la
@@ -9387,6 +9437,13 @@ TShutdownMode CKernel::Run (void)
 				m_nLastDSKSave = nNow;
 				SaveDisks (FALSE);
 			}
+		}
+
+		// Los del SAM Coupé: en cuanto para el motor (2 s después de usarlo)
+		if (IsSAMActive () && !m_pSAM->IsDiskSpinning () && CTimer::GetClockTicks64 () - m_nLastDSKSave >= 3000000)
+		{
+			m_nLastDSKSave = CTimer::GetClockTicks64 ();
+			SaveSAMDisks ();
 		}
 
 		// Discos del +3 modificados: con el motor parado 2 s, como mucho cada 3 s

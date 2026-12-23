@@ -40,6 +40,8 @@ static const TFileType AceFileTypes[] =
 	{".tap", FileTapeAce},
 	{".tzx", FileTapeAce},
 	{".ace", FileSnapshot},
+	{".mgt", FileDisk},		// (los del SAM Coupé: pasa a él)
+	{".sad", FileDisk},
 	{".zip", FileZip},
 	{0, FileUnknown}
 };

@@ -178,6 +178,9 @@ private:
 	boolean IsSAMROMPresent (void);
 	void ConfigureSAM (void);			// sus opciones (samram=), con reset
 	void SAMStatusLines (void);
+	void InsertSAMDisk (const char *pPath, int nForceUnit);	// 0: disquete nuevo
+	void EjectSAMDisk (unsigned nUnit);
+	void SaveSAMDisks (void);
 	boolean LoadAceTape (const char *pPath);	// un .tap o .tzx del Ace: la cinta puesta
 	void AceTapeKey (boolean bRewind);		// F2 y F3 con el Ace
 	// Cargar algo al encender y el modo kiosco (kernelautorun.cpp)
@@ -705,6 +708,7 @@ private:
 	unsigned		m_nIF1Mode;		// 0 = nunca, 1 = siempre, 2 = al insertar un cartucho
 	char			m_MDRPath[MICRODRIVES][MENU_PATH_LEN];
 	char			m_DSKPath[2][MENU_PATH_LEN];	// discos del +3 (A: y B:)
+	char			m_SAMPath[SAM_DRIVES][MENU_PATH_LEN];	// los del SAM Coupé (1 y 2)
 	char			m_TRDPath[BETA_DRIVES][MENU_PATH_LEN];	// discos del Beta 128 (A: a D:)
 	CHardDiskImage		m_HardDisk;			// tarjeta de la ZXMMC (+3e)
 	char			m_HDDPath[MENU_PATH_LEN];

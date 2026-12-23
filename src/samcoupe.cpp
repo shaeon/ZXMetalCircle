@@ -18,6 +18,7 @@
 
 #define BEEPER_LEVEL		9000		// (como el ZX81 y el Ace)
 #define KEYS_TSTATES		6000		// el teclado se mira cada milisegundo
+#define BOOT_FRAMES		500		// lo más que se espera a que arranque el disco (llega en unos 200)
 
 // La primera línea del cuadro que cabe en nuestra imagen (56 de borde arriba)
 #define FIRST_LINE		(SAM_TOP_LINES - BORDER_TOP)
@@ -29,6 +30,10 @@ static_assert (SAM_CELLS * 8 == SCREEN_WIDTH && SAM_BORDER_CELLS * 8 == BORDER_L
 // Fase S0: todavía no carga ficheros (los discos, en la S2)
 static const TFileType SAMFileTypes[] =
 {
+	{".mgt", FileDisk},
+	{".sad", FileDisk},
+	{".dsk", FileDisk},
+	{".zip", FileZip},
 	{0, FileUnknown}
 };
 
@@ -47,6 +52,7 @@ static const TFileType SAMFileTypes[] =
 #define SK_EQUALS	SK (5, 5)
 #define SK_QUOTES	SK (5, 6)
 #define SK_F0		SK (5, 7)
+#define SK_F9		SK (2, 7)
 #define SK_RETURN	SK (6, 0)
 #define SK_SEMICOLON	SK (6, 5)
 #define SK_COLON	SK (6, 6)
@@ -378,6 +384,11 @@ CSAMCoupe::CSAMCoupe (CZXKeyboard *pKeyboard)
 	m_nAttr (0),
 	m_nHPEN (0),
 	m_nTstates (0),
+	m_nFrameStart (0),
+	m_FDC1 (SAM_CLOCK),
+	m_FDC2 (SAM_CLOCK),
+	m_bDiskAccel (FALSE),
+	m_nBootFrames (0),
 	m_nAsicWake (0),
 	m_nKeysAt (0),
 	m_nResets (0),
@@ -388,6 +399,9 @@ CSAMCoupe::CSAMCoupe (CZXKeyboard *pKeyboard)
 	m_nDrawLine (0),
 	m_nDrawCell (0)
 {
+	m_pFDC[0] = &m_FDC1;
+	m_pFDC[1] = &m_FDC2;
+	m_pDisk[0] = m_pDisk[1] = 0;
 	memset (m_ROM, 0xFF, sizeof m_ROM);
 	memset (m_NoRead, 0xFF, sizeof m_NoRead);
 	memset (m_CLUT, 0, sizeof m_CLUT);
@@ -415,6 +429,8 @@ CSAMCoupe::CSAMCoupe (CZXKeyboard *pKeyboard)
 
 CSAMCoupe::~CSAMCoupe (void)
 {
+	delete m_pDisk[0];
+	delete m_pDisk[1];
 	delete [] m_pRAM;
 	delete [] m_pFront;
 	delete [] m_pBack;
@@ -464,6 +480,81 @@ const char *CSAMCoupe::CanSaveState (void) const
 
 // Los 128 colores: verde, rojo y azul con dos bits cada uno (los bits 2, 1 y 0
 // valen 2; los 6, 5 y 4, 4) y el bit 3, que suma 1 a los tres (de 0 a 7)
+////////////////////////////////////////////////////////////////////////////////
+// Los disquetes
+
+void CSAMCoupe::SetDisk (unsigned nUnit, CRawFloppy *pDisk)
+{
+	m_pFDC[nUnit]->SetDisk (pDisk, Now ());
+	delete m_pDisk[nUnit];
+	m_pDisk[nUnit] = pDisk;
+}
+
+const char *CSAMCoupe::InsertDisk (unsigned nUnit, const u8 *pData, unsigned nSize)
+{
+	if (nUnit >= SAM_DRIVES)
+	{
+		return N_("Unidad incorrecta");
+	}
+	CRawFloppy *pDisk = new CRawFloppy;
+	const char *pError = pDisk->Load (pData, nSize);
+	if (pError != 0)
+	{
+		delete pDisk;
+		return pError;
+	}
+	SetDisk (nUnit, pDisk);
+	return 0;
+}
+
+boolean CSAMCoupe::InsertBlankDisk (unsigned nUnit)
+{
+	if (nUnit >= SAM_DRIVES)
+	{
+		return FALSE;
+	}
+	CRawFloppy *pDisk = new CRawFloppy;
+	if (!pDisk->LoadBlank ())
+	{
+		delete pDisk;
+		return FALSE;
+	}
+	SetDisk (nUnit, pDisk);
+	return TRUE;
+}
+
+void CSAMCoupe::EjectDisk (unsigned nUnit)
+{
+	if (HasDisk (nUnit))
+	{
+		SetDisk (nUnit, 0);
+	}
+}
+
+void CSAMCoupe::BootDisk (void)
+{
+	Reset ();
+	m_nBootFrames = BOOT_FRAMES;
+}
+
+boolean CSAMCoupe::IsDiskSpinning (void) const
+{
+	return (m_pDisk[0] != 0 && m_FDC1.IsMotorOn ()) || (m_pDisk[1] != 0 && m_FDC2.IsMotorOn ());
+}
+
+boolean CSAMCoupe::IsDiskBusy (void) const
+{
+	for (unsigned i = 0; i < SAM_DRIVES; i++)
+	{
+		u64 nLast = m_pFDC[i]->GetLastUse ();
+		if (m_pDisk[i] != 0 && nLast != 0 && Now () - nLast < SAM_CLOCK * 3 / 10)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
 u32 CSAMCoupe::ColorRGB (u8 nColor)
 {
 	unsigned nHalf = (nColor >> 3) & 1;
@@ -916,6 +1007,13 @@ void CSAMCoupe::Reset (void)
 	m_nDebugFrames = 0;
 	m_CPU.reset ();
 	m_nLMPR = m_nHMPR = m_nVMPR = m_nLEPR = m_nHEPR = 0;
+	for (unsigned i = 0; i < SAM_DRIVES; i++)
+	{
+		m_pFDC[i]->Sync (Now ());
+		m_pFDC[i]->Reset ();
+	}
+	m_nFrameStart += m_nTstates;		// (el disco sigue girando)
+	m_nBootFrames = 0;
 	m_nBorder = 0;
 	UpdatePaging ();
 	UpdateContention ();
@@ -981,7 +1079,16 @@ void CSAMCoupe::RunFrame (void)
 	}
 
 	m_Audio.EndFrame (SAM_FRAME_TSTATES);
+	for (unsigned i = 0; i < SAM_DRIVES; i++)
+	{
+		m_pFDC[i]->Sync (Now ());
+	}
+	if (m_nBootFrames > 0 && (--m_nBootFrames == 0 || m_FDC1.IsBusy ()))
+	{
+		m_nBootFrames = 0;		// ya va (o no hay manera)
+	}
 	m_nTstates -= SAM_FRAME_TSTATES;
+	m_nFrameStart += SAM_FRAME_TSTATES;
 	m_nLineStart -= SAM_FRAME_TSTATES;
 	m_nKeysAt -= SAM_FRAME_TSTATES;
 	if (m_nAsicWake > 0)
@@ -1121,6 +1228,10 @@ uint8_t CSAMCoupe::inPort (uint16_t port)
 		if (m_nTstates - m_nKeysAt >= KEYS_TSTATES)
 		{
 			m_Keyboard.Read (m_Keys);
+			if (m_nBootFrames > 0)
+			{
+				m_Keys[SK_F9 >> 3] |= 1 << (SK_F9 & 7);
+			}
 			m_nKeysAt = m_nTstates;
 		}
 		u8 nKeys = 0;
@@ -1145,6 +1256,13 @@ uint8_t CSAMCoupe::inPort (uint16_t port)
 		}
 		break;
 	}
+
+	case 0xE0: case 0xE1: case 0xE2: case 0xE3:	// los disquetes
+	case 0xE4: case 0xE5: case 0xE6: case 0xE7:
+	case 0xF0: case 0xF1: case 0xF2: case 0xF3:
+	case 0xF4: case 0xF5: case 0xF6: case 0xF7:
+		nValue = m_pFDC[(nLow >> 4) & 1]->Read (nLow & 3, Now ());
+		break;
 
 	case 0xFA:	nValue = m_nLMPR;		break;
 	case 0xFB:	nValue = m_nHMPR;		break;
@@ -1257,6 +1375,17 @@ void CSAMCoupe::outPort (uint16_t port, uint8_t value)
 			m_nHEPR = value;
 			UpdatePaging ();
 			break;
+
+		case 0xE0: case 0xE1: case 0xE2: case 0xE3:	// los disquetes
+		case 0xE4: case 0xE5: case 0xE6: case 0xE7:
+		case 0xF0: case 0xF1: case 0xF2: case 0xF3:
+		case 0xF4: case 0xF5: case 0xF6: case 0xF7:
+		{
+			CWD1772 *pFDC = m_pFDC[(nLow >> 4) & 1];
+			pFDC->SetSide ((nLow >> 2) & 1, Now ());
+			pFDC->Write (nLow & 3, value, Now ());
+			break;
+		}
 
 		case 0xF8:				// la CLUT: el registro, en A8-A11
 		{

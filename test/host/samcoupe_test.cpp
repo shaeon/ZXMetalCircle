@@ -8,11 +8,13 @@
 //  - las INT del cuadro y de línea, y el puerto F9
 //  - los cuatro modos, la CLUT, el FLASH y un cambio de color a mitad de línea
 //  - el teclado: el del PC y las combinaciones del Spectrum
+//  - los disquetes: .MGT, .SAD y .DSK de ida y vuelta; el controlador, orden
+//    a orden y con sus tiempos; formatear; y arrancar uno con la ROM de verdad
 //  Con la de verdad (roms/samcoupe.rom): el arranque, con los instantes que se
 //  compararon con el modelo de SimCoupe (1500 cuadros, 1277244 accesos a los
 //  puertos, idénticos), y PRINT 2+2.
 //
-//   g++ $FLAGS -o samcoupe_test samcoupe_test.cpp $CORE $S/samcoupe.cpp roms_host.S
+//   g++ $FLAGS -o samcoupe_test samcoupe_test.cpp $CORE $S/samcoupe.cpp $S/wd1772.cpp $S/rawfloppy.cpp roms_host.S
 #include "samcoupe.h"
 #include "zxkeyboard.h"
 #include "palette.h"
@@ -87,6 +89,167 @@ static bool Spec (int r1, int b1, int r2, int b2, int r3, int b3, const char *pW
 	}
 	if (strcmp (Got, pWant) != 0) printf ("  %s\n", Got);
 	return strcmp (Got, pWant) == 0;
+}
+
+// ---------------------------------------------------------------------------
+// Los disquetes. El programa que mira el controlador es este: cada mirada, 40
+// t-states
+
+static u64 s_nTime = 6000000;
+static CWD1772 *W;
+static u8 Cmd (u8 nCommand, u8 *pRead = 0, const u8 *pWrite = 0, unsigned nMax = 0, unsigned *pDone = 0)
+{
+	W->Write (0, nCommand, s_nTime);
+	unsigned n = 0;
+	u8 s;
+	u64 nEnd = s_nTime + 30000000ULL;
+	while (((s = W->Read (0, s_nTime)) & 1) && s_nTime < nEnd)
+	{
+		if ((nCommand & 0x80) && (s & 2))
+		{
+			if (pWrite != 0)
+			{
+				W->Write (3, n < nMax ? pWrite[n] : 0x4E, s_nTime);
+				n++;
+			}
+			else if (pRead != 0)
+			{
+				u8 b = W->Read (3, s_nTime);
+				if (n < nMax) pRead[n] = b;
+				n++;
+			}
+		}
+		s_nTime += 40;
+	}
+	if (pRead != 0 && (nCommand & 0x80) && (s & 2))	// (el último, con la orden ya acabada)
+	{
+		u8 b = W->Read (3, s_nTime);
+		if (n < nMax) pRead[n] = b;
+		n++;
+	}
+	if (pDone != 0) *pDone = n;
+	return s;
+}
+static double Ms (u64 nFrom)		{ return (s_nTime - nFrom) / 6000.0; }
+
+static u8 Image[819200], Saved[2000000], SAD[819222];
+
+static void TestDisks (void)
+{
+	for (unsigned i = 0; i < sizeof Image; i++) Image[i] = i * 7 + i / 512 * 13;
+	CRawFloppy Disk;
+	const char *pExt;
+	chk ("un .MGT, de ida y vuelta", Disk.Load (Image, sizeof Image) == 0 && !Disk.IsModified ()
+	     && Disk.Save (Saved, sizeof Saved, &pExt) == sizeof Image && *pExt == 0 && memcmp (Saved, Image, sizeof Image) == 0);
+	memcpy (SAD, "Aley's disk backup\x02\x50\x0A\x08", 22);
+	for (unsigned t = 0; t < 160; t++) memcpy (SAD + 22 + (t % 2 * 80 + t / 2) * 5120, Image + t * 5120, 5120);
+	chk ("un .SAD, de ida y vuelta", Disk.Load (SAD, sizeof SAD) == 0 && Disk.Save (Saved, sizeof Saved, &pExt) == sizeof SAD
+	     && memcmp (Saved, SAD, sizeof SAD) == 0);
+	chk ("ni un fichero cualquiera ni uno cortado", Disk.Load (Image, 1000) != 0 && Disk.Load (SAD, 5000) != 0 && Disk.Load (Image, 0) != 0);
+
+	Disk.Load (Image, sizeof Image);
+	CWD1772 FDC (6000000);
+	W = &FDC;
+	W->SetDisk (&Disk, s_nTime);
+	u64 t = s_nTime;
+	u8 s = Cmd (0x00);			// RESTORE con arranque del motor
+	chk ("RESTORE: seis vueltas de motor, y en la pista 0", (s & 0xFD) == 0xA4 && Ms (t) > 1000 && Ms (t) < 1210);
+	W->Write (3, 20, s_nTime);
+	t = s_nTime;
+	s = Cmd (0x1B);				// SEEK 20 a 3 ms
+	chk ("SEEK: 20 pasos de 3 ms", (s & 0xFD) == 0xA0 && Ms (t) > 59.9 && Ms (t) < 60.2 && W->Read (1, s_nTime) == 20 && W->GetHeadCylinder () == 20);
+	chk ("y la comprueba, bien o mal", (Cmd (0x1F) & 0x18) == 0 && (W->Write (1, 33, s_nTime), W->Write (3, 33, s_nTime), Cmd (0x1F) & 0x18) == 0x10);
+	W->Write (1, 20, s_nTime);
+
+	u8 B[8192];
+	unsigned n;
+	W->Write (2, 7, s_nTime);
+	W->SetSide (1, s_nTime);
+	s = Cmd (0x80, B, 0, sizeof B, &n);
+	chk ("leer un sector", (s & 0x7D) == 0 && n == 512 && memcmp (B, Image + (20 * 2 + 1) * 5120 + 6 * 512, 512) == 0);
+	W->Write (2, 8, s_nTime);
+	t = s_nTime;
+	s = Cmd (0x90, B, 0, sizeof B, &n);
+	chk ("varios seguidos: del 8 al 10, y «no está»", (s & 0x7D) == 0x10 && n == 1536
+	     && memcmp (B, Image + (20 * 2 + 1) * 5120 + 7 * 512, 1536) == 0 && W->Read (2, s_nTime) == 11 && Ms (t) > 800 && Ms (t) < 1300);
+	W->Write (2, 5, s_nTime);
+	s = Cmd (0x80);				// nadie recoge los datos
+	chk ("sin recoger los datos: dato perdido", (s & 0x04) != 0);
+	s = Cmd (0xC0, B, 0, sizeof B, &n);
+	chk ("leer una cabecera: 6 bytes, y la pista al registro del sector", (s & 0x7D) == 0 && n == 6 && B[0] == 20 && B[1] == 1 && B[3] == 2
+	     && W->Read (2, s_nTime) == 20);
+	s = Cmd (0xE0, B, 0, sizeof B, &n);
+	chk ("leer la pista entera: 6250 bytes", (s & 0x7D) == 0 && n == 6250);
+
+	u8 Data[512];
+	for (unsigned i = 0; i < 512; i++) Data[i] = 255 - i;
+	W->Write (2, 3, s_nTime);
+	s = Cmd (0xA0, 0, Data, 512, &n);
+	W->Write (2, 3, s_nTime);
+	bool bWrite = (s & 0x7D) == 0 && n == 512 && Disk.IsModified ();
+	s = Cmd (0x80, B, 0, sizeof B, &n);
+	bWrite = bWrite && (s & 0x7D) == 0 && memcmp (B, Data, 512) == 0;
+	memcpy (Image + (20 * 2 + 1) * 5120 + 2 * 512, Data, 512);
+	chk ("grabar un sector: solo cambia ese", bWrite && Disk.Save (Saved, sizeof Saved, &pExt) == sizeof Image && memcmp (Saved, Image, sizeof Image) == 0);
+	W->Write (2, 3, s_nTime);
+	s = Cmd (0xA1, 0, Data, 512, &n);	// con la marca de borrado
+	s = Cmd (0x80, B, 0, sizeof B, &n);
+	chk ("con marca de borrado: el bit 5; y ya no cabe en un .MGT", (s & 0x7D) == 0x20
+	     && Disk.Save (Saved, sizeof Saved, &pExt) != 0 && strcmp (pExt, ".dsk") == 0);
+	unsigned nDSK = Disk.Save (Saved, sizeof Saved, &pExt);
+	CRawFloppy Copy;
+	static u8 Again[2000000];
+	chk ("el .DSK, de ida y vuelta", Copy.Load (Saved, nDSK) == 0 && Copy.Save (Again, sizeof Again, &pExt) == nDSK && *pExt == 0
+	     && memcmp (Saved, Again, nDSK) == 0);
+
+	// formatear la pista: 5 sectores de 1024, en el orden 1 3 5 2 4
+	static u8 F[6400];
+	unsigned f = 0;
+	auto Put = [&] (u8 b, unsigned nCount) { while (nCount-- > 0) F[f++] = b; };
+	Put (0x4E, 60);
+	for (u8 nSector : {1, 3, 5, 2, 4})
+	{
+		Put (0x00, 12); Put (0xF5, 3); Put (0xFE, 1); Put (20, 1); Put (1, 1); Put (nSector, 1); Put (3, 1); Put (0xF7, 1);
+		Put (0x4E, 22); Put (0x00, 12); Put (0xF5, 3); Put (0xFB, 1); Put (nSector * 16, 1024); Put (0xF7, 1); Put (0x4E, 40);
+	}
+	t = s_nTime;
+	s = Cmd (0xF8, 0, F, f, &n);
+	double nFormat = Ms (t);
+	W->Write (2, 4, s_nTime);
+	u8 s2 = Cmd (0x80, B, 0, sizeof B, &n);
+	chk ("formatear una pista a otra medida, y leerla", (s & 0x7D) == 0 && nFormat >= 200 && nFormat < 401 && (s2 & 0x7D) == 0 && n == 1024 && B[0] == 64 && B[1023] == 64);
+	s = Cmd (0xF8);
+	chk ("formatear sin mandar nada: dato perdido, sin tocar la pista", (s & 0x05) == 0x04 && (W->Write (2, 4, s_nTime), Cmd (0x80, B, 0, sizeof B, &n) & 0x7D) == 0);
+
+	bool bOn = W->IsMotorOn ();
+	s_nTime += 6000000 * 3 / 2;
+	W->Sync (s_nTime);
+	bOn = bOn && W->IsMotorOn ();
+	s_nTime += 6000000 * 7 / 10;
+	W->Sync (s_nTime);
+	chk ("el motor se para a las diez vueltas", bOn && !W->IsMotorOn ());
+	Cmd (0xD0);
+	chk ("D0 lo enciende (así mira SAMDOS si hay disco)", W->IsMotorOn ());
+	W->SetDisk (0, s_nTime);
+	W->Write (2, 1, s_nTime);
+	chk ("sin disquete, la lectura no acaba; D0 la deja", (Cmd (0x80) & 1) && !(Cmd (0xD0) & 1));
+
+	// un disco nuestro que arranca: el borde en rojo y un texto en la RAM
+	static u8 Boot[819200];
+	memset (Boot, 0, sizeof Boot);
+	static const u8 Code[] = {0xF3, 0x3E, 0x02, 0xD3, 0xFE, 0x21, 0x34, 0x12, 0x22, 0x00, 0x82, 0x18, 0xFE};	// DI; LD A,2; OUT (FE),A; ...
+	u8 *pSector = Boot + 4 * 2 * 5120;
+	memcpy (pSector + 9, Code, sizeof Code);
+	memcpy (pSector + 0x100, "BOOT", 4);
+	S->SetROM (ROM);
+	bool bBoot = S->InsertDisk (0, Boot, sizeof Boot) == 0;
+	S->BootDisk ();
+	for (unsigned i = 0; i < 600 && S->ReadMemory (0x8200) != 0x34; i++) run (1);
+	chk ("BootDisk: la ROM lo carga y salta a él", bBoot && S->ReadMemory (0x8200) == 0x34 && S->ReadMemory (0x8201) == 0x12);
+	chk ("InsertBlankDisk: vacío y por grabar", S->InsertBlankDisk (1) && S->HasDisk (1) && S->GetDisk (1)->IsModified ());
+	S->EjectDisk (0);
+	S->EjectDisk (1);
+	chk ("EjectDisk", !S->HasDisk (0) && !S->HasDisk (1) && !S->IsDiskSpinning ());
 }
 
 int main (void)
@@ -287,6 +450,7 @@ int main (void)
 		printf ("  imagen %08X\n", h);
 		chk ("PRINT 2+2: 4 y 0 OK", h == 0x26E93E29);
 	}
+	TestDisks ();
 	printf (s_nFails ? "HAY FALLOS\n" : "todo OK\n");
 	return s_nFails != 0;
 }

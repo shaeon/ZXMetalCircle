@@ -29,14 +29,15 @@ static bool OldBrowser (const char *n)
 	return AnyOf (n, {".tap", ".tzx", ".pzx", ".z80", ".sna", ".szx", ".csw", ".rom", ".mdr",
 			  ".mdv", ".dsk", ".vhd", ".img", ".raw", ".hdf", ".zip", ".p", ".sp", ".pok",
 			  ".scr",		// (.scr: añadido después, T4 de los Timex)
-			  ".trd", ".scl"});	// (.trd y .scl: después, el Beta 128 del Pentagon)
+			  ".trd", ".scl",	// (.trd y .scl: después, el Beta 128 del Pentagon)
+			  ".mgt", ".sad"});	// (y los del SAM Coupé)
 }
 
 // webserver.cpp, IsLoadable
 static bool OldWeb (const char *n)
 {
 	return AnyOf (n, {".tap", ".tzx", ".pzx", ".csw", ".z80", ".sna", ".szx", ".rom", ".mdr", ".mdv",
-			  ".dsk", ".vhd", ".img", ".raw", ".hdf", ".zip", ".p", ".sp", ".scr", ".trd", ".scl"});
+			  ".dsk", ".vhd", ".img", ".raw", ".hdf", ".zip", ".p", ".sp", ".scr", ".trd", ".scl", ".mgt", ".sad"});
 }
 
 // kernel.cpp, ZipLoadable (y webserver.cpp, IsZipEntryLoadable: la misma lista);
@@ -44,7 +45,7 @@ static bool OldWeb (const char *n)
 static bool OldZip (const char *pName, bool *pWritable)
 {
 	static const char *Ext[] = {".tap", ".tzx", ".pzx", ".csw", ".z80", ".sna", ".szx", ".rom", ".scr",
-				    ".dsk", ".mdr", ".mdv", ".trd", ".scl", ".vhd", ".img", ".raw", ".hdf"};
+				    ".dsk", ".mdr", ".mdv", ".trd", ".scl", ".mgt", ".sad", ".vhd", ".img", ".raw", ".hdf"};
 	unsigned nLen = strlen (pName);
 	*pWritable = false;
 	if (   (nLen > 2 && strcasecmp (pName + nLen - 2, ".p") == 0)
@@ -67,7 +68,7 @@ static bool OldZip (const char *pName, bool *pWritable)
 static int OldUnit (const char *n)
 {
 	if (AnyOf (n, {".tap", ".tzx", ".pzx", ".csw"}))	return 1;
-	if (AnyOf (n, {".dsk", ".trd", ".scl"}))		return 2;
+	if (AnyOf (n, {".dsk", ".trd", ".scl", ".mgt", ".sad"}))		return 2;
 	if (AnyOf (n, {".vhd", ".img", ".raw", ".hdf"}))	return 3;
 	if (AnyOf (n, {".rom"}))				return 4;
 	if (AnyOf (n, {".mdr", ".mdv"}))			return 5;
@@ -100,7 +101,8 @@ static TAction OldAction (const char *pPath)
 	if (strcasecmp (pExt, ".rom") == 0) return Cartridge;
 	if (strcasecmp (pExt, ".scr") == 0) return Screen;
 	if (strcasecmp (pExt, ".mdr") == 0 || strcasecmp (pExt, ".mdv") == 0) return Microdrive;
-	if (strcasecmp (pExt, ".dsk") == 0 || strcasecmp (pExt, ".trd") == 0 || strcasecmp (pExt, ".scl") == 0) return Disk;
+	if (strcasecmp (pExt, ".dsk") == 0 || strcasecmp (pExt, ".trd") == 0 || strcasecmp (pExt, ".scl") == 0
+	    || strcasecmp (pExt, ".mgt") == 0 || strcasecmp (pExt, ".sad") == 0) return Disk;
 	if (strcasecmp (pExt, ".zip") == 0) return Zip;
 	if (   strcasecmp (pExt, ".vhd") == 0 || strcasecmp (pExt, ".img") == 0
 	    || strcasecmp (pExt, ".raw") == 0 || strcasecmp (pExt, ".hdf") == 0) return HardDisk;
@@ -130,7 +132,7 @@ int main (void)
 
 	static const char *Ext[] = {".tap", ".tzx", ".pzx", ".csw", ".z80", ".sna", ".szx", ".sp", ".rom",
 				    ".mdr", ".mdv", ".dsk", ".vhd", ".img", ".raw", ".hdf", ".p", ".pok", ".zip",
-				    ".scr", ".txt", ".trd", ".scl", ".bin", ".tap.bak", ".zip.txt", ".z8", ""};
+				    ".scr", ".txt", ".trd", ".scl", ".mgt", ".sad", ".bin", ".tap.bak", ".zip.txt", ".z8", ""};
 	static const char *Base[] = {"juego", "JUEGO", "a", "x.sp", "x.p", ""};
 	unsigned nNames = 0, nBad = 0;
 	for (const char *b : Base)

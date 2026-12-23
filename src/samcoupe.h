@@ -20,6 +20,8 @@
 //    mientras dibuja la imagen y uno de cada 4 en el borde o con la pantalla
 //    apagada; en el modo 1, además, en franjas como las del Spectrum. La ROM,
 //    sin espera. Los puertos del ASIC (F8-FF), uno de cada 8.
+//  - Los disquetes: dos unidades de 3,5", cada una con su VL1772 (wd1772.h) en
+//    los puertos E0-E7 y F0-F7 (A2 es la cara).
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -35,6 +37,7 @@
 #include "z80.h"
 #include "z80operations.h"
 #include "debugtarget.h"
+#include "wd1772.h"
 
 class CZXKeyboard;
 
@@ -54,6 +57,7 @@ class CZXKeyboard;
 #define SAM_ROM_SIZE		0x8000
 #define SAM_PAGE_SIZE		0x4000
 #define SAM_PAGES		32		// 512K
+#define SAM_DRIVES		2
 
 // El teclado del SAM: 9 filas (la 8 son CONTROL y los cursores), 1 = pulsada.
 // Lo del PC llega por aquí (CHostInput) y va tecla a tecla a las del SAM; lo
@@ -105,7 +109,7 @@ public:
 	unsigned GetClockFreq (void) const override
 		{ return m_bExactSpeed ? SAM_CLOCK : SAM_FRAME_TSTATES * 50; }
 	unsigned GetFrameTstates (void) const override	{ return SAM_FRAME_TSTATES; }
-	boolean IsAccelerating (void) const override	{ return FALSE; }
+	boolean IsAccelerating (void) const override	{ return m_bDiskAccel && IsDiskBusy (); }
 	CMachineInput *GetInput (void) override		{ return &m_Keyboard; }
 	const TFileType *GetFileTypes (void) const override;
 	unsigned GetStateFormats (void) const override	{ return 0; }
@@ -117,6 +121,20 @@ public:
 	void Reset (void) override;		// (el botón: la RAM se queda)
 	void PowerOn (void);			// (con la RAM como al encender)
 	unsigned GetResetCount (void) const override	{ return m_nResets; }
+
+	// Los disquetes (0 y 1). InsertDisk da 0 o el error (N_)
+	const char *InsertDisk (unsigned nUnit, const u8 *pData, unsigned nSize);
+	boolean InsertBlankDisk (unsigned nUnit);
+	void EjectDisk (unsigned nUnit);
+	boolean HasDisk (unsigned nUnit) const		{ return nUnit < SAM_DRIVES && m_pDisk[nUnit] != 0; }
+	CRawFloppy *GetDisk (unsigned nUnit)		{ return m_pDisk[nUnit]; }
+	boolean IsDiskSpinning (void) const;		// el motor, con un disco dentro
+	boolean IsDiskBusy (void) const;		// en uso (hace menos de 0,3 s)
+	// Reset, y F9 (BOOT) pulsada hasta que se mueva el disco: arranca de él
+	void BootDisk (void);
+	void SetDiskAcceleration (boolean bOn)		{ m_bDiskAccel = bOn; }
+	boolean GetDiskAcceleration (void) const	{ return m_bDiskAccel; }
+
 	TPixel *GetScreenBuffer (void) override		{ return m_pFront; }
 	TWideLines *GetWideLines (void) override	{ return m_pFrontWide; }
 	CAudioMixer *GetAudio (void) override		{ return &m_Audio; }
@@ -189,6 +207,8 @@ private:
 	void OutBorder (u8 nValue);
 	void OutVMPR (u8 nValue);
 	void AsicData (u8 Data[4]) const;	// lo que lee el ASIC ahora mismo
+	void SetDisk (unsigned nUnit, CRawFloppy *pDisk);
+	u64 Now (void) const			{ return m_nFrameStart + m_nTstates; }
 	u8 LightPen (boolean bLine) const;	// los puertos F8 (LPEN) y 1F8 (HPEN)
 
 private:
@@ -223,6 +243,12 @@ private:
 	TPixel m_RGB[128];
 
 	int m_nTstates;				// del cuadro
+	u64 m_nFrameStart;			// los de los cuadros de antes (el disco)
+	CWD1772 m_FDC1, m_FDC2;
+	CWD1772 *m_pFDC[SAM_DRIVES];
+	CRawFloppy *m_pDisk[SAM_DRIVES];
+	boolean m_bDiskAccel;
+	unsigned m_nBootFrames;			// los que quedan para que arranque el disco
 	int m_nAsicWake;			// el ASIC despierta en este t-state (contando desde este cuadro)
 	u8 m_Keys[9];				// el teclado, leído hace poco (cada milisegundo)
 	int m_nKeysAt;
