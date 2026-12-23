@@ -8,6 +8,7 @@
 //
 #include "audiomixer.h"
 #include "tsfm.h"
+#include "saa1099.h"
 
 #define AY_STEP_TSTATES	16
 #define TAPE_LEVEL	2500	// la cinta suena más baja que el beeper
@@ -17,6 +18,7 @@ CAudioMixer::CAudioMixer (void)
 	m_pAY (0),
 	m_pAY2 (0),
 	m_pFM (0),
+	m_pSAA (0),
 	m_pTape (0),
 	m_pEarInput (0),
 	m_bTapeSound (TRUE),
@@ -208,6 +210,13 @@ void CAudioMixer::Emit (void)
 		nL += nFM;
 		nR += nFM;
 	}
+	if (m_pSAA != 0)
+	{
+		int nLeft, nRight;
+		m_pSAA->Sample (m_nLastTstate, &nLeft, &nRight);
+		nL += nLeft;
+		nR += nRight;
+	}
 	m_nAccLeft = m_nAccRight = m_nAccCount = 0;
 	m_nAccBeeper = 0;
 
@@ -232,6 +241,10 @@ void CAudioMixer::EndFrame (int nTstatesFrame)
 {
 	AdvanceTo (nTstatesFrame);
 	m_nLastTstate -= nTstatesFrame;
+	if (m_pSAA != 0)
+	{
+		m_pSAA->EndFrame (nTstatesFrame);
+	}
 }
 
 void CAudioMixer::AddFrame (const int *pLeft, const int *pRight, unsigned nSlots)

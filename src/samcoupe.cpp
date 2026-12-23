@@ -461,6 +461,7 @@ void CSAMCoupe::SetRAMSize (unsigned nKB)
 void CSAMCoupe::ConfigureAudio (void)
 {
 	m_Audio.Configure (GetClockFreq (), 0);
+	m_Audio.SetSAA (&m_SAA);
 }
 
 const TFileType *CSAMCoupe::GetFileTypes (void) const
@@ -1026,6 +1027,7 @@ void CSAMCoupe::Reset (void)
 	m_nAsicWake = SAM_ASIC_STARTUP;
 	m_Audio.Reset ();
 	m_Audio.SetBeeper (0);
+	m_SAA.Reset ();
 	m_nResets++;
 }
 
@@ -1423,6 +1425,18 @@ void CSAMCoupe::outPort (uint16_t port, uint8_t value)
 
 		case 0xFE:
 			OutBorder (value);
+			break;
+
+		case 0xFF:				// el SAA1099
+			m_Audio.AdvanceTo (m_nTstates);
+			if (port & 0x100)
+			{
+				m_SAA.WriteAddress (value, m_nTstates);
+			}
+			else
+			{
+				m_SAA.WriteData (value, m_nTstates);
+			}
 			break;
 
 		default:

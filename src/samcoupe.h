@@ -20,6 +20,8 @@
 //    mientras dibuja la imagen y uno de cada 4 en el borde o con la pantalla
 //    apagada; en el modo 1, además, en franjas como las del Spectrum. La ROM,
 //    sin espera. Los puertos del ASIC (F8-FF), uno de cada 8.
+//  - El sonido: el SAA1099 (saa1099.h; puerto FF, y con A8, el registro) y el
+//    altavoz (el bit 4 de FE).
 //  - Los disquetes: dos unidades de 3,5", cada una con su VL1772 (wd1772.h) en
 //    los puertos E0-E7 y F0-F7 (A2 es la cara).
 //
@@ -38,6 +40,7 @@
 #include "z80operations.h"
 #include "debugtarget.h"
 #include "wd1772.h"
+#include "saa1099.h"
 
 class CZXKeyboard;
 
@@ -219,6 +222,7 @@ private:
 	boolean m_bFrameOpen;
 	unsigned m_nDebugFrames;
 	CAudioMixer m_Audio;
+	CSAA1099 m_SAA;
 
 	u8 m_ROM[SAM_ROM_SIZE];
 	u8 *m_pRAM;				// 512K

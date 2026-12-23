@@ -230,12 +230,13 @@ El **Jupiter Ace** (Jupiter Cantab, 1982), de Richard Altwasser y Steven Vickers
 
 ## SAM Coupé
 
-El **SAM Coupé** (Miles Gordon Technology, 1989), el que quiso ser el sucesor del Spectrum: un Z80 a 6 MHz, 256K o 512K de RAM, 128 colores y pantallas de 256 x 192 con 16 colores o de 512 x 192 con 4. Es su propia máquina, no un modelo de Spectrum. **Va por fases**: ya funcionan su BASIC y sus disquetes; todavía no tiene el sonido SAA1099, ni cintas o snapshots.
+El **SAM Coupé** (Miles Gordon Technology, 1989), el que quiso ser el sucesor del Spectrum: un Z80 a 6 MHz, 256K o 512K de RAM, 128 colores y pantallas de 256 x 192 con 16 colores o de 512 x 192 con 4. Es su propia máquina, no un modelo de Spectrum. **Va por fases**: ya funcionan su BASIC, sus disquetes y su sonido; todavía no tiene cintas ni snapshots.
 
 - **Arrancarlo**: F7, marca «Otros», «SAM Coupé», o `model=sam`. Su ROM (la 3.0, `roms/samcoupe.rom`) viene con el emulador. Al salir las franjas de colores, cualquier tecla lleva al BASIC.
 - **Memoria** (en sus opciones, `samram=`): 512K (de fábrica) o 256K. Al cambiarla se apaga y se enciende. F12 es su botón de reset (la memoria se queda como estaba).
 - **Disquetes**: `.mgt`, `.sad` y `.dsk`, también dentro de un ZIP. Al abrir uno desde el navegador o la web va a la unidad 1 y arranca solo (reset y F9, `BOOT`); desde otra máquina, los `.mgt` y los `.sad` pasan al SAM (un `.dsk`, solo con el SAM ya en marcha: si no, es del +3). El disco tiene que llevar su DOS, como en la máquina de verdad (`53 No DOS` si no lo lleva). En Unidades (`Alt+U`) se ponen y se quitan los dos, sin reset; `Alt+F`, uno nuevo de 800K, ya formateado y vacío; `Alt+E` los saca. Lo que se graba va al mismo fichero al parar el motor (los nuevos, a `saves/disk_NNN.mgt`). Si se formatea a otra medida que no cabe en un `.mgt` o un `.sad`, se guarda aparte, en un `.dsk` a su lado.
 - **Acelerar disquetes** (en sus opciones, `diskaccel=1`): mientras se usa el disco, la emulación va lo más deprisa que puede. Sin ella, a la velocidad de verdad: unos 18 KB por segundo.
+- **Sonido**: el SAA1099, con sus seis canales en estéreo, el ruido y las envolventes, y el altavoz (`BEEP`).
 - **Teclado del PC**: cada tecla del SAM en la suya. F0-F9, en el teclado numérico; los cursores, `ESC`, `TAB`, `CAPS` (Bloq Mayús) y `DELETE` (borrar), en las suyas; `SYMBOL`, el Ctrl izquierdo; `CONTROL`, el derecho; `EDIT`, la tecla Menú; `INV`, Insert; Supr, borrar a la derecha; Inicio y Fin, los de la línea.
 - **Teclado de GPIO** (o cualquiera de 40 teclas): `SYMBOL SHIFT` y una tecla dan el mismo signo que en el Spectrum. `CAPS SHIFT` + 5, 6, 7 y 8, los cursores; + 0, `DELETE`; + 1, `EDIT`; + 2, `CAPS`; + 3, `TAB`; + 4, `INV`; + ESPACIO, `ESC`. Con `CAPS SHIFT` y `SYMBOL SHIFT` a la vez, un número es F0-F9, y una letra, esa letra con `CONTROL`.
 - **Mandos**: los de Kempston y Fuller van a su joystick 1 (las teclas 6, 7, 8, 9 y 0).

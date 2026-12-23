@@ -10,6 +10,8 @@
 //  - el teclado: el del PC y las combinaciones del Spectrum
 //  - los disquetes: .MGT, .SAD y .DSK de ida y vuelta; el controlador, orden
 //    a orden y con sus tiempos; formatear; y arrancar uno con la ROM de verdad
+//  - el SAA1099: tonos, ruido, envolventes, el registro 28 y por los puertos
+//    (se comparó aparte con SAASound a 64x-4096x y con sus discos de prueba)
 //  Con la de verdad (roms/samcoupe.rom): el arranque, con los instantes que se
 //  compararon con el modelo de SimCoupe (1500 cuadros, 1277244 accesos a los
 //  puertos, idénticos), y PRINT 2+2.
@@ -252,6 +254,105 @@ static void TestDisks (void)
 	chk ("EjectDisk", !S->HasDisk (0) && !S->HasDisk (1) && !S->IsDiskSpinning ());
 }
 
+// ---------------------------------------------------------------------------
+// El SAA1099
+
+static void SAA (CSAA1099 &rChip, u8 nReg, u8 nValue, int t = 0)
+{
+	rChip.WriteAddress (nReg, t);
+	rChip.WriteData (nValue, t);
+}
+
+static void TestSAA (void)
+{
+	static CSAA1099 C;
+	int l, r;
+	// 440 Hz: octava 3, tono 227 -> medio periodo de 284 x 32 = 9088 ciclos
+	SAA (C, 28, 2); SAA (C, 8, 227); SAA (C, 16, 3); SAA (C, 0, 0x8F); SAA (C, 20, 1); SAA (C, 28, 1);
+	int nEdges = 0, nFirst = -1, nLast = 0, nMaxL = 0, nMaxR = 0, nPrev = 1;
+	for (int t = 3; t <= 119808; t += 3)		// (de 4 en 4 ciclos)
+	{
+		C.Sample (t, &l, &r);
+		nMaxL = l > nMaxL ? l : nMaxL;
+		nMaxR = r > nMaxR ? r : nMaxR;
+		int nLevel = l > 0;
+		if (nLevel != nPrev)
+		{
+			nEdges++;
+			nFirst = nFirst < 0 ? t : nFirst;
+			nLast = t;
+			nPrev = nLevel;
+		}
+	}
+	chk ("SAA: un tono de 440 Hz, exacto; el volumen de cada lado", nEdges == 17 && (nLast - nFirst) * 4 / 3 == 16 * 9088 && nMaxL == 480 * 11 && nMaxR == 256 * 11);
+
+	C.Reset ();
+	SAA (C, 28, 2); SAA (C, 8, 0); SAA (C, 16, 0); SAA (C, 0, 0xFF); SAA (C, 20, 1); SAA (C, 28, 1);
+	int nHalf0 = 511 * 256 * 3 / 4, nHalf5 = (511 - 100) * 8 * 3 / 4;
+	SAA (C, 16, 5, 100);			// octava y luego tono: el tono, un cambio después
+	SAA (C, 8, 100, 110);
+	C.Sample (nHalf0 - 1, &l, &r);
+	bool bLate = l == 480 * 11;		// (sigue el primer medio periodo)
+	C.Sample (nHalf0 + 2, &l, &r);
+	C.Sample (nHalf0 + 10, &l, &r);
+	bLate = bLate && l == 0;
+	C.Sample (nHalf0 + nHalf5 + 10, &l, &r);
+	C.Sample (nHalf0 + nHalf5 + 20, &l, &r);
+	chk ("SAA: lo escrito espera al siguiente cambio del tono", bLate && l == 480 * 11);
+
+	C.Reset ();
+	SAA (C, 0, 0xFF); SAA (C, 21, 1); SAA (C, 28, 1);
+	int nOn = 0, nCount = 0;
+	for (int t = 192; t <= 119808; t += 192, nCount++)	// (un paso del ruido: 256 ciclos)
+	{
+		C.Sample (t, &l, &r);
+		nOn += l > 0;
+	}
+	chk ("SAA: ruido, la mitad del tiempo más o menos", nOn > nCount * 4 / 10 && nOn < nCount * 6 / 10);
+
+	// envolvente con reloj externo (elegir el registro 24): 16 escalones
+	C.Reset ();
+	SAA (C, 2, 0xFF); SAA (C, 28, 1); SAA (C, 24, 0x80 | 0x20 | 3 << 1);
+	int Levels[17];
+	for (int i = 0; i < 17; i++)
+	{
+		C.Sample (100 + i * 100, &l, &r);
+		C.Sample (110 + i * 100, &l, &r);
+		Levels[i] = l;
+		C.WriteAddress (24, 110 + i * 100);
+	}
+	bool bDown = Levels[0] == 53 * 8 * 11 && Levels[15] == 0 && Levels[16] == Levels[0];
+	for (int i = 1; i < 16; i++) bDown = bDown && Levels[i] < Levels[i - 1];
+	chk ("SAA: la envolvente que baja, 16 escalones y vuelta a empezar", bDown);
+	SAA (C, 28, 3, 3000);
+	C.Sample (3010, &l, &r);
+	C.Sample (3020, &l, &r);
+	chk ("SAA: el registro 28 lo para", l == 0 && r == 0);
+
+	// por los puertos del SAM, con la máquina parada en una HALT
+	S->SetROM (ROM);
+	run (150);
+	S->GetAudio ()->ClearBuffer ();
+	auto Reg = [] (u8 nReg, u8 nValue) { Out (0x1FF, nReg); Out (0xFF, nValue); };
+	Reg (8, 227); Reg (16, 3); Reg (0, 0x0F); Reg (20, 1); Reg (28, 1);
+	run (5);
+	S->RunFrame ();
+	const s16 *pBuffer = S->GetAudio ()->GetBuffer ();
+	int nPeakL = 0, nPeakR = 0;
+	for (unsigned i = 0; i < S->GetAudio ()->GetFrameCount (); i++)
+	{
+		nPeakL = pBuffer[2 * i] > nPeakL ? pBuffer[2 * i] : nPeakL;
+		nPeakR = pBuffer[2 * i + 1] > nPeakR ? pBuffer[2 * i + 1] : nPeakR;
+	}
+	S->GetAudio ()->ClearBuffer ();
+	S->Reset ();
+	S->RunFrame ();
+	bool bQuiet = true;
+	for (unsigned i = 0; i < 2 * S->GetAudio ()->GetFrameCount (); i++) bQuiet = bQuiet && pBuffer[i] == 0;
+	S->GetAudio ()->ClearBuffer ();
+	chk ("SAA: por los puertos 1FF y FF, a la izquierda; el reset lo calla", nPeakL > 1500 && nPeakL < 6000 && nPeakR < 50 && bQuiet);
+}
+
 int main (void)
 {
 	S = new CSAMCoupe (&Kbd);
@@ -451,6 +552,7 @@ int main (void)
 		chk ("PRINT 2+2: 4 y 0 OK", h == 0x26E93E29);
 	}
 	TestDisks ();
+	TestSAA ();
 	printf (s_nFails ? "HAY FALLOS\n" : "todo OK\n");
 	return s_nFails != 0;
 }

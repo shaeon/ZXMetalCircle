@@ -19,6 +19,7 @@
 #define COVOX_SCALE		28	// 256 pasos: de pico a pico, más o menos un canal del AY
 
 class CTurboSoundFM;
+class CSAA1099;
 
 class CAudioMixer
 {
@@ -30,6 +31,8 @@ public:
 	void Configure (unsigned nClockFreq, CAY8912 *pAY, CAY8912 *pAY2 = 0);
 	// TurboSound FM: su FM se suma al AY (0 = no)
 	void SetFM (CTurboSoundFM *pFM)		{ m_pFM = pFM; }
+	// El SAA1099 del SAM Coupé, sumado (0 = no); va con los t-states del cuadro
+	void SetSAA (CSAA1099 *pSAA)		{ m_pSAA = pSAA; }
 	void Reset (void);
 
 	// Avanza la generación de audio hasta el t-state indicado del cuadro actual
@@ -105,6 +108,7 @@ private:
 	CAY8912 *m_pAY;
 	CAY8912 *m_pAY2;
 	CTurboSoundFM *m_pFM;
+	CSAA1099 *m_pSAA;
 	CTape *m_pTape;
 	CEarInput *m_pEarInput;
 	boolean m_bTapeSound;
