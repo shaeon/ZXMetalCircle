@@ -361,6 +361,8 @@ CKernel::CKernel (void)
 	m_pZX81Machine = 0;
 	m_pJupiterAce = 0;
 	m_pAceROM = 0;
+	m_pSAM = 0;
+	m_pSAMROM = 0;
 	m_bKiosk = FALSE;
 	m_nKioskIdleFrames = m_nIdleFrames = 0;
 	m_nAutorunWait = -1;
@@ -971,7 +973,7 @@ void CKernel::ParseOptions (void)
 	}
 	else if (FindOtherModel (pModel) < OtherModelCount)
 	{
-		m_nStartOther = FindOtherModel (pModel);	// el ZX81, el ZX80 o el Ace, al empezar (Run)
+		m_nStartOther = FindOtherModel (pModel);	// el ZX81, el ZX80, el Ace o el SAM, al empezar (Run)
 	}
 	m_bKiosk = m_Options.GetAppOptionDecimal ("kiosk", 0) == 1;	// (modo kiosco: kernelautorun.cpp)
 
@@ -2278,9 +2280,12 @@ void CKernel::UpdateStatusLines (void)
 			}
 			else if (strcmp (ShortHelp[i].pKey, "F11") == 0)
 			{
-				pDescription = IsJupiterAceActive () ? (const char *) NotHere : T ("Arrancar el papel (impresora)");
+				pDescription = IsJupiterAceActive () || IsSAMActive () ? (const char *) NotHere : T ("Arrancar el papel (impresora)");
 			}
-			else if (strcmp (ShortHelp[i].pKey, "F9") == 0)
+			else if (   strcmp (ShortHelp[i].pKey, "F9") == 0
+				 || (IsSAMActive () && (   strcmp (ShortHelp[i].pKey, "F2/F3") == 0	// (aún)
+							|| strcmp (ShortHelp[i].pKey, "F6") == 0
+							|| strcmp (ShortHelp[i].pKey, "F8") == 0)))
 			{
 				pDescription = NotHere;
 			}
@@ -4139,6 +4144,13 @@ void CKernel::ApplySetting (unsigned nIndex)
 		if (m_pJupiterAce != 0)
 		{
 			ConfigureJupiterAce ();	// (la memoria: con reset)
+		}
+	}
+	else if (strcmp (pKey, "samram") == 0)
+	{
+		if (m_pSAM != 0)
+		{
+			ConfigureSAM ();	// (la memoria: apaga y enciende)
 		}
 	}
 	else if (strcmp (pKey, "acesound") == 0)
@@ -7492,7 +7504,7 @@ void CKernel::ApplySpeaker (void)
 	if (strcmp (m_Speaker, "beeper") == 0)		Speaker = CAudioMixer::SpeakerBeeper;
 	else if (strcmp (m_Speaker, "tv") == 0)		Speaker = CAudioMixer::SpeakerTV;
 	else if (strcmp (m_Speaker, "off") == 0)	Speaker = CAudioMixer::SpeakerOff;
-	else if (m_pZX81Machine != 0 && m_pMachine == m_pZX81Machine)
+	else if ((m_pZX81Machine != 0 && m_pMachine == m_pZX81Machine) || IsSAMActive ())	// (el SAM, también)
 	{
 		Speaker = CAudioMixer::SpeakerTV;
 	}
@@ -8061,6 +8073,13 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	if (Action == ActionTapePlayStop && IsRealZX81Active ())
 	{
 		ShowMessage (T ("La cinta arranca sola con LOAD"));
+		return;
+	}
+
+	// F6 con el SAM Coupé: sus cintas aún no van
+	if (Action == ActionTapeMode && IsSAMActive ())
+	{
+		SpectrumOnly ();
 		return;
 	}
 

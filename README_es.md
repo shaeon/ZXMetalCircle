@@ -55,6 +55,7 @@ La licencia y los créditos también se ven en el propio emulador: F1 y luego **
 - **ULA, contención, bus flotante, paginación y AY-3-8912**: portados a C++ desde [JSpeccy](https://github.com/jsanchezv/JSpeccy), de José Luis Sánchez.
 - **ROMs**: las de JSpeccy (Spectrum e Interface 1); las del Spectrum+ español, el 128K español, el +2A/+3 español, el Inves Spectrum+ y el Pentagon 128 y el TR-DOS 5.04T, las de ZEsarUX (César Hernández; la del Pentagon, también en MAME y ESPectrum, y la de TR-DOS tienen un copyright poco claro); la ROM de servicio Gluk 6.61 de los Pentagon 512 y 1024 (Mr Gluk), la de Unreal Speccy Portable y MiSTer (en la misma situación); la 2.95 del Scorpion ZS-256, la de ZEsarUX, y la ProfROM 4.01 del Scorpion (MOA), la de Unreal Speccy (en la misma situación); la ROM 1.05a del General Sound (Stinger, 1997, con los arreglos de 2007), la de ZEsarUX (en la misma situación). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
 - **Jupiter Ace**: el byte del bus en el modo 2 de interrupción (las dos RAM de vídeo, con OR) y la lectura a medias de la RAM de caracteres siguen lo que averiguó Pedro Gimeno (Retrocomputing Stack Exchange, pregunta 20350); `tools/jtap2sptap.py` es suyo (CC0, dominio público), limpio.
+- **SAM Coupé**: los tiempos y el comportamiento del ASIC siguen a [SimCoupe](https://github.com/simonowen/simcoupe), de Simon Owen, Dave Laundon y Allan Skillman (GPL 2 o posterior). Su ROM 3.0, del Dr. Andy Wright, que deja distribuirla, es la del repositorio [samrom](https://github.com/simonowen/samrom) (GPL 2, con su código fuente).
 - **Circle**: Rene Stange (GPL 3). El arreglo de Circle para el DHCP con un checksum UDP mal puesto viene de **MetalNext**, de David Crespo (GPL 3).
 
 ## Asistencia de IA y recursos
@@ -85,6 +86,7 @@ Hecho:
 - Inves Spectrum+ de Investrónica: sin contención, con los tiempos de su imagen (medidos con analizador lógico por imd.guru), RAM debajo de la ROM, el OUT al puerto 254 con AND de la memoria y las demás rarezas de su chip TAHC10 (ver la guía 12).
 - Spec256 (en F7, «Otros»): juegos de 48K y de 128K a 256 colores sin choque de atributos, con el `.256` de Alberto Conde, el paquete clásico de Spec256 y EmuZWin (`.GFX` + `.SNA` + `.CFG` + `.B00`…) o el `.ezx` de EmuZWin, con sus fondos y su mezcla de colores; F8 los graba en un `.256` (ver la guía 12; los juegos no vienen con el emulador).
 - Jupiter Ace (en F7, «Otros»): su propia máquina, con Forth, de 3K a 51K, sus cintas `.tap` y `.tzx` (al instante o de verdad), SAVE a la SD y sus snapshots `.ace`. Su ROM no viene con el emulador: está en <https://jupiter-ace.co.uk/roms.html> («ACE ROM 8K») y se copia con el nombre `roms/jupiterace.rom` (ver la guía 12).
+- SAM Coupé (en F7, «Otros»), en su primera fase: su propia máquina, con 256K o 512K, los cuatro modos de pantalla (también el de 512 x 192), sus 128 colores y su BASIC. Todavía sin sonido SAA ni discos (ver la guía 12).
 - Timex TC2048, TC2068, Timex Sinclair 2068 y Unipolbrit Komputer 2086: los modos de vídeo del SCLD (segunda pantalla, color de 8×1 y alta resolución de 512 puntos), el AY y los joysticks Timex del 2068, cartuchos .DCK (DOCK, EXROM y HOME), snapshots con su modo de vídeo, carga en silencio como los de verdad y el teclado propio del 2068 (ver la guía 12).
 - Pentagon 128, 512 y 1024, el clon ruso más extendido: sus tiempos (71680 T, 48,83 cuadros por segundo), sin contención, el puerto FF de fábrica o con la modificación «puerto #FF», 512 KB en el 512 y 1 MB con el puerto EFF7, 16 colores, el reloj CMOS y el turbo a 7 MHz en el 1024, Covox, su ROM con el menú del Pentagon y su **Beta 128 con TR-DOS** (también en los 48K y 128K, como en ESPectrum): discos .TRD y .SCL que arrancan al abrirlos y grabación en el disco (ver la guía 12).
 - Scorpion ZS-256, el otro gran clon ruso (en F7, con los Pentagon en «Rusos»): 256 KB con el puerto 1FFD, su ROM de 64 KB con el monitor de servicio y su Beta 128 dentro con su propia TR-DOS, el botón MAGIC (F5) con el monitor de servicio, Covox en el DD, sin contención; y, si se quiere, el Turbo+ (7 MHz), la ProfROM 4.01 y la interfaz de disco duro SMUC.
@@ -258,6 +260,7 @@ src/timexdock.*      cartuchos .DCK de los Timex
 src/cmos.*           reloj CMOS del Pentagon 1024
 src/zx81.*           ZX81+ de Paul Farrow (el ZX81 en un 128K)
 src/zx81machine.*    ZX81 y ZX80 de verdad (ULA de picozx81)
+src/samcoupe.*       SAM Coupé (según SimCoupe)
 src/zxprinter.*      ZX Printer
 src/palette.h        colores del Spectrum y de ULAplus (RGB565)
 src/roms.S           ROMs embebidas

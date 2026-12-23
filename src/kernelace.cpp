@@ -125,6 +125,7 @@ boolean CKernel::StartOtherModel (TOtherModel Model)
 	{
 	case OtherZX81Plus:	return StartZX81 (0);
 	case OtherJupiterAce:	return StartJupiterAce ();
+	case OtherSAMCoupe:	return StartSAM ();
 	default:		return Model < OtherZX81Plus && StartRealZX81 (Model);
 	}
 }
@@ -135,6 +136,10 @@ TOtherModel CKernel::ActiveOtherModel (void) const
 	if (IsJupiterAceActive ())
 	{
 		return OtherJupiterAce;
+	}
+	if (IsSAMActive ())
+	{
+		return OtherSAMCoupe;
 	}
 	if (IsRealZX81Active ())
 	{

@@ -237,6 +237,11 @@ void CKernel::MachineStatusLines (void)
 		ZX81StatusLines ();
 		return;
 	}
+	if (IsSAMActive ())
+	{
+		SAMStatusLines ();
+		return;
+	}
 	if (IsJupiterAceActive ())
 	{
 		Line.Format (T ("Modelo: |%s| (|%uK|)"), m_pMachine->GetName (), 3 + m_pJupiterAce->GetRAMExpansion ());
@@ -445,6 +450,10 @@ void CKernel::UpdateModelAvailable (void)
 	if (IsJupiterAceROMPresent ())
 	{
 		nMask |= 1U << (ModelCount + OtherJupiterAce);
+	}
+	if (IsSAMROMPresent ())
+	{
+		nMask |= 1U << (ModelCount + OtherSAMCoupe);
 	}
 	m_Menu.SetModelAvailable (nMask);
 	m_Settings.SetModelAvailable (nMask);		// (y la configuración desde la web)

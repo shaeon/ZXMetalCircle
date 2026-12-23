@@ -113,6 +113,8 @@ emuladores del ZX81.
 
  zx80.rom         4096 bytes  Sinclair ZX80        En F7, "(falta la ROM)".
 
+ samcoupe.rom    32768 bytes  SAM Coupe            En F7, "(falta la ROM)".
+
 Si borras alguna por error, la tienes en el zip de ZXMetalCircle
 (carpeta roms de zxcircle-sd.zip).
 
@@ -188,6 +190,9 @@ solo funcionan si la ROM tiene las rutinas estandar en su sitio.
              (zx81.edition2.rom y zx81.edition1.rom): CRC32 522c37b8 y
              fcbbd617.
  zx80.rom    ROM del ZX80 (4K) de EightyOne y sz81. CRC32: 4c7fc597.
+ samcoupe.rom ROM 3.0 del SAM Coupe, del Dr. Andy Wright, que deja
+             distribuirla (github.com/simonowen/samrom, GPL 2, con su
+             codigo fuente). CRC32: e535c25d.
  uk2086.rom  ROM del Unipolbrit Komputer 2086 de MAME: uk2086_h.rom (HOME,
              CRC32 5ddc0ca2, «wersja 1.2») y ts2068_x.rom (la EXROM del
              TS2068, CRC32 ae16233a) seguidas. CRC32: 74cc2d78. Tambien

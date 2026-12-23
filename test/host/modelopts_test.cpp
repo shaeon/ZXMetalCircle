@@ -319,6 +319,9 @@ int main (void)
 	S.SetValue ("savetrap", "1");
 	bSave = bSave && Shows ("zx81save");
 	chk ("Ace: «Memoria» y «Sonido» en sus opciones", Shows ("aceram") && Shows ("acesound") && S.HasModelOptions ());
+	Model ("sam");
+	chk ("SAM Coupé: «Memoria» en sus opciones; ni las del Ace ni las cintas", Shows ("samram") && S.HasModelOptions ()
+	     && !Shows ("aceram") && !Shows ("acesound") && !Shows ("tape") && !Shows ("savetrap") && !Shows ("zx81save"));
 	Model ("48k");
 	chk ("«Modo del SAVE»: ZX81 y Ace con «SAVE a la SD»; sin ella o en el 48K, en gris", bSave && !Shows ("zx81save") && !Shows ("acesound"));
 

@@ -58,6 +58,8 @@ defecto.
                     zx81plus  ZX81+ de Paul Farrow (el ZX81 emulado en el
                             128K; hace falta roms/zx81.rom). Hasta ahora,
                             zx81 era esta: ahora es el ZX81 de verdad
+                    ace     Jupiter Ace (hace falta roms/jupiterace.rom)
+                    sam     SAM Coupe (samram=512 o 256: su memoria)
 
  p3elang=es       Idioma de las ROMs del +3e incluidas:  es  o  en
 

@@ -43,6 +43,8 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                             EFF7 and 16 colours; the 128's ROM)
                     zx81    ZX81 with Paul Farrow's emulator (on the 128K;
                             needs roms/zx81.rom)
+                    ace     Jupiter Ace (needs roms/jupiterace.rom)
+                    sam     SAM Coupe (samram=512 or 256: its memory)
 
  lang=es          Language of the menus and the web page: es (Spanish),
                   en (English), pt (European Portuguese) or pt-br (Brazilian

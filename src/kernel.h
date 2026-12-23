@@ -59,6 +59,7 @@
 #include "zx81.h"
 #include "zx81machine.h"
 #include "jupiterace.h"
+#include "samcoupe.h"
 #include "pokfile.h"
 #include <circle/gpiomanager.h>
 #include <circle/sched/scheduler.h>
@@ -171,6 +172,12 @@ private:
 	boolean IsJupiterAceActive (void) const		{ return m_pMachine == m_pJupiterAce && m_pJupiterAce != 0; }
 	boolean IsJupiterAceROMPresent (void);
 	void ConfigureJupiterAce (void);		// sus opciones (aceram=), con reset
+	// El SAM Coupé (kernelsam.cpp, samcoupe.h): otra máquina
+	boolean StartSAM (void);
+	boolean IsSAMActive (void) const		{ return m_pMachine == m_pSAM && m_pSAM != 0; }
+	boolean IsSAMROMPresent (void);
+	void ConfigureSAM (void);			// sus opciones (samram=), con reset
+	void SAMStatusLines (void);
 	boolean LoadAceTape (const char *pPath);	// un .tap o .tzx del Ace: la cinta puesta
 	void AceTapeKey (boolean bRewind);		// F2 y F3 con el Ace
 	// Cargar algo al encender y el modo kiosco (kernelautorun.cpp)
@@ -827,6 +834,8 @@ private:
 	const u8		*m_pZX80ROM;		// roms/zx80.rom (al usarla)
 	CJupiterAce		*m_pJupiterAce;		// el Jupiter Ace (al usarlo la primera vez)
 	const u8		*m_pAceROM;		// roms/jupiterace.rom (al usarla)
+	CSAMCoupe		*m_pSAM;		// el SAM Coupé (al usarlo la primera vez)
+	const u8		*m_pSAMROM;		// roms/samcoupe.rom (al usarla)
 	// autorun= y el modo kiosco (kernelautorun.cpp)
 	boolean			m_bKiosk;		// kiosk=1 (y sin quitar con la K)
 	unsigned		m_nKioskIdleFrames;	// kioskidle= (0: no)

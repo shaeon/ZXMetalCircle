@@ -77,6 +77,7 @@ static TSettingDef Settings[] =
 	{"zx81printer",	N_("Impresora ZX Printer"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"zx81chroma",	N_("Color (Chroma)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"aceram",	N_("Memoria"),		SETTINGS_MODEL_PAGE, "0|16|32|48", N_("3K|19K (+16K)|35K (+32K)|51K (+48K)"), "0", TRUE},
+	{"samram",	N_("Memoria"),		SETTINGS_MODEL_PAGE, "512|256", "512K|256K",			"512",	TRUE},
 	{"acesound",	N_("Sonido"),		SETTINGS_MODEL_PAGE, "speaker|mic|both", N_("altavoz|cinta (MIC)|los dos"), "speaker", TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"ay48",	N_("Interfaz AY"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (puertos del 128K)"),		"0",	TRUE},
@@ -1150,7 +1151,18 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	boolean bZX81 = Is ("model", "zx81") || Is ("model", "zx80") || Is ("model", "zx80-8k");
 	// el Jupiter Ace, lo mismo: nada del Spectrum
 	boolean bAce = Is ("model", "ace");
-	boolean bNotSpectrum = bZX81 || bAce;
+	boolean bSAM = Is ("model", "sam");		// (y el SAM Coupé)
+	boolean bNotSpectrum = bZX81 || bAce || bSAM;
+	if (strcmp (pKey, "samram") == 0)
+	{
+		return bSAM;
+	}
+	if (   bSAM				// (sus cintas aún no van)
+	    && (   strcmp (pKey, "tape") == 0 || strcmp (pKey, "tapesound") == 0 || strcmp (pKey, "tapeaccel") == 0
+		|| strcmp (pKey, "savetrap") == 0 || strcmp (pKey, "zx81save") == 0))
+	{
+		return FALSE;
+	}
 	if (strcmp (pKey, "aceram") == 0 || strcmp (pKey, "acesound") == 0)
 	{
 		return bAce;

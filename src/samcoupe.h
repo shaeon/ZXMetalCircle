@@ -1,0 +1,245 @@
+//
+// samcoupe.h - El SAM Coupé (Miles Gordon Technology, 1989)
+//
+// Otra máquina, como el ZX81 y el Jupiter Ace: su Z80 (z80cpp) a 6 MHz, 256K
+// o 512K de RAM en páginas de 16K, 32K de ROM y su ASIC, que hace la imagen,
+// las interrupciones, el teclado y la paginación. Por dentro (lo que sabemos
+// de sus tiempos es de SimCoupe, de Simon Owen y otros):
+//
+//  - El cuadro: 384 t-states x 312 líneas = 119808 (50,08 Hz). La INT del
+//    cuadro, al principio (128 t-states); la de línea (puerto F9), al empezar
+//    la línea que se pida (0-191).
+//  - La imagen: 256 x 192 (512 x 192 en el modo 3), 16 colores a la vez de 128.
+//    Cada celda de 8 t-states son 8 píxeles (16 en el modo 3). Va 64 t-states
+//    por detrás: la línea L empieza a verse en L x 384 + 64.
+//      modo 1: el del Spectrum; modo 2: igual, con un atributo por línea;
+//      modo 3: 512 x 192 con 4 colores; modo 4: 256 x 192 con 16 colores.
+//  - La memoria: cuatro zonas de 16K. A y B, por LMPR (FA); C y D, por HMPR
+//    (FB). La ROM 0 va en A y la ROM 1 en D, si LMPR lo dice.
+//  - La espera: el ASIC deja la RAM interna a la CPU uno de cada 8 t-states
+//    mientras dibuja la imagen y uno de cada 4 en el borde o con la pantalla
+//    apagada; en el modo 1, además, en franjas como las del Spectrum. La ROM,
+//    sin espera. Los puertos del ASIC (F8-FF), uno de cada 8.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+#ifndef _zx_samcoupe_h
+#define _zx_samcoupe_h
+
+#include "machinebase.h"
+#include "machine.h"
+#include "audiomixer.h"
+#include "z80.h"
+#include "z80operations.h"
+#include "debugtarget.h"
+
+class CZXKeyboard;
+
+#define SAM_CLOCK		6000000
+#define SAM_LINE_TSTATES	384
+#define SAM_LINES		312
+#define SAM_FRAME_TSTATES	(SAM_LINE_TSTATES * SAM_LINES)	// 119808
+#define SAM_TOP_LINES		68		// líneas de borde antes de la imagen
+#define SAM_SCREEN_LINES	192
+#define SAM_CELL_TSTATES	8		// 8 píxeles (16 en el modo 3)
+#define SAM_CELLS		(SAM_LINE_TSTATES / SAM_CELL_TSTATES)	// 48: 8 + 32 + 8
+#define SAM_BORDER_CELLS	8		// a cada lado
+#define SAM_VIDEO_DELAY		64		// lo que va la imagen por detrás
+#define SAM_INT_TSTATES		128
+#define SAM_ASIC_STARTUP	291675		// t-states del ASIC dormido al encender (~49 ms)
+
+#define SAM_ROM_SIZE		0x8000
+#define SAM_PAGE_SIZE		0x4000
+#define SAM_PAGES		32		// 512K
+
+// El teclado del SAM: 9 filas (la 8 son CONTROL y los cursores), 1 = pulsada.
+// Lo del PC llega por aquí (CHostInput) y va tecla a tecla a las del SAM; lo
+// demás (el teclado del GPIO, los mandos y lo que se teclea solo) viene de la
+// matriz del Spectrum, y se traduce con sus combinaciones: SYMBOL SHIFT y una
+// tecla dan el mismo signo que en el Spectrum; CAPS SHIFT + 5-8, los cursores,
+// + 0 DELETE, + 1 EDIT, + 2 CAPS, + 3 TAB, + 4 INV y + ESPACIO, ESC; y con los
+// dos a la vez, un número es F0-F9 y una letra, con CONTROL.
+class CSAMKeyboard : public CMachineInput
+{
+public:
+	CSAMKeyboard (CZXKeyboard *pKeyboard);
+
+	// CMachineInput (contexto del manejador USB)
+	void SetPCKeys (u8 nModifiers, const u8 RawKeys[6]) override;
+	void ReleasePCKeys (void) override;
+	void SetCaptured (boolean bCaptured) override;
+	void ReleaseAll (void) override;
+
+	// Las 9 filas ahora mismo (1 = pulsada)
+	void Read (u8 Matrix[9]) const;
+	// Una matriz de 8x5 del Spectrum, con sus combinaciones, a la del SAM
+	static void FromSpectrum (const u8 Spectrum[8], u8 Matrix[9]);
+
+private:
+	CZXKeyboard *m_pKeyboard;
+	volatile u8 m_PC[9];
+};
+
+class CSAMCoupe final : public Z80operations, public CMachine, public CDebugTarget
+{
+public:
+	CSAMCoupe (CZXKeyboard *pKeyboard);
+	~CSAMCoupe (void);
+
+	// La ROM (32K; se copia). Con reset
+	void SetROM (const u8 *pROM);
+	boolean HasROM (void) const		{ return m_bROM; }
+	// 256 o 512 (KB). Apaga y enciende
+	void SetRAMSize (unsigned nKB);
+	unsigned GetRAMSize (void) const	{ return m_nPages * 16; }
+	// FALSE (por defecto): a 50 Hz justos; TRUE: a sus 6 MHz (50,08)
+	void SetExactSpeed (boolean bExact)	{ m_bExactSpeed = bExact; ConfigureAudio (); }
+	boolean IsExactSpeed (void) const	{ return m_bExactSpeed; }
+
+	// CMachine
+	const char *GetName (void) const override	{ return "SAM Coupé"; }
+	const char *GetShortName (void) const override	{ return "SAM"; }
+	unsigned GetClockFreq (void) const override
+		{ return m_bExactSpeed ? SAM_CLOCK : SAM_FRAME_TSTATES * 50; }
+	unsigned GetFrameTstates (void) const override	{ return SAM_FRAME_TSTATES; }
+	boolean IsAccelerating (void) const override	{ return FALSE; }
+	CMachineInput *GetInput (void) override		{ return &m_Keyboard; }
+	const TFileType *GetFileTypes (void) const override;
+	unsigned GetStateFormats (void) const override	{ return 0; }
+	const char *GetStateExt (unsigned nFormat) const override	{ return ""; }
+	const char *LoadState (const u8 *pData, unsigned nSize, const char *pFileName) override;
+	const char *CanSaveState (void) const override;
+	unsigned SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBufferSize) override	{ return 0; }
+	void RunFrame (void) override;
+	void Reset (void) override;		// (el botón: la RAM se queda)
+	void PowerOn (void);			// (con la RAM como al encender)
+	unsigned GetResetCount (void) const override	{ return m_nResets; }
+	TPixel *GetScreenBuffer (void) override		{ return m_pFront; }
+	TWideLines *GetWideLines (void) override	{ return m_pFrontWide; }
+	CAudioMixer *GetAudio (void) override		{ return &m_Audio; }
+	u8 ReadMemory (u16 nAddress) const override	{ return m_pRead[nAddress >> 14][nAddress & 0x3FFF]; }
+	void WriteMemory (u16 nAddress, u8 nValue) override;
+
+	// Z80operations
+	uint8_t fetchOpcode (uint16_t address) override;
+	uint8_t peek8 (uint16_t address) override;
+	void poke8 (uint16_t address, uint8_t value) override;
+	uint16_t peek16 (uint16_t address) override;
+	void poke16 (uint16_t address, RegisterPair word) override;
+	uint8_t inPort (uint16_t port) override;
+	void outPort (uint16_t port, uint8_t value) override;
+	void addressOnBus (uint16_t address, int32_t wstates) override	{ m_nTstates += wstates; }
+	void interruptHandlingTime (int32_t wstates) override		{ m_nTstates += wstates; }
+	bool isActiveINT (void) override	{ return (Status () & 0x1F) != 0x1F; }
+	uint8_t breakpoint (uint16_t address, uint8_t opcode) override	{ return opcode; }
+
+	// CDebugTarget (el depurador de la web)
+	const Z80 *DebugCPU (void) const override	{ return &m_CPU; }
+	Z80 *DebugCPUWrite (void) override		{ return &m_CPU; }
+	const char *DebugModelName (void) const override	{ return GetName (); }
+	int DebugTstate (void) const override		{ return m_nTstates; }
+	unsigned DebugFrameTstates (void) const override	{ return SAM_FRAME_TSTATES; }
+	unsigned DebugLineTstates (void) const override	{ return SAM_LINE_TSTATES; }
+	int DebugFirstPaperTstate (void) const override
+		{ return SAM_TOP_LINES * SAM_LINE_TSTATES + SAM_VIDEO_DELAY + SAM_BORDER_CELLS * SAM_CELL_TSTATES; }
+	unsigned DebugFrameCount (void) const override	{ return m_nDebugFrames; }
+	boolean DebugIsFrameOpen (void) const override	{ return m_bFrameOpen; }
+	uint8_t DebugPeek (uint16_t nAddress) const override	{ return ReadMemory (nAddress); }
+	void DebugPoke (uint16_t nAddress, int nBank, uint8_t nValue) override;
+	int DebugBank (uint16_t nAddress) const override	{ return m_nSection[nAddress >> 14]; }
+	unsigned DebugBankCount (void) const override	{ return m_nPages; }
+	uint8_t DebugBankPeek (unsigned nBank, uint16_t nOffset) const override
+		{ return nBank < m_nPages ? m_pRAM[nBank * SAM_PAGE_SIZE + (nOffset & 0x3FFF)] : 0xFF; }
+	unsigned DebugRegions (TDebugRegion *pRegions, unsigned nMax) const override;
+	void DebugAttach (CDebugControl *pDebug) override	{ m_pDebug = pDebug; }
+	void DebugWatch (CDebugControl *pWatch) override	{ m_pWatch = pWatch; }
+	unsigned DebugJSON (char *pBuffer, unsigned nSize) const override;
+	static uint16_t DebugReg (unsigned nReg, void *pParam);
+	static const char *DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam);
+
+	// Para las pruebas
+	Z80 *GetCPU (void)			{ return &m_CPU; }
+	CSAMKeyboard *GetSAMKeyboard (void)	{ return &m_Keyboard; }
+	int GetTstates (void) const		{ return m_nTstates; }
+	void SetTstates (int nTstates)		{ m_nTstates = nTstates; m_nLineStart = 0; m_bLineVisible = FALSE; }
+	u8 *GetPage (unsigned nPage)		{ return m_pRAM + nPage * SAM_PAGE_SIZE; }
+	unsigned GetMode (void) const		{ return ((m_nVMPR >> 5) & 3) + 1; }
+	u8 GetPalette (unsigned nIndex) const	{ return m_CLUT[nIndex & 15]; }
+	static u32 ColorRGB (u8 nColor);	// uno de los 128, en RGB de 24 bits
+
+private:
+	void ConfigureAudio (void);
+	void UpdatePaging (void);
+	void UpdateContention (void);
+	u8 Status (void) const;			// el puerto F9 (las INT, a 0 las que hay)
+	void WaitRAM (uint16_t nAddress);	// la espera de la RAM (con el acceso a los 2 t-states)
+	void WriteRAM (uint16_t nAddress, u8 nValue);
+	boolean IsScreenOff (void) const	{ return (m_nBorder & 0x80) && (m_nVMPR & 0x40); }
+	unsigned ScreenPage (void) const	{ return m_nVMPR & (m_nVMPR & 0x40 ? 0x1E : 0x1F); }
+	const u8 *ScreenData (void) const;
+	void RenderTo (int nTstates);		// dibuja hasta donde va el haz
+	void RenderCells (unsigned nLine, unsigned nFrom, unsigned nTo);
+	void FillCells (unsigned nLine, unsigned nFrom, unsigned nTo, TPixel nColor);
+	void PixelCell (unsigned nLine, unsigned nCell, const TPixel Colors[8]);
+	void WideCell (unsigned nLine, unsigned nCell, const TPixel Colors[16]);
+	void ModeArtefact (u8 nNewVMPR);
+	void OutBorder (u8 nValue);
+	void OutVMPR (u8 nValue);
+	void AsicData (u8 Data[4]) const;	// lo que lee el ASIC ahora mismo
+	u8 LightPen (boolean bLine) const;	// los puertos F8 (LPEN) y 1F8 (HPEN)
+
+private:
+	CSAMKeyboard m_Keyboard;
+	Z80 m_CPU;
+	CDebugControl *m_pDebug;
+	CDebugControl *m_pWatch;
+	boolean m_bFrameOpen;
+	unsigned m_nDebugFrames;
+	CAudioMixer m_Audio;
+
+	u8 m_ROM[SAM_ROM_SIZE];
+	u8 *m_pRAM;				// 512K
+	u8 m_NoRead[SAM_PAGE_SIZE];		// lo que se lee donde no hay nada (FF)
+	u8 m_NoWrite[SAM_PAGE_SIZE];		// y donde se escribe
+	boolean m_bROM;
+	unsigned m_nPages;			// 16 o 32
+	boolean m_bExactSpeed;
+
+	// las cuatro zonas de 16K
+	const u8 *m_pRead[4];
+	u8 *m_pWrite[4];
+	int m_nSection[4];			// la página de RAM, o SectionROM0...
+	boolean m_bWait[4];			// es RAM interna (con espera)
+	enum { SectionROM0 = 100, SectionROM1, SectionNone };
+
+	// los registros del ASIC
+	u8 m_nLMPR, m_nHMPR, m_nVMPR, m_nLEPR, m_nHEPR;
+	u8 m_nBorder, m_nLine, m_nAttr, m_nHPEN;
+	u8 m_CLUT[16];
+	TPixel m_Color[16];			// los de la CLUT, ya en RGB565
+	TPixel m_RGB[128];
+
+	int m_nTstates;				// del cuadro
+	int m_nAsicWake;			// el ASIC despierta en este t-state (contando desde este cuadro)
+	u8 m_Keys[9];				// el teclado, leído hace poco (cada milisegundo)
+	int m_nKeysAt;
+	unsigned m_nResets;
+	unsigned m_nFlash;
+	boolean m_bFlash;
+
+	// la espera de la RAM ahora: 4T siempre, o la de la imagen
+	boolean m_bWaitScreen;			// se dibuja: 8T en la imagen
+	boolean m_bWaitMode1;			// y las franjas del modo 1
+	int m_nLineStart;			// el principio de la línea de m_nTstates
+	boolean m_bLineVisible;
+
+	// la imagen: por dónde va
+	unsigned m_nDrawLine, m_nDrawCell;
+	TPixel *m_pFront, *m_pBack;
+	TWideLines *m_pFrontWide, *m_pBackWide;
+};
+
+#endif

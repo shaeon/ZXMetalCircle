@@ -193,6 +193,9 @@ jobs:
           ./zx81save_test
           g++ $FLAGS -o jupiterace_test jupiterace_test.cpp $CORE $S/jupiterace.cpp roms_host.S
           ./jupiterace_test
+          # SAM Coupé: paginación, espera, imagen, teclado y el arranque de su ROM
+          g++ $FLAGS -o samcoupe_test samcoupe_test.cpp $CORE $S/samcoupe.cpp roms_host.S
+          ./samcoupe_test
           g++ $FLAGS -o mdr_format_test mdr_format_test.cpp $CORE roms_host.S
           ./mdr_format_test
           g++ -O2 -std=c++17 -I. -I$S -o joystick_test joystick_test.cpp $S/zxkeyboard.cpp

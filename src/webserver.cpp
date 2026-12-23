@@ -2160,7 +2160,7 @@ function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function q(u,p){return u+(u.indexOf('?')<0?'?':'&')+p}
 function get(u,f){var x=new XMLHttpRequest();x.open('GET',u);x.onload=function(){f(x.status==200?x.responseText:null)};x.onerror=function(){f(null)};x.send()}
 function rom(){return S&&(S.zx?S.rom81:S.ace?1:S.rom48)}
-function LT(){return S&&S.zx?L81:S&&S.ace?AL:L}
+function LT(){return S&&S.zx?L81:S&&S.ace?AL:S&&S.sam?{}:L}
 function lab(a){if(SY.a[a]!==undefined)return SY.a[a];if(S&&S.zrom8&&Z81V[a])return Z81V[a];var n=LT()[a];if(n===undefined)return '';if(a<0x4000&&!rom())return '';return n}
 function near(a){var T=LT();for(var i=a;i>=0&&i>a-0x800;i--){if(SY.a[i]!==undefined)return SY.a[i];if(a<0x4000&&rom()&&T[i]!==undefined)return T[i]}return ''}
 function link(a){var n=lab(a);return '<a href="#" data-a="'+a+'">$'+hx(a,4)+'</a>'+(n?' <span class="lb">'+esc(n)+'</span>':'')}
@@ -2384,7 +2384,7 @@ function scBank(){if(!S)return -1;if(SC.src=='5')return 5;if(SC.src=='7')return 
 function scAddr(){if(SC.src=='a'){var v=parseInt($('sca').value,16);return isNaN(v)?0x4000:v&65535}return scBank()>=0?0:0x4000}
 function scBeam(){var s=S;if(!s||!s.lw)return null;var l0=Math.floor(s.fsb/s.lw),l=Math.floor(s.t/s.lw);
  return {y:l-l0,x:((s.t%s.lw)-(s.fsb%s.lw))*2,line:l,t:s.t}}
-function scTick(){if(S)$('scp').hidden=!!(S.zx||S.ace);if(!S||!S.p||S.zx||S.ace)return;var key=S.f+':'+S.t+':'+S.r.PC+':'+SC.src+':'+SC.w+':'+$('sca').value+':'+(S.p7||0);
+function scTick(){if(S)$('scp').hidden=!!(S.zx||S.ace||S.sam);if(!S||!S.p||S.zx||S.ace||S.sam)return;var key=S.f+':'+S.t+':'+S.r.PC+':'+SC.src+':'+SC.w+':'+$('sca').value+':'+(S.p7||0);
  if(key==scKey||scBusy)return;scKey=key;scBusy=1;var b=scBank();
  getBin(q(urlS,'mem='+scAddr()+'&n=6912&raw=1'+(b>=0?'&bank='+b:'')),function(m){scM=m&&m.length>=6912?m:null;
   if(SC.w!='ula'){scBusy=0;scDraw();return}

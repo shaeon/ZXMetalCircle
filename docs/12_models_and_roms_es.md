@@ -228,6 +228,18 @@ El **Jupiter Ace** (Jupiter Cantab, 1982), de Richard Altwasser y Steven Vickers
 - **Depurador de la web**: los nombres son los de las palabras del Forth, de la ROM y las que se definan (salen al momento), en su campo de código y, en las de la ROM que son código máquina, también en este.
 - Lo que es solo del Spectrum avisa «No con el Ace».
 
+## SAM Coupé
+
+El **SAM Coupé** (Miles Gordon Technology, 1989), el que quiso ser el sucesor del Spectrum: un Z80 a 6 MHz, 256K o 512K de RAM, 128 colores y pantallas de 256 x 192 con 16 colores o de 512 x 192 con 4. Es su propia máquina, no un modelo de Spectrum. **Va por fases, y esta es la primera**: arranca y funciona su BASIC, pero todavía no tiene el sonido SAA1099, ni discos, cintas o snapshots.
+
+- **Arrancarlo**: F7, marca «Otros», «SAM Coupé», o `model=sam`. Su ROM (la 3.0, `roms/samcoupe.rom`) viene con el emulador. Al salir las franjas de colores, cualquier tecla lleva al BASIC.
+- **Memoria** (en sus opciones, `samram=`): 512K (de fábrica) o 256K. Al cambiarla se apaga y se enciende. F12 es su botón de reset (la memoria se queda como estaba).
+- **Teclado del PC**: cada tecla del SAM en la suya. F0-F9, en el teclado numérico; los cursores, `ESC`, `TAB`, `CAPS` (Bloq Mayús) y `DELETE` (borrar), en las suyas; `SYMBOL`, el Ctrl izquierdo; `CONTROL`, el derecho; `EDIT`, la tecla Menú; `INV`, Insert; Supr, borrar a la derecha; Inicio y Fin, los de la línea.
+- **Teclado de GPIO** (o cualquiera de 40 teclas): `SYMBOL SHIFT` y una tecla dan el mismo signo que en el Spectrum. `CAPS SHIFT` + 5, 6, 7 y 8, los cursores; + 0, `DELETE`; + 1, `EDIT`; + 2, `CAPS`; + 3, `TAB`; + 4, `INV`; + ESPACIO, `ESC`. Con `CAPS SHIFT` y `SYMBOL SHIFT` a la vez, un número es F0-F9, y una letra, esa letra con `CONTROL`.
+- **Mandos**: los de Kempston y Fuller van a su joystick 1 (las teclas 6, 7, 8, 9 y 0).
+- **Como el de verdad**: los cuatro modos de pantalla, con los cambios de color y de modo a mitad de la imagen; las interrupciones de cuadro y de línea; la paginación; y las esperas del ASIC (la CPU solo entra en la RAM uno de cada 8 t-states mientras se dibuja, y uno de cada 4 en el borde). El cuadro es de 312 líneas de 384 t-states (50,08 Hz; aquí, a 50 justos).
+- Lo que es solo del Spectrum avisa «No con el SAM».
+
 ## ROMs
 
 Solo las ROMs del **16K/48K y del 128K** van dentro del kernel, para que el emulador arranque siempre. Las demás se cargan al encender desde la carpeta **`roms`** de la SD, donde vienen incluidas:

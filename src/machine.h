@@ -78,7 +78,7 @@ enum TModelFamily
 	ModelFamilyTimex,		// TC2048, TC2068, TS2068
 	ModelFamilyPentagon,		// «Rusos»: los Pentagon 128, 512 y 1024 y el Scorpion ZS-256
 	ModelFamilyZX8x,		// ZX81 y la ZX81+ (no están en ModelList: ver OtherModelList)
-	ModelFamilyOther,		// «Otros»: Spec256 y el Jupiter Ace
+	ModelFamilyOther,		// «Otros»: Spec256, el Jupiter Ace y el SAM Coupé
 	ModelFamilyCount
 };
 
@@ -440,11 +440,12 @@ static inline void ModelListFromMask (unsigned nMask, char *pOut, unsigned nSize
 }
 
 // Los modelos que no son un Spectrum (fases Z1 y Z2, ver guia-zx81.md): la
-// marca ZX80/ZX81 de F7, por orden de salida, y el Jupiter Ace (en «Otros»,
-// detrás de los Spec256). En F7 y en la configuración van detrás de los del
+// marca ZX80/ZX81 de F7, por orden de salida, y el Jupiter Ace y el SAM Coupé
+// (en «Otros», detrás de los Spec256). En F7 y en la configuración van detrás de los del
 // registro: su fila es ModelCount + n. La ZX81+ de Paul Farrow es un cartucho
 // del 128K (kernelzx81.cpp); los ZX80 y ZX81, su propia máquina
-// (zx81machine.h), en el orden de TZX8xBoard; el Ace, la suya (jupiterace.h)
+// (zx81machine.h), en el orden de TZX8xBoard; el Ace y el SAM Coupé, las suyas
+// (jupiterace.h y samcoupe.h)
 enum TOtherModel
 {
 	OtherZX80,		// con su ROM de 4K
@@ -452,6 +453,7 @@ enum TOtherModel
 	OtherZX81,
 	OtherZX81Plus,
 	OtherJupiterAce,
+	OtherSAMCoupe,
 	OtherModelCount
 };
 
@@ -470,6 +472,7 @@ static constexpr TOtherModelInfo OtherModelList[OtherModelCount] =
 	{"zx81",     "ZX81",  "Sinclair ZX81", ModelFamilyZX8x},
 	{"zx81plus", "ZX81+", N_("ZX81+ en el 128K (Paul Farrow)"), ModelFamilyZX8x},
 	{"ace",      "Ace",   "Jupiter Ace", ModelFamilyOther},
+	{"sam",      "SAM",   "SAM Coupé", ModelFamilyOther},
 };
 
 // La marca de un modelo por su fila (ModelCount + n: los otros)
