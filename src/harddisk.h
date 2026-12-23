@@ -45,6 +45,9 @@ public:
 	const char *GetFormatName (void) const	{ return m_pFormat; }
 
 private:
+	boolean DoRead (u32 nSector, u8 *pBuffer);
+	boolean DoWrite (u32 nSector, const u8 *pBuffer);
+
 	FIL m_File;
 	boolean m_bOpen;
 	boolean m_bDirty;

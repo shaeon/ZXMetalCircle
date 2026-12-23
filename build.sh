@@ -164,21 +164,25 @@ for T in $TARGETS; do
 	if [ "$R" -le 3 ]; then
 		USBFIQ=1
 	fi
+	MULTICORE=0
+	if [ "$R" -ge 2 ]; then
+		MULTICORE=1
+	fi
 	# Se rehace todo si faltan las bibliotecas o si se compilaron con otro
-	# tamaño de kernel, con o sin el USB por FIQ, con otros bloques del heap
+	# tamaño de kernel, con o sin el USB por FIQ o los varios núcleos, con otros bloques del heap
 	# o con FatFs sin UTF-8 (una compilación incremental de antes de cambiarlo)
 	if [ ! -f "$C/lib/libcircle.a" ] || [ ! -f "$S/install/$NL/lib/libc.a" ] \
 	   || ! grep -q "KERNEL_MAX_SIZE=$KERNEL_MAX_HEX\b" "$C/Config.mk" \
 	   || [ "$(grep -c -- "-DUSE_USB_FIQ" "$C/Config.mk")" != "$USBFIQ" ] \
+	   || [ "$(grep -c -- "-DARM_ALLOW_MULTI_CORE" "$C/Config.mk")" != "$MULTICORE" ] \
 	   || ! grep -q -- "-DHEAP_BLOCK_BUCKET_SIZES=$HEAP_BUCKETS\b" "$C/Config.mk" \
 	   || ! grep -q "define FF_LFN_UNICODE.2" "$C/addon/fatfs/ffconf.h"; then
 		rm -rf "$S"
 		cp -a "$SRC" "$S"
-		# Pi 2, 3 y 4: soporte multinúcleo de Circle (la imagen se amplía en
-		# el núcleo 1, ver src/videocore.h). La Pi 5 no lo necesita (va
-		# sobrada) y de momento se compila sin él.
+		# Pi 2 a 5: soporte multinúcleo de Circle (cada núcleo, a lo suyo: ver
+		# src/cores.h)
 		OPT="-o HEAP_BLOCK_BUCKET_SIZES=$HEAP_BUCKETS"
-		if [ "$R" -ge 2 ] && [ "$R" -le 4 ]; then
+		if [ "$R" -ge 2 ]; then
 			OPT="$OPT -o ARM_ALLOW_MULTI_CORE"
 		fi
 		if [ "$USBFIQ" = 1 ]; then

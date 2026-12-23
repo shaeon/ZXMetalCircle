@@ -116,7 +116,7 @@ With the **GPIO keyboard**: extended mode + SYMBOL SHIFT + C opens the pokes and
 Shown at the top left, without stopping the emulation:
 - the last USB keyboard report (modifiers and up to 6 keys, in hexadecimal);
 - the Spectrum matrix with the pressed keys highlighted, adding up all sources (USB, GPIO, Recreated, cursor keys);
-- the real speed in frames per second, and how long each frame takes on core 0 (and the image scaling on core 1, on the 4-core models).
+- the real speed in frames per second, and how long each frame takes on core 0 (and, on the 4-core models, the machine on core 2 and the image scaling on core 1).
 
 It shows exactly what the Spectrum receives when a key does something odd. Alt+D again removes it.
 

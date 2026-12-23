@@ -335,6 +335,8 @@
 	"Modo extendido: 1-0, Q, W = F1-F12": "Расширенный режим: 1-0, Q, W = F1-F12",
 	"Teclado: modo normal": "Клавиатура: обычный режим",
 	"%u.%02u c/s  Alt+D cierra": "%u.%02u к/с  Alt+D закрывает",
+	"N0 %u.%u  CPU %u.%u  Imagen %u.%u ms": "Я0 %u.%u  CPU %u.%u  Изобр. %u.%u мс",
+	"Núcleo 0: %u.%u ms  CPU: %u.%u ms": "Ядро 0: %u.%u мс  CPU: %u.%u мс",
 	"Núcleo 0: %u.%u ms  Imagen: %u.%u ms": "Ядро 0: %u.%u мс  Изображение: %u.%u мс",
 	"Núcleo 0: %u.%u ms (con la imagen)": "Ядро 0: %u.%u мс (с изображением)",
 	"menú": "меню",

@@ -116,7 +116,7 @@ Con el **teclado GPIO**: modo extendido + SYMBOL SHIFT + C abre los pokes y modo
 Muestra arriba a la izquierda, sin parar la emulación:
 - el último informe del teclado USB (modificadores y hasta 6 teclas, en hexadecimal);
 - la matriz del Spectrum con las teclas pulsadas resaltadas, sumando todas las fuentes (USB, GPIO, Recreated, cursores);
-- la velocidad real en cuadros por segundo, y cuánto tarda cada cuadro en el núcleo 0 (y la ampliación de la imagen en el núcleo 1, en los modelos de 4 núcleos).
+- la velocidad real en cuadros por segundo, y cuánto tarda cada cuadro en el núcleo 0 (y, en los modelos de 4 núcleos, la máquina en el 2 y la ampliación de la imagen en el 1).
 
 Sirve para ver exactamente qué recibe el Spectrum cuando una tecla hace algo raro. Alt+D otra vez lo quita.
 

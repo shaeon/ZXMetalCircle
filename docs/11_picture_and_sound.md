@@ -16,16 +16,24 @@ The beeper (and the loading sound) goes through a speaker model taken from **Fus
 
 Each model has its own volume compensation (the 48K one removes the bass and would otherwise sound quieter).
 
-## Several cores (Pi 2, 3, 4 and Zero 2 W)
+## Several cores (Pi 2, 3, 4, 5 and Zero 2 W)
 
-On the 4-core models, **scaling the image to the screen** (the magnification, the scanlines, the huge border) is done on **core 1**, while core 0 keeps everything else: emulation, sound, USB, network and SD card. It is what moves the most memory in each frame (about 4 MB at 1080p), so core 0 gets more headroom for the network, downloads, esxDOS or the Spectranet.
+On the 4-core models, each core has its own job:
 
-- Core 0 hands over each finished frame and core 1 scales it into the hidden page of the screen; core 0 flips the page as soon as core 1 has finished. If core 1 is still busy with the previous one, that frame is not shown (as when the emulation runs late). The image may arrive up to one frame (20 ms) later.
-- Border or scanline changes pause core 1 for a moment.
-- **Alt+D** shows how long each frame takes on core 0 and the scaling on core 1 (out of the 20 ms a frame lasts). On the single-core Pi 1 and Zero, it shows core 0's time including the image.
-- `multicore=0` in `cmdline.txt` goes back to doing everything on core 0. Applied after a restart.
-- Internally: `src/videocore.h/.cpp` and Circle built with `ARM_ALLOW_MULTI_CORE` (Pi 2, 3 and 4 only; the Pi 5 uses a single core for now).
-- **Tested**: the hand-over between the two cores, on the PC with threads (3,000 frames with random timings and 31 mode changes, without errors), and in QEMU with the 64-bit Pi 3 kernel (QEMU cannot boot the 32-bit Pi 2 and 3 kernels). It still has to be tested on a real Pi.
+| Core | What it does |
+|---|---|
+| 0 | The emulator: menus, USB keyboard and gamepads, network and web, SD card, sound |
+| 1 | **Scaling the image** to the screen (the magnification, the scanlines, the huge border). On the Pi 5 its video hardware (HVS) does it and this core is free |
+| 2 | The **emulated machine**: the Z80, the ULA, the AY and the peripherals |
+| 3 | Free |
+
+This leaves core 0 almost entirely for the network and the card: copies through the web, downloads, esxDOS or the Spectranet no longer have to wait for each frame to be emulated. On the single-core Pi 1 and Zero, everything runs on the same core, as always.
+
+- Core 0 hands each frame to core 2 and looks after the network meanwhile. If in the middle of a frame the machine needs something only core 0 can do (a sector of the esxDOS card or the hard disk, a Spectranet socket, the ZX Net, a SAVE), it asks for it and waits. Menus, loading and snapshots always happen between two frames.
+- Core 0 hands over each finished frame and core 1 scales it into the hidden page of the screen; core 0 flips the page as soon as core 1 has finished. If core 1 is still busy with the previous one, that frame is not shown (as when the emulation runs late). The image may arrive up to one frame (20 ms) later. Border or scanline changes pause core 1 for a moment.
+- **Alt+D** shows how long each frame takes (out of its 20 ms): **C0**, core 0 without the time it gives to the network; **CPU**, the machine, on core 2; and **Video**, the scaling, on core 1. On the Pi 1 and Zero, core 0's time with everything included.
+- `multicore=0` in `cmdline.txt` leaves the image scaling on core 0 (after a restart). The machine always runs on core 2.
+- Internally: `src/cores.h` (who does what), `src/cpucore.h` (the machine), `src/videocore.h/.cpp` (the image) and Circle built with `ARM_ALLOW_MULTI_CORE`.
 
 ## Speed test
 

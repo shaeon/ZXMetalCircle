@@ -65,6 +65,7 @@ int main (void)
 	chk ("menú", strstr (Line, "3 loops with a menu open") != 0);
 	chk ("contexto al final", strstr (Line, "; Pi 3, model 48k, cable") != 0);
 
+	chk ("un núcleo: sin lo del 0 libre", strstr (Line, "core 0 free") == 0);
 	A.End (4000000, TRUE, "", &Line);
 	chk ("End sin Begin: nada", Line.GetLength () == 0 && CNetStats::s_nActive == 0);
 
@@ -82,6 +83,18 @@ int main (void)
 	nOutOfOrder += 35;
 	A.End (1000, TRUE, "WiFi", &Line);
 	chk ("los de TCP, solo los de esta copia", strstr (Line, "; WiFi; TCP segments: 2 resent by the Pi, 35 received out of order") != 0);
+
+	// la máquina en el núcleo 2: el 0, libre para las tareas mientras
+	{
+		CNetStats B;
+		B.Begin ("upload", "dos", 0);
+		CNetStats::s_Frames.nFrames += 10;
+		CNetStats::s_Frames.nEmuUs += 80000;
+		CNetStats::s_Frames.nSharedUs += 69000;
+		B.End (200000, TRUE, "", &Line);
+		chk ("el 0 libre mientras emula el 2", strstr (Line,
+			"per frame emulating 8.0 ms (core 0 free for the tasks 6.9 ms), tasks after it") != 0);
+	}
 
 	printf (fails == 0 ? "todo OK\n" : "%d FALLOS\n", fails);
 	return fails != 0;

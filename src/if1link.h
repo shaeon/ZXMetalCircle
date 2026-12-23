@@ -47,6 +47,8 @@ public:
 	unsigned Receive (u8 *pBuffer, unsigned nSize, boolean bWait);
 
 private:
+	void DoSend (const u8 *pData, unsigned nLength);
+	unsigned DoReceive (u8 *pBuffer, unsigned nSize, boolean bWait);
 	void StartNetwork (void);
 	void FlushFile (void);
 

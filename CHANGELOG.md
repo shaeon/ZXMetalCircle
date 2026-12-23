@@ -6,6 +6,10 @@ Leyenda: **Nuevo**, **Cambiado**, **Corregido**, **Quitado**. "Probado" dice dó
 
 Las versiones 0.1 a 0.58 se hicieron entre el 10 y el 13 de octubre de 2026; este historial se reconstruyó después a partir de las notas de desarrollo, así que no lleva fecha por versión.
 
+## Sin publicar
+
+- **Mejorado**: **la máquina emulada, en su propio núcleo** (Pi 2, 3, 4, 5 y Zero 2 W; siempre, sin opción). El Z80, la ULA, el AY y los periféricos van en el núcleo 2, y el 0 queda para la red, la tarjeta, el USB y el sonido: hasta ahora, mientras se emulaba cada cuadro (unos 7 de cada 20 ms en una Pi 3) la red esperaba, y es lo que más frenaba las copias por la web. El 0 encarga cada cuadro y sigue con las tareas de la red; lo que la máquina necesita a mitad del cuadro (los sectores de la divMMC, la divIDE, la ZXMMC y la SMUC, los sockets de la Spectranet, la ZX Net y los SAVE a la SD) se lo pide al 0 y espera, y el depurador de la web espera al final del cuadro (`cpucore.h`, `cores.h`). La Pi 5 se compila ahora también con varios núcleos (su imagen sigue en el HVS). La Pi 1 y la Zero, como siempre. Alt+D dice lo que tarda cada núcleo, y las líneas `net:` del registro, lo que el 0 ha tenido libre mientras se emulaba. `multicore=0` sigue siendo solo para la imagen. Guías 06, 10 y 11. Probado: `cpucore_test` (nuevo: 40000 cuadros con peticiones entre dos hilos, también con ThreadSanitizer); `netstats_test`; suite completa del host; en QEMU (Pi 3, 64 bits): 48K, 128K, esxDOS (importar la carpeta y `.ls`), ZX81, Jupiter Ace, SAVE a la SD en los tres, F7, F8 y `bench=1`; compila sin avisos en la Pi 1, la Pi 3 de 32 y de 64 y la Pi 5. Falta probarlo en Pi reales: la red, la Spectranet y el depurador (QEMU no sirve la web) y la Pi 5.
+
 ## 1.16
 
 - **Nuevo**: **dónde conseguir la ROM del Jupiter Ace** y con qué nombre ponerla (`roms/jupiterace.rom`, 8192 bytes), en `roms/LEEME.txt`, la guía 12 y el README: la de «ACE ROM 8K» de la página de ROMs del Jupiter Ace Archive (<https://jupiter-ace.co.uk/roms.html>). Sin ella, el emulador decía «ver LEEME», pero el LEEME no la mencionaba.

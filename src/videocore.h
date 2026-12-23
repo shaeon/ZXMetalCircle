@@ -1,9 +1,9 @@
 //
 // videocore.h - Ampliación de la imagen en el núcleo 1
 //
-// En la Pi 2, 3 y 4 (con ARM_ALLOW_MULTI_CORE), el núcleo 0 sigue con todo
-// (emulación, sonido, USB, red, SD) y el núcleo 1 se encarga solo de ampliar
-// cada cuadro a la pantalla (CVideo::Render), que es lo que más memoria mueve.
+// En la Pi 2, 3 y 4 (con ARM_ALLOW_MULTI_CORE), el núcleo 1 se encarga solo
+// de ampliar cada cuadro a la pantalla (CVideo::Render), que es lo que más
+// memoria mueve. Quién hace qué en cada núcleo: cores.h.
 //
 //   - Submit copia el cuadro terminado a un búfer propio y avisa al núcleo 1.
 //     Si el núcleo 1 aún está con el anterior, ese cuadro no se muestra (como
@@ -27,15 +27,11 @@
 
 #ifdef ARM_ALLOW_MULTI_CORE
 
-#include <circle/multicore.h>
-
-class CVideoCore : public CMultiCoreSupport
+class CVideoCore
 {
 public:
 	CVideoCore (CVideo *pVideo);
 	~CVideoCore (void);
-
-	boolean Start (void);
 
 	// Núcleo 0
 	// FALSE: núcleo 1 ocupado, no se muestra. pWide: las líneas de 512 (se
@@ -51,7 +47,7 @@ public:
 	// Tiempo del último Render en el núcleo 1 (microsegundos)
 	unsigned GetRenderTime (void) const	{ return m_nRenderTime; }
 
-	void Run (unsigned nCore);
+	void Loop (void);			// núcleo 1: no vuelve
 
 private:
 	static void Wake (void);

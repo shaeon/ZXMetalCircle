@@ -7,6 +7,7 @@
 // (at your option) any later version.
 //
 #include "if1link.h"
+#include "cpucore.h"
 #include "network.h"
 #include <circle/net/in.h>
 #include <circle/net/ipaddress.h>
@@ -199,7 +200,20 @@ void CIF1Link::Poll (CInterface1 *pIF1)
 	}
 }
 
+// La ZX Net, a mitad del cuadro: la red es del núcleo 0
 void CIF1Link::Send (const u8 *pData, unsigned nLength)
+{
+	OnCore0 ([&] { DoSend (pData, nLength); });
+}
+
+unsigned CIF1Link::Receive (u8 *pBuffer, unsigned nSize, boolean bWait)
+{
+	unsigned nRead = 0;
+	OnCore0 ([&] { nRead = DoReceive (pBuffer, nSize, bWait); });
+	return nRead;
+}
+
+void CIF1Link::DoSend (const u8 *pData, unsigned nLength)
 {
 	if (m_pUDP != 0)
 	{
@@ -209,7 +223,7 @@ void CIF1Link::Send (const u8 *pData, unsigned nLength)
 	}
 }
 
-unsigned CIF1Link::Receive (u8 *pBuffer, unsigned nSize, boolean bWait)
+unsigned CIF1Link::DoReceive (u8 *pBuffer, unsigned nSize, boolean bWait)
 {
 	if (m_pUDP == 0)
 	{

@@ -362,7 +362,7 @@ zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
                   pagina 5).
 
  multicore=1      Pi 2, 3, 4 y Zero 2 W: la ampliacion de la imagen va en el
-                  nucleo 1 (0 = todo en el nucleo 0)
+                  nucleo 1 (0 = en el nucleo 0)
 
  lang=es          Idioma de los menus y la web: es (espanol), en (ingles),
                   pt (portugues de Portugal), pt-br (portugues de Brasil), o

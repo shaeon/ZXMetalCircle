@@ -140,7 +140,7 @@ Done:
 - WiFi network chosen from the Pi itself (settings, page 7), with a list of the nearby networks by signal strength and the connection step on screen.
 - System screen (F1, S): Pi model and RAM, CPU and temperature (with undervoltage and throttling warnings), screen, sound, version and SD card. The time now shows the seconds everywhere.
 - Menus and web page in Spanish, English, Portuguese and Russian (more languages can be added without recompiling).
-- On the 4-core Pis, the image scaling runs on core 1.
+- On the 4-core Pis, the emulated machine runs on one core, the image scaling on another, and the network, the card, USB and sound on another.
 - The GPU's scaling filter can be chosen in the settings: sharp, smooth or very smooth (`scaling_kernel` in `config.txt`).
 - SD card file browser with folders and jump by letter; when reopened, the cursor stays on the last file chosen. With F2: rename, delete, create folders, copy and move (with a progress bar), protected like the web page (`filechanges=0` turns it off).
 - **Pokes and cheats**: Alt+C lists the game's pokes from a .POK file (in `pokes/`, or downloaded from ZXDB when there is network), and Alt+O enters a POKE by hand.
@@ -309,6 +309,7 @@ src/earinput.*       EAR input from a real cassette; earsource.*: GPIO with a co
 Picture and display
 src/video.*          framebuffer with triple buffering and text drawing (UTF-8, European letters)
 src/videolayout.h    framebuffer size for scanlines; widelines.h: the Timex 512-pixel lines
+src/cores.h          who does what on each core; cpucore.h: the machine, on core 2 (Pi 2 to 5)
 src/videocore.*      image scaling on core 1 (Pi 2/3/4)
 src/displaymode.*    HDMI mode and pixel clock on the fly (Pi 1-4 through the firmware, Pi 5 with src/kms)
 src/displaychoose.*  which mode to ask for to run at 50 or 60 Hz, and the EDID

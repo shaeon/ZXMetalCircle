@@ -335,6 +335,8 @@
 	"Modo extendido: 1-0, Q, W = F1-F12": "Modo estendido: 1-0, Q, W = F1-F12",
 	"Teclado: modo normal": "Teclado: modo normal",
 	"%u.%02u c/s  Alt+D cierra": "%u.%02u q/s  Alt+D fecha",
+	"N0 %u.%u  CPU %u.%u  Imagen %u.%u ms": "N0 %u.%u  CPU %u.%u  Imagem %u.%u ms",
+	"Núcleo 0: %u.%u ms  CPU: %u.%u ms": "Núcleo 0: %u.%u ms  CPU: %u.%u ms",
 	"Núcleo 0: %u.%u ms  Imagen: %u.%u ms": "Núcleo 0: %u.%u ms  Imagem: %u.%u ms",
 	"Núcleo 0: %u.%u ms (con la imagen)": "Núcleo 0: %u.%u ms (com a imagem)",
 	"menú": "menu",

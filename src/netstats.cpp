@@ -79,6 +79,7 @@ void CNetStats::End (u64 nNowUs, boolean bComplete, const char *pContext, CStrin
 	Diff.nFrames = s_Frames.nFrames - m_Start.nFrames;
 	Diff.nMenuFrames = s_Frames.nMenuFrames - m_Start.nMenuFrames;
 	Diff.nEmuUs = s_Frames.nEmuUs - m_Start.nEmuUs;
+	Diff.nSharedUs = s_Frames.nSharedUs - m_Start.nSharedUs;
 	Diff.nYieldAfterUs = s_Frames.nYieldAfterUs - m_Start.nYieldAfterUs;
 	Diff.nIdleUs = s_Frames.nIdleUs - m_Start.nIdleUs;
 	Diff.nLate = s_Frames.nLate - m_Start.nLate;
@@ -127,10 +128,19 @@ void CNetStats::Format (CString *pLine, const char *pKind, const char *pName, u6
 	{
 		CString Emu, After, Idle, LateMax;
 		Ms (&Emu, rDiff.nEmuUs / rDiff.nFrames);
+		Emu.Append (" ms");
+		if (rDiff.nSharedUs > 0)	// (la máquina, en el núcleo 2)
+		{
+			CString Shared;
+			Ms (&Shared, rDiff.nSharedUs / rDiff.nFrames);
+			Emu.Append (" (core 0 free for the tasks ");
+			Emu.Append (Shared);
+			Emu.Append (" ms)");
+		}
 		Ms (&After, rDiff.nYieldAfterUs / rDiff.nFrames);
 		Ms (&Idle, rDiff.nIdleUs / rDiff.nFrames);
 		Ms (&LateMax, rDiff.nLateMaxUs);
-		Part.Format ("; %llu frames: per frame emulating %s ms, tasks after it %s ms, waiting %s ms; late %llu (max %s ms)",
+		Part.Format ("; %llu frames: per frame emulating %s, tasks after it %s ms, waiting %s ms; late %llu (max %s ms)",
 			     (unsigned long long) rDiff.nFrames, (const char *) Emu, (const char *) After,
 			     (const char *) Idle, (unsigned long long) rDiff.nLate, (const char *) LateMax);
 		pLine->Append (Part);

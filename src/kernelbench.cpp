@@ -151,7 +151,7 @@ void CKernel::RunBenchmark (void)
 #endif
 		       GetCPUMHz (), GetCelsius (),
 #ifdef ARM_ALLOW_MULTI_CORE
-		       m_pVideoCore != 0 ? ", multinucleo" : ""
+		       m_pCores != 0 ? ", multinucleo" : ""
 #else
 		       ""
 #endif
@@ -225,8 +225,7 @@ unsigned CKernel::MeasureFrames (const char *pName, unsigned nWarmup, unsigned *
 	for (unsigned nFrame = 0; nFrame < nWarmup + BENCH_FRAMES; nFrame++)
 	{
 		unsigned nStart = CTimer::GetClockTicks ();
-		m_pMachine->RunFrame ();
-		unsigned nUs = CTimer::GetClockTicks () - nStart;
+		unsigned nUs = RunMachineFrame ();
 		m_pMachine->GetAudio ()->ClearBuffer ();	// sin sonido
 
 		if (nFrame >= nWarmup)
@@ -320,7 +319,7 @@ void CKernel::RunSpec256Benchmark (void)
 				m_pSpectrum->Reset ();
 				for (unsigned i = 0; i < 150; i++)
 				{
-					m_pMachine->RunFrame ();
+					RunMachineFrame ();
 					m_pMachine->GetAudio ()->ClearBuffer ();
 				}
 			}

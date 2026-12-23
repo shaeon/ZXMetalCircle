@@ -501,7 +501,12 @@ CKernel::CKernel (void)
 	m_bNewDisk720 = FALSE;
 #ifdef ARM_ALLOW_MULTI_CORE
 	m_pVideoCore = 0;
+	m_pCores = 0;
 #endif
+	m_bInFrame = FALSE;
+	m_nCPULast = 0;
+	m_nCPUTime = 0;
+	m_nSharedUs = 0;
 	m_nCore0Time = 0;
 	m_nFrameStart = 0;
 	m_DSKPath[0][0] = m_DSKPath[1][0] = '\0';
@@ -644,19 +649,30 @@ boolean CKernel::Initialize (void)
 			m_Logger.Write (FromKernel, LogError, "Cannot initialize frame buffer");
 		}
 #ifdef ARM_ALLOW_MULTI_CORE
-		// La ampliación de la imagen va en el núcleo 1 (multicore=0 lo evita)
-		else if (m_Options.GetAppOptionDecimal ("multicore", 1) != 0)
+		else
 		{
-			m_pVideoCore = new CVideoCore (&m_Video);
-			if (!m_pVideoCore->Start ())
+			// Cada núcleo, a lo suyo (cores.h): la máquina emulada va siempre
+			// en el 2, y la ampliación de la imagen en el 1 (multicore=0 la
+			// deja en el 0; en la Pi 5 la hace el HVS)
+			CVideoCore *pVideoCore = 0;
+#if RASPPI <= 4
+			if (m_Options.GetAppOptionDecimal ("multicore", 1) != 0)
 			{
-				m_Logger.Write (FromKernel, LogWarning, "No arrancan los otros nucleos");
-				delete m_pVideoCore;
-				m_pVideoCore = 0;
+				pVideoCore = new CVideoCore (&m_Video);
+			}
+#endif
+			CCores *pCores = new CCores (pVideoCore);
+			if (pCores->Start ())
+			{
+				m_pVideoCore = pVideoCore;
+				m_pCores = pCores;
+				m_Logger.Write (FromKernel, LogNotice, "Maquina en el nucleo 2%s",
+						pVideoCore != 0 ? ", imagen en el 1" : "");
 			}
 			else
 			{
-				m_Logger.Write (FromKernel, LogNotice, "Imagen ampliada en el nucleo 1");
+				// (todo en el 0; sin borrarlos, por si alguno sí arrancó)
+				m_Logger.Write (FromKernel, LogWarning, "No arrancan los otros nucleos");
 			}
 		}
 #endif
@@ -2398,6 +2414,13 @@ void CKernel::LoadMultifaceROMs (void)
 // modifican las cintas de los juegos.
 boolean CKernel::SaveTapeBlock (const u8 *pBlock, unsigned nLength)
 {
+	boolean bOK = FALSE;			// (a mitad del cuadro: la tarjeta, el núcleo 0)
+	OnCore0 ([&] { bOK = DoSaveTapeBlock (pBlock, nLength); });
+	return bOK;
+}
+
+boolean CKernel::DoSaveTapeBlock (const u8 *pBlock, unsigned nLength)
+{
 	if (!m_bSDMounted || nLength > 0xFFFF)
 	{
 		return FALSE;
@@ -3430,7 +3453,7 @@ boolean CKernel::LoadSpectranetFlash (void)
 	}
 
 	CSpectranet *pSnet = m_pSpectrum->GetSpectranet ();
-	pSnet->SetNet (&m_SnetNet);
+	pSnet->SetNet (&m_SnetCore0);
 	pSnet->LoadFlash (Flash, sizeof Flash);
 	bLoaded = TRUE;
 	m_Logger.Write (FromKernel, LogNotice, "Spectranet: flash de %s",
@@ -6512,6 +6535,52 @@ void CKernel::YieldDelay (unsigned nMilliseconds)
 	}
 }
 
+// Un cuadro de la máquina, en el núcleo 2 (cpucore.h). Mientras, el 0 hace lo
+// que le pida (la tarjeta, la red) y cede el control a las tareas de la red.
+// Devuelve lo que ha tardado en emularse (us)
+unsigned CKernel::RunMachineFrame (void)
+{
+#ifdef ARM_ALLOW_MULTI_CORE
+	if (m_pCores != 0)
+	{
+		m_bInFrame = TRUE;
+		CCPUCore::Start (MachineFrameJob, this);
+		while (!CCPUCore::IsDone ())
+		{
+			if (!CCPUCore::Serve ())
+			{
+				u64 nStart = CTimer::GetClockTicks64 ();
+				m_Scheduler.Yield ();
+				PollVideo ();
+				m_nSharedUs += CTimer::GetClockTicks64 () - nStart;
+			}
+		}
+		m_bInFrame = FALSE;
+		return m_nCPULast;
+	}
+#endif
+	MachineFrameJob (this);
+	return m_nCPULast;
+}
+
+void CKernel::MachineFrameJob (void *pParam)
+{
+	CKernel *pThis = static_cast<CKernel *> (pParam);
+	unsigned nStart = CTimer::GetClockTicks ();
+	pThis->m_pMachine->RunFrame ();
+	pThis->m_nCPULast = CTimer::GetClockTicks () - nStart;
+}
+
+// Las tareas de Circle (el depurador de la web), antes de tocar la máquina:
+// hasta la próxima vez que cedan el control no empieza otro cuadro
+void CKernel::WaitMachineIdle (void)
+{
+	while (m_bInFrame)
+	{
+		m_Scheduler.Yield ();
+	}
+}
+
 // Muestra un cuadro: en la Pi 2-4 lo amplía el núcleo 1; si no, aquí mismo
 void CKernel::ShowFrame (const TPixel *pScreen, const TWideLines *pWide)
 {
@@ -8648,8 +8717,23 @@ void CKernel::DrawKeyDebug (TPixel *pScreen)
 	Line.Format (T ("%u.%02u c/s  Alt+D cierra"), m_nFPSx100 / 100, m_nFPSx100 % 100);
 	m_Video.DrawText (pScreen, x0, y0 + 8, Line, COLOR_UI_DIM, COLOR_UI_PANEL);
 
-	// Tiempo por cuadro (de 20 ms): emulación y demás en el núcleo 0, y la
-	// ampliación de la imagen en el núcleo 1 si va aparte
+	// Tiempo por cuadro (de 20 ms) en cada núcleo: el bucle (0), la máquina (2)
+	// y la ampliación de la imagen (1). Con uno solo, todo junto
+#ifdef ARM_ALLOW_MULTI_CORE
+	if (m_pCores != 0 && nRender != 0)
+	{
+		Line.Format (T ("N0 %u.%u  CPU %u.%u  Imagen %u.%u ms"),
+			     m_nCore0Time / 1000, (m_nCore0Time / 100) % 10,
+			     m_nCPUTime / 1000, (m_nCPUTime / 100) % 10, nRender / 1000, (nRender / 100) % 10);
+	}
+	else if (m_pCores != 0)
+	{
+		Line.Format (T ("Núcleo 0: %u.%u ms  CPU: %u.%u ms"),
+			     m_nCore0Time / 1000, (m_nCore0Time / 100) % 10,
+			     m_nCPUTime / 1000, (m_nCPUTime / 100) % 10);
+	}
+	else
+#endif
 	if (nRender != 0)
 	{
 		Line.Format (T ("Núcleo 0: %u.%u ms  Imagen: %u.%u ms"),
@@ -8919,6 +9003,7 @@ void CKernel::WaitFrame (void)
 	if (m_nFrameStart != 0 && nBusyUs > m_nFrameStart)
 	{
 		unsigned nBusy = (unsigned) (nBusyUs - m_nFrameStart);
+		nBusy = nBusy > m_nSharedUs ? nBusy - (unsigned) m_nSharedUs : 0;	// (sin lo que dio a la red)
 		m_nCore0Time = m_nCore0Time == 0 ? nBusy : (m_nCore0Time * 15 + nBusy) / 16;
 	}
 
@@ -8935,6 +9020,7 @@ void CKernel::WaitFrame (void)
 		m_Scheduler.Yield ();
 		PollVideo ();
 	}
+	m_nCPUTime = m_nCPUTime == 0 ? m_nCPULast : (m_nCPUTime * 15 + m_nCPULast) / 16;
 	m_nFrameStart = CTimer::GetClockTicks64 ();
 	CNetStats::s_Frames.nIdleUs += m_nFrameStart - nWaitStart;
 
@@ -9158,6 +9244,7 @@ TShutdownMode CKernel::Run (void)
 
 		// A velocidad xN se emulan N cuadros por cada cuadro real, sin sonido
 		u64 nEmuStart = CTimer::GetClockTicks64 ();	// (netstats)
+		m_nSharedUs = 0;
 		unsigned nSpeed = bDebugFrame ? 1 : GetEffectiveSpeed ();
 		for (unsigned nFrame = 0; nFrame < nSpeed; nFrame++)
 		{
@@ -9178,7 +9265,7 @@ TShutdownMode CKernel::Run (void)
 				}
 			}
 
-			m_pMachine->RunFrame ();
+			RunMachineFrame ();
 			if (DebugFrameOpen ())
 			{
 				m_bPaused = TRUE;		// el depurador ha parado a mitad del cuadro
@@ -9229,6 +9316,7 @@ TShutdownMode CKernel::Run (void)
 		u64 nYieldEnd = CTimer::GetClockTicks64 ();
 		CNetStats::s_Frames.nFrames++;
 		CNetStats::s_Frames.nEmuUs += nYieldStart - nEmuStart;
+		CNetStats::s_Frames.nSharedUs += m_nSharedUs;
 		CNetStats::s_Frames.nYieldAfterUs += nYieldEnd - nYieldStart;
 
 		// Red: servicios al conectar, avisos de la WiFi

@@ -53,6 +53,8 @@
 #include "esxfolder.h"
 #include "if1link.h"
 #include "i18n.h"
+#include "cores.h"
+#include "cpucore.h"
 #include "videocore.h"
 #include "zx81.h"
 #include "zx81machine.h"
@@ -121,6 +123,7 @@ public:
 
 	// CTapeSaveHandler
 	boolean SaveTapeBlock (const u8 *pBlock, unsigned nLength) override;
+	boolean DoSaveTapeBlock (const u8 *pBlock, unsigned nLength);
 
 private:
 	void ParseOptions (void);
@@ -517,6 +520,9 @@ private:
 	void KeyDebugRows (int *pFirst, int *pEnd);	// y el panel de Alt+D
 	void UpdateStatusLines (void);
 	void OutputAudio (void);
+	unsigned RunMachineFrame (void);
+	static void MachineFrameJob (void *pParam);
+	void WaitMachineIdle (void);
 	void WaitFrame (void);
 	boolean IsTyping (void) const;		// tecla hace poco y cinta en marcha
 	boolean IsAccelerating (void) const;	// carga acelerada, salvo si se escribe
@@ -701,6 +707,7 @@ private:
 	CEarInput		m_EarInput;		// casete real (GPIO o USB)
 	CExclusions		m_Exclusions;		// excluir.txt (selector y web)
 	CSpectranetCircleNet	m_SnetNet;		// red de la Pi para la Spectranet
+	CSpectranetCore0Net	m_SnetCore0 {&m_SnetNet};	// (la misma, desde el núcleo de la máquina)
 	CSettings		m_Settings;		// pantallas de configuración
 	CEsxFolder		m_EsxFolder;		// esxDOS sobre la carpeta SD:/esxdos
 	unsigned		m_nEsxProgressTime;	// último aviso de progreso de la importación
@@ -708,7 +715,12 @@ private:
 	CI18n			m_I18n;			// idiomas (SD:/locales)
 #ifdef ARM_ALLOW_MULTI_CORE
 	CVideoCore		*m_pVideoCore;		// ampliación de la imagen en el núcleo 1
+	CCores			*m_pCores;		// los otros núcleos en marcha (0: todo en el 0)
 #endif
+	boolean			m_bInFrame;		// la máquina está con un cuadro (núcleo 2)
+	unsigned		m_nCPULast;		// lo que tardó en emularse el último cuadro (us)
+	unsigned		m_nCPUTime;		// (la media)
+	u64			m_nSharedUs;		// núcleo 0 libre mientras el 2 emulaba, en esta vuelta
 	unsigned		m_nCore0Time;		// tiempo de cada cuadro en el núcleo 0 (us, media)
 	u64			m_nFrameStart;
 	CString			m_LangValues;		// "es|en..." para la configuración
@@ -834,6 +846,10 @@ private:
 		int Load (const char *pName, u8 *pBuffer, unsigned nMax) override;
 		int LoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81) override;
 		boolean Save (const char *pName, const u8 *pData, unsigned nSize) override;
+
+		int DoLoad (const char *pName, u8 *pBuffer, unsigned nMax);
+		int DoLoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81);
+		boolean DoSave (const char *pName, const u8 *pData, unsigned nSize);
 
 		CKernel *m_pKernel;
 		CString m_TapeDir;		// su carpeta (para LOAD "nombre")

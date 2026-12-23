@@ -146,7 +146,7 @@ Hecho:
 - Red WiFi elegida desde la propia Pi (configuración, página 7), con la lista de las redes de alrededor por intensidad de la señal y el paso de la conexión en pantalla.
 - Pantalla Sistema (F1, S): modelo de Pi y RAM, CPU y temperatura (con los avisos de bajo voltaje y CPU frenada), pantalla, sonido, versión y tarjeta. La hora lleva ahora los segundos en todas partes.
 - Menús y página web en español, inglés, portugués y ruso (se pueden añadir más idiomas sin recompilar).
-- En las Pi de 4 núcleos, la ampliación de la imagen va en el núcleo 1.
+- En las Pi de 4 núcleos, la máquina emulada va en un núcleo, la ampliación de la imagen en otro, y la red, la tarjeta, el USB y el sonido en otro.
 - El filtro de escalado de la GPU se elige en la configuración: nítido, suave o muy suave (`scaling_kernel` en `config.txt`).
 - Navegador de ficheros de la SD con directorios y salto por letra; al volver a abrirlo, el cursor sigue en el último fichero elegido. Con F2: renombrar, borrar, crear carpetas, copiar y mover (con barra de progreso), con las mismas protecciones que la web (`filechanges=0` lo quita).
 - **Pokes y trucos**: Alt+C lista los pokes del juego desde un .POK (en `pokes/`, o descargado de ZXDB si hay red) y Alt+O mete un POKE a mano.
@@ -315,6 +315,7 @@ src/earinput.*       entrada EAR de un casete real; earsource.*: GPIO con compar
 Imagen y pantalla
 src/video.*          framebuffer con triple búfer y dibujo de texto (UTF-8, letras europeas)
 src/videolayout.h    tamaño del framebuffer para las scanlines; widelines.h: líneas de 512 de los Timex
+src/cores.h          quién hace qué en cada núcleo; cpucore.h: la máquina, en el 2 (Pi 2 a 5)
 src/videocore.*      ampliación de la imagen en el núcleo 1 (Pi 2/3/4)
 src/displaymode.*    modo HDMI y reloj de píxel al vuelo (Pi 1-4 por el firmware, Pi 5 con src/kms)
 src/displaychoose.*  qué modo pedir para ir a 50 o a 60 Hz, y el EDID

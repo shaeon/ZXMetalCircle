@@ -295,7 +295,7 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                   mode icon is always shown.
 
  multicore=1      Pi 2, 3, 4 and Zero 2 W: the image scaling runs on core 1
-                  (0 = everything on core 0)
+                  (0 = on core 0)
 
 ------------------------------------------------------------------------------
  PERIPHERALS

@@ -335,6 +335,8 @@
 	"Modo extendido: 1-0, Q, W = F1-F12": "Extended mode: 1-0, Q, W = F1-F12",
 	"Teclado: modo normal": "Keyboard: normal mode",
 	"%u.%02u c/s  Alt+D cierra": "%u.%02u f/s  Alt+D closes",
+	"N0 %u.%u  CPU %u.%u  Imagen %u.%u ms": "C0 %u.%u  CPU %u.%u  Video %u.%u ms",
+	"Núcleo 0: %u.%u ms  CPU: %u.%u ms": "Core 0: %u.%u ms  CPU: %u.%u ms",
 	"Núcleo 0: %u.%u ms  Imagen: %u.%u ms": "Core 0: %u.%u ms  Video: %u.%u ms",
 	"Núcleo 0: %u.%u ms (con la imagen)": "Core 0: %u.%u ms (incl. video)",
 	"menú": "menu",

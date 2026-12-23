@@ -7,6 +7,7 @@
 // (at your option) any later version.
 //
 #include "harddisk.h"
+#include "cpucore.h"
 #include "i18n.h"
 #include <circle/util.h>
 
@@ -124,7 +125,22 @@ void CHardDiskImage::Close (void)
 	m_nSectors = 0;
 }
 
+// Los sectores los pide la máquina a mitad del cuadro: la tarjeta es del núcleo 0
 boolean CHardDiskImage::ReadSector (u32 nSector, u8 *pBuffer)
+{
+	boolean bOK = FALSE;
+	OnCore0 ([&] { bOK = DoRead (nSector, pBuffer); });
+	return bOK;
+}
+
+boolean CHardDiskImage::WriteSector (u32 nSector, const u8 *pBuffer)
+{
+	boolean bOK = FALSE;
+	OnCore0 ([&] { bOK = DoWrite (nSector, pBuffer); });
+	return bOK;
+}
+
+boolean CHardDiskImage::DoRead (u32 nSector, u8 *pBuffer)
 {
 	UINT nRead = 0;
 	return    m_bOpen && nSector < m_nSectors
@@ -132,7 +148,7 @@ boolean CHardDiskImage::ReadSector (u32 nSector, u8 *pBuffer)
 	       && f_read (&m_File, pBuffer, 512, &nRead) == FR_OK && nRead == 512;
 }
 
-boolean CHardDiskImage::WriteSector (u32 nSector, const u8 *pBuffer)
+boolean CHardDiskImage::DoWrite (u32 nSector, const u8 *pBuffer)
 {
 	UINT nWritten = 0;
 	boolean bOK =    m_bOpen && nSector < m_nSectors
