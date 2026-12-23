@@ -32,6 +32,10 @@ void CKernel::MachineFrame (void)
 		{
 			TearPrinterPaper ();
 		}
+		if (IsRealZX81Active ())
+		{
+			ZX8xTapeFrame ();	// la carga real: cómo va
+		}
 		return;				// (lo demás es del Spectrum)
 	}
 
@@ -233,6 +237,30 @@ void CKernel::MachineStatusLines (void)
 		ZX81StatusLines ();
 		return;
 	}
+	if (IsJupiterAceActive ())
+	{
+		Line.Format (T ("Modelo: |%s| (|%uK|)"), m_pMachine->GetName (), 3 + m_pJupiterAce->GetRAMExpansion ());
+		m_Menu.SetStatusLine (0, Line);
+		Line.Format (T ("Vel. |x%u|  |%u.%02u c/s|  Carga: |%s|"), m_nSpeed, m_nFPSx100 / 100, m_nFPSx100 % 100,
+			     m_pJupiterAce->IsRealLoad () ? T ("real") : T ("instantánea"));
+		m_Menu.SetStatusLine (1, Line);
+		if (m_pJupiterAce->GetTapeBlocks () > 0)
+		{
+			Line.Format (T ("Cinta: |bloque %u de %u|%s"), m_pJupiterAce->GetTapeBlock () + 1 > m_pJupiterAce->GetTapeBlocks ()
+									? m_pJupiterAce->GetTapeBlocks () : m_pJupiterAce->GetTapeBlock () + 1,
+				     m_pJupiterAce->GetTapeBlocks (), m_pJupiterAce->IsTapePlaying () ? T (" (en marcha)") : "");
+		}
+		else
+		{
+			Line = T ("Cinta: |(ninguna)|");
+		}
+		m_Menu.SetStatusLine (2, Line);
+		for (unsigned i = 3; i < 8; i++)
+		{
+			m_Menu.SetStatusLine (i, "");
+		}
+		return;
+	}
 
 	Line.Format (T ("Modelo: |%s%s|"), m_pMachine->GetName (),
 		     (   m_pSpectrum->IsIssue2 () && m_pSpectrum->GetTiming ()->CodeModel == CodeModel48K
@@ -413,6 +441,10 @@ void CKernel::UpdateModelAvailable (void)
 	if (IsZX81ROMPresent ())
 	{
 		nMask |= 1U << (ModelCount + OtherZX81Plus);
+	}
+	if (IsJupiterAceROMPresent ())
+	{
+		nMask |= 1U << (ModelCount + OtherJupiterAce);
 	}
 	m_Menu.SetModelAvailable (nMask);
 	m_Settings.SetModelAvailable (nMask);		// (y la configuración desde la web)

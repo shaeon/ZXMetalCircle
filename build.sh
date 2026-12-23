@@ -211,6 +211,12 @@ for T in $TARGETS; do
 		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
 	fi
 
+	# Y la velocidad del enlace y el canal, para las medidas de red del registro
+	if ! grep -q "^ether4330_get_link" "$C/addon/wlan/ether4330.c"; then
+		cat "$ROOT/tools/circle/ether4330_zxmc_link.c" >> "$C/addon/wlan/ether4330.c"
+		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
+	fi
+
 	# Estado de la conexión WiFi (buscando, conectando, contraseña rechazada)
 	# y búsqueda de redes: unas funciones al final de main_circle.cpp de
 	# wpa_supplicant (tools/circle/wpa_zxmc_main.cpp) y otra en events.c que
@@ -317,6 +323,31 @@ for T in $TARGETS; do
 		[ "$(grep -c "zxmc_dhcp_checksum" "$UDPC")" = 1 ] \
 		&& [ "$(grep -c "m_nOwnPort != 68)" "$UDPC")" = 1 ] \
 			|| { echo "No se pudo aceptar el checksum de DHCP (udpconnection.cpp)"; exit 1; }
+		make -C "$C/lib/net" -j"$JOBS" > /dev/null
+	fi
+
+	# La ventana de recepción de TCP (lo que el otro puede mandar sin esperar
+	# respuesta): Circle la tiene fija en 10 segmentos (14600 bytes). Para
+	# probar si una mayor acelera las subidas por la web, el emulador la puede
+	# cambiar al arrancar (tcpwin= en cmdline.txt, en segmentos: 10 a 44, el
+	# máximo sin la opción de escala de ventana). Sin tcpwin=, como siempre.
+	TCPC="$C/lib/net/tcpconnection.cpp"
+	if ! grep -q "zxmc_tcp_window" "$TCPC"; then
+		sed -i 's/^#define TCP_CONFIG_WINDOW\t\t(TCP_CONFIG_MSS \* 10)$/unsigned g_nZXTCPWindow = TCP_CONFIG_MSS * 10;\t\/\/ zxmc_tcp_window (tcpwin=)\n#define TCP_CONFIG_WINDOW\t\tg_nZXTCPWindow/' "$TCPC"
+		[ "$(grep -c "zxmc_tcp_window" "$TCPC")" = 1 ] \
+		&& [ "$(grep -c "^#define TCP_CONFIG_WINDOW\s*g_nZXTCPWindow$" "$TCPC")" = 1 ] \
+			|| { echo "No se pudo hacer elegible la ventana de TCP (tcpconnection.cpp)"; exit 1; }
+		make -C "$C/lib/net" -j"$JOBS" > /dev/null
+	fi
+	# Y dos contadores para las medidas de red: los segmentos con datos que la
+	# Pi ha tenido que repetir y los que le han llegado fuera de orden o
+	# repetidos (los dos, señal de que la red pierde paquetes). Solo cuentan.
+	if ! grep -q "g_nZXTCPResent" "$TCPC"; then
+		sed -i 's/^#define TCP_CONFIG_WINDOW\t\tg_nZXTCPWindow$/&\nunsigned g_nZXTCPResent = 0;\nunsigned g_nZXTCPOutOfOrder = 0;/' "$TCPC"
+		sed -i 's/^\tSendSegment (nFlags, m_nSND_UNA, m_nRCV_NXT, pNetBuffer2);$/&\n\tg_nZXTCPResent++;/' "$TCPC"
+		sed -i 's/^\t\t\t\tif (   nDataLength > 0$/\t\t\t\tif (nDataLength > 0) g_nZXTCPOutOfOrder++;\n&/' "$TCPC"
+		[ "$(grep -c "g_nZXTCPResent" "$TCPC")" = 2 ] && [ "$(grep -c "g_nZXTCPOutOfOrder" "$TCPC")" = 2 ] \
+			|| { echo "No se pudieron poner los contadores de TCP (tcpconnection.cpp)"; exit 1; }
 		make -C "$C/lib/net" -j"$JOBS" > /dev/null
 	fi
 

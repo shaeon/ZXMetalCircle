@@ -10,7 +10,7 @@ All the options go on a single line:
 
 | Option | Values | Default |
 | --- | --- | --- |
-| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, with its 4K ROM or with the 8K one), `zx81` (Sinclair ZX81), `zx81plus` (Paul Farrow's ZX81+, on the 128K) | `128k` |
+| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, with its 4K ROM or with the 8K one), `zx81` (Sinclair ZX81), `zx81plus` (Paul Farrow's ZX81+, on the 128K), `ace` (Jupiter Ace; its ROM is not included: guide 12) | `128k` |
 | `autorun=` | A file on the SD loaded at power-on (path from the root; with spaces, in quotes); see «Loading something at power-on and kiosk mode» | (nothing) |
 | `kiosk=` | `1`: kiosk mode (no menus; see below), `0` | `0` |
 | `kioskidle=` | In kiosk mode, idle minutes before loading the autorun again: `0` (no), `2`, `5`, `10`, `30` | `0` |
@@ -74,6 +74,7 @@ All the options go on a single line:
 | `dst=` | `1` (automatic, European summer time: from the last Sunday of March to the last Sunday of October), `us` (automatic, United States and Canada: from the second Sunday of March to the first Sunday of November, at 2:00 local time), `on` (always, one hour ahead) or `0` (never) | `1` |
 | `ip=`, `mask=`, `gw=`, `dns=` | fixed IP (without `ip=`, DHCP is used) | — |
 | `ntp=` | time server: a name or an IP (for example your router or one on your network) | `pool.ntp.org` |
+| `tcpwin=` | The TCP receive window in 1460-byte segments: `10` (Circle's), `20`, `30` or `44` (64 KB, the largest). With the largest, uploads through the web are somewhat faster (see «Measuring the speed» in guide 10); on restart | `44` |
 | `lec=` | `1` (LEC memory connected; on the 128K models it is used from 48 BASIC), `0` | `0` |
 | `if1=` | `auto` (connects when a microdrive is inserted), `1` (always), `0` (never) | `auto` |
 | `rs232=`, `zxnet=` | `1`, `0` (Interface 1 RS232 and ZX Net) | `1` |
@@ -87,11 +88,14 @@ All the options go on a single line:
 | `specdrum=` | the models fitted with the Cheetah **SpecDrum** (an 8-bit DAC on port DF), with the same names as `turbosound=`, `1` (all that can: the Sinclair models and the TC2048) or `0`. In the settings, "SpecDrum" in each model's options | `0` |
 | `savefmt=` | `tap`, `tzx` (format of SAVE recordings) | `tap` |
 | `snapformat=` | `z80`, `sna`, `szx` (F8 format) | `z80` |
-| `savetrap=` | `1` (SAVE writes to `saves/` on the SD card), `0` (disabled; on the ZX80/ZX81, SAVE is done by the ROM, with its stripes, and only stored with `zx81savesd=1`: see guide 12) | `1` |
+| `savetrap=` | `1` (SAVE writes to `saves/` on the SD card), `0` (disabled; on the ZX80/ZX81 and the Jupiter Ace, SAVE is done by the ROM (on the ZX80/ZX81, with its stripes) and nothing is stored: see guide 12) | `1` |
+| `zx81save=` | ZX80/ZX81 and Jupiter Ace, with `savetrap=1`: `flash` (SAVE straight to the SD card), `real` (the ROM's SAVE, with its stripes and sound and taking as long as on the real machine, listened to and stored in `saves/` all the same). Version 1.15's `zx81savesd=1` (with `savetrap=0`) still stores it | `flash` |
 | `multiface=` | `1` (active if its ROM is on the SD card), `0` (disabled) | `1` |
 | `gpioaudio=` | `1` (with `sounddev=sndpwm`, audio also comes out of GPIO12, in mono), `0` | `1` |
 | `gpiokbd=` | `48`, `plus3` (GPIO keyboard type), `0` (none) | `48` (`0` on the 26-pin Pi 1 A and B) |
-| `zx81rom=`, `zx81ram=`, `zx81hz=`, `zx81fps=`, `zx81wrx=`, `zx81lowram=`, `zx81m1not=`, `zx81chr=`, `zx81sound=`, `zx81tv=`, `zx81vhold=`, `zx81printer=`, `zx81chroma=` | ZX81 and ZX80 options (see guide 12): ROM edition (`3`, `2`, `1`), memory (`16`, `1`, `2`, `3`, `4`, `32`, `48`), 50/60 Hz link (`50`, `60`), pace (`smooth`, `exact`), WRX (`auto`, `1`, `0`), RAM at 8K-16K (`0`, `1`), M1NOT (`0`, `1`) graphics board (`none`, `chr128`, `qsudg`), sound board (`none`, `zonx`, `qs`) TV sound (`0`, `1`) vertical hold (`fixed`, `auto`) ZX Printer (`0`, `1`) and Chroma (`0`, `1`) | `3`, `16`, `50`, `smooth`, `auto`, `0`, `0`, `none`, `none`, `0`, `fixed` (`auto` in the factory `cmdline.txt`), `0`, `0` |
+| `zx81rom=`, `zx81ram=`, `zx81hz=`, `zx81fps=`, `zx81wrx=`, `zx81lowram=`, `zx81m1not=`, `zx81chr=`, `zx81sound=`, `zx81tv=`, `zx81vhold=`, `zx81tapemsg=`, `zx81printer=`, `zx81chroma=` | ZX81 and ZX80 options (see guide 12): ROM edition (`3`, `2`, `1`), memory (`16`, `1`, `2`, `3`, `4`, `32`, `48`), 50/60 Hz link (`50`, `60`), pace (`smooth`, `exact`), WRX (`auto`, `1`, `0`), RAM at 8K-16K (`0`, `1`), M1NOT (`0`, `1`) graphics board (`none`, `chr128`, `qsudg`), sound board (`none`, `zonx`, `qs`) TV sound (`0`, `1`) vertical hold (`auto`, `fixed`), real loading messages (`0`, `1`) ZX Printer (`0`, `1`) and Chroma (`0`, `1`) | `3`, `16`, `50`, `smooth`, `auto`, `0`, `0`, `none`, `none`, `0`, `auto`, `0` (`1` in the factory one), `0`, `0` |
+| `aceram=` | Jupiter Ace memory (guide 12): `0` (3K, standard), `16` (19K), `32` (35K) or `48` (51K) | `0` |
+| `acesound=` | What is heard on the Jupiter Ace: `speaker` (its speaker, as on the real machine), `mic` (the tape output: what a cassette would record) or `both` | `speaker` |
 | `zx81kbd=` | `zx81` (original ZX81 layout), `128` (the 128-style layout of Paul Farrow's ROM) | `zx81` |
 | `mousesens=` | USB mouse sensitivity (Kempston Mouse), from `10` to `200` in steps of 10 (%): `100` is the movement as is; lower, slower | `100` |
 | `logdev=` | `ttyS1` (messages through the serial port) | |
@@ -122,7 +126,7 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 | --- | --- |
 | 1 Machine | language, **brand**, model, **model options** (see below), speed, ULAplus |
 | 2 Video and sound | border, scanlines, equal pixels, GPU scaling* and HDMI mode* (in `config.txt`, see [11_picture_and_sound.md](11_picture_and_sound.md)), screen refresh (50/60 Hz on the fly), exact refresh, AY sound, volume, speaker, remove 1-bit whine, sound output*, sound on GPIO12* |
-| 3 Tapes and saving | loading mode, hear loading, SAVE to the SD card, SAVE format, F8 format, drive indicators |
+| 3 Tapes and saving | loading mode, hear loading, SAVE to the SD card, SAVE format, SAVE mode (ZX80/ZX81 and Ace), F8 format, drive indicators |
 | 4 Keyboard | F5 / Alt+F5, Recreated ZX, GPIO keyboard*, ZX81 keyboard, mouse sensitivity (greyed out with no mouse or when the Kempston is the joystick's) |
 | 5 Joysticks and pads | players 1 and 2 joysticks, each player's gamepad, extra gamepads, PC cursor keys, keyboard fire, gamepad buttons, test gamepads (see [04_usb_gamepads.md](04_usb_gamepads.md)) |
 | 6 Peripherals | Spectranet, esxDOS interface (divMMC or divIDE), import into esxDOS*, LEC memory, Interface 1, Multiface, RS232*, ZX Net*, real cassette*, invert cassette*, cassette GPIO* |
@@ -158,12 +162,13 @@ From the help screen (F1), the **C** key opens the settings: ten pages with the 
 ## Loading something at power-on and kiosk mode
 
 - **Load at startup** (`autorun=`, page 1): a file on the SD (the path from the root: `autorun=juegos/manic.z80`; if it has spaces, in quotes: `autorun="juegos/Manic Miner.tap"`) loaded by itself at power-on, after 2 seconds, as if chosen in the browser. Choose it in the browser: **F2** on the file, «Load at startup»; it is saved to `cmdline.txt` at once (with quotes if needed) if there were no other changes. **To remove it**: F2 on that same file, «Don't load it at startup», or F2 on any other one, «Don't load anything at startup»; in the settings, ENTER or DEL on «Load at startup»; on the web, leave it empty.
-  - A **snapshot** or a **program** (`.z80`, `.sna`, `.szx`, `.p`, `.z81`, `.256`…): loaded as is, with its model.
+  - A **snapshot** or a **program** (`.z80`, `.sna`, `.szx`, `.p`, `.ace`, `.z81`, `.256`…): loaded as is, with its model.
   - A **Spectrum tape** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.wav`): inserted, the machine is reset and the load is typed by itself: `LOAD ""` on the 48K ones (also the Timex, TK and Inves); ENTER in the menu of the 128K, +2, +2A, +3 and +3e (the loader is the first entry); on the Spanish 128K, which has no menu, a key and `load ""` in its editor. On the Pentagons and the Scorpion it is only inserted (their menu is different). It follows «Tape loading» as set (instant, fast or real).
+  - A **Jupiter Ace tape**: «load name», the name of its first header (if it is bytes, it is only inserted).
   - If the file is not there, a warning is shown and it starts as usual. **Holding K** at power-on (when it is about to load, after 2 seconds) skips it.
 - **Kiosk mode** (`kiosk=1`, page 1, on restart): to leave the emulator at an exhibition or in a cabinet. No menus or emulator keys: only **reset** (F12, Alt+R or the button; it loads «Load at startup» again, or resets if there is nothing), **pause** and the **volume** remain. The web becomes read-only, without the settings or the debugger, and no messages appear on screen.
   - **Leaving it**: holding **K for 2 seconds** in the first seconds after power-on turns it off until restart (and, if nothing has loaded yet, nothing loads); or remove `kiosk=1` from `cmdline.txt` on the PC. Shift + R at power-on (factory settings) also removes it.
-  - **Idle: reload** (`kioskidle=`, 2, 5, 10 or 30 minutes; kiosk only): if nobody touches the keyboard, the gamepads or the joystick for that long, «Load at startup» is loaded again, ready for the next person.
+  - **Idle: reload** (`kioskidle=`, 2, 5, 10 or 30 minutes; kiosk only: greyed out without it): if nobody touches the keyboard, the gamepads or the joystick for that long, «Load at startup» is loaded again, ready for the next person.
 
 ## Hiding files: excluir.txt
 

@@ -52,6 +52,7 @@ static const TFileType SpectrumFileTypes[] =
 	{".o",   FileProgramZX81},
 	{".80",  FileProgramZX81},
 	{".z81", FileSnapshot},		// el del ZX81 o del ZX80 (EightyOne)
+	{".ace", FileSnapshot},		// el del Jupiter Ace, que pasa a emularse
 	{".pok", FilePokes},
 	{".scr", FileScreen},		// también las de los Timex (512 y color extendido)
 	{".256", FileSpec256},		// Spec256: el .256 de Alberto Conde
@@ -108,6 +109,7 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_pSpec256Planes = 0;
 	m_pSpec256Game = 0;
 	m_bSpec256Begin = FALSE;
+	m_bSpec256Halted = FALSE;
 	m_pSpec256Video = 0;
 	m_bSpec256Original = FALSE;
 	m_bSpec256Mix = TRUE;
@@ -166,7 +168,14 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 	m_bSnowEnabled = TRUE;
 	m_bSnow = m_bSnow128 = FALSE;
 
-	m_CPU.setBreakpoint (true);
+	// z80cpp avisa (breakpoint) antes de las instrucciones de las direcciones
+	// marcadas. Aquí, todas: las trampas dependen del estado (TR-DOS o el
+	// botón MAGIC miran cualquier dirección de 0x4000 en adelante, y la
+	// divMMC olvida en la instrucción siguiente la carga de 0x0562)
+	for (unsigned nAddress = 0; nAddress < 0x10000; nAddress++)
+	{
+		m_CPU.setBreakpointAddress ((uint16_t) nAddress, true);
+	}
 
 	m_Audio.SetTape (m_pTape);
 
@@ -2254,11 +2263,15 @@ void CSpectrum::RunFrame (void)
 			return;			// (el cuadro sigue abierto)
 		}
 
-		if (m_pSpec256 != 0 && m_bSpec256Begin)
+		if (m_pSpec256 != 0)
 		{
-			// Spec256: los carriles, con el estado de antes de la instrucción
-			m_bSpec256Begin = FALSE;
-			m_pSpec256->Begin (Spec256State (), Spec256Read, this);
+			if (m_bSpec256Begin)
+			{
+				// Spec256: los carriles, con el estado de antes de la instrucción
+				m_bSpec256Begin = FALSE;
+				m_pSpec256->Begin (Spec256State (), Spec256Read, this);
+			}
+			m_bSpec256Halted = m_CPU.isHalted ();
 		}
 
 		m_CPU.execute ();
@@ -2476,6 +2489,7 @@ unsigned CSpectrum::DebugJSON (char *pBuffer, unsigned nSize) const
 	// (con el turbo, la CPU va a 7 MHz pero los t-states son los de la ULA,
 	// a 3,5 MHz: la línea y la columna siguen valiendo)
 	DBG_ADD ("\"nb\":%u,\"tb\":%u,", DebugBankCount (), m_bCPUTurbo ? 1 : 0);
+	DBG_ADD ("\"bd\":%u,", m_nPortFE & 7);	// (el color del borde: el visor de la pantalla)
 	if (m_pSpec256 != 0)
 	{
 		DBG_ADD ("\"s256\":1,");	// (los planos de color, en la memoria)
@@ -2948,6 +2962,13 @@ boolean CSpectrum::IsDiskAccelerating (void) const
 // setExecDone, que está puesto solo con el motor)
 void CSpectrum::execDone (void)
 {
+	// (z80cpp, desde la rama develop de 2026, avisa también en cada espera
+	// de la HALT; antes no: los carriles siguen como antes, sin esas vueltas)
+	if (m_bSpec256Halted)
+	{
+		m_bSpec256Halted = FALSE;
+		return;
+	}
 	if (m_pSpec256 != 0)
 	{
 		m_pSpec256->End (Spec256State (), Spec256Read, this);

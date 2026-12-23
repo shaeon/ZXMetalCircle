@@ -78,7 +78,7 @@ enum TModelFamily
 	ModelFamilyTimex,		// TC2048, TC2068, TS2068
 	ModelFamilyPentagon,		// «Rusos»: los Pentagon 128, 512 y 1024 y el Scorpion ZS-256
 	ModelFamilyZX8x,		// ZX81 y la ZX81+ (no están en ModelList: ver OtherModelList)
-	ModelFamilyOther,		// «Otros»: Spec256
+	ModelFamilyOther,		// «Otros»: Spec256 y el Jupiter Ace
 	ModelFamilyCount
 };
 
@@ -211,7 +211,8 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	 0,           0,            0,       0},
 	// Spec256 128K: el 128K (con sus ROM), para los juegos de 128K de
 	// EmuZWin, que los jugaba en un 128K
-	{ModelSpec256_128, "spec256-128", "spec256_128", ModelFamilyOther, MODEL_SPEC256, "Spec256 128K",
+	// (en F7, «S.128K»: «Spec256 128K» ocupaba mucho en la línea de «Otros»)
+	{ModelSpec256_128, "spec256-128", "spec256_128", ModelFamilyOther, MODEL_SPEC256, "S.128K",
 	 0,           0,            0,       0}
 };
 
@@ -439,16 +440,18 @@ static inline void ModelListFromMask (unsigned nMask, char *pOut, unsigned nSize
 }
 
 // Los modelos que no son un Spectrum (fases Z1 y Z2, ver guia-zx81.md): la
-// marca ZX80/ZX81 de F7, por orden de salida. En F7 y en la configuración van
-// detrás de los del registro: su fila es ModelCount + n. La ZX81+ de Paul
-// Farrow es un cartucho del 128K (kernelzx81.cpp); los demás, su propia
-// máquina (zx81machine.h), en el orden de TZX8xBoard
+// marca ZX80/ZX81 de F7, por orden de salida, y el Jupiter Ace (en «Otros»,
+// detrás de los Spec256). En F7 y en la configuración van detrás de los del
+// registro: su fila es ModelCount + n. La ZX81+ de Paul Farrow es un cartucho
+// del 128K (kernelzx81.cpp); los ZX80 y ZX81, su propia máquina
+// (zx81machine.h), en el orden de TZX8xBoard; el Ace, la suya (jupiterace.h)
 enum TOtherModel
 {
 	OtherZX80,		// con su ROM de 4K
 	OtherZX80ROM8K,		// con la de 8K (la del ZX81)
 	OtherZX81,
 	OtherZX81Plus,
+	OtherJupiterAce,
 	OtherModelCount
 };
 
@@ -457,15 +460,25 @@ struct TOtherModelInfo
 	const char *pKey;		// en cmdline.txt (model=) y en la configuración
 	const char *pLabel;		// corto, para la línea de su marca en F7
 	const char *pName;		// en F7 (se traduce con T)
+	TModelFamily Family;		// su marca en F7
 };
 
 static constexpr TOtherModelInfo OtherModelList[OtherModelCount] =
 {
-	{"zx80",     "ZX80",  "Sinclair ZX80"},
-	{"zx80-8k",  "ZX80/8K", "Sinclair ZX80 (ROM 8K)"},
-	{"zx81",     "ZX81",  "Sinclair ZX81"},
-	{"zx81plus", "ZX81+", N_("ZX81+ en el 128K (Paul Farrow)")},
+	{"zx80",     "ZX80",  "Sinclair ZX80", ModelFamilyZX8x},
+	{"zx80-8k",  "ZX80/8K", "Sinclair ZX80 (ROM 8K)", ModelFamilyZX8x},
+	{"zx81",     "ZX81",  "Sinclair ZX81", ModelFamilyZX8x},
+	{"zx81plus", "ZX81+", N_("ZX81+ en el 128K (Paul Farrow)"), ModelFamilyZX8x},
+	{"ace",      "Ace",   "Jupiter Ace", ModelFamilyOther},
 };
+
+// La marca de un modelo por su fila (ModelCount + n: los otros)
+static inline unsigned ModelRowFamily (unsigned nRow)
+{
+	return nRow < ModelCount ? (unsigned) ModelList[nRow].Family
+	       : nRow < ModelCount + OtherModelCount ? (unsigned) OtherModelList[nRow - ModelCount].Family
+	       : (unsigned) ModelFamilyZX8x;
+}
 
 // El modelo de los otros (OtherZX81...) por su nombre, o OtherModelCount
 static inline unsigned FindOtherModel (const char *pName)

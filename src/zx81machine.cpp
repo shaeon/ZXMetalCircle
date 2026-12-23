@@ -69,6 +69,7 @@ static const TFileType ZX81FileTypes[] =
 	{".80", FileProgramZX81},
 	{".tzx", FileProgramZX81},		// (las del ZX81: bloque 0x19)
 	{".z81", FileSnapshot},			// (los snapshots de EightyOne)
+	{".ace", FileSnapshot},			// (el del Jupiter Ace: pasa a él)
 	{".zip", FileZip},
 	{0, FileUnknown}
 };
@@ -104,6 +105,8 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 	m_bSaveAlsoSD (FALSE),
 	m_bRealLoad (FALSE),
 	m_bTapePlaying (FALSE),
+	m_bTapeWaiting (FALSE),
+	m_nTapeWaitName (0x8000),
 	m_CPU (this),
 	m_pDebug (0),
 	m_pWatch (0),
@@ -159,7 +162,11 @@ CZX81Machine::CZX81Machine (CZXKeyboard *pKeyboard)
 	m_AY.SetStereoMode (AYStereoMono);		// (las tarjetas eran mono)
 	ConfigureAudio ();
 	m_CPU.setExecDone (true);
-	m_CPU.setBreakpoint (true);		// (las trampas de LOAD y SAVE)
+	// las trampas de LOAD y SAVE: z80cpp avisa (breakpoint) solo en ellas
+	m_CPU.setBreakpointAddress (LOAD_TRAP_4K, true);
+	m_CPU.setBreakpointAddress (SAVE_TRAP_4K, true);
+	m_CPU.setBreakpointAddress (LOAD_TRAP_8K, true);
+	m_CPU.setBreakpointAddress (SAVE_TRAP_8K, true);
 	SetupMemory ();
 	Reset ();
 }
@@ -537,9 +544,12 @@ void CZX81Machine::Reset (void)
 	m_nDone = 0;
 	m_bIntAck = FALSE;
 	m_bNMITaking = FALSE;
+	m_bHaltWait = FALSE;
+	m_bPrefix = FALSE;
 	m_bNMIRequest = FALSE;
 	m_LastIO = LastNone;
 	m_bTapePlaying = FALSE;
+	m_bTapeWaiting = FALSE;
 	m_bQSEnabled = FALSE;
 	ResetULA ();
 	m_AY.Reset ();
@@ -694,7 +704,11 @@ uint8_t CZX81Machine::FetchOpcode (uint16_t address)
 
 	m_nM1Cycles++;
 
-	if (m_nDone != m_nTstates && !IsZX80 ())	// lo de la INT o la NMI de antes
+	// lo de la INT o la NMI de antes; no el prefijo de esta instrucción,
+	// que se cuenta entera al acabar, como el resto (si no, la VSYNC de un
+	// IN A,(C) llegaba tarde a la HSYNC: el contador de línea no se ponía a
+	// 0 y la pseudo-alta resolución salía revuelta)
+	if (m_nDone != m_nTstates && !IsZX80 () && !m_bPrefix)
 	{
 		if (m_bIntAck)
 		{
@@ -709,6 +723,7 @@ uint8_t CZX81Machine::FetchOpcode (uint16_t address)
 
 	if (m_CPU.isHalted ())			// HALT: NOP tras NOP, sin imagen
 	{
+		m_bHaltWait = TRUE;		// (execDone no la vuelve a contar)
 		if (IsZX80 ())
 		{
 			// (R sube al volver de aquí: la INT, con el de después)
@@ -726,6 +741,7 @@ uint8_t CZX81Machine::FetchOpcode (uint16_t address)
 	// (con M1NOT, 0x8000-0xBFFF es código como cualquier otro)
 	if (!(address & 0x8000) || (nOpcode & 0x40) || (m_bM1NOT && !(address & 0x4000)))
 	{
+		m_bPrefix = nOpcode == 0xCB || nOpcode == 0xDD || nOpcode == 0xED || nOpcode == 0xFD;
 		return nOpcode;
 	}
 
@@ -757,7 +773,10 @@ void CZX81Machine::DrawChar (u8 nOpcode, u16 nAddress)
 				nPattern = m_pPage[nAddr >> 10][nAddr & 0x3FF];
 			}
 		}
-		else if (m_bWRX)
+		// con WRX «automática» y más de 2K, también en cuanto I apunte a la
+		// RAM (de 4000 para arriba): sin la modificación sale basura, así que
+		// solo lo hacen los programas WRX
+		else if (m_bWRX || (m_WRXOption == WRXAuto && nI >= 0x40 && m_CharBoard != CharCHR128))
 		{
 			u16 nAddr = (nI << 8) | m_CPU.getRegR ();
 			nPattern = m_pPage[nAddr >> 10][nAddr & 0x3FF];
@@ -864,11 +883,23 @@ uint8_t CZX81Machine::InPort (uint16_t port)
 	}
 
 	m_LastIO = LastInFE;
-	TVSound (0);				// (empieza la VSYNC)
 	u8 nValue = (m_pKeyboard->ReadPort (port >> 8) & 0x1F) | (m_bNTSC ? 0x20 : 0x60);
-	if (m_bTapePlaying && TapeBit ())
+	boolean bPlaying = m_bTapePlaying;
+	int nBit = bPlaying ? TapeBit () : 0;
+	if (nBit)
 	{
 		nValue |= 0x80;
+	}
+	if (bPlaying && m_Board == BoardZX80 && m_Audio.GetTapeSound ())
+	{
+		// el ZX80 de 4K carga con la VSYNC puesta todo el rato (su ROM no
+		// hace OUT) y la tele no suena; con «Oír la carga», la cinta
+		m_Audio.AdvanceTo (m_nTstates);
+		m_Audio.SetBeeper (nBit ? 9000 : 0);
+	}
+	else
+	{
+		TVSound (0);			// (empieza la VSYNC)
 	}
 	return nValue;
 }
@@ -943,6 +974,15 @@ boolean CZX81Machine::IntActive (int nRAdd)
 // Acaba una instrucción: lo que ha hecho con los puertos y su tiempo, a la ULA
 void CZX81Machine::execDone (void)
 {
+	// la espera de la HALT ya está contada en fetchOpcode (z80cpp, desde la
+	// rama develop de 2026, avisa también en cada espera; antes no)
+	if (m_bHaltWait)
+	{
+		m_bHaltWait = FALSE;
+		return;
+	}
+
+	m_bPrefix = FALSE;
 	int nTstates = m_nTstates - m_nDone;
 
 	if (IsZX80 ())
@@ -972,6 +1012,7 @@ void CZX81Machine::execDone (void)
 		if (!m_bNMIGenerator && !m_bVSync)
 		{
 			m_bVSync = TRUE;
+			m_nRowCounter = 0;	// (la VSYNC tiene el contador de línea en reset)
 			VSyncRaise (nTstates);
 		}
 		break;
@@ -1328,6 +1369,7 @@ void CZX81Machine::ZX80Step (int nTstates, unsigned nM1Cycles, boolean bInt)
 		m_bFF1 = TRUE;
 	}
 
+	m_nVHoldClock += ts;
 	m_nRasterX += ts << 1;
 	m_nScanlineLen += ts << 1;
 	if (m_nRasterX >= HSCAN)
@@ -1431,17 +1473,22 @@ void CZX81Machine::ZX80Step (int nTstates, unsigned nM1Cycles, boolean bInt)
 	{
 		if (m_nSyncType == SYNC_V)
 		{
-			VHoldObserve (m_nScanlineCounter);	// (la retención vertical)
+			// el periodo, por el tiempo desde la otra VSYNC: las líneas de
+			// la VSYNC no tienen HSYNC y la cuenta de la tele no las ve
+			// (QS Defender hace una de unas 50 líneas en cuadros de 354)
+			int nPeriod = (int) ((m_nVHoldClock - m_nVHoldLast) / HLEN);
+			m_nVHoldLast = m_nVHoldClock;
+			VHoldObserve (nPeriod);		// (la retención vertical)
 			// cuadros en sincronía tras la segunda VSYNC a su tiempo
 			if (m_bVSyncFound)
 			{
 				m_bFrameNotSync = !(   m_nRasterY >= m_nVSyncTolMin && m_nRasterY < m_nVSyncTolMax
-						    && m_nScanlineCounter >= m_nVSyncTolMin && m_nScanlineCounter < m_nVSyncTolMax);
+						    && nPeriod >= m_nVSyncTolMin && nPeriod < m_nVSyncTolMax);
 				m_bVSyncFound = !m_bFrameNotSync;
 			}
 			else
 			{
-				m_bVSyncFound = m_nScanlineCounter >= m_nVSyncTolMin && m_nScanlineCounter < m_nVSyncTolMax;
+				m_bVSyncFound = nPeriod >= m_nVSyncTolMin && nPeriod < m_nVSyncTolMax;
 			}
 			m_nScanlineCounter = 0;
 
@@ -1570,7 +1617,7 @@ uint8_t CZX81Machine::breakpoint (uint16_t address, uint8_t opcode)
 		if (address == LOAD_TRAP_4K)
 		{
 			TrapLoad (0x8000);
-			if (m_bTapePlaying)
+			if (m_bTapePlaying || m_bTapeWaiting)
 			{
 				return opcode;		// carga real: la ROM sigue
 			}
@@ -1709,6 +1756,13 @@ void CZX81Machine::TrapLoad (u16 nName)
 
 	if (nSize <= 0)
 	{
+		if (m_bRealLoad && nAddress < 0 && (nName >= 0x8000 || m_Board == BoardZX80))
+		{
+			// sin la cinta puesta: la ROM la espera (InsertTape)
+			m_bTapeWaiting = TRUE;
+			m_nTapeWaitName = nName;
+			return;
+		}
 		SetError (ERROR_D);
 		return;
 	}
@@ -1942,6 +1996,26 @@ void CZX81Machine::StartTape (const u8 *pData, unsigned nSize, boolean bP81, u16
 	m_nTapeBitPos = -1;
 	m_nTapePulseCount = 0;
 	m_bTapePlaying = TRUE;
+	m_bTapeWaiting = FALSE;
+}
+
+// Un programa elegido con LOAD esperando la cinta: se pone en marcha
+void CZX81Machine::InsertTape (const u8 *pData, unsigned nSize, boolean bP81)
+{
+	if (m_bTapeWaiting)
+	{
+		StartTape (pData, nSize, bP81, m_nTapeWaitName);
+	}
+}
+
+unsigned CZX81Machine::GetTapeProgress (void) const
+{
+	unsigned nTotal = m_nTapeNameLen + m_nTapeSize;
+	if (!m_bTapePlaying || nTotal == 0)
+	{
+		return m_bTapePlaying ? 0 : 100;
+	}
+	return (m_nTapeNamePos + m_nTapePos) * 100 / nTotal;
 }
 
 int CZX81Machine::TapeBit (void)

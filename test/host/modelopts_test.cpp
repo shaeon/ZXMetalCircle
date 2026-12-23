@@ -307,6 +307,21 @@ int main (void)
 	S.Step (nModel, 1);
 	chk ("Modelo -> desde el UK2086: el TC2048 (la vuelta, en Timex)", ModelIs ("tc2048"));
 
+	// «Modo del SAVE»: el ZX80/ZX81 y el Ace, con «SAVE a la SD» (con ella
+	// no, el de la ROM, que no se guarda)
+	Model ("zx81");
+	S.SetValue ("savetrap", "1");
+	bool bSave = Shows ("zx81save");
+	S.SetValue ("savetrap", "0");
+	bSave = bSave && !Shows ("zx81save");
+	Model ("ace");
+	bSave = bSave && !Shows ("zx81save");
+	S.SetValue ("savetrap", "1");
+	bSave = bSave && Shows ("zx81save");
+	chk ("Ace: «Memoria» y «Sonido» en sus opciones", Shows ("aceram") && Shows ("acesound") && S.HasModelOptions ());
+	Model ("48k");
+	chk ("«Modo del SAVE»: ZX81 y Ace con «SAVE a la SD»; sin ella o en el 48K, en gris", bSave && !Shows ("zx81save") && !Shows ("acesound"));
+
 	// Página 8
 	unsigned nPage8 = 0;
 	for (unsigned i = 0; i < S.GetCount (); i++)
@@ -356,6 +371,13 @@ int main (void)
 		     && strcmp (S.GetValue ((unsigned) S.Find ("autorun")), "juegos/Manic Miner.tap") == 0);
 		S.SetValue ("autorun", "");
 	}
+
+	// «Sin jugar, recargar» (kioskidle), en gris sin el modo kiosco
+	S.SetValue ("kiosk", "0");
+	chk ("sin el modo kiosco, «Sin jugar, recargar» en gris", !Shows ("kioskidle"));
+	S.SetValue ("kiosk", "1");
+	chk ("con el modo kiosco, «Sin jugar, recargar» se usa", Shows ("kioskidle"));
+	S.SetValue ("kiosk", "0");
 
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails != 0;

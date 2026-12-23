@@ -51,9 +51,10 @@ La licencia y los créditos también se ven en el propio emulador: F1 y luego **
 
 - **ymfm** (https://github.com/aaronsgiles/ymfm): la parte FM del YM2203 para el TurboSound FM (BSD-3-Clause, Aaron Giles), en `third_party/ymfm` con el texto de su licencia.
 - **Cambio de modo HDMI en la Pi 5**: `src/kms` de BMC64 (Randy Rossi, https://github.com/randyrossi/bmc64), escrito por aminch para BMA800XL (GPL 3); también para cambiar de página. Pequeños añadidos marcados en los ficheros (el formato de píxel del firmware, `Hvs::Replace`).
-- **CPU Z80**: [z80cpp](https://github.com/jsanchezv/z80cpp) de José Luis Sánchez (GPL 3), en `third_party/z80cpp`, con un arreglo de su autor (el registro Q tras los prefijos DD y FD).
+- **CPU Z80**: [z80cpp](https://github.com/jsanchezv/z80cpp) de José Luis Sánchez (GPL 3), en `third_party/z80cpp`, de su rama develop (diciembre de 2026: la descodificación nueva de los prefijos y las trampas por dirección).
 - **ULA, contención, bus flotante, paginación y AY-3-8912**: portados a C++ desde [JSpeccy](https://github.com/jsanchezv/JSpeccy), de José Luis Sánchez.
 - **ROMs**: las de JSpeccy (Spectrum e Interface 1); las del Spectrum+ español, el 128K español, el +2A/+3 español, el Inves Spectrum+ y el Pentagon 128 y el TR-DOS 5.04T, las de ZEsarUX (César Hernández; la del Pentagon, también en MAME y ESPectrum, y la de TR-DOS tienen un copyright poco claro); la ROM de servicio Gluk 6.61 de los Pentagon 512 y 1024 (Mr Gluk), la de Unreal Speccy Portable y MiSTer (en la misma situación); la 2.95 del Scorpion ZS-256, la de ZEsarUX, y la ProfROM 4.01 del Scorpion (MOA), la de Unreal Speccy (en la misma situación); la ROM 1.05a del General Sound (Stinger, 1997, con los arreglos de 2007), la de ZEsarUX (en la misma situación). Amstrad permite distribuir las ROMs del Spectrum para su uso en emuladores.
+- **Jupiter Ace**: el byte del bus en el modo 2 de interrupción (las dos RAM de vídeo, con OR) y la lectura a medias de la RAM de caracteres siguen lo que averiguó Pedro Gimeno (Retrocomputing Stack Exchange, pregunta 20350); `tools/jtap2sptap.py` es suyo (CC0, dominio público), limpio.
 - **Circle**: Rene Stange (GPL 3). El arreglo de Circle para el DHCP con un checksum UDP mal puesto viene de **MetalNext**, de David Crespo (GPL 3).
 
 ## Asistencia de IA y recursos
@@ -76,13 +77,14 @@ Este proyecto se ofrece **"tal cual", sin garantía de ningún tipo**, expresa o
 
 ZX Spectrum y Sinclair son marcas de sus respectivos propietarios; Raspberry Pi es una marca de Raspberry Pi Ltd. Este proyecto no está afiliado a ellos ni cuenta con su respaldo.
 
-## Estado (versión 1.15)
+## Estado (versión 1.16)
 
 Hecho:
 
 - Modelos 16K, 48K, Spectrum+ español, 128K, 128K español, +2 (gris), +2A, +3 y +3e con las temporizaciones de JSpeccy.
 - Inves Spectrum+ de Investrónica: sin contención, con los tiempos de su imagen (medidos con analizador lógico por imd.guru), RAM debajo de la ROM, el OUT al puerto 254 con AND de la memoria y las demás rarezas de su chip TAHC10 (ver la guía 12).
 - Spec256 (en F7, «Otros»): juegos de 48K y de 128K a 256 colores sin choque de atributos, con el `.256` de Alberto Conde, el paquete clásico de Spec256 y EmuZWin (`.GFX` + `.SNA` + `.CFG` + `.B00`…) o el `.ezx` de EmuZWin, con sus fondos y su mezcla de colores; F8 los graba en un `.256` (ver la guía 12; los juegos no vienen con el emulador).
+- Jupiter Ace (en F7, «Otros»): su propia máquina, con Forth, de 3K a 51K, sus cintas `.tap` y `.tzx` (al instante o de verdad), SAVE a la SD y sus snapshots `.ace`. Su ROM no viene con el emulador: está en <https://jupiter-ace.co.uk/roms.html> («ACE ROM 8K») y se copia con el nombre `roms/jupiterace.rom` (ver la guía 12).
 - Timex TC2048, TC2068, Timex Sinclair 2068 y Unipolbrit Komputer 2086: los modos de vídeo del SCLD (segunda pantalla, color de 8×1 y alta resolución de 512 puntos), el AY y los joysticks Timex del 2068, cartuchos .DCK (DOCK, EXROM y HOME), snapshots con su modo de vídeo, carga en silencio como los de verdad y el teclado propio del 2068 (ver la guía 12).
 - Pentagon 128, 512 y 1024, el clon ruso más extendido: sus tiempos (71680 T, 48,83 cuadros por segundo), sin contención, el puerto FF de fábrica o con la modificación «puerto #FF», 512 KB en el 512 y 1 MB con el puerto EFF7, 16 colores, el reloj CMOS y el turbo a 7 MHz en el 1024, Covox, su ROM con el menú del Pentagon y su **Beta 128 con TR-DOS** (también en los 48K y 128K, como en ESPectrum): discos .TRD y .SCL que arrancan al abrirlos y grabación en el disco (ver la guía 12).
 - Scorpion ZS-256, el otro gran clon ruso (en F7, con los Pentagon en «Rusos»): 256 KB con el puerto 1FFD, su ROM de 64 KB con el monitor de servicio y su Beta 128 dentro con su propia TR-DOS, el botón MAGIC (F5) con el monitor de servicio, Covox en el DD, sin contención; y, si se quiere, el Turbo+ (7 MHz), la ProfROM 4.01 y la interfaz de disco duro SMUC.
@@ -197,7 +199,7 @@ El mismo código se compila en 32 bits (AArch32) y en 64 bits (AArch64). `config
 
 **Imagen sin cortes**: en las Pi 1 a 4 la imagen se dibuja con triple búfer (tres páginas que se turnan), así que nunca se dibuja en la página que se está viendo ni en la que está a punto de verse, y no se ven cortes a velocidad normal. A velocidad x2 o más puede verse alguno. En la Pi 5 las páginas las cambia el HVS (ver arriba).
 
-**Scroll suave (opcional)**: el Spectrum da 50 imágenes por segundo y muchas pantallas van a 60 Hz, así que unas imágenes duran más que otras y el scroll da tirones. Si tu pantalla admite 50 Hz, se puede forzar en `config.txt`, por ejemplo `hdmi_group=1` y `hdmi_mode=31` (1080p a 50 Hz) o `hdmi_mode=19` (720p a 50 Hz). Esas líneas ya vienen en el `config.txt`, comentadas: basta con quitar el `#` de `hdmi_group` y de un `hdmi_mode`.
+**Scroll suave**: el Spectrum da 50 imágenes por segundo y muchas pantallas van a 60 Hz, así que unas imágenes duran más que otras y el scroll da tirones. De fábrica, «Frecuencia pantalla» pone la pantalla a la frecuencia de la máquina (`refresh=auto`) y «Frecuencia exacta» la ajusta del todo (`genlock=1`). Si la pantalla no lo admite, se elige otro modo en «Modo HDMI», con F1, C, página 2 (por ejemplo, 1080p o 720p a 50 Hz), sin editar `config.txt`.
 
 Para el Spectrum no hay diferencia de funciones entre las dos versiones. En 64 bits el código ocupa algo más y el compilador tiene más registros con los que optimizar el Z80; para comparar la velocidad está `bench=1` en `cmdline.txt`, que mide lo que tarda en emularse cada cuadro en el 48K, el 128K, el +3 y el TC2048 (con la 1.13, en una Pi 3B de 64 bits: 3,8 ms el 48K y 4,4 ms el 128K y el +3, de los 20 ms de un cuadro) y lo guarda en `SD:/medida.txt`.
 
@@ -333,5 +335,6 @@ third_party/ymfm/    ymfm (FM del YM2203, TurboSound FM)
 third_party/mbedtls/ Mbed TLS 3.6 (zxmc_config.h: configuración reducida)
 tools/i18n/          actualizar.py: mantiene al día las traducciones
 tools/circle/        parches que build.sh aplica a Circle
+tools/jtap2sptap.py  .tap del Jupiter Ace al formato del Spectrum y al revés (Pedro Gimeno, CC0)
 test/host/           pruebas en el PC (las que pasa GitHub Actions)
 ```

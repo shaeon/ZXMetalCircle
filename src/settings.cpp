@@ -72,9 +72,12 @@ static TSettingDef Settings[] =
 	{"zx81chr",	N_("Gráficos"),		SETTINGS_MODEL_PAGE, "none|chr128|qsudg", N_("ninguno|CHR$128|QS UDG"), "none", TRUE},
 	{"zx81sound",	N_("Sonido"),		SETTINGS_MODEL_PAGE, "none|zonx|qs", N_("ninguno|ZON X-81|Quicksilva"), "none", TRUE},
 	{"zx81tv",	N_("Sonido del televisor"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
-	{"zx81vhold",	N_("Retención vertical"), SETTINGS_MODEL_PAGE, "fixed|auto", N_("fija|automática"), "fixed", TRUE},
+	{"zx81vhold",	N_("Retención vertical"), SETTINGS_MODEL_PAGE, "fixed|auto", N_("fija|automática"), "auto",	TRUE},
+	{"zx81tapemsg",	N_("Avisos de la carga"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"zx81printer",	N_("Impresora ZX Printer"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"zx81chroma",	N_("Color (Chroma)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
+	{"aceram",	N_("Memoria"),		SETTINGS_MODEL_PAGE, "0|16|32|48", N_("3K|19K (+16K)|35K (+32K)|51K (+48K)"), "0", TRUE},
+	{"acesound",	N_("Sonido"),		SETTINGS_MODEL_PAGE, "speaker|mic|both", N_("altavoz|cinta (MIC)|los dos"), "speaker", TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"ay48",	N_("Interfaz AY"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (puertos del 128K)"),		"0",	TRUE},
 	// (de cada modelo: la lista de los que lo tienen, ver ModelMaskFromList)
@@ -137,7 +140,7 @@ static TSettingDef Settings[] =
 	{"tapeaccel",	N_("Acelerar cargadores"), 2, "1|0", N_("sí|no"),				"1",	TRUE},
 	{"savetrap",	N_("SAVE a la SD"),	2, "1|0", N_("sí|no"),					"1",	TRUE},
 	{"savefmt",	N_("Formato de SAVE"),	2, "tap|tzx", "TAP|TZX",				"tap",	TRUE},
-	{"zx81savesd",	N_("Guardar el SAVE real"), 2, "0|1", N_("no|sí (.P, .O)"),		"0",	TRUE},
+	{"zx81save",	N_("Modo del SAVE"),	2, "flash|real", N_("instantáneo|real"),		"flash", TRUE},
 	{"snapformat",	N_("Formato de F8"),	2, "z80|sna|szx", "Z80|SNA|SZX",			"z80",	TRUE},
 	{"indicators",	N_("Indicadores de unidad"), 2, "1|0", N_("sí|no"),			"1",	TRUE},
 
@@ -521,7 +524,8 @@ const char *CSettings::GetValueName (unsigned nIndex) const
 	{
 		// la marca del modelo elegido (los otros, ZX80/ZX81)
 		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
-		return T (pInfo != 0 ? ModelFamilyName[pInfo->Family] : ModelFamilyName[ModelFamilyZX8x]);
+		unsigned nOther = FindOtherModel (m_Value[Find ("model")]);
+		return T (ModelFamilyName[ModelRowFamily (pInfo != 0 ? ModelRow[pInfo->Model] : ModelCount + nOther)]);
 	}
 	if (nIndex < NUM_SETTINGS && strcmp (Settings[nIndex].pKey, "_modelopts") == 0)
 	{
@@ -998,21 +1002,17 @@ void CSettings::StepModel (boolean bBrand, int nDirection)
 {
 	int nModel = Find ("model");
 	const TModelInfo *pInfo = FindModel (m_Value[nModel]);
-	unsigned nFamily = pInfo != 0 ? (unsigned) pInfo->Family : (unsigned) ModelFamilyZX8x;
+	unsigned nFamily = ModelRowFamily (pInfo != 0 ? ModelRow[pInfo->Model] : ModelCount + FindOtherModel (m_Value[nModel]));
 
 	if (bBrand)
 	{
+		// el primero de la marca: de los del registro o, si no tiene, de los otros
 		nFamily = (nFamily + ModelFamilyCount + (nDirection < 0 ? -1 : 1)) % ModelFamilyCount;
-		if (nFamily == ModelFamilyZX8x)
+		for (unsigned i = ModelCount + OtherModelCount; i-- > 0; )
 		{
-			strcpy (m_Value[nModel], OtherModelList[0].pKey);
-		}
-		for (unsigned i = 0; i < ModelCount; i++)
-		{
-			if ((unsigned) ModelList[i].Family == nFamily)
+			if (ModelRowFamily (i) == nFamily)
 			{
-				strcpy (m_Value[nModel], ModelList[i].pKey);
-				break;
+				strcpy (m_Value[nModel], i < ModelCount ? ModelList[i].pKey : OtherModelList[i - ModelCount].pKey);
 			}
 		}
 	}
@@ -1033,16 +1033,17 @@ void CSettings::StepModel (boolean bBrand, int nDirection)
 				Keys[nCount++] = ModelList[i].pKey;
 			}
 		}
-		if (nFamily == ModelFamilyZX8x)
+		for (unsigned i = 0; i < OtherModelCount; i++)
 		{
-			for (unsigned i = 0; i < OtherModelCount; i++)
+			if (OtherModelList[i].Family != (TModelFamily) nFamily)
 			{
-				if (strcasecmp (m_Value[nModel], OtherModelList[i].pKey) == 0)
-				{
-					nCurrent = (int) nCount;
-				}
-				Keys[nCount++] = OtherModelList[i].pKey;
+				continue;
 			}
+			if (strcasecmp (m_Value[nModel], OtherModelList[i].pKey) == 0)
+			{
+				nCurrent = (int) nCount;
+			}
+			Keys[nCount++] = OtherModelList[i].pKey;
 		}
 		int n = nCurrent < 0 ? 0 : (nCurrent + (int) nCount + (nDirection < 0 ? -1 : 1)) % (int) nCount;
 		strcpy (m_Value[nModel], Keys[n]);
@@ -1126,6 +1127,12 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return Is ("video", "hdmi");
 	}
 
+	// «Sin jugar, recargar», solo con el modo kiosco
+	if (strcmp (pKey, "kioskidle") == 0)
+	{
+		return Is ("kiosk", "1");
+	}
+
 	// el General Sound, de momento solo en la versión de 64 bits
 	if (strcmp (pKey, "gs") == 0 || strcmp (pKey, "romgs") == 0)
 	{
@@ -1141,6 +1148,13 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// el ZX81 y el ZX80 (los de verdad, no la ZX81+ en el 128K) no tienen
 	// nada del Spectrum: ni sus periféricos, ni la ULAplus, ni el sonido AY
 	boolean bZX81 = Is ("model", "zx81") || Is ("model", "zx80") || Is ("model", "zx80-8k");
+	// el Jupiter Ace, lo mismo: nada del Spectrum
+	boolean bAce = Is ("model", "ace");
+	boolean bNotSpectrum = bZX81 || bAce;
+	if (strcmp (pKey, "aceram") == 0 || strcmp (pKey, "acesound") == 0)
+	{
+		return bAce;
+	}
 	if (strcmp (pKey, "zx81rom") == 0)
 	{
 		return bZX81 && !Is ("model", "zx80");	// (el ZX80 de 4K, la suya)
@@ -1158,15 +1172,15 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	{
 		return bZX81 && !Is ("zx81chr", "chr128");
 	}
-	if (strcmp (pKey, "zx81savesd") == 0)	// el SAVE de la ROM: guardar también lo que sale
+	if (strcmp (pKey, "zx81save") == 0)	// a la SD: al momento o el de la ROM, escuchado
 	{
-		return bZX81 && Is ("savetrap", "0");
+		return bNotSpectrum && !Is ("savetrap", "0");
 	}
 	if (strncmp (pKey, "zx81", 4) == 0 && strcmp (pKey, "zx81kbd") != 0)
 	{
 		return bZX81;			// sus opciones
 	}
-	if (   bZX81
+	if (   bNotSpectrum
 	    && (   strcmp (pKey, "ulaplus") == 0 || strcmp (pKey, "aystereo") == 0
 		|| strcmp (pKey, "spectranet") == 0 || strcmp (pKey, "divmmc") == 0 || strcmp (pKey, "esxdir") == 0
 		|| strcmp (pKey, "lec") == 0 || strcmp (pKey, "if1") == 0 || strcmp (pKey, "multiface") == 0
@@ -1265,9 +1279,9 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 		return !Is ("tape", "normal");
 	}
 	// el formato de SAVE solo importa si SAVE va a la SD
-	if (strcmp (pKey, "savefmt") == 0 && (Is ("model", "zx81") || Is ("model", "zx80") || Is ("model", "zx80-8k")))
+	if (strcmp (pKey, "savefmt") == 0 && bNotSpectrum)
 	{
-		return FALSE;			// (el ZX80/ZX81 graba siempre en .P o .O)
+		return FALSE;			// (el ZX80/ZX81 graba siempre en .P o .O; el Ace, en su .tap)
 	}
 	if (strcmp (pKey, "savefmt") == 0)
 	{
@@ -1340,7 +1354,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// ModelCanSoundrive); los puertos del Soundrive, con él puesto
 	if (strcmp (pKey, "specdrum") == 0 || strcmp (pKey, "soundrive") == 0)
 	{
-		const TModelInfo *pInfo = bZX81 ? 0 : FindModel (m_Value[Find ("model")]);
+		const TModelInfo *pInfo = bNotSpectrum ? 0 : FindModel (m_Value[Find ("model")]);
 		return    pInfo != 0
 		       && (strcmp (pKey, "specdrum") == 0 ? ModelCanSpecDrum (pInfo->Model) : ModelCanSoundrive (pInfo->Model));
 	}
@@ -1404,7 +1418,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	}
 	if (strcmp (pKey, "turbosound") == 0)
 	{
-		if (bZX81 || FindModel (m_Value[Find ("model")]) == 0 || ModelIs (MODEL_TIMEX | MODEL_INVES))
+		if (bNotSpectrum || FindModel (m_Value[Find ("model")]) == 0 || ModelIs (MODEL_TIMEX | MODEL_INVES))
 		{
 			return FALSE;
 		}
@@ -1413,7 +1427,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// el Beta 128 en los 48K y 128K (como ESPectrum; el Pentagon lo lleva siempre)
 	if (strcmp (pKey, "beta128") == 0)
 	{
-		const TModelInfo *pInfo = bZX81 ? 0 : FindModel (m_Value[Find ("model")]);
+		const TModelInfo *pInfo = bNotSpectrum ? 0 : FindModel (m_Value[Find ("model")]);
 		return pInfo != 0 && ModelCanBeta (pInfo->Model);
 	}
 	// acelerar disquetes, en los modelos con disquetera (+3, +3e y Pentagon)
@@ -1501,7 +1515,7 @@ static void WebModel (unsigned nItem, const char **ppKey, const char **ppLabel, 
 	{
 		*ppKey = OtherModelList[nItem - ModelCount].pKey;
 		*ppLabel = OtherModelList[nItem - ModelCount].pLabel;
-		*pFamily = (unsigned) ModelFamilyZX8x;
+		*pFamily = (unsigned) OtherModelList[nItem - ModelCount].Family;
 	}
 }
 

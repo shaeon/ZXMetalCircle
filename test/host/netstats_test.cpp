@@ -72,6 +72,17 @@ int main (void)
 	A.End (0, FALSE, 0, &Line);
 	chk ("cortada y sin tiempo: no divide por 0", strstr (Line, "x (cut): 0 KB in 0.0 ms = 0 KB/s") != 0);
 
+	chk ("sin los contadores de TCP: no salen", strstr (Line, "TCP") == 0);
+
+	unsigned nResent = 7, nOutOfOrder = 100;	// (de antes: no cuentan)
+	CNetStats::s_pResent = &nResent;
+	CNetStats::s_pOutOfOrder = &nOutOfOrder;
+	A.Begin ("upload", "x", 0);
+	nResent += 2;
+	nOutOfOrder += 35;
+	A.End (1000, TRUE, "WiFi", &Line);
+	chk ("los de TCP, solo los de esta copia", strstr (Line, "; WiFi; TCP segments: 2 resent by the Pi, 35 received out of order") != 0);
+
 	printf (fails == 0 ? "todo OK\n" : "%d FALLOS\n", fails);
 	return fails != 0;
 }

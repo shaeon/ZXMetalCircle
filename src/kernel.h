@@ -56,6 +56,7 @@
 #include "videocore.h"
 #include "zx81.h"
 #include "zx81machine.h"
+#include "jupiterace.h"
 #include "pokfile.h"
 #include <circle/gpiomanager.h>
 #include <circle/sched/scheduler.h>
@@ -162,6 +163,13 @@ private:
 	void StopRealZX81 (void);			// vuelve al Spectrum (si no lo estaba)
 	boolean IsRealZX81Active (void) const		{ return m_pMachine == m_pZX81Machine && m_pZX81Machine != 0; }
 	boolean IsRealZX81ROMPresent (TOtherModel Model = OtherZX81);
+	// El Jupiter Ace (kernelace.cpp, jupiterace.h): otra máquina
+	boolean StartJupiterAce (void);
+	boolean IsJupiterAceActive (void) const		{ return m_pMachine == m_pJupiterAce && m_pJupiterAce != 0; }
+	boolean IsJupiterAceROMPresent (void);
+	void ConfigureJupiterAce (void);		// sus opciones (aceram=), con reset
+	boolean LoadAceTape (const char *pPath);	// un .tap o .tzx del Ace: la cinta puesta
+	void AceTapeKey (boolean bRewind);		// F2 y F3 con el Ace
 	// Cargar algo al encender y el modo kiosco (kernelautorun.cpp)
 	void AutorunInit (void);
 	void AutorunFrame (void);			// tras cada cuadro emulado
@@ -172,15 +180,21 @@ private:
 	void TypistAdd (u8 nKey1, u8 nKey2);
 	void TypistAddText (const char *pText);
 	boolean AutorunMenuResult (TMenuResult Result);	// la fila de la configuración
+	// Cualquiera de los que no son un Spectrum (la ZX81+, los ZX80/ZX81, el
+	// Ace), y cuál corre (OtherModelCount: un Spectrum)
+	boolean StartOtherModel (TOtherModel Model);
+	TOtherModel ActiveOtherModel (void) const;
 	boolean IsSpectrumActive (void) const		{ return m_pMachine == m_pSpectrum; }
 	boolean SpectrumOnly (void);			// con otra máquina, avisa y da FALSE
 	void SetMachine (CMachine *pMachine);
 	void ConfigureZX81 (void);			// sus opciones (zx81rom=...), con reset
 	void ConfigureZX81Edition (void);		// (su ROM, según zx81rom=)
-	void ConfigureZX81Save (void);
+	void ConfigureAceSound (void);			// (acesound=)
+	void ConfigureZX81Save (void);			// (y el del Ace: savetrap=, zx81save=)
 	void ConfigureZX81Sound (void);		// (zx81sound=, zx81tv= y zx81printer=)
 	boolean TearPrinterPaper (void);		// F11: graba el papel de la ZX Printer
 	void ZX81Frame (void);				// tras cada cuadro: la carga del .P
+	void ZX8xTapeFrame (void);			// tras cada cuadro: la carga real del ZX81/ZX80
 	// Lo propio de la máquina en el bucle principal (kernelspectrum.cpp)
 	void MachineFrame (void);			// tras emular cada cuadro
 	void MachineHousekeeping (void);		// una vez por vuelta del bucle
@@ -265,6 +279,7 @@ private:
 	static boolean WebDebugState (CString *pJSON, void *pParam);
 	static unsigned WebDebugRead (unsigned nAddress, int nBank, int nPlane, u8 *pBuffer, unsigned nCount, void *pParam);
 	static unsigned WebDebugScreen (u8 *pBuffer, unsigned nSize, void *pParam);
+	static unsigned WebDebugLabels (u8 *pBuffer, unsigned nSize, void *pParam);
 	static void WebDebugCommand (const char *pCommand, void *pParam);
 	static unsigned WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam);
 	boolean			m_bDebugFrame;		// avanzar un cuadro y volver a la pausa
@@ -798,6 +813,8 @@ private:
 	const u8		*m_pZX81EdROM[3];	// roms/zx81-ed1.rom, -ed2 y -ed3 (al usarlas)
 	unsigned		m_nStartOther;		// model=zx81 (o zx80...): arrancarlo al empezar
 	const u8		*m_pZX80ROM;		// roms/zx80.rom (al usarla)
+	CJupiterAce		*m_pJupiterAce;		// el Jupiter Ace (al usarlo la primera vez)
+	const u8		*m_pAceROM;		// roms/jupiterace.rom (al usarla)
 	// autorun= y el modo kiosco (kernelautorun.cpp)
 	boolean			m_bKiosk;		// kiosk=1 (y sin quitar con la K)
 	unsigned		m_nKioskIdleFrames;	// kioskidle= (0: no)
@@ -825,6 +842,9 @@ private:
 		u8 m_Tape[0x10000];
 	};
 	CZX8xSD			m_ZX8xSD;
+	boolean			m_bZX8xTapePlaying;	// (ZX8xTapeFrame)
+	boolean			m_bZX8xTapeMessages;	// zx81tapemsg=
+	unsigned		m_nZX8xTapeFrames;
 	CZX81Loader		m_ZX81Loader;		// carga de un .P
 	char			m_UpdateVersion[16];	// versión nueva que hay en GitHub ("" = no se sabe)
 	char			m_UpdateURL[600];	// y la dirección de su paquete

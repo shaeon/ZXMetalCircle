@@ -40,7 +40,8 @@ CWebDaemon::CWebDaemon (CNetSubSystem *pNetSubSystem, unsigned nMaxContentSize, 
 	m_Method (HTTPRequestMethodUnknown),
 	m_nContentLength (0),
 	m_nBodyLeft (0),
-	m_nForm (0)
+	m_nForm (0),
+	m_nPatternBytes (0)
 {
 	m_Form[0] = '\0';
 	for (unsigned i = 0; i < WEB_WORKERS; i++)
@@ -136,6 +137,14 @@ void CWebDaemon::SendFileLater (const char *pSDPath, const char *pName)
 {
 	m_StreamPath = pSDPath;
 	m_StreamName = pName;
+	m_nPatternBytes = 0;
+}
+
+void CWebDaemon::SendPatternLater (u64 nBytes)
+{
+	m_StreamPath = "-";
+	m_StreamName = "speedtest.bin";
+	m_nPatternBytes = nBytes;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -162,6 +171,7 @@ void CWebDaemon::HandleClient (CSocket *pClient)
 	RequestStart ();
 	m_StreamPath = "";
 	m_StreamName = "";
+	m_nPatternBytes = 0;
 	m_nForm = 0;
 	m_Form[0] = '\0';
 	m_Path[0] = '\0';
@@ -709,11 +719,19 @@ boolean CWebDaemon::ReadMultipart (CSocket *pClient, const char *pBoundary)
 boolean CWebDaemon::StreamFile (CSocket *pClient)
 {
 	FIL File;
-	if (f_open (&File, m_StreamPath, FA_READ | FA_OPEN_EXISTING) != FR_OK)
+	boolean bPattern = m_nPatternBytes > 0;
+	if (!bPattern && f_open (&File, m_StreamPath, FA_READ | FA_OPEN_EXISTING) != FR_OK)
 	{
 		return FALSE;
 	}
-	FSIZE_t nSize = f_size (&File);
+	FSIZE_t nSize = bPattern ? m_nPatternBytes : f_size (&File);
+	if (bPattern)
+	{
+		for (unsigned i = 0; i < WEB_CHUNK_SIZE; i++)
+		{
+			m_pChunk[i] = (u8) (i * 7 + (i >> 8));	// (un relleno cualquiera)
+		}
+	}
 
 	// el nombre entre comillas, sin comillas ni barras dentro y sin lo que no
 	// sea ASCII ('_'); y, si tiene letras de fuera (acentos, ruso...), también
@@ -762,12 +780,20 @@ boolean CWebDaemon::StreamFile (CSocket *pClient)
 	if (SendAll (pClient, (const char *) Header, Header.GetLength ()) && m_Method != HTTPRequestMethodHead)
 	{
 		FSIZE_t nSent = 0;
-		m_NetStats.Begin ("download", m_StreamName, CTimer::GetClockTicks64 ());
+		m_NetStats.Begin (bPattern ? "download speedtest" : "download", m_StreamName, CTimer::GetClockTicks64 ());
 		while (nSent < nSize)
 		{
 			UINT nRead = 0;
 			u64 nT0 = CTimer::GetClockTicks64 ();
-			FRESULT Result = f_read (&File, m_pChunk, WEB_CHUNK_SIZE, &nRead);
+			FRESULT Result = FR_OK;
+			if (bPattern)
+			{
+				nRead = nSize - nSent < WEB_CHUNK_SIZE ? (UINT) (nSize - nSent) : WEB_CHUNK_SIZE;
+			}
+			else
+			{
+				Result = f_read (&File, m_pChunk, WEB_CHUNK_SIZE, &nRead);
+			}
 			u64 nT1 = CTimer::GetClockTicks64 ();
 			m_NetStats.AddSD ((unsigned) (nT1 - nT0));
 			if (Result != FR_OK || nRead == 0)
@@ -789,7 +815,10 @@ boolean CWebDaemon::StreamFile (CSocket *pClient)
 		}
 		NetStatsEnd (nSent == nSize);
 	}
-	f_close (&File);
+	if (!bPattern)
+	{
+		f_close (&File);
+	}
 	return TRUE;
 }
 
@@ -801,10 +830,11 @@ void CWebDaemon::NetStatsEnd (boolean bComplete)
 		return;
 	}
 	CString Context, Line;
+	u64 nNow = CTimer::GetClockTicks64 ();	// (con la WiFi, el contexto pregunta al chip)
 	if (CNetStats::s_pContext != 0)
 	{
 		(*CNetStats::s_pContext) (&Context);
 	}
-	m_NetStats.End (CTimer::GetClockTicks64 (), bComplete, Context, &Line);
+	m_NetStats.End (nNow, bComplete, Context, &Line);
 	CLogger::Get ()->Write ("web", LogNotice, "%s", (const char *) Line);
 }

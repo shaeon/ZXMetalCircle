@@ -15,6 +15,11 @@ extern "C" const u8 rom_48[];		// roms.S (su letra, para el aviso del USB)
 
 #define CONFIG_TXT_MAX	16384		// lo más grande de config.txt que se lee
 
+extern unsigned g_nZXTCPWindow;		// la ventana de TCP de Circle (build.sh, tcpwin=)
+extern unsigned g_nZXTCPResent, g_nZXTCPOutOfOrder;	// sus contadores (build.sh, netstats.h)
+extern "C" int ether4330_get_rssi (void);		// la señal (dBm), 0 si no se sabe
+extern "C" int ether4330_get_link (int *pRate, int *pChannel);	// en 500 kbit/s; 0 si no hay WiFi
+
 // Los búferes estáticos en los que se lee al arrancar (cmdline.txt,
 // config.txt, perfiles de mandos), alineados a la línea de caché
 // (CACHE_ALIGN): FatFs lee los sectores enteros directamente en ellos, y así
@@ -354,6 +359,8 @@ CKernel::CKernel (void)
 	m_bZX81 = FALSE;
 	m_bStartZX81 = FALSE;
 	m_pZX81Machine = 0;
+	m_pJupiterAce = 0;
+	m_pAceROM = 0;
 	m_bKiosk = FALSE;
 	m_nKioskIdleFrames = m_nIdleFrames = 0;
 	m_nAutorunWait = -1;
@@ -365,6 +372,9 @@ CKernel::CKernel (void)
 	m_nStartOther = OtherModelCount;
 	m_pZX80ROM = 0;
 	m_ZX8xSD.m_pKernel = this;
+	m_bZX8xTapePlaying = FALSE;
+	m_bZX8xTapeMessages = FALSE;
+	m_nZX8xTapeFrames = 0;
 	m_bIndicators = TRUE;
 	m_bSpec256Credit = TRUE;
 	m_pZipData = 0;
@@ -542,6 +552,8 @@ CKernel::CKernel (void)
 	memset (m_PrevGPIOMatrix, 0, sizeof m_PrevGPIOMatrix);
 	s_pThis = this;
 	CNetStats::s_pContext = NetStatsContext;
+	CNetStats::s_pResent = &g_nZXTCPResent;
+	CNetStats::s_pOutOfOrder = &g_nZXTCPOutOfOrder;
 
 	for (unsigned i = 0; i < MAX_KEYBOARDS; i++)
 	{
@@ -943,7 +955,7 @@ void CKernel::ParseOptions (void)
 	}
 	else if (FindOtherModel (pModel) < OtherModelCount)
 	{
-		m_nStartOther = FindOtherModel (pModel);	// el ZX81 o el ZX80, al empezar (Run)
+		m_nStartOther = FindOtherModel (pModel);	// el ZX81, el ZX80 o el Ace, al empezar (Run)
 	}
 	m_bKiosk = m_Options.GetAppOptionDecimal ("kiosk", 0) == 1;	// (modo kiosco: kernelautorun.cpp)
 
@@ -2250,7 +2262,7 @@ void CKernel::UpdateStatusLines (void)
 			}
 			else if (strcmp (ShortHelp[i].pKey, "F11") == 0)
 			{
-				pDescription = T ("Arrancar el papel (impresora)");
+				pDescription = IsJupiterAceActive () ? (const char *) NotHere : T ("Arrancar el papel (impresora)");
 			}
 			else if (strcmp (ShortHelp[i].pKey, "F9") == 0)
 			{
@@ -2785,7 +2797,7 @@ void CKernel::StartNetwork (void)
 	m_Network.SetWebLog (strcmp (m_Options.GetAppOptionString ("weblog", "0"), "1") == 0);
 	WebSetSettings (&m_Settings);
 	m_Network.SetWebDebug (!m_bKiosk && strcmp (m_Options.GetAppOptionString ("debugweb", "0"), "1") == 0);
-	static const TWebDebug Debug = {WebDebugState, WebDebugRead, WebDebugCommand, WebDebugHeat, WebDebugScreen, 0};
+	static const TWebDebug Debug = {WebDebugState, WebDebugRead, WebDebugCommand, WebDebugHeat, WebDebugScreen, WebDebugLabels, 0};
 	static TWebDebug DebugHere;
 	DebugHere = Debug;
 	DebugHere.pParam = this;
@@ -2799,6 +2811,15 @@ void CKernel::StartNetwork (void)
 		pNTP = "";
 	}
 	m_Network.SetNTPServer (pNTP);
+	// tcpwin=: la ventana de recepción de TCP, en segmentos de 1460 bytes
+	// (Circle, 10; parcheada en build.sh). De fábrica la mayor, 44: por WiFi,
+	// las subidas por la web van más deprisa
+	unsigned nTCPWin = m_Options.GetAppOptionDecimal ("tcpwin", 44);
+	if (nTCPWin >= 10 && nTCPWin <= 44)
+	{
+		g_nZXTCPWindow = nTCPWin * 1460;
+		m_Logger.Write (FromKernel, LogNotice, "TCP window: %u segments (%u bytes)", nTCPWin, g_nZXTCPWindow);
+	}
 	m_Network.Start (Mode, "zxmetalcircle", nTimeZone, DST,
 			 bStatic ? IP : 0, Mask, Gateway, DNS);
 
@@ -2892,17 +2913,24 @@ void CKernel::NetStatsContext (CString *pContext)
 	pContext->Format ("%s, model %s, %s, %u MHz", CMachineInfo::Get ()->GetMachineName (),
 			  pThis->CurrentModelKey (), pThis->m_Network.IsWiFi () ? "WiFi" : "cable",
 			  CMachineInfo::Get ()->GetClockRate (CLOCK_ID_ARM) / 1000000);
+	CString Part;
+	Part.Format (", tcpwin %u", g_nZXTCPWindow / 1460);
+	pContext->Append (Part);
+	int nRate, nChannel;
+	if (pThis->m_Network.IsWiFi () && ether4330_get_link (&nRate, &nChannel))
+	{
+		Part.Format (", signal %d dBm, link %d Mbit/s, channel %d",
+			     ether4330_get_rssi (), nRate / 2, nChannel);
+		pContext->Append (Part);
+	}
 }
 
 const char *CKernel::CurrentModelKey (void)
 {
-	if (IsRealZX81Active ())
+	TOtherModel Other = ActiveOtherModel ();
+	if (Other < OtherModelCount)
 	{
-		return OtherModelList[m_pZX81Machine->GetBoard ()].pKey;	// (en el orden de TZX8xBoard)
-	}
-	if (IsZX81Active ())
-	{
-		return OtherModelList[OtherZX81Plus].pKey;
+		return OtherModelList[Other].pKey;
 	}
 	return GetModelInfo (m_pSpectrum->GetModel ()).pKey;
 }
@@ -2974,6 +3002,7 @@ void CKernel::LoadAnyFileNow (const char *pPath)
 		break;
 
 	case FileProgramZX81:	LoadZX8xProgram (pPath);	break;
+	case FileTapeAce:	LoadAceTape (pPath);		break;
 	case FileSnapshot:	LoadSnapshot (pPath);		break;
 	case FileCartridge:	LoadCartridge (pPath);		break;
 	case FileMicrodrive:	InsertMicrodrive (pPath);	break;
@@ -3715,15 +3744,7 @@ void CKernel::SyncSetting (const char *pKey)
 
 	if (strcmp (pKey, "model") == 0)
 	{
-		pValue = GetModelInfo (m_pSpectrum->GetModel ()).pKey;
-		if (IsZX81Active ())
-		{
-			pValue = OtherModelList[OtherZX81Plus].pKey;
-		}
-		if (IsRealZX81Active ())
-		{
-			pValue = OtherModelList[m_pZX81Machine->GetBoard ()].pKey;	// (en el orden de TZX8xBoard)
-		}
+		pValue = CurrentModelKey ();
 	}
 	else if (strcmp (pKey, "issue") == 0)		pValue = m_pSpectrum->IsIssue2 () ? "2" : "3";
 	else if (strcmp (pKey, "ay48") == 0)		pValue = m_pSpectrum->GetAYInterface () ? "1" : "0";
@@ -3740,6 +3761,11 @@ void CKernel::SyncSetting (const char *pKey)
 	else if (strcmp (pKey, "gs") == 0)
 	{
 		Value.Format ("%u", m_pSpectrum->GetGeneralSound ());
+		pValue = Value;
+	}
+	else if (strcmp (pKey, "aceram") == 0 && m_pJupiterAce != 0)
+	{
+		Value.Format ("%u", m_pJupiterAce->GetRAMExpansion ());	// (un .ace la sube)
 		pValue = Value;
 	}
 	else if (strcmp (pKey, "gluk") == 0)		pValue = m_pSpectrum->GetGluk () ? "1" : "0";
@@ -3920,15 +3946,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 				ShowMessage (T ("Falta la ROM de ese modelo (se guarda igual)"));
 			}
 		}
-		if (FindOtherModel (pValue) == OtherZX81Plus && !IsZX81Active ())
-		{
-			StartZX81 (0);		// (si falta la ROM, lo avisa)
-		}
 		unsigned nOther = FindOtherModel (pValue);
-		if (   nOther < OtherZX81Plus
-		    && (!IsRealZX81Active () || m_pZX81Machine->GetBoard () != (TZX8xBoard) nOther))
+		if (nOther < OtherModelCount && ActiveOtherModel () != (TOtherModel) nOther)
 		{
-			StartRealZX81 ((TOtherModel) nOther);
+			StartOtherModel ((TOtherModel) nOther);	// (si falta la ROM, lo avisa)
 		}
 	}
 	else if (strcmp (pKey, "issue") == 0)		m_pSpectrum->SetIssue2 (strcmp (pValue, "2") == 0);
@@ -4019,6 +4040,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 		{
 			m_pZX81Machine->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
 		}
+		if (m_pJupiterAce != 0)
+		{
+			m_pJupiterAce->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
+		}
 	}
 	else if (strcmp (pKey, "tapeaccel") == 0)	m_pSpectrum->SetLoaderAcceleration (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "diskaccel") == 0)	m_pSpectrum->SetDiskAcceleration (strcmp (pValue, "1") == 0);
@@ -4082,12 +4107,27 @@ void CKernel::ApplySetting (unsigned nIndex)
 		const char *pLang = strcmp (pKey, "tklang") == 0 ? pValue : m_Settings.GetValue (m_Settings.Find ("tklang"));
 		LoadTKROMs (pROM, pLang, m_Settings.GetValue (m_Settings.Find ("lang")), TRUE);
 	}
-	else if (strcmp (pKey, "zx81savesd") == 0)
+	else if (strcmp (pKey, "zx81save") == 0)
 	{
-		if (m_pZX81Machine != 0)
+		ConfigureZX81Save ();
+	}
+	else if (strcmp (pKey, "aceram") == 0)
+	{
+		if (m_pJupiterAce != 0)
 		{
-			ConfigureZX81Save ();
+			ConfigureJupiterAce ();	// (la memoria: con reset)
 		}
+	}
+	else if (strcmp (pKey, "acesound") == 0)
+	{
+		if (m_pJupiterAce != 0)
+		{
+			ConfigureAceSound ();
+		}
+	}
+	else if (strcmp (pKey, "zx81tapemsg") == 0)
+	{
+		m_bZX8xTapeMessages = strcmp (pValue, "1") == 0;	// (los avisos de la carga real)
 	}
 	else if (strcmp (pKey, "zx81vhold") == 0)
 	{
@@ -4135,14 +4175,15 @@ void CKernel::ApplySetting (unsigned nIndex)
 		{
 			m_pZX81Machine->SetRealLoad (strcmp (pValue, "normal") == 0);
 		}
+		if (m_pJupiterAce != 0)
+		{
+			m_pJupiterAce->SetRealLoad (strcmp (pValue, "normal") == 0);
+		}
 	}
 	else if (strcmp (pKey, "savetrap") == 0)
 	{
 		m_pSpectrum->SetSaveHandler (m_bSDMounted && strcmp (pValue, "1") == 0 ? this : 0);
-		if (m_pZX81Machine != 0)
-		{
-			ConfigureZX81Save ();	// (el ZX80/ZX81 de verdad)
-		}
+		ConfigureZX81Save ();	// (el ZX80/ZX81 y el Ace de verdad)
 	}
 	else if (strcmp (pKey, "savefmt") == 0)		m_bSaveTZX = strcmp (pValue, "tzx") == 0;
 	else if (strcmp (pKey, "snapformat") == 0)
@@ -7069,6 +7110,7 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	SyncSetting ("specdrum");	// y uno con SpecDrum o Soundrive (.SZX)
 	SyncSetting ("soundrive");
 	SyncSetting ("sdmode");
+	SyncSetting ("aceram");		// (un .ace con más memoria la sube)
 	PokeSetGame (pPath, PokeGameSnapshot);
 	m_nNextFrameTime = 0;
 
@@ -7210,6 +7252,14 @@ boolean CKernel::LoadTape (const char *pPath)
 
 	unsigned nRead = ReadSource (pPath, pBuffer, nSize) ? nSize : 0;
 	FRESULT Result = nRead == nSize ? FR_OK : FR_DISK_ERR;
+
+	// un .tap del Jupiter Ace (se parece al del Spectrum, pero sin el byte
+	// de tipo) o un .tzx con sus bloques: al Ace
+	if (Result == FR_OK && CJupiterAce::IsAceTape (pBuffer, nSize))
+	{
+		delete [] pBuffer;
+		return LoadAceTape (pPath);
+	}
 
 	// nombre sin la ruta
 	const char *pName = pPath;
@@ -7365,7 +7415,8 @@ void CKernel::CheckTapeModel (void)
 // el 16K y el 48K suenan por su altavoz interno; el 128K, el +2 y el +3, por
 // el televisor. El ZX80 y el ZX81 no tienen altavoz: todo lo suyo (el
 // zumbido de la sincronía, la carga, el SAVE) suena por el televisor; con el
-// del 48K (paso alto de 750 Hz) el zumbido de 50 Hz se quedaba en chasquidos
+// del 48K (paso alto de 750 Hz) el zumbido de 50 Hz se quedaba en chasquidos.
+// El Jupiter Ace tiene el suyo dentro, como el 48K
 void CKernel::ApplySpeaker (void)
 {
 	CAudioMixer::TSpeaker Speaker;
@@ -7375,6 +7426,10 @@ void CKernel::ApplySpeaker (void)
 	else if (m_pZX81Machine != 0 && m_pMachine == m_pZX81Machine)
 	{
 		Speaker = CAudioMixer::SpeakerTV;
+	}
+	else if (IsJupiterAceActive ())
+	{
+		Speaker = CAudioMixer::SpeakerBeeper;	// (el Ace lleva su altavoz, como el 48K)
 	}
 	else
 	{
@@ -7648,20 +7703,11 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 			m_bModelList = FALSE;
 			boolean bEdit = m_Menu.TakeModelEdit ();	// ESPACIO: y sus opciones
 			boolean bChosen = FALSE;
-			if (Result == MenuResultChoice && m_Menu.GetChoice () == ModelCount + OtherZX81Plus)
+			if (   Result == MenuResultChoice && m_Menu.GetChoice () >= ModelCount
+			    && m_Menu.GetChoice () < ModelCount + OtherModelCount)
 			{
 				m_Menu.Close ();
-				if (StartZX81 (0))
-				{
-					SyncSetting ("model");
-					bChosen = TRUE;
-				}
-			}
-			else if (   Result == MenuResultChoice && m_Menu.GetChoice () >= ModelCount
-				 && m_Menu.GetChoice () < ModelCount + OtherZX81Plus)
-			{
-				m_Menu.Close ();
-				if (StartRealZX81 ((TOtherModel) (m_Menu.GetChoice () - ModelCount)))
+				if (StartOtherModel ((TOtherModel) (m_Menu.GetChoice () - ModelCount)))
 				{
 					SyncSetting ("model");
 					bChosen = TRUE;
@@ -7935,6 +7981,20 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		return;
 	}
 
+	// F2 y F3 con el Jupiter Ace: su cinta
+	if (IsJupiterAceActive () && (Action == ActionTapePlayStop || Action == ActionTapeRewind))
+	{
+		AceTapeKey (Action == ActionTapeRewind);
+		return;
+	}
+
+	// F2 con el ZX81 o el ZX80: su cinta arranca sola con LOAD
+	if (Action == ActionTapePlayStop && IsRealZX81Active ())
+	{
+		ShowMessage (T ("La cinta arranca sola con LOAD"));
+		return;
+	}
+
 	// Con otra máquina (el ZX81), lo que solo es del Spectrum se avisa
 	switch (Action)
 	{
@@ -8091,8 +8151,8 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		m_bModelList = TRUE;
 		UpdateModelAvailable ();
 		{
-			unsigned nCurrent =   IsRealZX81Active () ? ModelCount + m_pZX81Machine->GetBoard ()
-					    : IsZX81Active () ? ModelCount + OtherZX81Plus : ModelRow[m_pSpectrum->GetModel ()];
+			TOtherModel Other = ActiveOtherModel ();
+			unsigned nCurrent = Other < OtherModelCount ? ModelCount + Other : ModelRow[m_pSpectrum->GetModel ()];
 			m_Menu.OpenModelChoice (T ("Elige el modelo"), nCurrent);
 		}
 		break;
@@ -8954,9 +9014,9 @@ TShutdownMode CKernel::Run (void)
 	{
 		StartZX81 (0);			// model=zx81plus (los avisos de abajo van después)
 	}
-	if (m_nStartOther < OtherZX81Plus)
+	if (m_nStartOther < OtherModelCount)
 	{
-		StartRealZX81 ((TOtherModel) m_nStartOther);	// model=zx81, zx80...
+		StartOtherModel ((TOtherModel) m_nStartOther);	// model=zx81, zx80, ace...
 	}
 	AutorunInit ();				// autorun= y el kiosco (kernelautorun.cpp)
 

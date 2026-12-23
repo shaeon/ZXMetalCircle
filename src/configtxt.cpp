@@ -8,6 +8,7 @@
 //
 #include "configtxt.h"
 #include <string.h>
+#include <strings.h>
 
 // La línea que empieza en p: su final (sin el salto) y el comienzo de la
 // siguiente
@@ -60,16 +61,32 @@ static bool IsSection (const char *p, const char *pEnd)
 	return p < pEnd && *p == '[';
 }
 
+// [all]: lo que sigue vale para todos los modelos, como la parte de arriba
+static bool IsAllSection (const char *p, const char *pEnd)
+{
+	p = SkipSpaces (p, pEnd);
+	if (pEnd - p < 5 || strncasecmp (p, "[all]", 5) != 0)
+	{
+		return false;
+	}
+	p = SkipSpaces (p + 5, pEnd);
+	return p == pEnd || *p == '#';
+}
+
 bool ConfigTxtGet (const char *pText, const char *pKey, char *pValue, unsigned nSize)
 {
+	// (la última que vale, como hace el firmware: la de más abajo de la
+	// parte de arriba o de una sección [all])
+	bool bGlobal = true, bFound = false;
 	for (const char *p = pText; *p != '\0'; p = NextLine (p))
 	{
 		const char *pEnd = LineEnd (p);
 		if (IsSection (p, pEnd))
 		{
-			break;
+			bGlobal = IsAllSection (p, pEnd);
+			continue;
 		}
-		const char *pVal = MatchKey (p, pEnd, pKey);
+		const char *pVal = bGlobal ? MatchKey (p, pEnd, pKey) : 0;
 		if (pVal != 0)
 		{
 			unsigned n = 0;
@@ -78,10 +95,52 @@ bool ConfigTxtGet (const char *pText, const char *pKey, char *pValue, unsigned n
 				pValue[n++] = *pVal++;
 			}
 			pValue[n] = '\0';
-			return true;
+			bFound = true;
 		}
 	}
-	return false;
+	return bFound;
+}
+
+// pText sin las líneas de pKey que valen para todos (la parte de arriba y las
+// secciones [all]), salvo la primera de arriba si bKeepFirst. false si no
+// cabe en pOut
+static bool DeleteGlobal (const char *pText, const char *pKey, bool bKeepFirst, char *pOut, unsigned nOutSize)
+{
+	char *q = pOut;
+	bool bGlobal = true, bTop = true;
+	for (const char *p = pText; *p != '\0'; )
+	{
+		const char *pEnd = LineEnd (p);
+		const char *pNext = NextLine (p);
+		if (IsSection (p, pEnd))
+		{
+			bTop = false;
+			bGlobal = IsAllSection (p, pEnd);
+		}
+		else if (bGlobal && MatchKey (p, pEnd, pKey) != 0)
+		{
+			if (!(bKeepFirst && bTop))
+			{
+				p = pNext;		// (fuera)
+				continue;
+			}
+			bKeepFirst = false;
+		}
+		unsigned n = pNext - p;
+		if ((unsigned) (q - pOut) + n + 1 > nOutSize)
+		{
+			return false;
+		}
+		memcpy (q, p, n);
+		q += n;
+		p = pNext;
+	}
+	if ((unsigned) (q - pOut) + 1 > nOutSize)
+	{
+		return false;
+	}
+	*q = '\0';
+	return true;
 }
 
 static bool IsComment (const char *p, const char *pEnd)
@@ -97,6 +156,16 @@ static bool IsBlank (const char *p, const char *pEnd)
 
 bool ConfigTxtSet (const char *pText, const char *pKey, const char *pValue, char *pOut, unsigned nOutSize)
 {
+	// Una sola línea de la opción para todos: fuera las repetidas de la parte
+	// de arriba y las de las secciones [all] (el firmware se queda con la
+	// última: con dos, la nueva no valdría)
+	static char Clean[CONFIG_TXT_HDMI_MAX + 256];
+	if (!DeleteGlobal (pText, pKey, true, Clean, sizeof Clean))
+	{
+		return false;
+	}
+	pText = Clean;
+
 	// Dónde va la línea nueva: en lugar de la de la opción o, si no está,
 	// tras la última línea de la parte de arriba, antes de la primera sección
 	// (o al final). Si encima de la sección hay líneas en blanco y comentarios
@@ -212,34 +281,7 @@ bool ConfigTxtSet (const char *pText, const char *pKey, const char *pValue, char
 
 bool ConfigTxtDelete (const char *pText, const char *pKey, char *pOut, unsigned nOutSize)
 {
-	char *q = pOut;
-	bool bTop = true;
-	for (const char *p = pText; *p != '\0'; )
-	{
-		const char *pEnd = LineEnd (p);
-		const char *pNext = NextLine (p);
-		if (bTop && IsSection (p, pEnd))
-		{
-			bTop = false;
-		}
-		if (!bTop || MatchKey (p, pEnd, pKey) == 0)
-		{
-			unsigned n = pNext - p;
-			if ((unsigned) (q - pOut) + n + 1 > nOutSize)
-			{
-				return false;
-			}
-			memcpy (q, p, n);
-			q += n;
-		}
-		p = pNext;
-	}
-	if ((unsigned) (q - pOut) + 1 > nOutSize)
-	{
-		return false;
-	}
-	*q = '\0';
-	return true;
+	return DeleteGlobal (pText, pKey, false, pOut, nOutSize);
 }
 
 // Los modos de «Modo HDMI»: el valor de la opción, el grupo y el número
@@ -309,6 +351,23 @@ bool ConfigTxtSetHDMI (const char *pText, const char *pMode, bool bSafe, char *p
 			}
 			break;
 		}
+	}
+	// disable_overscan=1 (el de fábrica): sin él, en los modos de tele el
+	// firmware deja un marco negro (32 píxeles en 576p/480p, 48 en 720p y
+	// 1080p) y la imagen ya no va píxel a píxel. Se pone si falta y no hay un
+	// overscan elegido a mano (ni disable_overscan=0)
+	char Value[8];
+	if (   !ConfigTxtGet (A, "disable_overscan", Value, sizeof Value)
+	    && !ConfigTxtGet (A, "overscan_left", Value, sizeof Value)
+	    && !ConfigTxtGet (A, "overscan_right", Value, sizeof Value)
+	    && !ConfigTxtGet (A, "overscan_top", Value, sizeof Value)
+	    && !ConfigTxtGet (A, "overscan_bottom", Value, sizeof Value))
+	{
+		if (!ConfigTxtSet (A, "disable_overscan", "1", B, sizeof B))
+		{
+			return false;
+		}
+		strcpy (A, B);
 	}
 	if (bSafe)
 	{

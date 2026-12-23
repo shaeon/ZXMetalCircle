@@ -45,9 +45,10 @@ The licence and the credits can also be seen in the emulator itself: F1 and then
 - **ZX81 and ZX80**: the ULA (the picture made by the CPU, the NMI and its wait states, and the TV that looks for the syncs) is picozx81's (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 or later), which comes from sz81/z81 (Russell Marks and others) and EightyOne (Michael D. Wynne and others); ported to z80cpp. The ZX81 ROMs (1st, 2nd and 3rd edition) and the ZX80 one (© Sinclair Research, written by Nine Tiles) are included as in those emulators.
 - **ymfm** (https://github.com/aaronsgiles/ymfm): the FM part of the YM2203 for TurboSound FM (BSD-3-Clause, Aaron Giles), in `third_party/ymfm` with its licence text.
 - **HDMI mode switching on the Pi 5**: `src/kms` from BMC64 (Randy Rossi, https://github.com/randyrossi/bmc64), written by aminch for BMA800XL (GPL 3); also used to flip pages. Small additions marked in the files (the firmware's pixel format, `Hvs::Replace`).
-- **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, with a fix by its author (the Q register after the DD and FD prefixes).
+- **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, from its develop branch (December 2026: the new prefix decoding and breakpoints by address).
 - **ULA, contention, floating bus, paging and AY-3-8912**: ported to C++ from José Luis Sánchez's [JSpeccy](https://github.com/jsanchezv/JSpeccy).
 - **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish Spectrum+, Spanish 128K, Spanish +2A/+3, Inves Spectrum+ and Pentagon 128 ones and TR-DOS 5.04T, ZEsarUX's (César Hernández; the Pentagon's, also in MAME and ESPectrum, and TR-DOS have an unclear copyright); the Gluk 6.61 service ROM of the Pentagon 512 and 1024 (Mr Gluk), the one in Unreal Speccy Portable and MiSTer (same situation); ZEsarUX's Scorpion ZS-256 2.95 ROM and the Scorpion ProfROM 4.01 (MOA), the one in Unreal Speccy (same situation); the General Sound 1.05a ROM (Stinger, 1997, with the 2007 fixes), the one in ZEsarUX (same situation). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
+- **Jupiter Ace**: the interrupt mode 2 bus value (the two video RAMs, ORed) and the half-readable character RAM follow Pedro Gimeno's research (Retrocomputing Stack Exchange, question 20350); `tools/jtap2sptap.py` is his (CC0, public domain), tidied up.
 - **Circle**: Rene Stange (GPL 3). The Circle fix for DHCP with a wrong UDP checksum comes from **MetalNext**, by David Crespo (GPL 3).
 
 ## AI assistance and resources
@@ -70,13 +71,14 @@ This project is provided **"as is", without warranty of any kind**, express or i
 
 ZX Spectrum and Sinclair are trademarks of their respective owners; Raspberry Pi is a trademark of Raspberry Pi Ltd. This project is not affiliated with or endorsed by them.
 
-## Status (version 1.15)
+## Status (version 1.16)
 
 Done:
 
 - 16K, 48K, Spanish Spectrum+, 128K, Spanish 128K, +2 (grey), +2A, +3 and +3e models, with JSpeccy's timings.
 - Investrónica's Inves Spectrum+: no contention, its own frame timings (imd.guru's logic analyser measurements), RAM under the ROM, the OUT to port 254 ANDed with memory and the other quirks of its TAHC10 chip (see guide 12).
 - Spec256 (in F7, "Other"): 48K and 128K games in 256 colours with no attribute clash, with Alberto Conde's `.256`, the classic Spec256 and EmuZWin package (`.GFX` + `.SNA` + `.CFG` + `.B00`…) or EmuZWin's `.ezx`, with their backgrounds and colour mixing; F8 saves them as a `.256` (see guide 12; the games do not come with the emulator).
+- Jupiter Ace (in F7, "Other"): its own machine, with Forth, from 3K to 51K, its `.tap` and `.tzx` tapes (instant or real), SAVE to the SD card and its `.ace` snapshots. Its ROM is not included: it is at <https://jupiter-ace.co.uk/roms.html> ("ACE ROM 8K") and is copied as `roms/jupiterace.rom` (see guide 12).
 - Timex TC2048, TC2068, Timex Sinclair 2068 and Unipolbrit Komputer 2086: the SCLD's video modes (second screen, 8×1 colour and 512-pixel high resolution), the AY and Timex joysticks of the 2068, .DCK cartridges (DOCK, EXROM and HOME), snapshots with their video mode, silent loading as on the real machines and the 2068's own keyboard (see guide 12).
 - Pentagon 128, 512 and 1024, the most widespread Russian clone: its timings (71680 T, 48.83 frames a second), no contention, port FF stock or with the "port #FF" mod, 512 KB on the 512 and 1 MB with port EFF7, 16 colours, the CMOS clock and the 7 MHz turbo on the 1024, Covox, its ROM with the Pentagon menu and its **Beta 128 with TR-DOS** (also on the 48K and 128K, as in ESPectrum): .TRD and .SCL disks that boot when opened and saving to the disk (see guide 12).
 - Scorpion ZS-256, the other big Russian clone (in F7, with the Pentagons under "Russian"): 256 KB with port 1FFD, its 64 KB ROM with the service monitor and its built-in Beta 128 with its own TR-DOS, the MAGIC button (F5) with the service monitor, Covox on DD, no contention; optionally the Turbo+ (7 MHz), ProfROM 4.01 and the SMUC hard disk interface.
@@ -191,7 +193,7 @@ The same code is built for 32 bits (AArch32) and 64 bits (AArch64). `config.txt`
 
 **No tearing**: on the Pi 1 to 4 the image is drawn with triple buffering (three pages that take turns), so it is never drawn into the page being shown or the one about to be shown, and no tearing is seen at normal speed. At x2 speed or more some may be seen. On the Pi 5 the HVS flips the pages (see above).
 
-**Smooth scrolling (optional)**: the Spectrum produces 50 frames per second and many screens run at 60 Hz, so some frames last longer than others and scrolling judders. If your screen accepts 50 Hz, it can be forced in `config.txt`, for example `hdmi_group=1` and `hdmi_mode=31` (1080p at 50 Hz) or `hdmi_mode=19` (720p at 50 Hz). Those lines are already in `config.txt`, commented out: just remove the `#` from `hdmi_group` and from one `hdmi_mode`.
+**Smooth scrolling**: the Spectrum produces 50 frames per second and many screens run at 60 Hz, so some frames last longer than others and scrolling judders. By default, "Screen refresh" sets the screen to the machine's rate (`refresh=auto`) and "Exact refresh" fine-tunes it (`genlock=1`). If the screen does not accept that, choose another mode in "HDMI mode", with F1, C, page 2 (for example, 1080p or 720p at 50 Hz), without editing `config.txt`.
 
 Both versions have the same Spectrum features. In 64 bits the code is somewhat larger and the compiler has more registers to optimise the Z80 with; to compare speeds there is `bench=1` in `cmdline.txt`, which measures how long each frame takes to emulate on the 48K, 128K, +3 and TC2048 (with 1.13, on a 64-bit Pi 3B: 3.8 ms the 48K and 4.4 ms the 128K and +3, out of the 20 ms of a frame) and saves it to `SD:/medida.txt`.
 
@@ -327,5 +329,6 @@ third_party/ymfm/    ymfm (YM2203 FM, TurboSound FM)
 third_party/mbedtls/ Mbed TLS 3.6 (zxmc_config.h: reduced configuration)
 tools/i18n/          actualizar.py: keeps the translations up to date
 tools/circle/        patches build.sh applies to Circle
+tools/jtap2sptap.py  Jupiter Ace .tap to the Spectrum format and back (Pedro Gimeno, CC0)
 test/host/           tests on the PC (the ones GitHub Actions runs)
 ```

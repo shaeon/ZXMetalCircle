@@ -10,7 +10,7 @@ Todas las opciones van en una sola línea:
 
 | Opción | Valores | Por defecto |
 | --- | --- | --- |
-| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, con su ROM de 4K o con la de 8K), `zx81` (Sinclair ZX81), `zx81plus` (la ZX81+ de Paul Farrow, en el 128K) | `128k` |
+| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, con su ROM de 4K o con la de 8K), `zx81` (Sinclair ZX81), `zx81plus` (la ZX81+ de Paul Farrow, en el 128K), `ace` (Jupiter Ace; su ROM no viene: guía 12) | `128k` |
 | `autorun=` | Un fichero de la SD que se carga al encender (la ruta desde la raíz; con espacios, entre comillas); ver «Cargar algo al encender y modo kiosco» | (nada) |
 | `kiosk=` | `1`: modo kiosco (sin menús; ver abajo), `0` | `0` |
 | `kioskidle=` | Con el kiosco, minutos sin tocar nada para volver a cargar el autorun: `0` (no), `2`, `5`, `10`, `30` | `0` |
@@ -74,6 +74,7 @@ Todas las opciones van en una sola línea:
 | `dst=` | `1` (automático, el horario de verano europeo: del último domingo de marzo al último de octubre), `us` (automático, el de EE. UU. y Canadá: del segundo domingo de marzo al primero de noviembre, a las 2:00 de allí), `on` (siempre, una hora más) o `0` (nunca) | `1` |
 | `ip=`, `mask=`, `gw=`, `dns=` | IP fija (si no se pone `ip=`, se usa DHCP) | — |
 | `ntp=` | servidor de hora: un nombre o una IP (p. ej. el de tu router o tu red) | `pool.ntp.org` |
+| `tcpwin=` | La ventana de recepción de TCP en segmentos de 1460 bytes: `10` (la de Circle), `20`, `30` o `44` (64 KB, la más grande). Con la mayor, las subidas por la web van algo más deprisa (ver «Medir la velocidad» en la guía 10); al reiniciar | `44` |
 | `lec=` | `1` (memoria LEC conectada; en los 128K se usa desde 48 BASIC), `0` | `0` |
 | `if1=` | `auto` (se conecta al insertar un microdrive), `1` (siempre), `0` (nunca) | `auto` |
 | `rs232=`, `zxnet=` | `1`, `0` (RS232 y ZX Net del Interface 1) | `1` |
@@ -87,11 +88,14 @@ Todas las opciones van en una sola línea:
 | `specdrum=` | los modelos que llevan el **SpecDrum** de Cheetah (un DAC de 8 bits en el puerto DF), con los mismos nombres que `turbosound=`, `1` (todos los que pueden: los de Sinclair y el TC2048) o `0`. En la configuración, «SpecDrum» en las opciones de cada modelo | `0` |
 | `savefmt=` | `tap`, `tzx` (formato de las grabaciones con SAVE) | `tap` |
 | `snapformat=` | `z80`, `sna`, `szx` (formato de F8) | `z80` |
-| `savetrap=` | `1` (SAVE graba en `saves/` de la SD), `0` (desactivado; en el ZX80/ZX81, el SAVE lo hace la ROM, con sus rayas, y solo se guarda con `zx81savesd=1`: ver la guía 12) | `1` |
+| `savetrap=` | `1` (SAVE graba en `saves/` de la SD), `0` (desactivado; en el ZX80/ZX81 y el Jupiter Ace, el SAVE lo hace la ROM (en el ZX80/ZX81, con sus rayas) y no se guarda: ver la guía 12) | `1` |
+| `zx81save=` | ZX80/ZX81 y Jupiter Ace, con `savetrap=1`: `flash` (el SAVE, a la SD al momento), `real` (el de la ROM, con sus rayas y su sonido y lo que tardaba, escuchado y guardado igual en `saves/`). `zx81savesd=1` de la 1.15 (con `savetrap=0`) lo sigue guardando | `flash` |
 | `multiface=` | `1` (activo si está su ROM en la SD), `0` (desactivado) | `1` |
 | `gpioaudio=` | `1` (con `sounddev=sndpwm`, el audio sale también por GPIO12, en mono), `0` | `1` |
 | `gpiokbd=` | `48`, `plus3` (tipo de teclado por GPIO), `0` (ninguno) | `48` (`0` en las Pi 1 A y B, de 26 pines) |
-| `zx81rom=`, `zx81ram=`, `zx81hz=`, `zx81fps=`, `zx81wrx=`, `zx81lowram=`, `zx81m1not=`, `zx81chr=`, `zx81sound=`, `zx81tv=`, `zx81vhold=`, `zx81printer=`, `zx81chroma=` | Opciones del ZX81 y del ZX80 (ver la guía 12): edición de la ROM (`3`, `2`, `1`), memoria (`16`, `1`, `2`, `3`, `4`, `32`, `48`), puente de 50/60 Hz (`50`, `60`), ritmo (`smooth`, `exact`), WRX (`auto`, `1`, `0`), RAM en 8K-16K (`0`, `1`), M1NOT (`0`, `1`) tarjeta de gráficos (`none`, `chr128`, `qsudg`), tarjeta de sonido (`none`, `zonx`, `qs`) sonido del televisor (`0`, `1`) retención vertical (`fixed`, `auto`) impresora ZX Printer (`0`, `1`) y Chroma (`0`, `1`) | `3`, `16`, `50`, `smooth`, `auto`, `0`, `0`, `none`, `none`, `0`, `fixed` (`auto` en el `cmdline.txt` de fábrica), `0`, `0` |
+| `zx81rom=`, `zx81ram=`, `zx81hz=`, `zx81fps=`, `zx81wrx=`, `zx81lowram=`, `zx81m1not=`, `zx81chr=`, `zx81sound=`, `zx81tv=`, `zx81vhold=`, `zx81tapemsg=`, `zx81printer=`, `zx81chroma=` | Opciones del ZX81 y del ZX80 (ver la guía 12): edición de la ROM (`3`, `2`, `1`), memoria (`16`, `1`, `2`, `3`, `4`, `32`, `48`), puente de 50/60 Hz (`50`, `60`), ritmo (`smooth`, `exact`), WRX (`auto`, `1`, `0`), RAM en 8K-16K (`0`, `1`), M1NOT (`0`, `1`) tarjeta de gráficos (`none`, `chr128`, `qsudg`), tarjeta de sonido (`none`, `zonx`, `qs`) sonido del televisor (`0`, `1`) retención vertical (`auto`, `fixed`), avisos de la carga real (`0`, `1`) impresora ZX Printer (`0`, `1`) y Chroma (`0`, `1`) | `3`, `16`, `50`, `smooth`, `auto`, `0`, `0`, `none`, `none`, `0`, `auto`, `0` (`1` en el de fábrica), `0`, `0` |
+| `aceram=` | Memoria del Jupiter Ace (guía 12): `0` (3K, la de serie), `16` (19K), `32` (35K) o `48` (51K) | `0` |
+| `acesound=` | Lo que se oye en el Jupiter Ace: `speaker` (su altavoz, como el de verdad), `mic` (la salida de la cinta: lo que grabaría un casete) o `both` (los dos) | `speaker` |
 | `zx81kbd=` | `zx81` (teclado del ZX81 original), `128` (el de la ROM de Paul Farrow, parecido al del 128) | `zx81` |
 | `mousesens=` | Sensibilidad del ratón USB (Kempston Mouse), de `10` a `200` en pasos de 10 (%): `100` es el movimiento tal cual; menos, más lento | `100` |
 | `logdev=` | `ttyS1` (mensajes por el puerto serie) | |
@@ -122,7 +126,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 | --- | --- |
 | 1 Máquina | idioma, **marca**, modelo, **opciones del modelo** (ver abajo), velocidad, ULAplus |
 | 2 Imagen y sonido | borde, scanlines, píxeles iguales, escalado de la GPU* y modo HDMI* (en `config.txt`, ver [11_picture_and_sound_es.md](11_picture_and_sound_es.md)), frecuencia de la pantalla (50/60 Hz al vuelo), frecuencia exacta, sonido AY, volumen, altavoz, quitar pitido 1 bit, salida de sonido*, sonido por GPIO12* |
-| 3 Cintas y grabación | modo de carga, oír la carga, SAVE a la SD, formato de SAVE, formato de F8, indicadores de unidad |
+| 3 Cintas y grabación | modo de carga, oír la carga, SAVE a la SD, formato de SAVE, modo del SAVE (ZX80/ZX81 y Ace), formato de F8, indicadores de unidad |
 | 4 Teclado | F5 / Alt+F5, Recreated ZX, teclado por GPIO*, teclado del ZX81, sensibilidad del ratón (en gris si no hay ratón o el Kempston es del joystick) |
 | 5 Joysticks y mandos | joystick de los jugadores 1 y 2, mando de cada jugador, mandos de más, cursores del PC, disparo con el teclado, botones del mando, probar mandos (ver [04_usb_gamepads_es.md](04_usb_gamepads_es.md)) |
 | 6 Periféricos | Spectranet, interfaz esxDOS (divMMC o divIDE), importar a esxDOS*, memoria LEC, Interface 1, Multiface, RS232*, ZX Net*, casete real*, invertir casete*, GPIO del casete* |
@@ -158,12 +162,13 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 ## Cargar algo al encender y modo kiosco
 
 - **Cargar al arrancar** (`autorun=`, página 1): un fichero de la SD (la ruta desde la raíz: `autorun=juegos/manic.z80`; si tiene espacios, entre comillas: `autorun="juegos/Manic Miner.tap"`) que se carga solo al encender, a los 2 segundos, como si se eligiera en el navegador. Se elige en el navegador: **F2** sobre el fichero, «Cargar al arrancar»; se guarda ya en `cmdline.txt` (con las comillas si hacen falta) si no había otros cambios. **Para quitarlo**: F2 sobre ese mismo fichero, «No cargarlo al arrancar», o F2 sobre cualquier otro, «No cargar nada al arrancar»; en la configuración, ENTER o SUPR en «Cargar al arrancar»; en la web, dejarlo vacío.
-  - Un **snapshot** o un **programa** (`.z80`, `.sna`, `.szx`, `.p`, `.z81`, `.256`…): se carga tal cual, con su modelo.
+  - Un **snapshot** o un **programa** (`.z80`, `.sna`, `.szx`, `.p`, `.ace`, `.z81`, `.256`…): se carga tal cual, con su modelo.
   - Una **cinta del Spectrum** (`.tap`, `.tzx`, `.pzx`, `.csw`, `.wav`): se pone, se hace un reset y se teclea sola la carga: `LOAD ""` en los de 48K (también los Timex, TK e Inves); ENTER en el menú de los 128K, +2, +2A, +3 y +3e (el cargador es el primero); en el 128K español, que no tiene menú, una tecla y `load ""` en su editor. En los Pentagon y el Scorpion solo se pone (su menú es otro). Va con «Carga de cintas» como esté (instantánea, rápida o real).
+  - Una **cinta del Jupiter Ace**: «load nombre», el de su primera cabecera (si es de bytes, solo se pone).
   - Si el fichero no está, se avisa y se arranca como siempre. **Manteniendo la K** al encender (cuando se va a cargar, a los 2 segundos), no se carga.
 - **Modo kiosco** (`kiosk=1`, página 1, al reiniciar): para dejar el emulador en una exposición o un mueble. Sin menús ni teclas del emulador: solo quedan **reset** (F12, Alt+R o el pulsador; vuelve a cargar lo de «Cargar al arrancar», o un reset si no hay nada), **pausa** y el **volumen**. La web queda en solo lectura, sin la configuración ni el depurador, y no salen avisos en la pantalla.
   - **Salir**: mantener la **K 2 segundos** en los primeros segundos tras encender lo quita hasta reiniciar (y, si aún no se ha cargado, tampoco carga nada); o quitar `kiosk=1` de `cmdline.txt` en el PC. Mayúsculas + R al encender (la configuración de fábrica) también lo quita.
-  - **Sin jugar, recargar** (`kioskidle=`, 2, 5, 10 o 30 minutos; solo con el kiosco): si nadie toca el teclado, los mandos ni el joystick en ese tiempo, vuelve a cargar lo de «Cargar al arrancar», para que quede listo para el siguiente.
+  - **Sin jugar, recargar** (`kioskidle=`, 2, 5, 10 o 30 minutos; solo con el kiosco: sin él sale en gris): si nadie toca el teclado, los mandos ni el joystick en ese tiempo, vuelve a cargar lo de «Cargar al arrancar», para que quede listo para el siguiente.
 
 ## Ocultar ficheros: excluir.txt
 

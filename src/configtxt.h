@@ -2,9 +2,11 @@
 // configtxt.h - Leer y cambiar una opción de config.txt
 //
 // config.txt lo lee el firmware de la Raspberry Pi antes de arrancar el
-// emulador, así que lo que se cambia aquí se aplica al reiniciar. Solo se
-// mira la parte de arriba, antes de la primera sección ([pi4], [all]...):
-// lo de las secciones es de cada modelo y no se toca.
+// emulador, así que lo que se cambia aquí se aplica al reiniciar. Vale para
+// todos lo de la parte de arriba, antes de la primera sección, y lo de las
+// secciones [all]; lo de las demás ([pi4], [pi5]...) es de cada modelo y no
+// se toca. Si una opción está más de una vez, el firmware se queda con la
+// última.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -14,18 +16,21 @@
 #ifndef _zx_configtxt_h
 #define _zx_configtxt_h
 
-// El valor de pKey (sin espacios; como mucho nSize - 1 caracteres) en la
-// parte de arriba de pText; false si no está (o está comentada)
+// El valor de pKey (sin espacios; como mucho nSize - 1 caracteres) que vale
+// para todos: el de la última línea de arriba o de [all]; false si no está
+// (o está comentada)
 bool ConfigTxtGet (const char *pText, const char *pKey, char *pValue, unsigned nSize);
 
 // pText con pKey=pValue: cambia la primera línea de la opción en la parte de
 // arriba (el resto del fichero queda igual, con sus finales de línea) o, si
-// no está, la añade justo antes de la primera sección (o al final). false si
-// no cabe en pOut
+// no está, la añade justo antes de la primera sección (o al final); las
+// demás líneas de la opción de arriba y de [all] se quitan. false si no cabe
+// en pOut
 bool ConfigTxtSet (const char *pText, const char *pKey, const char *pValue, char *pOut, unsigned nOutSize);
 
-// pText sin las líneas de pKey de la parte de arriba (todas; las comentadas
-// y las de las secciones se quedan). false si no cabe en pOut
+// pText sin las líneas de pKey de la parte de arriba y de [all] (todas; las
+// comentadas y las de las otras secciones se quedan). false si no cabe en
+// pOut
 bool ConfigTxtDelete (const char *pText, const char *pKey, char *pOut, unsigned nOutSize);
 
 // «Modo HDMI»: lo que dice pText (0 = no hay config.txt): «safe» con

@@ -110,7 +110,8 @@ void CKernel::ConfigureZX81 (void)
 				  : strcmp (pChr, "qsudg") == 0 ? CZX81Machine::CharQSUDG : CZX81Machine::CharNone);
 	m_pZX81Machine->SetNTSC (strcmp (CurrentOption ("zx81hz", "50"), "60") == 0);
 	m_pZX81Machine->SetExactSpeed (strcmp (CurrentOption ("zx81fps", "smooth"), "exact") == 0);
-	m_pZX81Machine->SetVHoldAuto (strcmp (CurrentOption ("zx81vhold", "fixed"), "auto") == 0);
+	m_pZX81Machine->SetVHoldAuto (strcmp (CurrentOption ("zx81vhold", "auto"), "auto") == 0);
+	m_bZX8xTapeMessages = strcmp (CurrentOption ("zx81tapemsg", "0"), "1") == 0;
 	ConfigureZX81Save ();
 	ConfigureZX81Sound ();
 	m_pZX81Machine->SetRealLoad (m_pSpectrum->GetTapeMode () == TapeModeNormal);	// (F6)
@@ -118,12 +119,31 @@ void CKernel::ConfigureZX81 (void)
 	m_nNextFrameTime = 0;
 }
 
-// SAVE: a la SD al momento (savetrap=1) o el de la ROM, que no se guarda
-// salvo con zx81savesd=1 (sin reset)
+// El SAVE del ZX80/ZX81 y del Ace (sin reset). Con «SAVE a la SD»
+// (savetrap=1), al momento (zx81save=flash) o el de la ROM, con sus rayas y
+// su sonido, escuchado y guardado igual (zx81save=real). Sin ella, el de la
+// ROM, que no se guarda; salvo con zx81savesd=1, la opción de la 1.15 (ya
+// no está en el menú), que lo guardaba así
 void CKernel::ConfigureZX81Save (void)
 {
-	m_pZX81Machine->SetSaveTrap (strcmp (CurrentOption ("savetrap", "1"), "0") != 0,
-				     strcmp (CurrentOption ("zx81savesd", "0"), "1") == 0);
+	boolean bTrap = FALSE, bAlsoSD;
+	if (strcmp (CurrentOption ("savetrap", "1"), "0") != 0)
+	{
+		bAlsoSD = strcmp (CurrentOption ("zx81save", "flash"), "real") == 0;
+		bTrap = !bAlsoSD;
+	}
+	else
+	{
+		bAlsoSD = strcmp (CurrentOption ("zx81savesd", "0"), "1") == 0;
+	}
+	if (m_pZX81Machine != 0)
+	{
+		m_pZX81Machine->SetSaveTrap (bTrap, bAlsoSD);
+	}
+	if (m_pJupiterAce != 0)
+	{
+		m_pJupiterAce->SetSaveTrap (bTrap, bAlsoSD);
+	}
 }
 
 // La tarjeta de sonido y el del televisor (sin reset)
@@ -276,9 +296,22 @@ static boolean HasExt (const char *pPath, const char *pExt)
 }
 
 // Antes de cargar un snapshot: el .z81 (de EightyOne) es del ZX81 o del ZX80,
-// y se pasa a esa máquina; cualquier otro, del Spectrum
+// y se pasa a esa máquina; el .ace, al Jupiter Ace; cualquier otro, del
+// Spectrum
 boolean CKernel::SnapshotMachine (const char *pPath, const u8 *pData, unsigned nSize)
 {
+	if (HasExt (pPath, ".ace"))
+	{
+		if (!IsJupiterAceActive ())
+		{
+			if (!StartJupiterAce ())
+			{
+				return FALSE;
+			}
+			SyncSetting ("model");
+		}
+		return TRUE;
+	}
 	if (!HasExt (pPath, ".z81"))
 	{
 		if (!IsSpectrumActive ())
@@ -429,6 +462,33 @@ void CKernel::StopZX81 (void)
 	m_bZX81 = FALSE;
 }
 
+// La carga real del ZX81 y el ZX80, con «Avisos de la carga»
+// (zx81tapemsg=1): cuánto lleva la cinta, cada medio segundo (la pantalla
+// del ZX80 se queda gris y, sin «Oír la carga», no suena: que se vea que
+// está cargando), y cuándo acaba
+void CKernel::ZX8xTapeFrame (void)
+{
+	boolean bPlaying = m_pZX81Machine->IsTapePlaying () && m_bZX8xTapeMessages;
+	if (bPlaying)
+	{
+		if (m_nZX8xTapeFrames++ % 25 == 0)
+		{
+			CString Message;
+			Message.Format (T ("Cargando la cinta: %u%%"), m_pZX81Machine->GetTapeProgress ());
+			ShowMessage (Message);
+		}
+	}
+	else if (m_bZX8xTapePlaying)
+	{
+		ShowMessage (T ("Fin de la cinta"));
+	}
+	if (!bPlaying)
+	{
+		m_nZX8xTapeFrames = 0;
+	}
+	m_bZX8xTapePlaying = bPlaying;
+}
+
 // Tras cada cuadro emulado: la carga del .P, si hay una en marcha
 void CKernel::ZX81Frame (void)
 {
@@ -520,7 +580,14 @@ boolean CKernel::LoadZX8xProgram (const char *pPath)
 	CString Message;
 	if (m_pZX81Machine->IsRealLoad ())
 	{
-		// carga real: la cinta queda puesta, para LOAD "" (o LOAD en el ZX80)
+		// carga real: con LOAD esperando, la cinta se pone en marcha
+		if (m_pZX81Machine->IsTapeWaiting ())
+		{
+			m_pZX81Machine->InsertTape (m_ZX8xSD.m_Tape, nSize, bP81);
+			ShowMessage (T ("Cinta en marcha"));
+			return TRUE;
+		}
+		// si no, queda puesta, para LOAD "" (o LOAD en el ZX80)
 		Message.Format (bZX80 ? T ("Cinta puesta: LOAD y NEWLINE") : T ("Cinta puesta: LOAD \"\" y NEWLINE"));
 		ShowMessage (Message);
 		return TRUE;
@@ -570,7 +637,10 @@ int CKernel::CZX8xSD::LoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81)
 {
 	if (m_nTapeSize == 0)
 	{
-		m_pKernel->ShowMessage (T ("No hay programa: elige uno (F1)"));
+		// (con la carga real, LOAD se queda esperando la cinta)
+		m_pKernel->ShowMessage (   m_pKernel->m_pZX81Machine != 0 && m_pKernel->m_pZX81Machine->IsRealLoad ()
+					? T ("LOAD espera: elige un programa (F1)")
+					: T ("No hay programa: elige uno (F1)"));
 		return -1;
 	}
 	unsigned nSize = m_nTapeSize < nMax ? m_nTapeSize : nMax;

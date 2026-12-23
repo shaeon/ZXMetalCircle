@@ -12,6 +12,8 @@
 TNetFrameCounters CNetStats::s_Frames;
 unsigned CNetStats::s_nActive = 0;
 void (*CNetStats::s_pContext) (CString *pContext) = 0;
+const unsigned *CNetStats::s_pResent = 0;
+const unsigned *CNetStats::s_pOutOfOrder = 0;
 
 CNetStats::CNetStats (void)
 :	m_bActive (FALSE),
@@ -20,7 +22,9 @@ CNetStats::CNetStats (void)
 	m_nWaitUs (0),
 	m_nSDUs (0),
 	m_nSDOps (0),
-	m_nSDMaxUs (0)
+	m_nSDMaxUs (0),
+	m_nResent (0),
+	m_nOutOfOrder (0)
 {
 	memset (&m_Start, 0, sizeof m_Start);
 }
@@ -45,6 +49,8 @@ void CNetStats::Begin (const char *pKind, const char *pName, u64 nNowUs)
 	m_nSDOps = 0;
 	m_nSDMaxUs = 0;
 	m_Start = s_Frames;
+	m_nResent = s_pResent != 0 ? *s_pResent : 0;
+	m_nOutOfOrder = s_pOutOfOrder != 0 ? *s_pOutOfOrder : 0;
 }
 
 void CNetStats::AddSD (unsigned nUs)
@@ -79,6 +85,13 @@ void CNetStats::End (u64 nNowUs, boolean bComplete, const char *pContext, CStrin
 	Diff.nLateMaxUs = s_Frames.nLateMaxUs;
 	Format (pLine, m_Kind, m_Name, m_nBytes, nNowUs > m_nStartUs ? nNowUs - m_nStartUs : 0,
 		m_nWaitUs, m_nSDUs, m_nSDOps, m_nSDMaxUs, Diff, bComplete, pContext);
+	if (s_pResent != 0 && s_pOutOfOrder != 0)
+	{
+		CString Part;
+		Part.Format ("; TCP segments: %u resent by the Pi, %u received out of order",
+			     *s_pResent - m_nResent, *s_pOutOfOrder - m_nOutOfOrder);
+		pLine->Append (Part);
+	}
 }
 
 void CNetStats::FrameLate (unsigned nLateUs)

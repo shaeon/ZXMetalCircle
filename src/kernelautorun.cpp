@@ -8,8 +8,8 @@
 //    los de 48K (J, SYMBOL SHIFT + P dos veces y ENTER), ENTER en el menú
 //    de los 128K, +2, +2A, +3 y +3e (el cargador es el primero) y, en el
 //    128K español, que no tiene menú, una tecla y «load ""» en su editor; en
-//    los Pentagon y el Scorpion, solo se pone. Mantener la K al arrancar lo
-//    salta.
+//    los Pentagon y el Scorpion, solo se pone. Una cinta del Ace: «load nombre»,
+//    el de su primera cabecera. Mantener la K al arrancar lo salta.
 //  - kiosk=1 (al reiniciar): sin menús ni teclas del emulador, salvo reset
 //    (que vuelve a cargar el autorun), pausa y volumen; la web, en solo
 //    lectura y sin el depurador; sin avisos en pantalla. Se sale manteniendo
@@ -40,7 +40,7 @@
 
 #define K(r, b)		((u8) (((r) << 3) | (b)))	// tecla de la matriz: fila y bit
 #define KNONE		0xFF
-#define K_CS		K (0, 0)			// CAPS SHIFT
+#define K_CS		K (0, 0)			// CAPS SHIFT (el SHIFT del Ace)
 #define K_SS		K (7, 1)			// SYMBOL SHIFT
 #define K_ENTER		K (6, 0)
 
@@ -137,8 +137,8 @@ void CKernel::TypistAdd (u8 nKey1, u8 nKey2)
 	}
 }
 
-// Un texto en el teclado del Spectrum (los signos, con SYMBOL SHIFT; las
-// mayúsculas, con CAPS SHIFT)
+// Un texto en el teclado del Ace (que es el del Spectrum: los mismos signos
+// con SYMBOL SHIFT; las mayúsculas, con SHIFT)
 void CKernel::TypistAddText (const char *pText)
 {
 	static const char *Rows[8] = {"\x01ZXCV", "ASDFG", "QWERT", "12345", "09876", "POIUY", "\nLKJH", " \x02MNB"};
@@ -211,7 +211,20 @@ void CKernel::AutorunLoad (void)
 		return;
 	}
 
-	if (IsSpectrumActive () && m_Tape.IsInserted ())
+	if (IsJupiterAceActive ())
+	{
+		u8 nType;
+		char Name[16];
+		if (!m_pJupiterAce->GetFirstHeader (&nType, Name, sizeof Name) || nType != 0x00)
+		{
+			return;				// (bytes, o sin cabecera: solo puesta)
+		}
+		m_pJupiterAce->Reset ();
+		TypistAddText ("load ");
+		TypistAddText (Name);
+		TypistAdd (K_ENTER, KNONE);
+	}
+	else if (IsSpectrumActive () && m_Tape.IsInserted ())
 	{
 		TModel Model = m_pSpectrum->GetModel ();
 		if (ModelHas (Model, MODEL_PENTAGON | MODEL_SCORPION))

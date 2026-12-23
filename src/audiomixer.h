@@ -37,6 +37,7 @@ public:
 
 	// Cambia el nivel del beeper; llamar antes a AdvanceTo()
 	void SetBeeper (int nLevel)	{ m_nBeeper = nLevel; }
+	int GetBeeper (void) const	{ return m_nBeeper; }
 
 	// Covox (Pentagon, puerto FB): el valor del DAC de 8 bits; llamar antes
 	// a AdvanceTo()

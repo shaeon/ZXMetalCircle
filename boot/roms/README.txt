@@ -126,6 +126,17 @@ of zxcircle-sd.zip).
 
    Without them, F5 does a plain NMI.
 
+ Jupiter Ace ROM (rights held by Andrews UK Limited):
+
+   jupiterace.rom   8192 bytes   Jupiter Ace (F7, "Other")
+
+   It is on the ROMs page of the Jupiter Ace Archive:
+      https://jupiter-ace.co.uk/roms.html
+   Download "ACE ROM 8K" (jupiter_ace_rom.zip), unzip it, rename the ROM
+   file to that name and copy it here. The two separate 4K files and the
+   Deep Thought ROMs (DOS and BOOT) will not do.
+   CRC32: e5b1f5f6. Without it, F7 shows "(ROM missing)".
+
  Your own ROMs, instead of the included ones:
 
    48.rom       16384 bytes   for the 16K and 48K

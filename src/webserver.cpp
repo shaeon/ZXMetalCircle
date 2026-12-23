@@ -288,6 +288,7 @@ CZXWebServer::CZXWebServer (CNetSubSystem *pNetSubSystem, CZXWebServer *pListene
 	m_bEditing (FALSE),
 	m_bEditSaved (FALSE)
 {
+	m_bSpeedUp = FALSE;
 	m_Token[0] = '\0';
 	if (s_CSRF[0] == '\0')
 	{
@@ -641,6 +642,37 @@ THTTPStatus CZXWebServer::GetContent (const char *pPath, const char *pParams, co
 		{
 			return HTTPNotFound;
 		}
+	}
+	else if (strcmp (pPath, "/speeddown") == 0 || strcmp (pPath, "/speedup") == 0)
+	{
+		// la prueba de velocidad de la red (página del registro): bajar
+		// mb= MB de relleno desde la memoria, o subirlos (se tiran: ver
+		// UploadBegin); sin la tarjeta, para separar la red de la SD
+		if (!WebLog ())
+		{
+			return HTTPNotFound;
+		}
+		if (pPath[6] == 'd')
+		{
+			char MB[8];
+			unsigned nMB = 0;
+			if (GetParam (pParams, "mb", MB, sizeof MB))
+			{
+				for (const char *p = MB; *p >= '0' && *p <= '9'; p++)
+				{
+					nMB = nMB * 10 + (*p - '0');
+				}
+			}
+			if (nMB < 1 || nMB > 256)
+			{
+				nMB = 16;
+			}
+			SendPatternLater ((u64) nMB << 20);
+		}
+		*ppContentType = "text/plain";
+		*pLength = 2;
+		memcpy (pBuffer, "ok", 2);
+		return HTTPOK;
 	}
 	else if (strcmp (pPath, "/log") == 0 || strcmp (pPath, "/logdata") == 0)
 	{
@@ -1176,6 +1208,7 @@ void CZXWebServer::RequestStart (void)
 {
 	if (m_bUploadOpen)
 	{
+		m_UploadWriter.End ();
 		f_close (&m_UploadFile);
 		f_unlink (m_UploadTemp);
 		m_bUploadOpen = FALSE;
@@ -1183,6 +1216,7 @@ void CZXWebServer::RequestStart (void)
 	m_nUploadSaved = 0;
 	m_nUploadParts = 0;
 	m_UploadError = "";
+	m_bSpeedUp = FALSE;
 	delete [] m_pEdit;
 	m_pEdit = 0;
 	m_nEdit = 0;
@@ -1198,6 +1232,18 @@ boolean CZXWebServer::UploadBegin (const char *pPath, const char *pParams, const
 	if (strcmp (pPath, "/edsave") == 0)
 	{
 		return m_nUploadParts == 1 && EditBegin (pParams, pFormData);
+	}
+	if (strcmp (pPath, "/speedup") == 0)
+	{
+		// la prueba de velocidad (desde la página del registro): lo que
+		// llega se cuenta y se tira, sin la tarjeta
+		if (m_nUploadParts > 1 || !WebLog () || !SessionOK (pParams, pFormData))
+		{
+			return FALSE;
+		}
+		m_bSpeedUp = TRUE;
+		m_NetStats.Begin ("upload speedtest", "speedtest.bin", CTimer::GetClockTicks64 ());
+		return TRUE;
 	}
 	if (strcmp (pPath, "/up") != 0 || m_UploadError.GetLength () > 0)
 	{
@@ -1298,14 +1344,33 @@ boolean CZXWebServer::UploadBegin (const char *pPath, const char *pParams, const
 		return FALSE;
 	}
 	m_bUploadOpen = TRUE;
+	m_UploadWriter.Begin (&m_UploadFile);
 	m_nUploadBytes = 0;
 	m_NetStats.Begin ("upload", pBase, CTimer::GetClockTicks64 ());
 	BusyProgress (T ("Red: guardando %s (%u de %u KB)"), pBase, 0, GetContentLength ());
 	return TRUE;
 }
 
+// El bloque de la subida, a la SD
+boolean CZXWebServer::FlushUpload (void)
+{
+	if (m_UploadWriter.IsEmpty ())
+	{
+		return TRUE;
+	}
+	u64 nT0 = CTimer::GetClockTicks64 ();
+	boolean bOK = m_UploadWriter.Flush ();
+	m_NetStats.AddSD ((unsigned) (CTimer::GetClockTicks64 () - nT0));
+	return bOK;
+}
+
 boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
 {
+	if (m_bSpeedUp)
+	{
+		m_NetStats.AddBytes (nLength);
+		return TRUE;
+	}
 	if (m_bEditing)
 	{
 		if (m_nEdit + nLength > EDIT_MAX_SIZE)
@@ -1317,17 +1382,21 @@ boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
 		m_nEdit += nLength;
 		return TRUE;
 	}
-	UINT nWritten = 0;
 	if (!m_bUploadOpen)
 	{
 		return FALSE;
 	}
-	u64 nT0 = CTimer::GetClockTicks64 ();
-	FRESULT Result = f_write (&m_UploadFile, pData, nLength, &nWritten);
-	m_NetStats.AddSD ((unsigned) (CTimer::GetClockTicks64 () - nT0));
-	if (Result != FR_OK || nWritten != nLength)
+	for (unsigned nDone = 0; nDone < nLength;)
 	{
-		return FALSE;
+		nDone += m_UploadWriter.Add (pData + nDone, nLength - nDone);
+		if (m_UploadWriter.IsFull ())
+		{
+			if (!FlushUpload ())
+			{
+				return FALSE;
+			}
+			CScheduler::Get ()->Yield ();	// que siga la emulación entre bloque y bloque
+		}
 	}
 	m_NetStats.AddBytes (nLength);
 	// (el aviso en pantalla, cada MB)
@@ -1342,6 +1411,12 @@ boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
 
 void CZXWebServer::UploadEnd (boolean bComplete)
 {
+	if (m_bSpeedUp)
+	{
+		m_bSpeedUp = FALSE;
+		NetStatsEnd (bComplete);
+		return;
+	}
 	if (m_bEditing)
 	{
 		m_bEditing = FALSE;
@@ -1353,6 +1428,8 @@ void CZXWebServer::UploadEnd (boolean bComplete)
 		return;
 	}
 	m_bUploadOpen = FALSE;
+	bComplete = bComplete && FlushUpload ();	// (el último trozo)
+	m_UploadWriter.End ();
 	u64 nT0 = CTimer::GetClockTicks64 ();
 	boolean bOK = f_close (&m_UploadFile) == FR_OK && bComplete;
 	if (bOK && m_bUploadExists)
@@ -2076,14 +2153,14 @@ else{
 return [n,s]}
 (function(){
 var $=function(i){return document.getElementById(i)},D=$('dbg').dataset,
-urlS=$('ds').href,urlL=$('dlab').href,fc=$('dc'),L={},L81={},S=null,prev=null,base=null,busy=false,
+urlS=$('ds').href,urlL=$('dlab').href,fc=$('dc'),L={},L81={},AL={},ALV=-1,S=null,prev=null,base=null,busy=false,
 disAt=null,disMem=null,memAt=0x5C00,memBank=-1,memPlane=-1,lastKey='',editNext=null,SY={a:{},n:{},f:''};
 function hx(v,n){return ('000'+v.toString(16).toUpperCase()).slice(-n)}
 function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function q(u,p){return u+(u.indexOf('?')<0?'?':'&')+p}
 function get(u,f){var x=new XMLHttpRequest();x.open('GET',u);x.onload=function(){f(x.status==200?x.responseText:null)};x.onerror=function(){f(null)};x.send()}
-function rom(){return S&&(S.zx?S.rom81:S.rom48)}
-function LT(){return S&&S.zx?L81:L}
+function rom(){return S&&(S.zx?S.rom81:S.ace?1:S.rom48)}
+function LT(){return S&&S.zx?L81:S&&S.ace?AL:L}
 function lab(a){if(SY.a[a]!==undefined)return SY.a[a];if(S&&S.zrom8&&Z81V[a])return Z81V[a];var n=LT()[a];if(n===undefined)return '';if(a<0x4000&&!rom())return '';return n}
 function near(a){var T=LT();for(var i=a;i>=0&&i>a-0x800;i--){if(SY.a[i]!==undefined)return SY.a[i];if(a<0x4000&&rom()&&T[i]!==undefined)return T[i]}return ''}
 function link(a){var n=lab(a);return '<a href="#" data-a="'+a+'">$'+hx(a,4)+'</a>'+(n?' <span class="lb">'+esc(n)+'</span>':'')}
@@ -2093,7 +2170,8 @@ function load(){if(busy)return;busy=true;get(urlS,function(t){busy=false;if(!t){
  var s=JSON.parse(t);if(s.none){$('main').hidden=true;$('none').hidden=false;return}$('main').hidden=false;$('none').hidden=true;
  var key=s.p+':'+s.f+':'+s.r.PC+':'+s.t+':'+s.why+':'+JSON.stringify([s.bp,s.wp,s.rs,s.tron,s.heat,s.hacc,s.pl,s.ports,s.ay,s.pg,s.si2,s.slow]);if(key==lastKey&&s.p)return;
  if(s.p&&(!S||!S.p||S.f!=s.f||S.r.PC!=s.r.PC))base=prev;
- if(s.p)prev=s;S=s;lastKey=key;show()})}
+ if(s.p)prev=s;if(!S&&s.ace)memAt=0x3C00;S=s;lastKey=key;show();
+ if(s.ace&&s.alv!==ALV){ALV=s.alv;get(q(urlS,'lab=1'),function(t){try{AL=JSON.parse(t||'{}')}catch(e){AL={}}if(S)show()})}})}
 function show(){var s=S,r=s.r;
  $('stt').textContent=!s.p?D.rn:s.why==1?D.sbp+' '+hx(r.PC,4):s.why==3?D.sto+' '+hx(r.PC,4):s.why==2?D.sst:s.why==4&&s.hit?hitText(s.hit):s.why==5?D.sln+' '+Math.floor(s.rh/s.lw)+', '+D.cl+' '+(s.rh%s.lw)+' (T '+s.rh+')':s.why==6?D.pir:s.why==7?D.pinr:D.ps;
  document.body.classList.toggle('ed',!!s.p&&D.ro!='1');$('stt').className='stt'+(s.p?'':' run');
@@ -2190,7 +2268,8 @@ var Z81V={16384:'ERR_NR',16385:'FLAGS',16386:'ERR_SP',16388:'RAMTOP',16390:'MODE
 // lo que ve la CPU en cada zona: [desde, bytes, qué, número, solo lectura, pantalla]
 function pgLine(p,s){var k=p[2],n=p[3],t,K={none:D.pnone,mfrom:D.pmfr,mfram:D.pmfw,divrom:D.pdvr,divram:D.pdvw,trdos:D.ptr,if1:D.pi1,if2:D.pi2,
  lec:D.plec,dock:D.pdock,exrom:'EXROM',prof:D.pprof,snflash:D.psnf,snram:D.psnr,snw5100:D.psnw,other:D.ov,
- zrom:D.zrom,zromm:D.zromm,zram:D.zram,zramm:D.zramm,zlow:D.zlow,qsudg:D.qsudg};
+ zrom:D.zrom,zromm:D.zromm,zram:D.zram,zramm:D.zramm,zlow:D.zlow,qsudg:D.qsudg,
+ arom:D.zrom,ascr:D.ascr,ascrm:D.ascrm,achr:D.achr,achrm:D.achrm,aram:D.zram,aramm:D.zramm,aexp:D.aexp};
  if(k=='ram')t=D.ram+' '+n+(p[5]?' ('+D.scr+')':'');else if(k=='rom')t='ROM'+(s.p7!==undefined||s.p1!==undefined?' '+n:'');
  else{t=K[k]||D.ov;if(k=='divram')t+=', '+D.bk+' '+n+(p[4]?' ('+D.pro+')':'');else if(n>=0&&k!='divrom')t+=' '+(k.slice(0,2)=='sn'?hx(n,2):n)}
  return hx(p[0],4)+' '+t}
@@ -2305,7 +2384,7 @@ function scBank(){if(!S)return -1;if(SC.src=='5')return 5;if(SC.src=='7')return 
 function scAddr(){if(SC.src=='a'){var v=parseInt($('sca').value,16);return isNaN(v)?0x4000:v&65535}return scBank()>=0?0:0x4000}
 function scBeam(){var s=S;if(!s||!s.lw)return null;var l0=Math.floor(s.fsb/s.lw),l=Math.floor(s.t/s.lw);
  return {y:l-l0,x:((s.t%s.lw)-(s.fsb%s.lw))*2,line:l,t:s.t}}
-function scTick(){if(S)$('scp').hidden=!!S.zx;if(!S||!S.p||S.zx)return;var key=S.f+':'+S.t+':'+S.r.PC+':'+SC.src+':'+SC.w+':'+$('sca').value+':'+(S.p7||0);
+function scTick(){if(S)$('scp').hidden=!!(S.zx||S.ace);if(!S||!S.p||S.zx||S.ace)return;var key=S.f+':'+S.t+':'+S.r.PC+':'+SC.src+':'+SC.w+':'+$('sca').value+':'+(S.p7||0);
  if(key==scKey||scBusy)return;scKey=key;scBusy=1;var b=scBank();
  getBin(q(urlS,'mem='+scAddr()+'&n=6912&raw=1'+(b>=0?'&bank='+b:'')),function(m){scM=m&&m.length>=6912?m:null;
   if(SC.w!='ula'){scBusy=0;scDraw();return}
@@ -2317,6 +2396,7 @@ function scDraw(){var B=SC.brd?32:0,W=256+2*B,H=192+2*B,cv=$('scc'),ov=$('sco');
  if(SC.w=='ula'){if(scU){var h=new Uint16Array(scU.buffer,0,4);uw=h[0];ux=h[2];uy=h[3];U=new Uint16Array(scU.buffer,8)}else $('scn').textContent=D.scnu}
  for(var y=0;y<H;y++)for(var x=0;x<W;x++){var o=(y*W+x)*4,sx=x-B,sy=y-B,col=[16,18,58],paper=sx>=0&&sy>=0&&sx<256&&sy<192;
   if(U){var p=U[(sy+uy)*uw+sx+ux];col=[(p>>11)*255/31,((p>>5)&63)*255/63,(p&31)*255/31]}
+  else if(!paper&&S&&S.bd!==undefined)col=SCP[S.bd];
   else if(M&&paper){var a=M[6144+(sy>>3)*32+(sx>>3)],bt=(M[scAd(sx,sy)]>>(7-(sx&7)))&1,br=a&64?8:0,ink=(a&7)+br,pap=((a>>3)&7)+br;
    if(SC.fl&&(a&128))bt^=1;
    col=SC.m=='p'?(bt?[232,232,232]:[16,18,58]):SC.m=='tp'?SCP[pap]:SC.m=='ti'?SCP[ink]:SCP[bt?ink:pap]}
@@ -2371,6 +2451,7 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		"dvdivide", "dvzxmmc", "dvfdc3", "dvif1", "dvscld", "dvhsr", "dvulaplus", "dvcovox", "dvspecdrum",
 		"dvsdrive", "dvattr", "dvturbo", "dvfloat", "dvnone", "dvzxula", "dvnmion", "dvnmioff", "dvvsyncend",
 		"dvzxprn", "dvchroma", "dvzonxd", "dvzonxr", "zrom", "zromm", "zram", "zramm", "zlow", "qsudg", "dfx",
+		"dvacein", "dvaceout", "ascr", "ascrm", "achr", "achrm", "aexp",
 		"slow", "fast", "tb", "zpl", "pla", "dvulaout", "pir", "pinr",
 		"scnu", "scc", "scpx", "scch", "scby", "scat", "scin", "scpa", "scbr", "scul", "scry", "scfp", "scab", "scbe", "sch"
 	};
@@ -2407,7 +2488,11 @@ THTTPStatus CZXWebServer::SendDebug (u8 *pBuffer, unsigned *pLength)
 		T ("ULA del ZX81: NMI apagada (FAST)"), T ("ULA del ZX81: acaba la VSYNC"), T ("ZX Printer"),
 		T ("Chroma 81"), T ("ZON X (AY, dato)"), T ("ZON X (AY, registro)"), T ("ROM"), T ("eco de la ROM"),
 		T ("RAM"), T ("eco de la RAM"), T ("RAM baja"), T ("RAM del QS UDG"),
-		T ("ejecutando la pantalla (la ULA le da NOP)"), T ("SLOW (NMI en cada línea)"),
+		T ("ejecutando la pantalla (la ULA le da NOP)"),
+		T ("Jupiter Ace (teclado y cinta; el altavoz, a 0)"), T ("Jupiter Ace (el altavoz, a 1; MIC)"),
+		T ("pantalla (la CPU espera al vídeo)"), T ("pantalla (sin esperar: nieve)"),
+		T ("caracteres, solo escritura (la CPU espera al vídeo)"), T ("caracteres, solo escritura (sin esperar)"),
+		T ("ampliación de RAM"), T ("SLOW (NMI en cada línea)"),
 		T ("FAST"), T ("CPU a 7 MHz (los T, a 3,5 MHz)"), T ("Z80 (sin colores)"), T ("plano"),
 		T ("ULA (borde, MIC y altavoz)"),
 		T ("En pausa, tras volver de la interrupción"), T ("En pausa: la interrupción no ha vuelto (dos cuadros)"),
@@ -2562,6 +2647,12 @@ THTTPStatus CZXWebServer::SendDebugData (const char *pParams, u8 *pBuffer, unsig
 		// el visor de la pantalla: lo que ha dibujado la ULA (vacío si no lo tiene)
 		*ppContentType = "application/octet-stream";
 		*pLength = s_pDebug->pScreen != 0 ? s_pDebug->pScreen (pBuffer, *pLength, s_pDebug->pParam) : 0;
+		return HTTPOK;
+	}
+	if (GetParam (pParams, "lab", Arg, sizeof Arg))
+	{
+		// los nombres del programa (el Ace: sus palabras), {dirección:"nombre"}
+		*pLength = s_pDebug->pLabels != 0 ? s_pDebug->pLabels (pBuffer, *pLength, s_pDebug->pParam) : 0;
 		return HTTPOK;
 	}
 	if (GetParam (pParams, "heat", Arg, sizeof Arg))
@@ -2737,6 +2828,21 @@ st.textContent=paused?D.q:D.v;if(!paused)poll()};
 document.getElementById('clr').onclick=function(){log.innerHTML='';lines=0;cnt.textContent='0 '+D.l};
 poll();timer=setInterval(poll,1000);})();</script>)";
 
+// La prueba de velocidad (/speeddown y /speedup): el tiempo, desde el
+// navegador; los bytes de bajada se cuentan según llegan (sin guardarlos)
+static const char SpeedScript[] = R"(<script>(function(){
+var o=document.getElementById('spd'),dn=document.getElementById('spdd'),up=document.getElementById('spdu'),N=16;
+function done(b,t){var s=(performance.now()-t)/1000;o.textContent=Math.round(b/1024/s)+' KB/s ('+(b>>20)+' MB, '+s.toFixed(1)+' s)';dn.disabled=up.disabled=false}
+function fail(){o.textContent=o.dataset.e;dn.disabled=up.disabled=false}
+dn.onclick=function(){dn.disabled=up.disabled=true;o.textContent=o.dataset.w;var t=performance.now(),b=0;
+fetch(document.getElementById('sdn').href+'&mb='+N).then(function(r){if(!r.ok||!r.body)throw 0;var rd=r.body.getReader();
+function pump(){return rd.read().then(function(x){if(x.done){done(b,t);return}b+=x.value.length;return pump()})}return pump()}).catch(fail)};
+up.onclick=function(){dn.disabled=up.disabled=true;o.textContent=o.dataset.w;var a=new Uint8Array(1<<20),p=[];
+for(var i=0;i<a.length;i++)a[i]=i*7&255;for(var i=0;i<N;i++)p.push(a);var f=new FormData();
+f.append('f',new Blob(p),'speedtest.bin');var t=performance.now();
+fetch(document.getElementById('sup').href,{method:'POST',body:f}).then(function(r){if(!r.ok)throw 0;done(N<<20,t)}).catch(fail)};
+})();</script>)";
+
 THTTPStatus CZXWebServer::SendLog (u8 *pBuffer, unsigned *pLength)
 {
 	CString Html, Line, Texts[8];
@@ -2774,7 +2880,17 @@ THTTPStatus CZXWebServer::SendLog (u8 *pBuffer, unsigned *pLength)
 		     (const char *) Texts[0], (const char *) Texts[1], (const char *) Texts[2], (const char *) Texts[3],
 		     (const char *) Texts[4], (const char *) Texts[5], (const char *) Texts[6], (const char *) Texts[1]);
 	Html.Append (Line);
+	// la prueba de velocidad de la red: 16 MB de bajada y de subida, sin la
+	// tarjeta (lo que sale aquí es lo del navegador; la línea «net: ...
+	// speedtest» del registro, lo que ha visto la Pi)
+	Line.Format ("<div class=\"lbar\">%s <button id=\"spdd\">%s</button><button id=\"spdu\">%s</button>"
+		     " <span id=\"spd\" data-w=\"%s\" data-e=\"%s\"></span></div>"
+		     "<a id=\"sdn\" href=\"/speeddown\" hidden></a><a id=\"sup\" href=\"/speedup\" hidden></a>",
+		     T ("Velocidad de la red (sin la tarjeta):"), T ("Bajar 16 MB"), T ("Subir 16 MB"),
+		     T ("midiendo..."), T ("no ha ido bien"));
+	Html.Append (Line);
 	Html.Append (LogScript);
+	Html.Append (SpeedScript);
 	Html.Append ("</body></html>");
 	AddToken (&Html);
 

@@ -282,6 +282,10 @@ CDebugTarget *CKernel::DebugTarget (void)
 	{
 		return m_pZX81Machine;
 	}
+	if (IsJupiterAceActive ())
+	{
+		return m_pJupiterAce;
+	}
 	if (IsZX81Active ())
 	{
 		return 0;
@@ -299,6 +303,10 @@ void CKernel::UpdateDebugHooks (void)
 	{
 		m_pZX81Machine->DebugWatch (pWatch);
 	}
+	if (m_pJupiterAce != 0)
+	{
+		m_pJupiterAce->DebugWatch (pWatch);
+	}
 }
 
 // ¿El depurador ha dejado el cuadro a medias en la máquina que corre?
@@ -307,6 +315,10 @@ boolean CKernel::DebugFrameOpen (void) const
 	if (m_pMachine == m_pSpectrum)
 	{
 		return m_pSpectrum->IsFrameOpen ();
+	}
+	if (IsJupiterAceActive ())
+	{
+		return m_pJupiterAce->DebugIsFrameOpen ();
 	}
 	return m_pZX81Machine != 0 && m_pMachine == m_pZX81Machine && m_pZX81Machine->DebugIsFrameOpen ();
 }
@@ -780,6 +792,19 @@ unsigned CKernel::WebDebugScreen (u8 *pBuffer, unsigned nSize, void *pParam)
 		return 0;
 	}
 	return pTarget->DebugScreen (pBuffer, nSize);
+}
+
+// Los nombres del programa (las palabras del Forth del Ace): un objeto JSON
+unsigned CKernel::WebDebugLabels (u8 *pBuffer, unsigned nSize, void *pParam)
+{
+	CDebugTarget *pTarget = ((CKernel *) pParam)->DebugTarget ();
+	unsigned n = pTarget != 0 ? pTarget->DebugLabels ((char *) pBuffer, nSize) : 0;
+	if (n == 0 && nSize >= 2)
+	{
+		memcpy (pBuffer, "{}", 2);
+		n = 2;
+	}
+	return n;
 }
 
 unsigned CKernel::WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam)
