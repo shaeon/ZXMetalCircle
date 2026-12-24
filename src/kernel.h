@@ -180,6 +180,7 @@ private:
 	void SAMStatusLines (void);
 	void InsertSAMDisk (const char *pPath, int nForceUnit);	// 0: disquete nuevo
 	void EjectSAMDisk (unsigned nUnit);
+	void ConfigureSAMDOS (void);			// samdos=, sin reset
 	void SaveSAMDisks (void);
 	boolean LoadAceTape (const char *pPath);	// un .tap o .tzx del Ace: la cinta puesta
 	void AceTapeKey (boolean bRewind);		// F2 y F3 con el Ace

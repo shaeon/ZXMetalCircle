@@ -112,6 +112,7 @@ emulators.
  zx80.rom         4096 bytes  Sinclair ZX80        F7: "(ROM missing)".
 
  samcoupe.rom    32768 bytes  SAM Coupe            F7: "(ROM missing)".
+ masterdos.bin   15750 bytes  SAM Coupe            Its disks without DOS do not boot.
 
 If you delete one by mistake, it is in the ZXMetalCircle zip (roms folder
 of zxcircle-sd.zip).
@@ -188,6 +189,9 @@ only work if the ROM has the standard routines in place.
              from EightyOne (zx81.edition2.rom and zx81.edition1.rom):
              CRC32 522c37b8 and fcbbd617.
  zx80.rom    ZX80 ROM (4K) from EightyOne and sz81. CRC32: 4c7fc597.
+ masterdos.bin MasterDOS 2.3, the SAM Coupe DOS, by Dr Andy Wright, who allows
+             distributing his SAM titles
+             (www.worldofsam.org/copyrights/andy-wright). CRC32: 4bdb743d.
  samcoupe.rom SAM Coupe ROM 3.0, by Dr Andy Wright, who allows distributing
              it (github.com/simonowen/samrom, GPL 2, with its source
              code). CRC32: e535c25d.

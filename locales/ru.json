@@ -1136,6 +1136,8 @@
 	"Impresora ZX Printer": "Принтер ZX Printer",
 	"Color (Chroma)": "Цвет (Chroma)",
 	"3K|19K (+16K)|35K (+32K)|51K (+48K)": "3K|19K (+16K)|35K (+32K)|51K (+48K)",
+	"Discos sin DOS": "Диски без DOS",
+	"con MasterDOS|no arrancan": "с MasterDOS|не грузятся",
 	"altavoz|cinta (MIC)|los dos": "динамик|магнитофон (MIC)|оба",
 	"Interfaz AY": "Интерфейс AY",
 	"no|sí (puertos del 128K)": "нет|да (порты 128K)",

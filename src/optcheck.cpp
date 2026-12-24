@@ -53,6 +53,7 @@ static const TOptionDef Options[] =
 	{"aceram",	"0|16|32|48"},
 	{"acesound",	"speaker|mic|both"},
 	{"samram",	"512|256"},
+	{"samdos",	"0|1"},
 	{"autorun",	0},
 	{"kiosk",	"0|1"},
 	{"kioskidle",	"0|2|5|10|30"},

@@ -312,6 +312,62 @@ boolean CRawFloppy::LoadBlank (void)
 	return bOK;
 }
 
+boolean CRawFloppy::LoadBoot (const u8 *pCode, unsigned nSize, const char *pName)
+{
+	// cada sector lleva 510 bytes y la pista y el sector del siguiente; el
+	// fichero empieza con 9 de cabecera, que también van en el directorio
+	unsigned nTotal = nSize + 9;
+	unsigned nCount = (nTotal + 509) / 510;
+	if (nSize == 0 || nSize >= 0x10000)
+	{
+		return FALSE;
+	}
+	u8 *pData = new u8[MGT_SIZE];
+	if (pData == 0)
+	{
+		return FALSE;
+	}
+	memset (pData, 0, MGT_SIZE);
+
+	const u8 Header[9] = {19, (u8) nSize, (u8) ((nSize >> 8) & 0x3F), 0x00, 0x80, 0xFF, 0xFF, (u8) (nSize >> 14), 0x01};
+	pData[0] = Header[0];
+	memset (pData + 1, ' ', 10);
+	memcpy (pData + 1, pName, strlen (pName) < 10 ? strlen (pName) : 10);
+	pData[11] = nCount >> 8;
+	pData[12] = nCount & 0xFF;
+	pData[13] = 4;
+	pData[14] = 1;
+	for (unsigned i = 0; i < nCount; i++)
+	{
+		pData[15 + i / 8] |= 1 << (i & 7);
+	}
+	pData[236] = Header[8];
+	pData[238] = Header[4];
+	pData[239] = Header[7];
+	pData[240] = Header[1];
+	pData[241] = Header[2];
+	pData[242] = 0xFF;
+
+	for (unsigned i = 0; i < nCount; i++)
+	{
+		unsigned nTrack = 4 + i / 10, nSector = i % 10;
+		u8 *p = pData + (nTrack * 2 * 10 + nSector) * 512;
+		for (unsigned j = 0; j < 510 && i * 510 + j < nTotal; j++)
+		{
+			unsigned n = i * 510 + j;
+			p[j] = n < 9 ? Header[n] : pCode[n - 9];
+		}
+		if (i + 1 < nCount)
+		{
+			p[510] = 4 + (i + 1) / 10;
+			p[511] = (i + 1) % 10 + 1;
+		}
+	}
+	boolean bOK = Load (pData, MGT_SIZE) == 0;
+	delete [] pData;
+	return bOK;
+}
+
 const char *CRawFloppy::LoadDSK (const u8 *pData, unsigned nSize)
 {
 	static const char *NotADisk = N_("El fichero no es un disquete del SAM válido");

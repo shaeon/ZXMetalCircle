@@ -135,6 +135,10 @@ public:
 	boolean IsDiskBusy (void) const;		// en uso (hace menos de 0,3 s)
 	// Reset, y F9 (BOOT) pulsada hasta que se mueva el disco: arranca de él
 	void BootDisk (void);
+	// El DOS para los discos que no lo llevan (0: ninguno, y la ROM dice «No
+	// DOS», como la de verdad): al ir a decirlo, se cambia el disco por uno
+	// con él, se repite el arranque y se devuelve el suyo
+	void SetBootDOS (const u8 *pCode, unsigned nSize, const char *pName);
 	void SetDiskAcceleration (boolean bOn)		{ m_bDiskAccel = bOn; }
 	boolean GetDiskAcceleration (void) const	{ return m_bDiskAccel; }
 
@@ -155,7 +159,7 @@ public:
 	void addressOnBus (uint16_t address, int32_t wstates) override	{ m_nTstates += wstates; }
 	void interruptHandlingTime (int32_t wstates) override		{ m_nTstates += wstates; }
 	bool isActiveINT (void) override	{ return (Status () & 0x1F) != 0x1F; }
-	uint8_t breakpoint (uint16_t address, uint8_t opcode) override	{ return opcode; }
+	uint8_t breakpoint (uint16_t address, uint8_t opcode) override;
 
 	// CDebugTarget (el depurador de la web)
 	const Z80 *DebugCPU (void) const override	{ return &m_CPU; }
@@ -211,6 +215,7 @@ private:
 	void OutVMPR (u8 nValue);
 	void AsicData (u8 Data[4]) const;	// lo que lee el ASIC ahora mismo
 	void SetDisk (unsigned nUnit, CRawFloppy *pDisk);
+	void RemoveBootDOS (void);
 	u64 Now (void) const			{ return m_nFrameStart + m_nTstates; }
 	u8 LightPen (boolean bLine) const;	// los puertos F8 (LPEN) y 1F8 (HPEN)
 
@@ -252,6 +257,9 @@ private:
 	CWD1772 *m_pFDC[SAM_DRIVES];
 	CRawFloppy *m_pDisk[SAM_DRIVES];
 	boolean m_bDiskAccel;
+	CRawFloppy *m_pBootDOS;
+	boolean m_bBootDOSIn;			// está puesto en la unidad 1
+	u16 m_nROMBoot;				// BOOTEX, en la ROM (0: no se conoce)
 	unsigned m_nBootFrames;			// los que quedan para que arranque el disco
 	int m_nAsicWake;			// el ASIC despierta en este t-state (contando desde este cuadro)
 	u8 m_Keys[9];				// el teclado, leído hace poco (cada milisegundo)

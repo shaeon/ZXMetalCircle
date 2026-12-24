@@ -15,6 +15,8 @@
 #include <stdlib.h>
 
 #define SAM_ROM_NAME		"samcoupe.rom"
+#define SAM_DOS_NAME		"masterdos.bin"
+#define SAM_DOS_MAX		0x8000
 
 boolean CKernel::IsSAMROMPresent (void)
 {
@@ -63,7 +65,22 @@ void CKernel::ConfigureSAM (void)
 {
 	m_pSAM->SetRAMSize (atoi (CurrentOption ("samram", "512")));
 	m_pSAM->SetDiskAcceleration (strcmp (CurrentOption ("diskaccel", "0"), "1") == 0);
+	ConfigureSAMDOS ();
 	m_nNextFrameTime = 0;
+}
+
+// El DOS para los discos que no lo llevan. Si falta el fichero, no arrancan
+// («No DOS»), como en la máquina de verdad
+void CKernel::ConfigureSAMDOS (void)
+{
+	u8 *pDOS = new u8[SAM_DOS_MAX];		// (m_pWork puede llevar ya un disco)
+	unsigned nSize = 0;
+	if (strcmp (CurrentOption ("samdos", "1"), "1") == 0)
+	{
+		nSize = ReadWholeFile ("SD:/roms/" SAM_DOS_NAME, pDOS, SAM_DOS_MAX);
+	}
+	m_pSAM->SetBootDOS (nSize != 0 ? pDOS : 0, nSize, "masterdos");
+	delete [] pDOS;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

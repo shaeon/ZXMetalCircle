@@ -34,6 +34,9 @@ public:
 	const char *Load (const u8 *pData, unsigned nSize);
 	// 800K formateados y a cero: el directorio de SAMDOS y MasterDOS, vacío
 	boolean LoadBlank (void);
+	// Uno así con un fichero de código que arranca (un DOS del SAM), desde la
+	// pista 4, sector 1
+	boolean LoadBoot (const u8 *pCode, unsigned nSize, const char *pName);
 
 	// Una pista: 0 si está sin formatear. nByte da el byte y si es una marca
 	unsigned GetLength (unsigned nCyl, unsigned nSide) const;

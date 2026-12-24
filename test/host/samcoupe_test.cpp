@@ -248,6 +248,28 @@ static void TestDisks (void)
 	S->BootDisk ();
 	for (unsigned i = 0; i < 600 && S->ReadMemory (0x8200) != 0x34; i++) run (1);
 	chk ("BootDisk: la ROM lo carga y salta a él", bBoot && S->ReadMemory (0x8200) == 0x34 && S->ReadMemory (0x8201) == 0x12);
+	// un disco sin DOS: «No DOS», o con MasterDOS si se le da
+	static u8 DOS[0x8000];
+	FILE *f2 = fopen ("../../roms/masterdos.bin", "rb");
+	unsigned nDOS = f2 != 0 ? fread (DOS, 1, sizeof DOS, f2) : 0;
+	if (f2 != 0) fclose (f2);
+	auto BootBlank = [&] (void)
+	{
+		S->InsertBlankDisk (0);
+		S->BootDisk ();
+		run (600);
+		return S->GetPage (0)[0x5BC2 - 0x4000];		// DOSFLG: la página del DOS, o 0
+	};
+	S->SetROM (ROM);
+	u8 nWithout = BootBlank ();
+	S->SetBootDOS (DOS, nDOS, "masterdos");
+	S->SetROM (ROM);
+	u8 nWith = BootBlank ();
+	u32 nUsed = 0;
+	unsigned nSaved = S->GetDisk (0)->Save (Saved, sizeof Saved, &pExt);
+	for (unsigned i = 0; i < nSaved; i++) nUsed += Saved[i] != 0;
+	chk ("un disco sin DOS: MasterDOS, sin tocar el disco", nDOS == 15750 && nWithout == 0 && nWith != 0 && nSaved == 819200 && nUsed == 0);
+	S->SetBootDOS (0, 0, "");
 	chk ("InsertBlankDisk: vacío y por grabar", S->InsertBlankDisk (1) && S->HasDisk (1) && S->GetDisk (1)->IsModified ());
 	S->EjectDisk (0);
 	S->EjectDisk (1);

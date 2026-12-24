@@ -4161,6 +4161,13 @@ void CKernel::ApplySetting (unsigned nIndex)
 			ConfigureSAM ();	// (la memoria: apaga y enciende)
 		}
 	}
+	else if (strcmp (pKey, "samdos") == 0)
+	{
+		if (m_pSAM != 0)
+		{
+			ConfigureSAMDOS ();
+		}
+	}
 	else if (strcmp (pKey, "acesound") == 0)
 	{
 		if (m_pJupiterAce != 0)

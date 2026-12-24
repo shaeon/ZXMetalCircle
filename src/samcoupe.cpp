@@ -18,6 +18,8 @@
 
 #define BEEPER_LEVEL		9000		// (como el ZX81 y el Ace)
 #define KEYS_TSTATES		6000		// el teclado se mira cada milisegundo
+#define ERROR_LOADING		19		// de la ROM
+#define ERROR_NO_DOS		53
 #define BOOT_FRAMES		500		// lo más que se espera a que arranque el disco (llega en unos 200)
 
 // La primera línea del cuadro que cabe en nuestra imagen (56 de borde arriba)
@@ -388,6 +390,9 @@ CSAMCoupe::CSAMCoupe (CZXKeyboard *pKeyboard)
 	m_FDC1 (SAM_CLOCK),
 	m_FDC2 (SAM_CLOCK),
 	m_bDiskAccel (FALSE),
+	m_pBootDOS (0),
+	m_bBootDOSIn (FALSE),
+	m_nROMBoot (0),
 	m_nBootFrames (0),
 	m_nAsicWake (0),
 	m_nKeysAt (0),
@@ -431,6 +436,7 @@ CSAMCoupe::~CSAMCoupe (void)
 {
 	delete m_pDisk[0];
 	delete m_pDisk[1];
+	delete m_pBootDOS;
 	delete [] m_pRAM;
 	delete [] m_pFront;
 	delete [] m_pBack;
@@ -444,6 +450,16 @@ void CSAMCoupe::SetROM (const u8 *pROM)
 	if (pROM != 0)
 	{
 		memcpy (m_ROM, pROM, SAM_ROM_SIZE);
+		// BOOTNR: CALL BOOTEX; RST 8; DEFB 80; RET (D8DF en la 3.0)
+		m_nROMBoot = 0;
+		for (unsigned i = 0x4000; i + 6 <= SAM_ROM_SIZE; i++)
+		{
+			if (m_ROM[i] == 0xCD && m_ROM[i + 3] == 0xCF && m_ROM[i + 4] == 0x80 && m_ROM[i + 5] == 0xC9)
+			{
+				m_nROMBoot = m_ROM[i + 1] | m_ROM[i + 2] << 8;
+				break;
+			}
+		}
 	}
 	else
 	{
@@ -484,8 +500,74 @@ const char *CSAMCoupe::CanSaveState (void) const
 ////////////////////////////////////////////////////////////////////////////////
 // Los disquetes
 
+// Los errores y las llamadas al DOS de la ROM van por RST 8, con su código
+// detrás. Aquí solo se mira al llegar a esa dirección
+uint8_t CSAMCoupe::breakpoint (uint16_t address, uint8_t opcode)
+{
+	if (address != 0x0008 || (m_nLMPR & 0x20) || m_pBootDOS == 0)
+	{
+		return opcode;
+	}
+	u16 nSP = m_CPU.getRegSP ();
+	u16 nFrom = m_pRead[nSP >> 14][nSP & 0x3FFF];
+	nSP++;
+	nFrom |= m_pRead[nSP >> 14][nSP & 0x3FFF] << 8;
+	nSP++;
+	if (nFrom >= 0x4000 && !(nFrom >= 0xC000 && (m_nLMPR & 0x40)))
+	{
+		return opcode;				// (no viene de la ROM)
+	}
+
+	if (m_bBootDOSIn)				// ya se ha cargado, o tampoco: el suyo
+	{
+		RemoveBootDOS ();
+		return opcode;
+	}
+	u8 nCode = m_pRead[nFrom >> 14][nFrom & 0x3FFF];
+	if (   m_nROMBoot == 0 || m_pDisk[0] == 0
+	    || !(nCode == ERROR_NO_DOS || (nCode == ERROR_LOADING && IsDiskBusy ())))
+	{
+		return opcode;
+	}
+	m_bBootDOSIn = TRUE;
+	m_FDC1.SetDisk (m_pBootDOS, Now ());
+	m_CPU.setRegSP (nSP);
+	m_CPU.setRegPC (m_nROMBoot);
+	return m_pRead[m_nROMBoot >> 14][m_nROMBoot & 0x3FFF];
+}
+
+void CSAMCoupe::RemoveBootDOS (void)
+{
+	if (m_bBootDOSIn)
+	{
+		m_bBootDOSIn = FALSE;
+		m_FDC1.SetDisk (m_pDisk[0], Now ());
+	}
+}
+
+void CSAMCoupe::SetBootDOS (const u8 *pCode, unsigned nSize, const char *pName)
+{
+	RemoveBootDOS ();
+	delete m_pBootDOS;
+	m_pBootDOS = 0;
+	if (pCode != 0)
+	{
+		m_pBootDOS = new CRawFloppy;
+		if (!m_pBootDOS->LoadBoot (pCode, nSize, pName))
+		{
+			delete m_pBootDOS;
+			m_pBootDOS = 0;
+		}
+	}
+	m_CPU.setBreakpointAddress (0x0008, m_pBootDOS != 0);
+}
+
 void CSAMCoupe::SetDisk (unsigned nUnit, CRawFloppy *pDisk)
 {
+	if (nUnit == 0)
+	{
+		RemoveBootDOS ();
+	}
 	m_pFDC[nUnit]->SetDisk (pDisk, Now ());
 	delete m_pDisk[nUnit];
 	m_pDisk[nUnit] = pDisk;
@@ -1013,6 +1095,7 @@ void CSAMCoupe::Reset (void)
 		m_pFDC[i]->Sync (Now ());
 		m_pFDC[i]->Reset ();
 	}
+	RemoveBootDOS ();
 	m_nFrameStart += m_nTstates;		// (el disco sigue girando)
 	m_nBootFrames = 0;
 	m_nBorder = 0;
