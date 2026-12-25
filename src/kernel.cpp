@@ -6266,7 +6266,8 @@ void CKernel::InsertDisk (const char *pPath, int nForceUnit)
 	size_t nLen = pPath != 0 ? strlen (pPath) : 0;
 	if (   IsSAMActive ()
 	    || (nLen > 4 && (   strcasecmp (pPath + nLen - 4, ".mgt") == 0
-			     || strcasecmp (pPath + nLen - 4, ".sad") == 0)))
+			     || strcasecmp (pPath + nLen - 4, ".sad") == 0
+			     || strcasecmp (pPath + nLen - 4, ".sbt") == 0)))
 	{
 		InsertSAMDisk (pPath, nForceUnit);
 		return;

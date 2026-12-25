@@ -73,6 +73,7 @@ static const TFileType ZX81FileTypes[] =
 	{".ssn", FileSnapshot},			// (el del SAM Coupé: pasa a él)
 	{".mgt", FileDisk},			// (los del SAM Coupé: pasa a él)
 	{".sad", FileDisk},
+	{".sbt", FileDisk},
 	{".zip", FileZip},
 	{0, FileUnknown}
 };

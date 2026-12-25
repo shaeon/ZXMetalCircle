@@ -38,6 +38,7 @@ static const TFileType SAMFileTypes[] =
 	{".mgt", FileDisk},
 	{".sad", FileDisk},
 	{".dsk", FileDisk},
+	{".sbt", FileDisk},		// (un programa suelto: ver InsertDisk)
 	{".zip", FileZip},
 	{0, FileUnknown}
 };
@@ -612,7 +613,7 @@ void CSAMCoupe::SetBootDOS (const u8 *pCode, unsigned nSize, const char *pName)
 	if (pCode != 0)
 	{
 		m_pBootDOS = new CRawFloppy;
-		if (!m_pBootDOS->LoadBoot (pCode, nSize, pName))
+		if (!m_pBootDOS->LoadCode (pCode, nSize, pName, FALSE))
 		{
 			delete m_pBootDOS;
 			m_pBootDOS = 0;
@@ -632,14 +633,22 @@ void CSAMCoupe::SetDisk (unsigned nUnit, CRawFloppy *pDisk)
 	m_pDisk[nUnit] = pDisk;
 }
 
-const char *CSAMCoupe::InsertDisk (unsigned nUnit, const u8 *pData, unsigned nSize)
+const char *CSAMCoupe::InsertDisk (unsigned nUnit, const u8 *pData, unsigned nSize, boolean bProgram)
 {
 	if (nUnit >= SAM_DRIVES)
 	{
 		return N_("Unidad incorrecta");
 	}
 	CRawFloppy *pDisk = new CRawFloppy;
-	const char *pError = pDisk->Load (pData, nSize);
+	const char *pError;
+	if (bProgram)			// (AUTO...: así también lo arrancan los DOS)
+	{
+		pError = pDisk->LoadCode (pData, nSize, "autoExec", TRUE) ? 0 : N_("El programa no cabe en un disquete");
+	}
+	else
+	{
+		pError = pDisk->Load (pData, nSize);
+	}
 	if (pError != 0)
 	{
 		delete pDisk;

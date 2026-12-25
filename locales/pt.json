@@ -1095,6 +1095,7 @@
 	"opción desconocida: ": "opção desconhecida: ",
 	" no válido": " inválido",
 	"El fichero no es un disquete del SAM válido": "O ficheiro não é um disquete válido do SAM",
+	"El programa no cabe en un disquete": "O programa não cabe numa disquete",
 	"No es un snapshot .ssn válido": "Não é um snapshot .ssn válido",
 	"Espera a que pare la disquetera": "Espera que a drive pare",
 	"Snapshot de una versión más nueva": "Snapshot de uma versão mais recente",

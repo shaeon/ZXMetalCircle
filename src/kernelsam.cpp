@@ -85,7 +85,13 @@ void CKernel::ConfigureSAMDOS (void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Sus disquetes (.MGT, .SAD y .DSK)
+// Sus disquetes (.MGT, .SAD y .DSK) y los programas sueltos (.SBT)
+
+static boolean IsProgram (const char *pPath)
+{
+	size_t nLen = strlen (pPath);
+	return nLen > 4 && strcasecmp (pPath + nLen - 4, ".sbt") == 0;
+}
 
 // Desde el navegador, la web o un ZIP va al 1 y arranca de él (reset y F9,
 // BOOT); también desde otra máquina, que pasa al SAM. Desde la pantalla de
@@ -126,7 +132,7 @@ void CKernel::InsertSAMDisk (const char *pPath, int nForceUnit)
 
 	if (pPath != 0)
 	{
-		const char *pError = m_pSAM->InsertDisk (nUnit, m_pWork, nSize);
+		const char *pError = m_pSAM->InsertDisk (nUnit, m_pWork, nSize, IsProgram (pPath));
 		if (pError != 0)
 		{
 			ShowMessage (T (pError));
@@ -267,7 +273,7 @@ boolean CKernel::SAMStateLoaded (CString *pMessage)
 			continue;				// (ya está puesto)
 		}
 		unsigned nSize = strlen (Path) < MENU_PATH_LEN ? ReadWholeFile (Path, m_pWork, WORK_BUFFER_SIZE) : 0;
-		if (nSize != 0 && m_pSAM->InsertDisk (i, m_pWork, nSize) == 0)
+		if (nSize != 0 && m_pSAM->InsertDisk (i, m_pWork, nSize, IsProgram (Path)) == 0)
 		{
 			strcpy (m_SAMPath[i], Path);
 			continue;

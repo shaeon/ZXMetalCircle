@@ -9,7 +9,8 @@
 //
 // Ficheros: .MGT (800K: 80 pistas, 2 caras, 10 sectores de 512; con las caras
 // alternas; también con 9 sectores, los del PC), .SAD y .DSK (el de CPCEMU,
-// normal y extendido, o un .MGT con ese nombre).
+// normal y extendido, o un .MGT con ese nombre). Y el .SBT, que no es un
+// disco sino un programa suelto que arranca solo: se mete en uno.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -34,16 +35,17 @@ public:
 	const char *Load (const u8 *pData, unsigned nSize);
 	// 800K formateados y a cero: el directorio de SAMDOS y MasterDOS, vacío
 	boolean LoadBlank (void);
-	// Uno así con un fichero de código que arranca (un DOS del SAM), desde la
-	// pista 4, sector 1
-	boolean LoadBoot (const u8 *pCode, unsigned nSize, const char *pName);
+	// Uno así con un fichero de código desde la pista 4, sector 1, que es de
+	// donde arranca el SAM: un DOS o, con bRun, un programa suelto (.SBT), que
+	// los DOS también arrancan solos. Protegido contra escritura con bRun
+	boolean LoadCode (const u8 *pCode, unsigned nSize, const char *pName, boolean bRun);
 
 	// Una pista: 0 si está sin formatear. nByte da el byte y si es una marca
 	unsigned GetLength (unsigned nCyl, unsigned nSide) const;
 	u8 ReadByte (unsigned nCyl, unsigned nSide, unsigned nPos, boolean *pMark) const;
 	void WriteByte (unsigned nCyl, unsigned nSide, unsigned nPos, u8 nByte, boolean bMark);
 
-	boolean IsWriteProtected (void) const		{ return FALSE; }
+	boolean IsWriteProtected (void) const		{ return m_bProtected; }
 	boolean IsModified (void) const			{ return m_bModified; }
 	void ClearModified (void)			{ m_bModified = FALSE; }
 
@@ -87,6 +89,7 @@ private:
 
 	TTrack m_Track[RAWFLOPPY_CYLS * 2];
 	boolean m_bModified;
+	boolean m_bProtected;
 	TFormat m_Format;
 	unsigned m_nCyls, m_nSides, m_nSectors, m_nSizeCode;	// (del .MGT y el .SAD)
 };

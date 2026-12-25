@@ -1095,6 +1095,7 @@
 	"opción desconocida: ": "неизвестный параметр: ",
 	" no válido": " неверно",
 	"El fichero no es un disquete del SAM válido": "Файл не является дискетой SAM",
+	"El programa no cabe en un disquete": "Программа не помещается на дискету",
 	"No es un snapshot .ssn válido": "Неверный снапшот .ssn",
 	"Espera a que pare la disquetera": "Дождитесь остановки дисковода",
 	"Snapshot de una versión más nueva": "Снапшот от более новой версии",

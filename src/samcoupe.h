@@ -155,7 +155,8 @@ public:
 	unsigned GetResetCount (void) const override	{ return m_nResets; }
 
 	// Los disquetes (0 y 1). InsertDisk da 0 o el error (N_)
-	const char *InsertDisk (unsigned nUnit, const u8 *pData, unsigned nSize);
+	// (bProgram: no es un disco, sino un programa que arranca solo, un .sbt)
+	const char *InsertDisk (unsigned nUnit, const u8 *pData, unsigned nSize, boolean bProgram = FALSE);
 	boolean InsertBlankDisk (unsigned nUnit);
 	void EjectDisk (unsigned nUnit);
 	boolean HasDisk (unsigned nUnit) const		{ return nUnit < SAM_DRIVES && m_pDisk[nUnit] != 0; }

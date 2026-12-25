@@ -10,6 +10,7 @@
 #include "i18n.h"
 #include <circle/util.h>
 
+#define CODE_SECTORS		((160 - 4) * 10)	// los que caben detrás del directorio
 #define MGT_SIZE		(80 * 2 * 10 * 512)
 #define DOS_SIZE		(80 * 2 * 9 * 512)
 #define SAD_SIGNATURE		"Aley's disk backup"
@@ -26,6 +27,7 @@
 
 CRawFloppy::CRawFloppy (void)
 :	m_bModified (FALSE),
+	m_bProtected (FALSE),
 	m_Format (FormatDSK),
 	m_nCyls (0),
 	m_nSides (0),
@@ -49,6 +51,7 @@ void CRawFloppy::Clear (void)
 		m_Track[i].nLength = 0;
 	}
 	m_bModified = FALSE;
+	m_bProtected = FALSE;
 }
 
 u16 CRawFloppy::CRC (u16 nCRC, u8 nByte)
@@ -312,13 +315,13 @@ boolean CRawFloppy::LoadBlank (void)
 	return bOK;
 }
 
-boolean CRawFloppy::LoadBoot (const u8 *pCode, unsigned nSize, const char *pName)
+boolean CRawFloppy::LoadCode (const u8 *pCode, unsigned nSize, const char *pName, boolean bRun)
 {
 	// cada sector lleva 510 bytes y la pista y el sector del siguiente; el
 	// fichero empieza con 9 de cabecera, que también van en el directorio
 	unsigned nTotal = nSize + 9;
 	unsigned nCount = (nTotal + 509) / 510;
-	if (nSize == 0 || nSize >= 0x10000)
+	if (nSize == 0 || nCount > CODE_SECTORS)
 	{
 		return FALSE;
 	}
@@ -347,11 +350,19 @@ boolean CRawFloppy::LoadBoot (const u8 *pCode, unsigned nSize, const char *pName
 	pData[240] = Header[1];
 	pData[241] = Header[2];
 	pData[242] = 0xFF;
+	if (bRun)			// el DOS, al cargarlo, salta a él
+	{
+		pData[242] = 2;
+		pData[243] = Header[3];
+		pData[244] = Header[4];
+	}
 
 	for (unsigned i = 0; i < nCount; i++)
 	{
+		// primero una cara y después la otra (sus pistas, desde la 128); en
+		// el .MGT van alternas
 		unsigned nTrack = 4 + i / 10, nSector = i % 10;
-		u8 *p = pData + (nTrack * 2 * 10 + nSector) * 512;
+		u8 *p = pData + ((nTrack % 80 * 2 + nTrack / 80) * 10 + nSector) * 512;
 		for (unsigned j = 0; j < 510 && i * 510 + j < nTotal; j++)
 		{
 			unsigned n = i * 510 + j;
@@ -359,11 +370,13 @@ boolean CRawFloppy::LoadBoot (const u8 *pCode, unsigned nSize, const char *pName
 		}
 		if (i + 1 < nCount)
 		{
-			p[510] = 4 + (i + 1) / 10;
+			unsigned nNext = 4 + (i + 1) / 10;
+			p[510] = nNext < 80 ? nNext : nNext - 80 + 128;
 			p[511] = (i + 1) % 10 + 1;
 		}
 	}
 	boolean bOK = Load (pData, MGT_SIZE) == 0;
+	m_bProtected = bRun;
 	delete [] pData;
 	return bOK;
 }

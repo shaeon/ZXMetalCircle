@@ -270,6 +270,53 @@ static void TestDisks (void)
 	for (unsigned i = 0; i < nSaved; i++) nUsed += Saved[i] != 0;
 	chk ("un disco sin DOS: MasterDOS, sin tocar el disco", nDOS == 15750 && nWithout == 0 && nWith != 0 && nSaved == 819200 && nUsed == 0);
 	S->SetBootDOS (0, 0, "");
+
+	// los .sbt, programas sueltos: el que arranca solo (BOOT en su sitio, tras
+	// los 9 bytes de la cabecera) y uno grande, que da la vuelta al disco
+	static u8 Program[1560 * 510];
+	memset (Program, 0, sizeof Program);
+	memcpy (Program, Code, sizeof Code);
+	memcpy (Program + 0x100 - 9, "BOOT", 4);
+	bBoot = S->InsertDisk (0, Program, 3000, TRUE) == 0;
+	S->WriteMemory (0x8200, 0);
+	S->BootDisk ();
+	for (unsigned i = 0; i < 600 && S->ReadMemory (0x8200) != 0x34; i++) run (1);
+	chk (".sbt: la ROM lo arranca, sin DOS", bBoot && S->ReadMemory (0x8200) == 0x34);
+	W = new CWD1772 (6000000);
+	W->SetDisk (S->GetDisk (0), s_nTime);
+	Cmd (0x08);
+	W->Write (2, 1, s_nTime);
+	s = Cmd (0xA0, 0, Program, 512);
+	chk (".sbt: protegido contra escritura", (s & 0x40) && !S->GetDisk (0)->IsModified ());
+	delete W;
+	for (unsigned i = 0; i < sizeof Program; i++) Program[i] = i * 7 + (i >> 9);
+	const unsigned nBig = sizeof Program - 9;
+	bool bBig = S->InsertDisk (0, Program, nBig, TRUE) == 0
+		    && S->GetDisk (0)->Save (Saved, sizeof Saved, &pExt) == 819200;
+	unsigned nTrack = Saved[13], nSector = Saved[14], nRead = 0, nBad = 0;
+	while (bBig && nTrack != 0 && nRead <= sizeof Program)
+	{
+		const u8 *q = Saved + (((nTrack & 0x7F) * 2 + (nTrack >> 7)) * 10 + nSector - 1) * 512;
+		for (unsigned i = 0; i < 510; i++, nRead++)
+		{
+			nBad += nRead >= 9 && nRead < sizeof Program && q[i] != Program[nRead - 9];
+		}
+		nTrack = q[510];
+		nSector = q[511];
+	}
+	chk (".sbt: uno de 777K, entero por las dos caras", bBig && nRead == sizeof Program && nBad == 0);
+	chk (".sbt: uno que no cabe, no", S->InsertDisk (1, Program, sizeof Program, TRUE) != 0 && S->InsertDisk (1, Program, 0, TRUE) != 0);
+	// sin BOOT no arranca de la ROM: lo carga y lo ejecuta MasterDOS (AUTO...)
+	memset (Program, 0, 3000);
+	memcpy (Program, Code, sizeof Code);
+	S->SetBootDOS (DOS, nDOS, "masterdos");
+	S->SetROM (ROM);
+	S->InsertDisk (0, Program, 3000, TRUE);
+	S->BootDisk ();
+	run (900);
+	chk (".sbt sin BOOT: con MasterDOS", S->GetPage (1)[0x200] == 0x34 && S->GetPage (1)[0x201] == 0x12);
+	S->SetBootDOS (0, 0, "");
+
 	chk ("InsertBlankDisk: vacío y por grabar", S->InsertBlankDisk (1) && S->HasDisk (1) && S->GetDisk (1)->IsModified ());
 	S->EjectDisk (0);
 	S->EjectDisk (1);
