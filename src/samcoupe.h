@@ -137,11 +137,18 @@ public:
 	boolean IsAccelerating (void) const override	{ return m_bDiskAccel && IsDiskBusy (); }
 	CMachineInput *GetInput (void) override		{ return &m_Keyboard; }
 	const TFileType *GetFileTypes (void) const override;
-	unsigned GetStateFormats (void) const override	{ return 0; }
-	const char *GetStateExt (unsigned nFormat) const override	{ return ""; }
+	// Snapshots: el .ssn, un formato nuestro (samstate.cpp, docs/14_sam_snapshot.md)
+	unsigned GetStateFormats (void) const override	{ return 1; }
+	const char *GetStateExt (unsigned nFormat) const override	{ return "ssn"; }
 	const char *LoadState (const u8 *pData, unsigned nSize, const char *pFileName) override;
 	const char *CanSaveState (void) const override;
-	unsigned SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBufferSize) override	{ return 0; }
+	unsigned SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBufferSize) override;
+	// Los disquetes no van en el snapshot, solo su nombre ("": uno nuevo). Lo
+	// pone quien los lee de la SD antes de grabarlo, y al cargarlo mira qué
+	// unidades llevaban uno, y cuál
+	boolean SetDiskName (unsigned nUnit, const char *pPath);
+	const char *GetDiskName (unsigned nUnit) const	{ return m_DiskName[nUnit]; }
+	boolean IsDiskWanted (unsigned nUnit) const	{ return m_bDiskWanted[nUnit]; }
 	void RunFrame (void) override;
 	void Reset (void) override;		// (el botón: la RAM se queda)
 	void PowerOn (void);			// (con la RAM como al encender)
@@ -238,6 +245,7 @@ private:
 	void WideCell (unsigned nLine, unsigned nCell, const TPixel Colors[16]);
 	void ModeArtefact (u8 nNewVMPR);
 	void OutBorder (u8 nValue);
+	void RestoreBeeper (void);		// el altavoz, según el borde
 	void OutVMPR (u8 nValue);
 	void AsicData (u8 Data[4]) const;	// lo que lee el ASIC ahora mismo
 	void SetDisk (unsigned nUnit, CRawFloppy *pDisk);
@@ -284,6 +292,8 @@ private:
 	CWD1772 m_FDC1, m_FDC2;
 	CWD1772 *m_pFDC[SAM_DRIVES];
 	CRawFloppy *m_pDisk[SAM_DRIVES];
+	char m_DiskName[SAM_DRIVES][512];	// (como MENU_PATH_LEN)
+	boolean m_bDiskWanted[SAM_DRIVES];
 	boolean m_bDiskAccel;
 	CRawFloppy *m_pBootDOS;
 	boolean m_bBootDOSIn;			// está puesto en la unidad 1

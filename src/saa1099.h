@@ -40,6 +40,12 @@ public:
 	void Sample (int nTstates, int *pLeft, int *pRight);
 	void EndFrame (int nFrameTstates)	{ m_nNow -= Clocks (nFrameTstates); Shift (Clocks (nFrameTstates)); }
 
+	// El estado, para los snapshots (docs/14_sam_snapshot.md): siempre
+	// STATE_SIZE bytes
+	enum { STATE_SIZE = 88 };
+	void SaveState (u8 *pState) const;
+	void LoadState (const u8 *pState);
+
 private:
 	struct TTone
 	{

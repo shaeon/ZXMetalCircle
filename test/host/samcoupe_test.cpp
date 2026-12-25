@@ -499,6 +499,148 @@ static void TestInput (void)
 	run (2);
 }
 
+// ---------------------------------------------------------------------------
+// Los snapshots (.ssn)
+
+static u8 Snap[1200000], Snap2[1200000];
+
+static u32 StateHash (CSAMCoupe *p)
+{
+	u32 h = Hash (p->GetPage (0), p->GetRAMSize () * 1024) ^ Hash (p->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+	Z80 *c = p->GetCPU ();
+	u16 Regs[] = {c->getRegAF (), c->getRegBC (), c->getRegDE (), c->getRegHL (), c->getRegIX (), c->getRegIY (),
+		      c->getRegSP (), c->getRegPC (), c->getRegR (), (u16) p->GetTstates ()};
+	return h ^ Hash (Regs, sizeof Regs) * 31;
+}
+
+static void PutCRC (u8 *p, unsigned n)		// el del final, como lo dice el formato
+{
+	u32 c = ~0U;
+	for (unsigned i = 0; i < n - 12; i++)
+	{
+		c ^= p[i];
+		for (int b = 0; b < 8; b++) c = c & 1 ? c >> 1 ^ 0xEDB88320 : c >> 1;
+	}
+	c = ~c;
+	for (int i = 0; i < 4; i++) p[n - 4 + i] = c >> 8 * i;
+}
+
+static void TestState (void)
+{
+	// un programa que lo usa todo: pinta, cambia colores a media imagen (HALT y
+	// la INT de línea), toca el SAA con envolventes y ruido, y lleva prefijos
+	static const u8 Code[] =
+	{
+		0xF3, 0x3E, 0x01, 0xD3, 0xFB,				// DI; HMPR 1
+		0x31, 0x00, 0xC0, 0xED, 0x56, 0xFB,			// LD SP,C000; IM 1; EI
+		0x21, 0x00, 0x90,					// LD HL,9000
+		0xED, 0x5F, 0x77, 0x23, 0xCB, 0xBC, 0xCB, 0xFC,		// l: LD A,R; LD (HL),A; INC HL; RES 7,H; SET 7,H
+		0x7D, 0xE6, 0x1F, 0x01, 0xFF, 0x01, 0xED, 0x79,		// LD A,L; AND 1F; LD BC,1FF; OUT (C),A
+		0x06, 0x00, 0xED, 0x69,					// LD B,0; OUT (C),L
+		0xDD, 0x23, 0xFD, 0x2B, 0xDD, 0xFD, 0xDD, 0x23,		// INC IX; DEC IY; prefijos seguidos; INC IX
+		0x7D, 0xD3, 0xF8, 0xD3, 0xFE,				// LD A,L; OUT (F8),A; OUT (FE),A
+		0x18, 0xDC						// JR l
+	};
+	S->SetRAMSize (256);
+	run (20);
+	memcpy (S->GetPage (1), Code, sizeof Code);
+	Out (0xFB, 1);
+	S->GetCPU ()->setRegPC (0x8000);
+	S->GetCPU ()->setRegSP (0xBFFE);
+	bool bAll = true;
+	unsigned n = 0;
+	CSAMCoupe *B = new CSAMCoupe (&Kbd);
+	B->SetROM (ROM);
+	S->SetDiskName (0, "juegos/uno.mgt");
+	for (int i = 0; i < 200 && bAll; i++)		// en 200 sitios distintos
+	{
+		run (1);
+		n = S->SaveState (0, Snap, sizeof Snap);
+		const char *pError = B->LoadState (Snap, n, "a.ssn");
+		if (n == 0 || pError != 0) { printf ("  %u %s\n", n, pError ? pError : ""); bAll = false; break; }
+		unsigned m = B->SaveState (0, Snap2, sizeof Snap2);
+		bAll = m == n && memcmp (Snap, Snap2, n) == 0;	// grabarlo otra vez da lo mismo
+		if (!bAll) for (unsigned k = 0; k < n; k++) if (Snap[k] != Snap2[k]) { printf ("  cuadro %d, byte %u: %02X %02X\n", i, k, Snap[k], Snap2[k]); break; }
+		if (i % 20 == 0)
+		{
+			for (int f = 0; f < 4; f++) { S->RunFrame (); B->RunFrame (); S->GetAudio ()->ClearBuffer (); B->GetAudio ()->ClearBuffer (); }
+			u32 a = StateHash (S), b = StateHash (B);
+			if (a != b) { printf ("  cuadro %d: %08X %08X\n", i, a, b); bAll = false; }
+		}
+	}
+	printf ("  256K: %u bytes\n", n);
+	chk ("snapshot: vuelto a grabar es igual, y sigue igual que el original (200 momentos)", bAll);
+	chk ("snapshot: la memoria cambia a la suya", B->GetRAMSize () == 256 && !B->IsDiskWanted (0));
+
+	// lo que no vale, no toca nada
+	u32 h = StateHash (B);
+	unsigned nBad = 0;
+	nBad += B->LoadState (Snap, 10, "a.ssn") != 0;
+	nBad += B->LoadState (Snap, n - 1, "a.ssn") != 0;
+	nBad += B->LoadState (Snap, n / 2, "a.ssn") != 0;
+	Snap[n / 2] ^= 1;
+	nBad += B->LoadState (Snap, n, "a.ssn") != 0;
+	Snap[n / 2] ^= 1;
+	Snap[8] = 2;
+	PutCRC (Snap, n);
+	const char *pNewer = B->LoadState (Snap, n, "a.ssn");
+	Snap[8] = 1;
+	PutCRC (Snap, n);
+	chk ("snapshot: cortado, estropeado o de otra versión, avisa y no toca nada", nBad == 4 && pNewer != 0 && strstr (pNewer, "nueva") != 0 && StateHash (B) == h);
+
+	// una versión 1.x de más adelante: con un bloque nuevo, y el del ASIC más largo
+	unsigned nPos = 16;
+	memcpy (Snap2, Snap, 16);
+	Snap2[9] = 7;
+	unsigned nOut = 16;
+	while (nPos < n)
+	{
+		unsigned nLen = Snap[nPos + 4] | Snap[nPos + 5] << 8;
+		memcpy (Snap2 + nOut, Snap + nPos, 8 + nLen);
+		if (memcmp (Snap + nPos, "ASIC", 4) == 0)
+		{
+			Snap2[nOut + 4] += 2;
+			nOut += 2;
+			Snap2[nOut + 8 + nLen - 1] = Snap2[nOut + 8 + nLen - 2] = 0x55;
+		}
+		nPos += 8 + nLen;
+		nOut += 8 + nLen;
+		if (memcmp (Snap + nPos, "CRC ", 4) == 0)
+		{
+			memcpy (Snap2 + nOut, "NEWB\3\0\0\0abc", 11);
+			nOut += 11;
+		}
+	}
+	PutCRC (Snap2, nOut);
+	bool bNew = B->LoadState (Snap2, nOut, "a.ssn") == 0;
+	unsigned m = B->SaveState (0, Snap2, sizeof Snap2);
+	chk ("snapshot: uno 1.x con bloques nuevos o más largos se carga igual", bNew && m == n && memcmp (Snap, Snap2, n) == 0);
+
+	// el disquete, por su nombre; y con el motor en marcha, a esperar
+	S->SetRAMSize (512);
+	run (20);
+	S->InsertBlankDisk (0);
+	S->InsertBlankDisk (1);
+	S->SetDiskName (0, "juegos/uno.mgt");
+	S->SetDiskName (1, "");
+	Out (0xE1, 0x55);				// la pista
+	Out (0xE0, 0x14);				// SEEK (al dato que haya)
+	run (2);
+	bool bWait = S->CanSaveState () != 0;
+	run (400);
+	bWait = bWait && S->CanSaveState () == 0;
+	n = S->SaveState (0, Snap, sizeof Snap);
+	bool bDisk = B->LoadState (Snap, n, "a.ssn") == 0 && B->IsDiskWanted (0) && B->IsDiskWanted (1)
+		     && strcmp (B->GetDiskName (0), "juegos/uno.mgt") == 0 && B->GetDiskName (1)[0] == '\0' && B->GetRAMSize () == 512;
+	chk ("snapshot: los disquetes por su nombre; con la disquetera en marcha, no", bWait && bDisk);
+	chk ("snapshot: los registros de la disquetera", S->inPort (0x00E1) == B->inPort (0x00E1) && S->inPort (0x00E0) == B->inPort (0x00E0));
+	S->EjectDisk (0);
+	S->EjectDisk (1);
+	n = S->SaveState (0, Snap, 3000);
+	chk ("snapshot: si no cabe en el búfer, 0", n == 0);
+	delete B;
+}
+
 int main (void)
 {
 	S = new CSAMCoupe (&Kbd);
@@ -713,6 +855,7 @@ int main (void)
 	TestDisks ();
 	TestSAA ();
 	TestInput ();
+	TestState ();
 	printf (s_nFails ? "HAY FALLOS\n" : "todo OK\n");
 	return s_nFails != 0;
 }

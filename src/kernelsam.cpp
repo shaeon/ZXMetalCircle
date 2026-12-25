@@ -226,6 +226,64 @@ void CKernel::SaveSAMDisks (void)
 	}
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Sus snapshots (.ssn, samstate.cpp). Los disquetes van por su nombre, desde
+// la raíz de la SD
+
+// Antes de grabar uno: lo escrito en los disquetes, a sus ficheros
+void CKernel::PrepareSAMState (void)
+{
+	SaveDisks (TRUE);
+	for (unsigned i = 0; i < SAM_DRIVES; i++)
+	{
+		const char *pPath = m_SAMPath[i];
+		m_pSAM->SetDiskName (i, strncmp (pPath, "SD:/", 4) == 0 ? pPath + 4 : pPath);
+	}
+}
+
+// Después de cargarlo: los que llevaba. El que ya no esté, se avisa
+boolean CKernel::SAMStateLoaded (CString *pMessage)
+{
+	boolean bMissing = FALSE;
+	for (unsigned i = 0; i < SAM_DRIVES; i++)
+	{
+		if (!m_pSAM->IsDiskWanted (i))
+		{
+			m_pSAM->EjectDisk (i);
+			m_SAMPath[i][0] = '\0';
+			continue;
+		}
+		const char *pName = m_pSAM->GetDiskName (i);
+		if (pName[0] == '\0')			// uno nuevo, sin nada
+		{
+			m_SAMPath[i][0] = '\0';
+			m_pSAM->InsertBlankDisk (i);
+			continue;
+		}
+		CString Path;
+		Path.Format ("SD:/%s", pName);
+		if (m_pSAM->HasDisk (i) && strcmp (Path, m_SAMPath[i]) == 0)
+		{
+			continue;				// (ya está puesto)
+		}
+		unsigned nSize = strlen (Path) < MENU_PATH_LEN ? ReadWholeFile (Path, m_pWork, WORK_BUFFER_SIZE) : 0;
+		if (nSize != 0 && m_pSAM->InsertDisk (i, m_pWork, nSize) == 0)
+		{
+			strcpy (m_SAMPath[i], Path);
+			continue;
+		}
+		m_pSAM->EjectDisk (i);
+		m_SAMPath[i][0] = '\0';
+		if (!bMissing)
+		{
+			const char *pSlash = strrchr (pName, '/');
+			pMessage->Format (T ("Falta su disquete: %s"), pSlash != 0 ? pSlash + 1 : pName);
+			bMissing = TRUE;
+		}
+	}
+	return bMissing;
+}
+
 // F1: su estado
 void CKernel::SAMStatusLines (void)
 {

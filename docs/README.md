@@ -19,6 +19,7 @@ Guías de uso de ZXMetalCircle. Cada una está en inglés y en español (`_es`).
 | 11 | [Picture and sound](11_picture_and_sound.md) | [Imagen y sonido](11_picture_and_sound_es.md) |
 | 12 | [Models and ROMs](12_models_and_roms.md) | [Modelos y ROM](12_models_and_roms_es.md) |
 | 13 | [Updating the emulator](13_updating.md) | [Actualizar el emulador](13_updating_es.md) |
+| 14 | [SAM Coupé snapshots: the `.ssn` format](14_sam_snapshot.md) | [Los snapshots del SAM Coupé: el formato `.ssn`](14_sam_snapshot_es.md) |
 
 What the emulator is and does: the main [README](../README.md) ([en español](../README_es.md)).
 

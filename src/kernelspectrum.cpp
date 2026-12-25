@@ -205,6 +205,10 @@ boolean CKernel::SnapMenuResult (TMenuResult Result)
 // mensaje que lo dice
 boolean CKernel::MachineStateLoaded (CString *pMessage)
 {
+	if (IsSAMActive ())
+	{
+		return SAMStateLoaded (pMessage);
+	}
 	if (!IsSpectrumActive ())
 	{
 		return FALSE;

@@ -484,3 +484,97 @@ void CSAA1099::WriteData (u8 nValue, int nTstates)
 		break;
 	}
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// El estado: lo que falta para cada cambio va contado desde ahora, y ahora,
+// desde el principio del cuadro (en ciclos de 8 MHz)
+
+void CSAA1099::SaveState (u8 *pState) const
+{
+	u8 *p = pState;
+	auto Put32 = [&] (int n) { for (unsigned i = 0; i < 4; i++) *p++ = (u8) ((u32) n >> 8 * i); };
+	Put32 (m_nNow);
+	*p++ = m_nAddress;
+	*p++ = (m_bEnabled ? 0x01 : 0) | (m_bSync ? 0x02 : 0);
+	*p++ = m_nToneOn;
+	*p++ = m_nNoiseOn;
+	for (unsigned i = 0; i < 6; i++)
+	{
+		const TTone &T = m_Tone[i];
+		*p++ = m_nVolume[i];
+		*p++ = T.nOffset;
+		*p++ = T.nNewOffset;
+		*p++ = T.nOctave | T.nNewOctave << 4;
+		*p++ = T.nLevel | (T.bNew ? 0x02 : 0) | (T.bOctaveOnly ? 0x04 : 0);
+		Put32 (m_bSync ? T.nHalf : T.nNext - m_nNow);
+	}
+	for (unsigned i = 0; i < 2; i++)
+	{
+		const TNoise &N = m_Noise[i];
+		*p++ = N.nSource;
+		Put32 (N.nShift);
+		Put32 (N.nSource == 3 ? N.nNext : N.nNext - m_nNow);
+	}
+	for (unsigned i = 0; i < 2; i++)
+	{
+		const TEnvelope &E = m_Env[i];
+		*p++ =   (E.bInvertRight ? 0x01 : 0) | E.nShape << 1 | (E.bLowRes ? 0x10 : 0)
+		       | (E.bExternal ? 0x20 : 0) | (E.bOn ? 0x80 : 0);
+		*p++ = (E.bEnded ? 0x01 : 0) | (E.bNew ? 0x02 : 0) | E.nPhase << 2;
+		*p++ = E.nPos;
+		*p++ = E.nNew;
+	}
+	static_assert (4 + 4 + 6 * 9 + 2 * 9 + 2 * 4 == STATE_SIZE, "El tamaño del estado del SAA1099");
+}
+
+void CSAA1099::LoadState (const u8 *pState)
+{
+	const u8 *p = pState;
+	auto Get32 = [&] (void) { u32 n = p[0] | p[1] << 8 | p[2] << 16 | (u32) p[3] << 24; p += 4; return (int) n; };
+	auto Limit = [] (int n, int nMin, int nMax) { return n < nMin ? nMin : n > nMax ? nMax : n; };
+	Reset ();
+	m_nNow = m_nSampleStart = Limit (Get32 (), -SAA_CLOCK, SAA_CLOCK);
+	m_nAddress = *p++ & 31;
+	m_bEnabled = p[0] & 0x01;
+	m_bSync = (*p++ & 0x02) != 0;
+	m_nToneOn = *p++ & 0x3F;
+	m_nNoiseOn = *p++ & 0x3F;
+	for (unsigned i = 0; i < 6; i++)
+	{
+		TTone &T = m_Tone[i];
+		m_nVolume[i] = *p++;
+		T.nOffset = *p++;
+		T.nNewOffset = *p++;
+		T.nOctave = *p & 7;
+		T.nNewOctave = (*p++ >> 4) & 7;
+		T.nLevel = *p & 0x01;
+		T.bNew = (*p & 0x02) != 0;
+		T.bOctaveOnly = (*p++ & 0x04) != 0;
+		SetHalf (T);
+		T.nNext = m_nNow + Limit (Get32 (), 1, 511 * 256);
+	}
+	for (unsigned i = 0; i < 2; i++)
+	{
+		TNoise &N = m_Noise[i];
+		N.nSource = *p++ & 3;
+		N.nShift = (u32) Get32 ();
+		int nNext = Limit (Get32 (), 1, 1024);
+		N.nNext = N.nSource == 3 ? nNext : m_nNow + nNext;
+	}
+	for (unsigned i = 0; i < 2; i++)
+	{
+		TEnvelope &E = m_Env[i];
+		E.bInvertRight = *p & 0x01;
+		E.nShape = (*p >> 1) & 7;
+		E.bLowRes = (*p & 0x10) != 0;
+		E.bExternal = (*p & 0x20) != 0;
+		E.bOn = (*p++ & 0x80) != 0;
+		E.bEnded = *p & 0x01;
+		E.bNew = (*p & 0x02) != 0;
+		E.nPhase = (*p++ >> 2) & 1;
+		E.nPos = *p++ & 15;
+		E.nNew = *p++;
+		EnvelopeLevels (E);
+	}
+	m_bChanged = TRUE;
+}

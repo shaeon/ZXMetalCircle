@@ -45,6 +45,18 @@ public:
 	boolean IsBusy (void) const		{ return m_bBusy; }
 	u64 GetLastUse (void) const		{ return m_nLastUse; }	// 0: nunca
 
+	// Los registros y la cabeza, para los snapshots: parado, sin una orden a
+	// medias. RestoreState apaga el motor
+	struct TSavedState
+	{
+		u8 nTrack, nSector, nData;
+		u8 nErrors;		// los bits de error del estado
+		boolean bTypeI, bStepIn;
+		u8 nCyl, nSide;		// dónde está la cabeza
+	};
+	void SaveState (TSavedState *pState) const;
+	void RestoreState (const TSavedState &rState);
+
 	// Para el depurador
 	u8 GetTrackRegister (void) const	{ return m_nTrack; }
 	u8 GetSectorRegister (void) const	{ return m_nSector; }

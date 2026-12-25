@@ -129,6 +129,31 @@ void CWD1772::SetSide (unsigned nSide, u64 nTstates)
 	}
 }
 
+void CWD1772::SaveState (TSavedState *pState) const
+{
+	pState->nTrack = m_nTrack;
+	pState->nSector = m_nSector;
+	pState->nData = m_nData;
+	pState->nErrors = m_nErrors;
+	pState->bTypeI = m_bTypeI;
+	pState->bStepIn = m_bStepIn;
+	pState->nCyl = m_nCyl;
+	pState->nSide = m_nSide;
+}
+
+void CWD1772::RestoreState (const TSavedState &rState)
+{
+	Reset ();
+	m_nTrack = rState.nTrack;
+	m_nSector = rState.nSector;
+	m_nData = rState.nData;
+	m_nErrors = rState.nErrors & (STATUS_PROTECTED | STATUS_DELETED | STATUS_NOTFOUND | STATUS_CRC | STATUS_LOST);
+	m_bTypeI = rState.bTypeI;
+	m_bStepIn = rState.bStepIn;
+	m_nCyl = rState.nCyl < RAWFLOPPY_CYLS ? rState.nCyl : RAWFLOPPY_CYLS - 1;
+	m_nSide = rState.nSide & 1;
+}
+
 u8 CWD1772::Read (unsigned nReg, u64 nTstates)
 {
 	Sync (nTstates);

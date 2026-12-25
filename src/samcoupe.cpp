@@ -32,9 +32,9 @@
 static_assert (SAM_CELLS * 8 == SCREEN_WIDTH && SAM_BORDER_CELLS * 8 == BORDER_LEFT,
 	       "El ancho del SAM es el de nuestra imagen");
 
-// Fase S0: todavía no carga ficheros (los discos, en la S2)
 static const TFileType SAMFileTypes[] =
 {
+	{".ssn", FileSnapshot},
 	{".mgt", FileDisk},
 	{".sad", FileDisk},
 	{".dsk", FileDisk},
@@ -473,6 +473,8 @@ CSAMCoupe::CSAMCoupe (CZXKeyboard *pKeyboard)
 	m_pFDC[0] = &m_FDC1;
 	m_pFDC[1] = &m_FDC2;
 	m_pDisk[0] = m_pDisk[1] = 0;
+	m_DiskName[0][0] = m_DiskName[1][0] = '\0';
+	m_bDiskWanted[0] = m_bDiskWanted[1] = FALSE;
 	memset (m_ROM, 0xFF, sizeof m_ROM);
 	memset (m_NoRead, 0xFF, sizeof m_NoRead);
 	memset (m_CLUT, 0, sizeof m_CLUT);
@@ -550,16 +552,6 @@ void CSAMCoupe::ConfigureAudio (void)
 const TFileType *CSAMCoupe::GetFileTypes (void) const
 {
 	return SAMFileTypes;
-}
-
-const char *CSAMCoupe::LoadState (const u8 *pData, unsigned nSize, const char *pFileName)
-{
-	return N_("El SAM Coupé aún no tiene snapshots");
-}
-
-const char *CSAMCoupe::CanSaveState (void) const
-{
-	return N_("El SAM Coupé aún no tiene snapshots");
 }
 
 // Los 128 colores: verde, rojo y azul con dos bits cada uno (los bits 2, 1 y 0
@@ -1538,6 +1530,11 @@ void CSAMCoupe::OutBorder (u8 nValue)
 		FillCells (m_nDrawLine, m_nDrawCell, m_nDrawCell + 1, m_Color[((nValue & 0x20) >> 2) | (nValue & 7)]);
 		m_nDrawCell++;
 	}
+}
+
+void CSAMCoupe::RestoreBeeper (void)
+{
+	m_Audio.SetBeeper (m_nBorder & 0x10 ? BEEPER_LEVEL : 0);
 }
 
 // El modo cambia al momento si entra o sale de los modos 3 y 4; entre el 1 y

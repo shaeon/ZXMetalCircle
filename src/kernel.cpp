@@ -2298,8 +2298,7 @@ void CKernel::UpdateStatusLines (void)
 			}
 			else if (   strcmp (ShortHelp[i].pKey, "F9") == 0
 				 || (IsSAMActive () && (   strcmp (ShortHelp[i].pKey, "F2/F3") == 0	// (aún)
-							|| strcmp (ShortHelp[i].pKey, "F6") == 0
-							|| strcmp (ShortHelp[i].pKey, "F8") == 0)))
+							|| strcmp (ShortHelp[i].pKey, "F6") == 0)))
 			{
 				pDescription = NotHere;
 			}
@@ -3815,6 +3814,7 @@ void CKernel::SyncSetting (const char *pKey)
 		Value.Format ("%u", m_pJupiterAce->GetRAMExpansion ());	// (un .ace la sube)
 		pValue = Value;
 	}
+	else if (strcmp (pKey, "samram") == 0 && m_pSAM != 0)	pValue = m_pSAM->GetRAMSize () == 256 ? "256" : "512";
 	else if (strcmp (pKey, "gluk") == 0)		pValue = m_pSpectrum->GetGluk () ? "1" : "0";
 	else if (strcmp (pKey, "specdrum") == 0)
 	{
@@ -7218,6 +7218,10 @@ boolean CKernel::LoadDock (const char *pPath)
 
 boolean CKernel::LoadSnapshot (const char *pPath)
 {
+	if (m_pSAM != 0)
+	{
+		SaveSAMDisks ();	// (un .ssn puede cambiarlos; antes de leerlo, que usa m_pWork)
+	}
 	u8 *Buffer = m_pWork;	// SNAPSHOT_MAX_SIZE < WORK_BUFFER_SIZE
 
 	int nSourceSize = SourceSize (pPath);
@@ -7260,6 +7264,7 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	SyncSetting ("soundrive");
 	SyncSetting ("sdmode");
 	SyncSetting ("aceram");		// (un .ace con más memoria la sube)
+	SyncSetting ("samram");		// (y un .ssn trae la suya)
 	PokeSetGame (pPath, PokeGameSnapshot);
 	m_nNextFrameTime = 0;
 
@@ -7314,6 +7319,10 @@ boolean CKernel::SaveSnapshot (int nFormat)
 	{
 		nFormat = 0;
 	}
+	if (IsSAMActive ())
+	{
+		PrepareSAMState ();
+	}
 	unsigned nSize = m_pMachine->SaveState ((unsigned) nFormat, Buffer, WORK_BUFFER_SIZE);	// (el .256 de Spec256 no cabe en SNAPSHOT_MAX_SIZE)
 	if (nSize == 0)
 	{
@@ -7324,6 +7333,11 @@ boolean CKernel::SaveSnapshot (int nFormat)
 	char Base[32];
 	unsigned n = 0;
 	const char *pTapeName = m_Tape.IsInserted () ? m_Tape.GetName () : "";
+	if (IsSAMActive ())				// (el de su disquete)
+	{
+		const char *pSlash = strrchr (m_SAMPath[0], '/');
+		pTapeName = pSlash != 0 ? pSlash + 1 : "";
+	}
 	for (const char *p = pTapeName; *p != '\0' && *p != '.' && n < sizeof Base - 1; p++)
 	{
 		char ch = *p;
