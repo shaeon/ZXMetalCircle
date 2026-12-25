@@ -1143,6 +1143,8 @@
 	"Impresora ZX Printer": "ZX Printer",
 	"Color (Chroma)": "Colour (Chroma)",
 	"3K|19K (+16K)|35K (+32K)|51K (+48K)": "3K|19K (+16K)|35K (+32K)|51K (+48K)",
+	"RAM externa": "External RAM",
+	"no|1 MB|2 MB|3 MB|4 MB": "no|1 MB|2 MB|3 MB|4 MB",
 	"Discos sin DOS": "Disks without DOS",
 	"con MasterDOS|no arrancan": "with MasterDOS|do not boot",
 	"altavoz|cinta (MIC)|los dos": "speaker|tape (MIC)|both",

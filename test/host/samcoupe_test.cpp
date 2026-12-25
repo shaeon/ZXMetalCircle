@@ -981,6 +981,46 @@ int main (void)
 	chk ("256K: de la página 16 en adelante no hay nada", S->ReadMemory (0x8000) == 0xFF && S->GetRAMSize () == 256);
 	S->SetRAMSize (512);
 
+	// la externa: 2 MB, con LEPR y HEPR en las dos zonas de arriba
+	S->SetExternalRAM (2);
+	run (3);
+	auto Page = [&] (u8 nLow, u8 nHigh) { Out (0x80, nLow); Out (0x81, nHigh); Out (0xFB, 0x80); };
+	for (unsigned i = 0; i < 128; i++)
+	{
+		Page (i, 127 - i);
+		S->WriteMemory (0x8000 + i, i ^ 0x5A);
+	}
+	bool bExt = true;
+	for (unsigned i = 0; i < 128; i++)
+	{
+		Page (0, i);
+		bExt = bExt && S->ReadMemory (0xC000 + i) == (i ^ 0x5A);
+	}
+	Page (128, 255);
+	S->WriteMemory (0x8000, 0x12);
+	bExt = bExt && S->ReadMemory (0x8000) == 0xFF && S->ReadMemory (0xFFFF) == 0xFF;
+	Page (5, 6);
+	S->SetTstates (68 * 384 + 200);
+	S->peek8 (0x9000);
+	int nWait = S->GetTstates () - (68 * 384 + 200);
+	chk ("la externa: 128 páginas, sin esperas, y nada detrás", bExt && nWait == 3 && S->GetExternalRAM () == 2);
+	{
+		static u8 State[2 * 1024 * 1024];
+		unsigned n = S->SaveState (0, State, sizeof State);
+		CSAMCoupe *B = new CSAMCoupe (&Kbd);
+		bool bOK = B->LoadState (State, n, "x.ssn") == 0 && B->GetExternalRAM () == 2;
+		for (unsigned i = 0; i < B->DebugBankCount (); i++)
+			for (unsigned j = 0; j < SAM_PAGE_SIZE; j++) bOK = bOK && B->DebugBankPeek (i, j) == S->DebugBankPeek (i, j);
+		printf ("  snapshot con 2 MB: %u bytes\n", n);
+		chk ("y en el snapshot", bOK && B->DebugBankCount () == 160);
+		delete B;
+	}
+	S->SetExternalRAM (0);
+	run (3);
+	Out (0xFB, 0x80);
+	chk ("sin ella, nada", S->ReadMemory (0x8000) == 0xFF && S->ReadMemory (0xC000) == 0xFF);
+	Out (0xFB, 1);
+
 	// la ROM de verdad
 	FILE *f = fopen ("../../roms/samcoupe.rom", "rb");
 	bool bRead = f != 0 && fread (ROM, 1, sizeof ROM, f) == sizeof ROM;

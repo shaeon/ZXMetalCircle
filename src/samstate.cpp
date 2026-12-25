@@ -148,7 +148,7 @@ unsigned CSAMCoupe::SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBufferSi
 
 	W.Begin ("MACH");
 	W.Word (GetRAMSize ());
-	W.Byte (0);				// la externa, en MB
+	W.Byte (GetExternalRAM ());
 	W.Byte (0);
 	W.Long (CRC32 (0, m_ROM, sizeof m_ROM));
 	W.End ();
@@ -232,11 +232,11 @@ unsigned CSAMCoupe::SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBufferSi
 		}
 	}
 
-	for (unsigned i = 0; i < m_nPages; i++)
+	for (unsigned i = 0; i < m_nPages + m_nExtPages; i++)
 	{
-		const u8 *pPage = m_pRAM + i * SAM_PAGE_SIZE;
-		W.Begin ("RAM ");
-		W.Byte (i);
+		const u8 *pPage = DebugPage (i);	// (las suyas, y detrás las de la externa)
+		W.Begin (i < m_nPages ? "RAM " : "XRAM");
+		W.Byte (i < m_nPages ? i : i - m_nPages);
 		if (W.Left () < 1 + SAM_PAGE_SIZE)
 		{
 			return 0;
@@ -281,6 +281,9 @@ const char *CSAMCoupe::LoadState (const u8 *pData, unsigned nSize, const char *p
 
 	const u8 *pMach = 0, *pZ80 = 0, *pASIC = 0, *pSAA = 0;
 	const u8 *pFDC[SAM_DRIVES] = {0, 0}, *pDisk[SAM_DRIVES] = {0, 0}, *pPage[SAM_PAGES] = {0};
+	static const u8 *pExt[SAM_MAX_EXT_MB * SAM_PAGES_PER_MB];
+	static unsigned nExt[SAM_MAX_EXT_MB * SAM_PAGES_PER_MB];
+	memset (pExt, 0, sizeof pExt);
 	unsigned nDisk[SAM_DRIVES] = {0, 0}, nPage[SAM_PAGES] = {0};
 	boolean bCRC = FALSE;
 	unsigned nPos = HEADER_SIZE;
@@ -303,6 +306,11 @@ const char *CSAMCoupe::LoadState (const u8 *pData, unsigned nSize, const char *p
 			pDisk[p[0]] = p + 2;
 			nDisk[p[0]] = n - 2;
 		}
+		else if (Is ("XRAM", 2) && (p[1] == 1 || (p[1] == 0 && n == 2 + SAM_PAGE_SIZE)))
+		{
+			pExt[p[0]] = p + 1;
+			nExt[p[0]] = n - 2;
+		}
 		else if (Is ("RAM ", 2) && p[0] < SAM_PAGES && (p[1] == 1 || (p[1] == 0 && n == 2 + SAM_PAGE_SIZE)))
 		{
 			pPage[p[0]] = p + 1;
@@ -319,7 +327,7 @@ const char *CSAMCoupe::LoadState (const u8 *pData, unsigned nSize, const char *p
 		nPos += BLOCK_HEADER + n;
 	}
 	unsigned nKB = pMach != 0 ? Get16 (pMach) : 0;
-	if (!bCRC || pZ80 == 0 || pASIC == 0 || (nKB != 256 && nKB != 512))
+	if (!bCRC || pZ80 == 0 || pASIC == 0 || (nKB != 256 && nKB != 512) || pMach[2] > SAM_MAX_EXT_MB)
 	{
 		return ERROR_FORMAT;
 	}
@@ -332,22 +340,25 @@ const char *CSAMCoupe::LoadState (const u8 *pData, unsigned nSize, const char *p
 	}
 
 	// ahora sí
-	if (nKB != GetRAMSize ())
+	ConfigureExternalRAM (pMach[2]);
+	SetRAMSize (nKB);
+	if (GetExternalRAM () != pMach[2])
 	{
-		SetRAMSize (nKB);
+		return N_("Sin memoria");
 	}
-	else
+	for (unsigned i = 0; i < m_nPages + m_nExtPages; i++)
 	{
-		Reset ();
-	}
-	for (unsigned i = 0; i < m_nPages; i++)
-	{
-		u8 *pTo = m_pRAM + i * SAM_PAGE_SIZE;
-		if (pPage[i][0] == 0)
+		u8 *pTo = DebugPage (i);
+		const u8 *pFrom = i < m_nPages ? pPage[i] : pExt[i - m_nPages];
+		if (pFrom == 0)
 		{
-			memcpy (pTo, pPage[i] + 1, SAM_PAGE_SIZE);
+			continue;		// (de la externa puede faltar alguna: como al encender)
 		}
-		else if (ZlibInflate (pPage[i] + 1, nPage[i], pTo, SAM_PAGE_SIZE) != SAM_PAGE_SIZE)
+		if (pFrom[0] == 0)
+		{
+			memcpy (pTo, pFrom + 1, SAM_PAGE_SIZE);
+		}
+		else if (ZlibInflate (pFrom + 1, i < m_nPages ? nPage[i] : nExt[i - m_nPages], pTo, SAM_PAGE_SIZE) != SAM_PAGE_SIZE)
 		{
 			PowerOn ();
 			return ERROR_FORMAT;

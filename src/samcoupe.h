@@ -67,6 +67,8 @@
 #define SAM_ROM_SIZE		0x8000
 #define SAM_PAGE_SIZE		0x4000
 #define SAM_PAGES		32		// 512K
+#define SAM_PAGES_PER_MB	64
+#define SAM_MAX_EXT_MB		4		// la externa: cartuchos de 1 MB, hasta cuatro
 #define SAM_DRIVES		2
 #define SAM_MIDI_BUFFER		256		// bytes sin recoger (potencia de 2)
 
@@ -127,6 +129,9 @@ public:
 	// 256 o 512 (KB). Apaga y enciende
 	void SetRAMSize (unsigned nKB);
 	unsigned GetRAMSize (void) const	{ return m_nPages * 16; }
+	// La externa, de 0 a 4 MB (sin memoria para ella, 0). Apaga y enciende
+	void SetExternalRAM (unsigned nMB);
+	unsigned GetExternalRAM (void) const	{ return m_nExtPages / SAM_PAGES_PER_MB; }
 	// FALSE (por defecto): a 50 Hz justos; TRUE: a sus 6 MHz (50,08)
 	void SetExactSpeed (boolean bExact)	{ m_bExactSpeed = bExact; ConfigureAudio (); }
 	boolean IsExactSpeed (void) const	{ return m_bExactSpeed; }
@@ -223,10 +228,11 @@ public:
 	boolean DebugIsFrameOpen (void) const override	{ return m_bFrameOpen; }
 	uint8_t DebugPeek (uint16_t nAddress) const override	{ return ReadMemory (nAddress); }
 	void DebugPoke (uint16_t nAddress, int nBank, uint8_t nValue) override;
-	int DebugBank (uint16_t nAddress) const override	{ return m_nSection[nAddress >> 14]; }
-	unsigned DebugBankCount (void) const override	{ return m_nPages; }
+	// (las páginas de la externa, detrás de las suyas)
+	int DebugBank (uint16_t nAddress) const override	{ return BankOfSection (nAddress >> 14); }
+	unsigned DebugBankCount (void) const override	{ return m_nPages + m_nExtPages; }
 	uint8_t DebugBankPeek (unsigned nBank, uint16_t nOffset) const override
-		{ return nBank < m_nPages ? m_pRAM[nBank * SAM_PAGE_SIZE + (nOffset & 0x3FFF)] : 0xFF; }
+		{ const u8 *p = DebugPage (nBank); return p != 0 ? p[nOffset & 0x3FFF] : 0xFF; }
 	unsigned DebugRegions (TDebugRegion *pRegions, unsigned nMax) const override;
 	void DebugAttach (CDebugControl *pDebug) override	{ m_pDebug = pDebug; }
 	void DebugWatch (CDebugControl *pWatch) override	{ m_pWatch = pWatch; }
@@ -247,6 +253,12 @@ public:
 private:
 	void ConfigureAudio (void);
 	void UpdatePaging (void);
+	void ConfigureExternalRAM (unsigned nMB);
+	int BankOfSection (unsigned nSection) const
+		{ int n = m_nSection[nSection]; return n < SectionExt ? n : (int) m_nPages + n - SectionExt; }
+	u8 *DebugPage (unsigned nBank) const
+		{ return   nBank < m_nPages ? m_pRAM + nBank * SAM_PAGE_SIZE
+			 : nBank < m_nPages + m_nExtPages ? m_pExtRAM + (nBank - m_nPages) * SAM_PAGE_SIZE : 0; }
 	void UpdateContention (void);
 	u8 Status (void) const;			// el puerto F9 (las INT, a 0 las que hay)
 	void WaitRAM (uint16_t nAddress);	// la espera de la RAM (con el acceso a los 2 t-states)
@@ -295,6 +307,8 @@ private:
 	u8 m_NoWrite[SAM_PAGE_SIZE];		// y donde se escribe
 	boolean m_bROM;
 	unsigned m_nPages;			// 16 o 32
+	u8 *m_pExtRAM;				// la externa (0: no hay)
+	unsigned m_nExtPages;
 	boolean m_bExactSpeed;
 
 	// las cuatro zonas de 16K
@@ -302,7 +316,7 @@ private:
 	u8 *m_pWrite[4];
 	int m_nSection[4];			// la página de RAM, o SectionROM0...
 	boolean m_bWait[4];			// es RAM interna (con espera)
-	enum { SectionROM0 = 100, SectionROM1, SectionNone };
+	enum { SectionROM0 = 100, SectionROM1, SectionExt = 0x200 };	// (y la página de la externa)
 
 	// los registros del ASIC
 	u8 m_nLMPR, m_nHMPR, m_nVMPR, m_nLEPR, m_nHEPR;

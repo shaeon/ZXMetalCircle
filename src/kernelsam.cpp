@@ -68,6 +68,7 @@ boolean CKernel::StartSAM (void)
 // Sus opciones: la memoria (apaga y enciende)
 void CKernel::ConfigureSAM (void)
 {
+	m_pSAM->SetExternalRAM (atoi (CurrentOption ("samext", "0")));
 	m_pSAM->SetRAMSize (atoi (CurrentOption ("samram", "512")));
 	m_pSAM->SetDiskAcceleration (strcmp (CurrentOption ("diskaccel", "0"), "1") == 0);
 	m_pSAM->SetMIDIOut (m_MIDIOut != MIDIOutNone);
@@ -333,6 +334,12 @@ void CKernel::SAMStatusLines (void)
 {
 	CString Line;
 	Line.Format (T ("Modelo: |%s| (|%uK|)"), m_pMachine->GetName (), m_pSAM->GetRAMSize ());
+	if (m_pSAM->GetExternalRAM () != 0)
+	{
+		CString RAM;
+		RAM.Format (" |+%u MB|", m_pSAM->GetExternalRAM ());
+		Line.Append (RAM);
+	}
 	m_Menu.SetStatusLine (0, Line);
 	Line.Format (T ("Vel. |x%u|  |%u.%02u c/s|"), m_nSpeed, m_nFPSx100 / 100, m_nFPSx100 % 100);
 	m_Menu.SetStatusLine (1, Line);

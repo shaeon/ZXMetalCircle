@@ -320,7 +320,7 @@ int main (void)
 	bSave = bSave && Shows ("zx81save");
 	chk ("Ace: «Memoria» y «Sonido» en sus opciones", Shows ("aceram") && Shows ("acesound") && S.HasModelOptions ());
 	Model ("sam");
-	chk ("SAM Coupé: «Memoria» en sus opciones; «Acelerar disquetes» y las cintas; ni las del Ace ni «Acelerar cargadores»", Shows ("samram") && Shows ("samdos") && Shows ("diskaccel") && S.HasModelOptions ()
+	chk ("SAM Coupé: «Memoria» en sus opciones; «Acelerar disquetes» y las cintas; ni las del Ace ni «Acelerar cargadores»", Shows ("samram") && Shows ("samext") && Shows ("samdos") && Shows ("diskaccel") && S.HasModelOptions ()
 	     && !Shows ("aceram") && !Shows ("acesound") && Shows ("tape") && Shows ("tapesound") && Shows ("savetrap") && !Shows ("tapeaccel") && !Shows ("savefmt") && !Shows ("zx81save"));
 	S.SetMousePresent (TRUE);
 	S.SetValue ("joystick", "kempston");

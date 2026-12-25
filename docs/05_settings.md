@@ -96,6 +96,7 @@ All the options go on a single line:
 | `zx81rom=`, `zx81ram=`, `zx81hz=`, `zx81fps=`, `zx81wrx=`, `zx81lowram=`, `zx81m1not=`, `zx81chr=`, `zx81sound=`, `zx81tv=`, `zx81vhold=`, `zx81tapemsg=`, `zx81printer=`, `zx81chroma=` | ZX81 and ZX80 options (see guide 12): ROM edition (`3`, `2`, `1`), memory (`16`, `1`, `2`, `3`, `4`, `32`, `48`), 50/60 Hz link (`50`, `60`), pace (`smooth`, `exact`), WRX (`auto`, `1`, `0`), RAM at 8K-16K (`0`, `1`), M1NOT (`0`, `1`) graphics board (`none`, `chr128`, `qsudg`), sound board (`none`, `zonx`, `qs`) TV sound (`0`, `1`) vertical hold (`auto`, `fixed`), real loading messages (`0`, `1`) ZX Printer (`0`, `1`) and Chroma (`0`, `1`) | `3`, `16`, `50`, `smooth`, `auto`, `0`, `0`, `none`, `none`, `0`, `auto`, `0` (`1` in the factory one), `0`, `0` |
 | `aceram=` | Jupiter Ace memory (guide 12): `0` (3K, standard), `16` (19K), `32` (35K) or `48` (51K) | `0` |
 | `samram=` | SAM Coupé memory (guide 12): `512` or `256` (KB) | `512` |
+| `samext=` | SAM Coupé external RAM (guide 12): `0` (none) or `1` to `4` (MB) | `0` |
 | `samdos=` | SAM Coupé (guide 12): disks without a DOS boot with MasterDOS (`1`) or say «No DOS», as on the real machine (`0`) | `1` |
 | `acesound=` | What is heard on the Jupiter Ace: `speaker` (its speaker, as on the real machine), `mic` (the tape output: what a cassette would record) or `both` | `speaker` |
 | `zx81kbd=` | `zx81` (original ZX81 layout), `128` (the 128-style layout of Paul Farrow's ROM) | `zx81` |

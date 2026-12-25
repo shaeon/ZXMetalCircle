@@ -5,7 +5,7 @@ We know of no snapshot format shared by SAM Coupé emulators, so ZXMetalCircle h
 ## Using it
 
 - **F8** saves the SAM as it is into `snaps/`, named after the disk in drive 1: `snaps/game_001.ssn`, `_002`… (or `snap_001.ssn` without a disk).
-- **It loads** like the others: from the browser, the web or a ZIP, also from another machine (it switches to the SAM), and with `autorun=`. If the memory is not the same (256K or 512K), it changes to the snapshot's.
+- **It loads** like the others: from the browser, the web or a ZIP, also from another machine (it switches to the SAM), and with `autorun=`. If the memory is not the same (256K, 512K or the external one), it changes to the snapshot's.
 - **It does not save while the disk drive is running**: it says "Wait for the disk drive to stop". That takes about two seconds from the last access.
 - **Disks are not inside, only their names.** When saving, whatever was written to them is first stored in their files. When loading, the disks it had are put back in, and the drives that were empty stay empty. If one is no longer on the SD card, it says so ("Its disk is missing: …") and goes on without it. The contents are not checked: if the game has written to the disk since, the snapshot will see the disk as it is now.
 - Pressed keys, the mouse and the tape are not saved.
@@ -42,7 +42,7 @@ The program's name and version, in ASCII, with no final 0. For information only.
 | Byte | Size | What it is |
 | --- | --- | --- |
 | 0 | 2 | internal RAM, in KB: 256 or 512 |
-| 2 | 1 | external RAM, in MB: 0 |
+| 2 | 1 | external RAM, in MB: 0 to 4 |
 | 3 | 1 | zero |
 | 4 | 4 | CRC-32 of the ROM (32 KB). For information only |
 
@@ -120,6 +120,10 @@ A byte with the drive (0 or 1), another one set to 0 and, up to the end, the pat
 ### `RAM `: a 16 KB page
 
 A byte with the page (0 to 31; 0 to 15 with 256K), another with how it is stored (0, as is; 1, compressed with zlib, RFC 1950) and the data.
+
+### `XRAM`: a page of the external memory
+
+Same as `RAM `, with pages 0 to 63 for each MB (up to 255). It is the one LEPR and HEPR see. If any is missing, it is left as at power-on.
 
 ### `CRC `: the end (4 bytes)
 

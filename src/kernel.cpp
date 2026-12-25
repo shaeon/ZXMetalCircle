@@ -3817,6 +3817,11 @@ void CKernel::SyncSetting (const char *pKey)
 		pValue = Value;
 	}
 	else if (strcmp (pKey, "samram") == 0 && m_pSAM != 0)	pValue = m_pSAM->GetRAMSize () == 256 ? "256" : "512";
+	else if (strcmp (pKey, "samext") == 0 && m_pSAM != 0)
+	{
+		Value.Format ("%u", m_pSAM->GetExternalRAM ());
+		pValue = Value;
+	}
 	else if (strcmp (pKey, "gluk") == 0)		pValue = m_pSpectrum->GetGluk () ? "1" : "0";
 	else if (strcmp (pKey, "specdrum") == 0)
 	{
@@ -4178,7 +4183,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 			ConfigureJupiterAce ();	// (la memoria: con reset)
 		}
 	}
-	else if (strcmp (pKey, "samram") == 0)
+	else if (strcmp (pKey, "samram") == 0 || strcmp (pKey, "samext") == 0)
 	{
 		if (m_pSAM != 0)
 		{
@@ -7235,7 +7240,7 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	{
 		SaveSAMDisks ();	// (un .ssn puede cambiarlos; antes de leerlo, que usa m_pWork)
 	}
-	u8 *Buffer = m_pWork;	// SNAPSHOT_MAX_SIZE < WORK_BUFFER_SIZE
+	u8 *Buffer = m_pWork;
 
 	int nSourceSize = SourceSize (pPath);
 	if (nSourceSize < 0)
@@ -7245,7 +7250,7 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	}
 
 	unsigned nSize = (unsigned) nSourceSize;
-	boolean bOK =    nSize > 0 && nSize <= SNAPSHOT_MAX_SIZE
+	boolean bOK =    nSize > 0 && nSize <= WORK_BUFFER_SIZE	// (un .ssn con memoria externa)
 		      && ReadSource (pPath, Buffer, nSize);
 
 	if (!bOK)
@@ -7278,6 +7283,7 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	SyncSetting ("sdmode");
 	SyncSetting ("aceram");		// (un .ace con más memoria la sube)
 	SyncSetting ("samram");		// (y un .ssn trae la suya)
+	SyncSetting ("samext");
 	PokeSetGame (pPath, PokeGameSnapshot);
 	m_nNextFrameTime = 0;
 

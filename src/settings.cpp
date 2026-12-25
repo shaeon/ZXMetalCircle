@@ -78,6 +78,7 @@ static TSettingDef Settings[] =
 	{"zx81chroma",	N_("Color (Chroma)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"aceram",	N_("Memoria"),		SETTINGS_MODEL_PAGE, "0|16|32|48", N_("3K|19K (+16K)|35K (+32K)|51K (+48K)"), "0", TRUE},
 	{"samram",	N_("Memoria"),		SETTINGS_MODEL_PAGE, "512|256", "512K|256K",			"512",	TRUE},
+	{"samext",	N_("RAM externa"),	SETTINGS_MODEL_PAGE, "0|1|2|3|4", N_("no|1 MB|2 MB|3 MB|4 MB"),		"0",	TRUE},
 	{"samdos",	N_("Discos sin DOS"),	SETTINGS_MODEL_PAGE, "1|0", N_("con MasterDOS|no arrancan"),		"1",	TRUE},
 	{"acesound",	N_("Sonido"),		SETTINGS_MODEL_PAGE, "speaker|mic|both", N_("altavoz|cinta (MIC)|los dos"), "speaker", TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
@@ -1154,7 +1155,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	boolean bAce = Is ("model", "ace");
 	boolean bSAM = Is ("model", "sam");		// (y el SAM Coupé)
 	boolean bNotSpectrum = bZX81 || bAce || bSAM;
-	if (strcmp (pKey, "samram") == 0 || strcmp (pKey, "samdos") == 0)
+	if (strcmp (pKey, "samram") == 0 || strcmp (pKey, "samext") == 0 || strcmp (pKey, "samdos") == 0)
 	{
 		return bSAM;
 	}

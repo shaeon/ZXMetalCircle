@@ -435,6 +435,8 @@ CSAMCoupe::CSAMCoupe (CZXKeyboard *pKeyboard)
 	m_nDebugFrames (0),
 	m_bROM (FALSE),
 	m_nPages (SAM_PAGES),
+	m_pExtRAM (0),
+	m_nExtPages (0),
 	m_bExactSpeed (FALSE),
 	m_nLMPR (0),
 	m_nHMPR (0),
@@ -526,6 +528,7 @@ CSAMCoupe::~CSAMCoupe (void)
 	delete m_pDisk[1];
 	delete m_pBootDOS;
 	delete [] m_pRAM;
+	delete [] m_pExtRAM;
 	delete [] m_pFront;
 	delete [] m_pBack;
 	delete m_pFrontWide;
@@ -560,6 +563,24 @@ void CSAMCoupe::SetROM (const u8 *pROM)
 void CSAMCoupe::SetRAMSize (unsigned nKB)
 {
 	m_nPages = nKB <= 256 ? 16 : 32;
+	PowerOn ();
+}
+
+void CSAMCoupe::ConfigureExternalRAM (unsigned nMB)
+{
+	unsigned nPages = (nMB < SAM_MAX_EXT_MB ? nMB : SAM_MAX_EXT_MB) * SAM_PAGES_PER_MB;
+	if (nPages == m_nExtPages)
+	{
+		return;
+	}
+	delete [] m_pExtRAM;
+	m_pExtRAM = nPages != 0 ? new u8[nPages * SAM_PAGE_SIZE] : 0;
+	m_nExtPages = m_pExtRAM != 0 ? nPages : 0;
+}
+
+void CSAMCoupe::SetExternalRAM (unsigned nMB)
+{
+	ConfigureExternalRAM (nMB);
 	PowerOn ();
 }
 
@@ -747,9 +768,10 @@ void CSAMCoupe::UpdatePaging (void)
 	int Page[4];
 	Page[0] = m_nLMPR & 0x20 ? m_nLMPR & 0x1F : (int) SectionROM0;
 	Page[1] = (m_nLMPR + 1) & 0x1F;
-	if (m_nHMPR & 0x80)			// la memoria externa (no la hay)
+	if (m_nHMPR & 0x80)			// la memoria externa, la haya o no
 	{
-		Page[2] = Page[3] = SectionNone;
+		Page[2] = SectionExt + m_nLEPR;
+		Page[3] = SectionExt + m_nHEPR;
 	}
 	else
 	{
@@ -769,6 +791,11 @@ void CSAMCoupe::UpdatePaging (void)
 		else if (Page[i] < (int) m_nPages)
 		{
 			m_pWrite[i] = m_pRAM + Page[i] * SAM_PAGE_SIZE;
+			m_pRead[i] = m_pWrite[i];
+		}
+		else if (Page[i] >= SectionExt && Page[i] < SectionExt + (int) m_nExtPages)
+		{
+			m_pWrite[i] = m_pExtRAM + (Page[i] - SectionExt) * SAM_PAGE_SIZE;
 			m_pRead[i] = m_pWrite[i];
 		}
 		else
@@ -1168,11 +1195,16 @@ void CSAMCoupe::ModeArtefact (u8 nNewVMPR)
 void CSAMCoupe::PowerOn (void)
 {
 	// la RAM al encender: 128 bytes a 0 y 128 a FF, alternados
-	for (unsigned i = 0; i < SAM_PAGES * SAM_PAGE_SIZE; i += 256)
+	auto Fill = [] (u8 *p, unsigned nPages)
 	{
-		memset (m_pRAM + i, 0x00, 128);
-		memset (m_pRAM + i + 128, 0xFF, 128);
-	}
+		for (unsigned i = 0; i < nPages * SAM_PAGE_SIZE; i += 256)
+		{
+			memset (p + i, 0x00, 128);
+			memset (p + i + 128, 0xFF, 128);
+		}
+	};
+	Fill (m_pRAM, SAM_PAGES);
+	Fill (m_pExtRAM, m_nExtPages);
 	Reset ();
 }
 
@@ -1741,10 +1773,11 @@ void CSAMCoupe::outPort (uint16_t port, uint8_t value)
 
 void CSAMCoupe::DebugPoke (uint16_t nAddress, int nBank, uint8_t nValue)
 {
-	if (nBank >= 0 && nBank < (int) m_nPages)
+	u8 *pPage = nBank >= 0 ? DebugPage (nBank) : 0;
+	if (pPage != 0)
 	{
 		RenderTo (m_nTstates);
-		m_pRAM[nBank * SAM_PAGE_SIZE + (nAddress & 0x3FFF)] = nValue;
+		pPage[nAddress & 0x3FFF] = nValue;
 	}
 	else
 	{
@@ -1758,9 +1791,9 @@ unsigned CSAMCoupe::DebugRegions (TDebugRegion *pRegions, unsigned nMax) const
 	int nScreen = (int) ScreenPage ();
 	for (unsigned i = 0; i < 4 && n < nMax; i++)
 	{
-		int nPage = m_nSection[i];
+		int nPage = BankOfSection (i);
 		boolean bROM = nPage == SectionROM0 || nPage == SectionROM1;
-		boolean bRAM = nPage < (int) m_nPages;
+		boolean bRAM = !bROM && DebugPage (nPage) != 0;
 		pRegions[n++] = {(uint16_t) (i * SAM_PAGE_SIZE), SAM_PAGE_SIZE, bROM ? "rom" : bRAM ? "ram" : "none",
 				 bROM ? nPage - SectionROM0 : bRAM ? nPage : -1, m_pWrite[i] == m_NoWrite,
 				 bRAM && (nPage == nScreen || ((m_nVMPR & 0x40) && nPage == nScreen + 1))};
@@ -1772,7 +1805,7 @@ unsigned CSAMCoupe::DebugJSON (char *pBuffer, unsigned nSize) const
 {
 	unsigned n = 0;
 	if (nSize > 0) pBuffer[0] = 0;
-	DebugJSONAdd (pBuffer, nSize, &n, "\"nb\":%u,\"sam\":1,", m_nPages);
+	DebugJSONAdd (pBuffer, nSize, &n, "\"nb\":%u,\"sam\":1,", m_nPages + m_nExtPages);
 	return n;
 }
 
