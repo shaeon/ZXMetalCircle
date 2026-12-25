@@ -8,7 +8,7 @@ We know of no snapshot format shared by SAM Coupé emulators, so ZXMetalCircle h
 - **It loads** like the others: from the browser, the web or a ZIP, also from another machine (it switches to the SAM), and with `autorun=`. If the memory is not the same (256K or 512K), it changes to the snapshot's.
 - **It does not save while the disk drive is running**: it says "Wait for the disk drive to stop". That takes about two seconds from the last access.
 - **Disks are not inside, only their names.** When saving, whatever was written to them is first stored in their files. When loading, the disks it had are put back in, and the drives that were empty stay empty. If one is no longer on the SD card, it says so ("Its disk is missing: …") and goes on without it. The contents are not checked: if the game has written to the disk since, the snapshot will see the disk as it is now.
-- Pressed keys and the mouse are not saved.
+- Pressed keys, the mouse and the tape are not saved.
 
 ## The file
 

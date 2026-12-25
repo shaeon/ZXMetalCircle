@@ -47,6 +47,11 @@ boolean CKernel::StartSAM (void)
 		m_pSAM->DebugAttach (&m_Debug);		// (el depurador de la web)
 		UpdateDebugHooks ();
 		m_pSAM->SetROM (m_pSAMROM);
+		m_pSAM->SetTape (&m_Tape);
+		if (m_EarInput.IsEnabled ())
+		{
+			m_pSAM->SetEarInput (&m_EarInput);
+		}
 	}
 
 	StopZX81 ();				// (la ZX81+, si estaba)
@@ -66,6 +71,9 @@ void CKernel::ConfigureSAM (void)
 	m_pSAM->SetRAMSize (atoi (CurrentOption ("samram", "512")));
 	m_pSAM->SetDiskAcceleration (strcmp (CurrentOption ("diskaccel", "0"), "1") == 0);
 	m_pSAM->SetMIDIOut (m_MIDIOut != MIDIOutNone);
+	ApplyTapeMode ();
+	m_pSAM->SetSaveHandler (m_bSDMounted && strcmp (CurrentOption ("savetrap", "1"), "0") != 0 ? this : 0);
+	m_pSAM->GetAudio ()->SetTapeSound (strcmp (CurrentOption ("tapesound", "1"), "0") != 0);
 	ConfigureSAMDOS ();
 	m_nNextFrameTime = 0;
 }
@@ -82,6 +90,36 @@ void CKernel::ConfigureSAMDOS (void)
 	}
 	m_pSAM->SetBootDOS (nSize != 0 ? pDOS : 0, nSize, "masterdos");
 	delete [] pDOS;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// La cinta
+
+void CKernel::MachineTapePlay (void)
+{
+	if (IsSAMActive ())	m_pSAM->TapePlay ();
+	else			m_pSpectrum->TapePlay ();
+}
+
+void CKernel::MachineTapeStop (void)
+{
+	if (IsSAMActive ())	m_pSAM->TapeStop ();
+	else			m_pSpectrum->TapeStop ();
+}
+
+void CKernel::MachineTapeInserted (void)
+{
+	if (IsSAMActive ())	m_pSAM->TapeInserted ();
+	else			m_pSpectrum->TapeInserted ();
+}
+
+// tape= y F6: el del Spectrum es el que manda
+void CKernel::ApplyTapeMode (void)
+{
+	if (m_pSAM != 0)
+	{
+		m_pSAM->SetTapeMode (m_pSpectrum->GetTapeMode ());
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -309,7 +347,19 @@ void CKernel::SAMStatusLines (void)
 	}
 	Line.Format (T ("Joystick: |%s%s|"), (const char *) Joy, m_Keyboard.IsMousePresent () ? T (" +ratón") : "");
 	m_Menu.SetStatusLine (3, Line);
-	for (unsigned i = 4; i < 8; i++)
+	unsigned nLines = 4;
+	if (m_Tape.IsInserted ())
+	{
+		Line.Format (T ("Cinta: |%s|"), m_Tape.GetName ());
+		m_Menu.SetStatusLine (4, Line);
+		unsigned nBlock = m_Tape.GetBlock () + 1, nBlocks = m_Tape.GetBlockCount ();
+		Line.Format (T ("|Bloque %u de %u%s|%s"), nBlock > nBlocks ? nBlocks : nBlock, nBlocks,
+			     m_Tape.IsPlaying () ? T (" (en marcha)") : "",
+			     m_Tape.GetUnsupportedBlocks () > 0 ? T (" *no soportados") : "");
+		m_Menu.SetStatusLine (5, Line);
+		nLines = 6;
+	}
+	for (unsigned i = nLines; i < 8; i++)
 	{
 		m_Menu.SetStatusLine (i, "");
 	}

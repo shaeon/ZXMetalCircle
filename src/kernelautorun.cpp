@@ -224,6 +224,12 @@ void CKernel::AutorunLoad (void)
 		TypistAddText (Name);
 		TypistAdd (K_ENTER, KNONE);
 	}
+	else if (IsSAMActive () && m_Tape.IsInserted ())
+	{
+		ResetMachine ();
+		TypistAdd (K_ENTER, KNONE);		// (de las franjas al BASIC)
+		TypistAddText ("load \"\"\n");
+	}
 	else if (IsSpectrumActive () && m_Tape.IsInserted ())
 	{
 		TModel Model = m_pSpectrum->GetModel ();

@@ -40,6 +40,10 @@ void CKernel::MachineFrame (void)
 		{
 			SendMIDI ();		// el MIDI Out del SAM Coupé
 		}
+		if (IsSAMActive () && m_Tape.IsSelectPending () && !m_Menu.IsOpen ())
+		{
+			OpenTapeSelect ();	// (una cinta con bloque de selección)
+		}
 		return;				// (lo demás es del Spectrum)
 	}
 

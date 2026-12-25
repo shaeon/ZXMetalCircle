@@ -40,6 +40,10 @@ public:
 	// una cinta nueva si no hay ninguna (lo usa la grabación con SAVE)
 	boolean AppendTAPBlock (const u8 *pBlock, unsigned nLength, const char *pName);
 	boolean AppendTZXBlock (const u8 *pBlock, unsigned nLength, const char *pName);	// bloque 0x10
+	// La cabecera de un bloque de TZX con los tiempos de la ROM: el 0x10 o,
+	// con más de 64K (del SAM Coupé), el 0x11. Devuelve cuánto ocupa
+	enum { TZX_HEADER_MAX = 19 };
+	static unsigned TZXHeader (u8 *pHeader, unsigned nLength);
 	boolean IsInserted (void) const		{ return m_nBlocks > 0; }
 	boolean IsTZX (void) const		{ return m_bTZX; }
 	const char *GetName (void) const	{ return m_Name; }
@@ -50,6 +54,7 @@ public:
 	enum TBlockKind
 	{
 		BlockProgram, BlockNumArray, BlockCharArray, BlockBytes,	// cabeceras de la ROM
+		BlockScreen,		// (la SCREEN$ del SAM Coupé)
 		BlockData,		// bloque estándar sin cabecera (flag en nFlag)
 		BlockTurbo, BlockTone, BlockPulses, BlockPureData, BlockDirect, BlockCSW, BlockGDB,
 		BlockPause, BlockStop, BlockGroup, BlockGroupEnd, BlockJump, BlockLoop, BlockLoopEnd,
@@ -66,6 +71,9 @@ public:
 		char Text[48];		// nombre de la cabecera, texto, grupo, título...
 	};
 	boolean GetBlockInfo (unsigned nBlock, TBlockInfo *pInfo) const;
+	// De qué máquina es, por su primera cabecera
+	enum TOwner { OwnerUnknown, OwnerSpectrum, OwnerSAM };
+	TOwner GetOwner (void) const;
 	boolean HasCustomBlocks (void);		// datos que la ROM no lee: un cargador propio
 	void SeekBlock (unsigned nBlock);	// para la cinta al principio de ese bloque
 
@@ -148,7 +156,9 @@ public:
 	// Carga instantánea: siguiente bloque de datos estándar (TAP o TZX 0x10).
 	// Salta los bloques informativos. Devuelve 0 si el siguiente bloque con
 	// señal no es estándar (turbo, tonos...) o si se acabó la cinta.
-	const u8 *GetStandardBlock (unsigned *pLength);
+	// bAnySpeed: también los turbo de bytes enteros, vayan a lo que vayan (la
+	// ROM del SAM Coupé mide la velocidad con el tono guía)
+	const u8 *GetStandardBlock (unsigned *pLength, boolean bAnySpeed = FALSE);
 	void NextBlock (void);
 
 private:

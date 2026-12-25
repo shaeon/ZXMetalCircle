@@ -8,7 +8,7 @@ No conocemos un formato de snapshot común entre los emuladores del SAM Coupé, 
 - **Se carga** como los demás: desde el navegador, la web o un ZIP, también desde otra máquina (pasa al SAM), y con `autorun=`. Si la memoria no es la misma (256K o 512K), cambia a la suya.
 - **Con la disquetera en marcha no se graba**: sale «Espera a que pare la disquetera». Son unos dos segundos desde el último acceso.
 - **Los disquetes no van dentro, solo su nombre.** Al grabar, lo escrito en ellos se guarda antes en sus ficheros. Al cargar, se vuelven a poner los que llevaba, y las unidades que estaban vacías se quedan vacías. Si uno ya no está en la SD, avisa («Falta su disquete: …») y sigue sin él. El contenido no se comprueba: si el juego ha escrito en el disco después, el snapshot verá el disco como está ahora.
-- No se guardan las teclas pulsadas ni el ratón.
+- No se guardan las teclas pulsadas, el ratón ni la cinta.
 
 ## El fichero
 

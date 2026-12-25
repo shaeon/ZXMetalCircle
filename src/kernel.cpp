@@ -2296,9 +2296,7 @@ void CKernel::UpdateStatusLines (void)
 			{
 				pDescription = IsJupiterAceActive () || IsSAMActive () ? (const char *) NotHere : T ("Arrancar el papel (impresora)");
 			}
-			else if (   strcmp (ShortHelp[i].pKey, "F9") == 0
-				 || (IsSAMActive () && (   strcmp (ShortHelp[i].pKey, "F2/F3") == 0	// (aún)
-							|| strcmp (ShortHelp[i].pKey, "F6") == 0)))
+			else if (strcmp (ShortHelp[i].pKey, "F9") == 0)
 			{
 				pDescription = NotHere;
 			}
@@ -2439,17 +2437,22 @@ boolean CKernel::SaveTapeBlock (const u8 *pBlock, unsigned nLength)
 
 boolean CKernel::DoSaveTapeBlock (const u8 *pBlock, unsigned nLength)
 {
-	if (!m_bSDMounted || nLength > 0xFFFF)
+	if (!m_bSDMounted || (nLength > 0xFFFF && !IsSAMActive ()))
 	{
 		return FALSE;
 	}
 
-	if (!m_bSaveTape || !m_Tape.IsInserted ())
+	// El SAM Coupé graba siempre en .TZX: sus bloques pueden pasar de 64K
+	boolean bSaveTZX = m_bSaveTZX || IsSAMActive ();
+	size_t nPath = strlen (m_TapePath);
+	boolean bIsTZX = nPath > 4 && strcasecmp (m_TapePath + nPath - 4, ".tzx") == 0;
+	if (!m_bSaveTape || !m_Tape.IsInserted () || (IsSAMActive () && !bIsTZX))
 	{
-		// Nombre a partir de la cabecera (bloque de 19 bytes con flag 0)
+		// Nombre a partir de la cabecera (bloque de 19 bytes con flag 0; la del
+		// SAM, de 82, con el 1)
 		char Name[16];
 		unsigned n = 0;
-		if (pBlock[0] == 0x00 && nLength == 19)
+		if ((pBlock[0] == 0x00 && nLength == 19) || (IsSAMActive () && pBlock[0] == 0x01 && nLength == 82))
 		{
 			for (unsigned i = 2; i < 12; i++)
 			{
@@ -2480,7 +2483,7 @@ boolean CKernel::DoSaveTapeBlock (const u8 *pBlock, unsigned nLength)
 
 		CString Path;
 		FILINFO Info;
-		const char *pExt = m_bSaveTZX ? "tzx" : "tap";
+		const char *pExt = bSaveTZX ? "tzx" : "tap";
 		Path.Format ("SD:/saves/%s.%s", Name, pExt);
 		for (unsigned nTry = 2; f_stat (Path, &Info) == FR_OK; nTry++)
 		{
@@ -2498,7 +2501,7 @@ boolean CKernel::DoSaveTapeBlock (const u8 *pBlock, unsigned nLength)
 		m_Tape.Eject ();
 
 		// un .TZX nuevo empieza con su cabecera
-		if (m_bSaveTZX && !WriteFile (m_TapePath, (const u8 *) "ZXTape!\x1A\x01\x14", 10, FALSE))
+		if (bSaveTZX && !WriteFile (m_TapePath, (const u8 *) "ZXTape!\x1A\x01\x14", 10, FALSE))
 		{
 			ShowMessage (T ("Error al grabar en la SD"));
 			return FALSE;
@@ -2507,17 +2510,12 @@ boolean CKernel::DoSaveTapeBlock (const u8 *pBlock, unsigned nLength)
 
 	boolean bTZXFile = strcasecmp (m_TapePath + strlen (m_TapePath) - 4, ".tzx") == 0;
 
-	// .TAP: longitud + bloque; .TZX: bloque 0x10 (pausa de 1 s) + longitud + bloque
-	u8 Header[5];
+	// .TAP: longitud + bloque; .TZX: bloque 0x10 (pausa de 1 s; o 0x11) + longitud + bloque
+	u8 Header[CTape::TZX_HEADER_MAX];
 	unsigned nHeader;
 	if (bTZXFile)
 	{
-		Header[0] = 0x10;
-		Header[1] = 1000 & 0xFF;
-		Header[2] = 1000 >> 8;
-		Header[3] = nLength & 0xFF;
-		Header[4] = nLength >> 8;
-		nHeader = 5;
+		nHeader = CTape::TZXHeader (Header, nLength);
 	}
 	else
 	{
@@ -2766,6 +2764,10 @@ void CKernel::StartEarInput (void)
 	{
 		m_EarInput.SetEnabled (TRUE);
 		m_pSpectrum->SetEarInput (&m_EarInput);
+		if (m_pSAM != 0)
+		{
+			m_pSAM->SetEarInput (&m_EarInput);
+		}
 		m_Logger.Write (FromKernel, LogNotice, "Entrada de cinta: %s", pEar);
 	}
 }
@@ -4091,6 +4093,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 		{
 			m_pJupiterAce->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
 		}
+		if (m_pSAM != 0)
+		{
+			m_pSAM->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
+		}
 	}
 	else if (strcmp (pKey, "tapeaccel") == 0)	m_pSpectrum->SetLoaderAcceleration (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "diskaccel") == 0)
@@ -4239,6 +4245,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	{
 		m_pSpectrum->SetTapeMode (strcmp (pValue, "flash") == 0 ? TapeModeFlash
 					  : (strcmp (pValue, "normal") == 0 ? TapeModeNormal : TapeModeFast));
+		ApplyTapeMode ();
 		if (m_pZX81Machine != 0)
 		{
 			m_pZX81Machine->SetRealLoad (strcmp (pValue, "normal") == 0);
@@ -4251,6 +4258,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "savetrap") == 0)
 	{
 		m_pSpectrum->SetSaveHandler (m_bSDMounted && strcmp (pValue, "1") == 0 ? this : 0);
+		if (m_pSAM != 0)
+		{
+			m_pSAM->SetSaveHandler (m_bSDMounted && strcmp (pValue, "1") == 0 ? this : 0);
+		}
 		ConfigureZX81Save ();	// (el ZX80/ZX81 y el Ace de verdad)
 	}
 	else if (strcmp (pKey, "savefmt") == 0)		m_bSaveTZX = strcmp (pValue, "tzx") == 0;
@@ -5175,6 +5186,7 @@ void CKernel::UpdateUnitLines (void)
 	m_Menu.SetSAMDrives (IsSAMActive ());
 	if (IsSAMActive ())
 	{
+		m_Menu.SetUnitLine (UNIT_TAPE, m_Tape.IsInserted () ? m_Tape.GetName () : "");
 		for (unsigned i = 0; i < SAM_DRIVES; i++)
 		{
 			m_Menu.SetUnitLine (UNIT_DISK_A + i, !m_pSAM->HasDisk (i) ? "" :
@@ -5240,7 +5252,7 @@ void CKernel::MountUnitNow (unsigned nUnit, const char *pPath)
 {
 	if (nUnit == UNIT_TAPE)
 	{
-		LoadTape (pPath);
+		LoadTape (pPath, TRUE);
 	}
 	else if (IS_UNIT_DISK (nUnit))
 	{
@@ -5272,7 +5284,7 @@ void CKernel::EjectUnit (unsigned nUnit)
 	{
 		if (m_Tape.IsInserted ())
 		{
-			m_pSpectrum->TapeStop ();
+			MachineTapeStop ();
 			m_Tape.Eject ();
 			ShowMessage (T ("Cinta sacada"));
 		}
@@ -6816,7 +6828,7 @@ void CKernel::ToggleRecording (boolean bEarInput)
 			memcpy (pTZX + sizeof Header, pData, nLength);
 			if (m_Tape.InsertTZX (pTZX, sizeof Header + nLength, (const char *) Path + 10))
 			{
-				m_pSpectrum->TapeInserted ();
+				MachineTapeInserted ();
 				strncpy (m_TapePath, Path, sizeof m_TapePath - 1);
 				m_TapePath[sizeof m_TapePath - 1] = '\0';
 				m_bSaveTape = FALSE;
@@ -7334,7 +7346,7 @@ boolean CKernel::SaveSnapshot (int nFormat)
 	char Base[32];
 	unsigned n = 0;
 	const char *pTapeName = m_Tape.IsInserted () ? m_Tape.GetName () : "";
-	if (IsSAMActive ())				// (el de su disquete)
+	if (IsSAMActive () && m_SAMPath[0][0] != '\0')	// (el de su disquete)
 	{
 		const char *pSlash = strrchr (m_SAMPath[0], '/');
 		pTapeName = pSlash != 0 ? pSlash + 1 : "";
@@ -7391,7 +7403,7 @@ boolean CKernel::SaveSnapshot (int nFormat)
 }
 
 // La pregunta de F8 con la ULAplus en uso
-boolean CKernel::LoadTape (const char *pPath)
+boolean CKernel::LoadTape (const char *pPath, boolean bUnit)
 {
 	int nSourceSize = SourceSize (pPath);
 	if (nSourceSize < 0)
@@ -7476,8 +7488,28 @@ boolean CKernel::LoadTape (const char *pPath)
 				pName, m_Tape.GetUnsupportedBlocks ());
 	}
 
-	m_pSpectrum->TapeInserted ();
-	PokeSetGame (pPath, PokeGameTape);
+	// una cinta del SAM Coupé pasa a él; una del Spectrum, con el SAM en marcha,
+	// al Spectrum, salvo desde Unidades (el SAM también las lee)
+	CTape::TOwner Owner = m_Tape.GetOwner ();
+	if (Owner == CTape::OwnerSAM && !IsSAMActive ())
+	{
+		if (!StartSAM ())
+		{
+			m_Tape.Eject ();
+			return FALSE;
+		}
+		SyncSetting ("model");
+	}
+	else if (Owner == CTape::OwnerSpectrum && IsSAMActive () && !bUnit)
+	{
+		StopRealZX81 ();
+		SyncSetting ("model");
+	}
+	MachineTapeInserted ();
+	if (!IsSAMActive ())
+	{
+		PokeSetGame (pPath, PokeGameTape);
+	}
 
 	strncpy (m_TapePath, pPath, sizeof m_TapePath - 1);
 	m_TapePath[sizeof m_TapePath - 1] = '\0';
@@ -7489,7 +7521,10 @@ boolean CKernel::LoadTape (const char *pPath)
 	Message.Format (T ("Cinta: %s"), pName);
 	ShowMessage (Message);
 
-	CheckTapeModel ();
+	if (!IsSAMActive ())
+	{
+		CheckTapeModel ();
+	}
 
 	return TRUE;
 }
@@ -7809,7 +7844,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 			// cuando el programa la lee
 			unsigned nBlock = m_Menu.GetSelectedTapeBlock ();
 			m_Tape.SeekBlock (nBlock);
-			m_pSpectrum->TapeInserted ();
+			MachineTapeInserted ();
 			CString Message;
 			Message.Format (T ("Cinta en el bloque %u"), nBlock + 1);
 			ShowMessage (Message);
@@ -8001,12 +8036,12 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		else if (Result == MenuResultChoice)
 		{
 			m_Tape.Select (m_Menu.GetChoice ());	// bloque 0x28: sigue la carga
-			m_pSpectrum->TapePlay ();
+			MachineTapePlay ();
 		}
 		else if (Result == MenuResultChoiceCancel)
 		{
 			m_Tape.CancelSelect ();
-			m_pSpectrum->TapePlay ();
+			MachineTapePlay ();
 		}
 		else if (Result == MenuResultReboot)
 		{
@@ -8159,18 +8194,9 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		return;
 	}
 
-	// F6 con el SAM Coupé: sus cintas aún no van
-	if (Action == ActionTapeMode && IsSAMActive ())
-	{
-		SpectrumOnly ();
-		return;
-	}
-
 	// Con otra máquina (el ZX81), lo que solo es del Spectrum se avisa
 	switch (Action)
 	{
-	case ActionTapePlayStop:
-	case ActionTapeRewind:
 	case ActionNMI:
 	case ActionPokes:
 	case ActionPokeManual:
@@ -8190,7 +8216,9 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		}
 		break;
 
-	case ActionBlankDisk:				// (el SAM Coupé también lleva disquetes)
+	case ActionTapePlayStop:			// (el SAM Coupé también lleva cintas
+	case ActionTapeRewind:				//  y disquetes)
+	case ActionBlankDisk:
 	case ActionEjectDisks:
 	case ActionUnits:
 		if (!IsSAMActive () && !SpectrumOnly ())
@@ -8249,12 +8277,12 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		}
 		else if (m_Tape.IsPlaying ())
 		{
-			m_pSpectrum->TapeStop ();
+			MachineTapeStop ();
 			ShowMessage (T ("Cinta parada"));
 		}
 		else
 		{
-			m_pSpectrum->TapePlay ();
+			MachineTapePlay ();
 			ShowMessage (m_Tape.IsPlaying () ? T ("Cinta en marcha") : T ("Fin de la cinta"));
 		}
 		break;
@@ -8302,7 +8330,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 
 	case ActionTapeMode:
 		m_pSpectrum->SetTapeMode ((TTapeMode) ((m_pSpectrum->GetTapeMode () + 1) % TapeModeCount));
-		if (!IsSpectrumActive () && m_pSpectrum->GetTapeMode () == TapeModeFast)
+		if (!IsSpectrumActive () && !IsSAMActive () && m_pSpectrum->GetTapeMode () == TapeModeFast)
 		{
 			// (el ZX81 y el ZX80: instantánea o real)
 			m_pSpectrum->SetTapeMode (TapeModeNormal);
@@ -8310,6 +8338,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		Message.Format (T ("Carga: %s"), T (TapeModeNames[m_pSpectrum->GetTapeMode ()]));
 		ShowMessage (Message);
 		SyncSetting ("tape");
+		ApplyTapeMode ();
 		if (m_pZX81Machine != 0)
 		{
 			m_pZX81Machine->SetRealLoad (m_pSpectrum->GetTapeMode () == TapeModeNormal);

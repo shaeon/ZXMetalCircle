@@ -688,6 +688,136 @@ static void TestState (void)
 	delete B;
 }
 
+// ---------------------------------------------------------------------------
+// Las cintas, con la ROM: SAVE a una cinta nueva y volver a cargarlo
+
+static CTape Tape;
+static class CSaver : public CTapeSaveHandler
+{
+public:
+	boolean SaveTapeBlock (const u8 *pBlock, unsigned nLength) override
+		{ return Tape.AppendTZXBlock (pBlock, nLength, "prueba.tzx"); }
+} Saver;
+
+static void TypeText (const char *p)
+{
+	for (; *p != '\0'; p++)
+	{
+		u8 Raw[6] = {(u8) (  *p >= 'a' && *p <= 'z' ? 4 + *p - 'a' : *p >= '1' && *p <= '9' ? 0x1E + *p - '1' : *p == '0' ? 0x27
+				   : *p == '"' ? 0x34 : *p == ',' ? 0x36 : *p == '\n' ? HID_KEY_ENTER : HID_KEY_SPACE)};
+		In.UpdateFromReport (0, Raw);
+		run (4);
+		Raw[0] = 0;
+		In.UpdateFromReport (0, Raw);
+		run (4);
+	}
+}
+
+static void TestTape (void)
+{
+	const unsigned nLength = 70000, nFrom = 9 * SAM_PAGE_SIZE + 5;	// (163845 en el BASIC)
+	S->SetRAMSize (512);
+	S->SetTape (&Tape);
+	S->UseTape ();
+	S->SetSaveHandler (&Saver);
+	run (400);
+	TypeText ("\n");
+	u8 *pData = S->GetPage (0) + nFrom;
+	for (unsigned i = 0; i < nLength; i++) pData[i] = i * 13 + (i >> 8);
+	TypeText ("save \"largo\" code 163845,70000\n");
+	run (50);
+	if (Tape.GetBlockCount () == 0) TypeText (" ");		// (pide una tecla)
+	run (50);
+	CTape::TBlockInfo H, D;
+	memset (&H, 0, sizeof H);
+	memset (&D, 0, sizeof D);
+	Tape.GetBlockInfo (0, &H);
+	Tape.GetBlockInfo (1, &D);
+	printf ("  %u bloques: %u '%s' %u,%u; %u %u\n", Tape.GetBlockCount (), H.Kind, H.Text, H.nStart, H.nLength, D.Kind, D.nLength);
+	chk ("SAVE: la cabecera y 70000 bytes, en un TZX; y en la lista, su nombre", Tape.GetBlockCount () == 2
+	     && H.Kind == CTape::BlockBytes && strncmp (H.Text, "largo", 5) == 0 && H.nStart == 163845 && H.nLength == nLength
+	     && D.Kind == CTape::BlockTurbo && D.nLength == nLength + 2 && Tape.GetOwner () == CTape::OwnerSAM);
+
+	auto Load = [&] (TTapeMode Mode, const char *pText, unsigned nMax, unsigned *pFrames, bool *pSound) -> bool
+	{
+		memset (pData - 4, 0xAA, nLength + 8);
+		S->SetTapeMode (Mode);
+		Tape.Rewind ();
+		S->TapeInserted ();
+		TypeText (pText);
+		*pFrames = 0;
+		*pSound = false;
+		while (*pFrames < nMax && (!Tape.IsAtEnd () || Tape.IsPlaying ()))
+		{
+			S->RunFrame ();
+			const s16 *q = S->GetAudio ()->GetBuffer ();
+			for (unsigned i = 2; i < S->GetAudio ()->GetFrameCount () * 2; i++) *pSound = *pSound || q[i] - q[i - 2] > 500;
+			S->GetAudio ()->ClearBuffer ();
+			++*pFrames;
+		}
+		run (120);
+		unsigned nBad = 0;
+		for (unsigned i = 0; i < nLength; i++) nBad += pData[i] != (u8) (i * 13 + (i >> 8));
+		if (nBad != 0) printf ("  %u mal\n", nBad);
+		return nBad == 0 && pData[-1] == 0xAA && pData[nLength] == 0xAA;
+	};
+	unsigned nFrames;
+	bool bSound;
+	bool bOK = Load (TapeModeFlash, "load \"\" code\n", 200, &nFrames, &bSound);
+	chk ("LOAD al instante", bOK && nFrames < 100 && !bSound);
+	S->GetAudio ()->SetTapeSound (TRUE);
+	bOK = Load (TapeModeNormal, "load \"\" code\n", 40000, &nFrames, &bSound);
+	printf ("  de verdad: %u cuadros\n", nFrames);
+	chk ("LOAD de verdad: igual, con su tiempo, su sonido, y la cinta para sola", bOK && bSound && nFrames > 20000 && nFrames < 28000 && !Tape.IsPlaying ());
+
+	// VERIFY, bien y mal; y un bloque estropeado
+	S->SetTapeMode (TapeModeFlash);
+	auto Verify = [&] (void) { Tape.Rewind (); S->TapeInserted (); TypeText ("cls\nverify \"\" code\n"); run (60); return S->GetPage (0)[0x5C3A - 0x4000]; };	// ERRNR
+	u8 nGood = Verify ();
+	pData[69000] ^= 1;
+	u8 nBad = Verify ();
+	printf ("  VERIFY: %u, %u\n", nGood, nBad);
+	chk ("VERIFY al instante: bien, y con un byte cambiado, error 19", nGood == 0 && nBad == 19);
+
+	// F2 la para: hasta el siguiente LOAD
+	S->SetTapeMode (TapeModeNormal);
+	Tape.Rewind ();
+	S->TapeInserted ();
+	TypeText ("cls\nload \"\" code\n");
+	run (50);
+	bool bStarted = Tape.IsPlaying ();
+	S->TapeStop ();
+	run (100);
+	bool bHeld = !Tape.IsPlaying ();
+	S->TapePlay ();
+	run (10);
+	chk ("arranca con LOAD; parada a mano, no arranca hasta mandarlo", bStarted && bHeld && Tape.IsPlaying ());
+	S->TapeStop ();
+
+	// una cinta del Spectrum: su cabecera de 17 bytes y su bloque
+	S->SetRAMSize (512);
+	run (400);
+	TypeText ("\n");
+	Tape.Eject ();
+	static u8 ZX[302] = {0x00, 3, 'z', 'x', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', 44, 1, 0, 128, 0, 0};
+	u8 nParity = 0;
+	for (int i = 0; i < 18; i++) nParity ^= ZX[i];
+	ZX[18] = nParity;
+	Tape.AppendTAPBlock (ZX, 19, "zx.tap");
+	ZX[0] = nParity = 0xFF;
+	for (int i = 0; i < 300; i++) { ZX[1 + i] = i * 3; nParity ^= ZX[1 + i]; }
+	ZX[301] = nParity;
+	Tape.AppendTAPBlock (ZX, 302, "zx.tap");
+	Tape.Rewind ();
+	S->TapeInserted ();
+	S->SetTapeMode (TapeModeFlash);
+	TypeText ("load \"\" code 163845\n");
+	run (50);
+	chk ("una cinta del Spectrum (LOAD \"\" CODE)", Tape.GetOwner () == CTape::OwnerSpectrum && memcmp (S->GetPage (0) + nFrom, ZX + 1, 300) == 0);
+	S->SetSaveHandler (0);
+	Tape.Eject ();
+}
+
 int main (void)
 {
 	S = new CSAMCoupe (&Kbd);
@@ -898,6 +1028,7 @@ int main (void)
 		run (1);
 		chk ("y al cuadro siguiente, quieto", (p[4] & 15) == 0 && (p[7] & 15) == 0);
 		Kbd.SetMousePresent (FALSE);
+		TestTape ();
 	}
 	TestDisks ();
 	TestSAA ();

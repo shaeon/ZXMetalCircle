@@ -138,7 +138,7 @@ private:
 	void ResetMachine (void);		// F12, Alt+R y el pulsador
 	void HandleKeyEvent (const TKeyEvent &rEvent);
 	void UpdateKeyRepeat (void);		// repetición de los cursores en los menús
-	boolean LoadTape (const char *pPath);
+	boolean LoadTape (const char *pPath, boolean bUnit = FALSE);	// (bUnit: solo ponerla)
 	boolean LoadSnapshot (const char *pPath);
 	// ZIP: cintas y snapshots al vuelo, discos y Microdrive a SD:/tmp
 	void LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *pMenu, boolean bReset);
@@ -174,6 +174,11 @@ private:
 	void ConfigureJupiterAce (void);		// sus opciones (aceram=), con reset
 	// El SAM Coupé (kernelsam.cpp, samcoupe.h): otra máquina
 	boolean StartSAM (void);
+	// La cinta (m_Tape), en la máquina que la usa: el Spectrum o el SAM Coupé
+	void MachineTapePlay (void);
+	void MachineTapeStop (void);
+	void MachineTapeInserted (void);
+	void ApplyTapeMode (void);
 	boolean IsSAMActive (void) const		{ return m_pMachine == m_pSAM && m_pSAM != 0; }
 	boolean IsSAMROMPresent (void);
 	void ConfigureSAM (void);			// sus opciones (samram=), con reset

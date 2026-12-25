@@ -75,6 +75,14 @@ void CKernel::SetMachine (CMachine *pMachine)
 		return;
 	}
 	m_pMachine = pMachine;
+	if (pMachine == m_pSpectrum)	// (la cinta, si la hay, sigue puesta)
+	{
+		m_pSpectrum->UseTape ();
+	}
+	else if (m_pSAM != 0 && pMachine == m_pSAM)
+	{
+		m_pSAM->UseTape ();
+	}
 	SetFileTypes (m_pMachine->GetFileTypes ());
 	m_Input.SetMachineInput (m_pMachine->GetInput ());
 	m_Keyboard.ReleaseAll ();

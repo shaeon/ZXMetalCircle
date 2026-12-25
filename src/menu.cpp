@@ -347,6 +347,7 @@ static void FormatTapeBlock (const CTape *pTape, unsigned nBlock, CString *pLine
 	case CTape::BlockNumArray:	Text.Format (T ("Matriz numérica: %s"), Info.Text);		break;
 	case CTape::BlockCharArray:	Text.Format (T ("Matriz de caracteres: %s"), Info.Text);	break;
 	case CTape::BlockBytes:		Text.Format (T ("Bytes: %s %u,%u"), Info.Text, Info.nStart, Info.nLength);	break;
+	case CTape::BlockScreen:	Text.Format (T ("Pantalla: %s"), Info.Text);			break;
 	case CTape::BlockData:
 		if (Info.nFlag == 0xFF)	Text.Format (T ("  datos (%u bytes)"), Info.nLength);
 		else			Text.Format (T ("  datos, flag %02X (%u bytes)"), Info.nFlag, Info.nLength);
@@ -389,6 +390,7 @@ unsigned CMenu::UnitOrder (unsigned *pOrder) const
 	unsigned n = 0;
 	if (m_bSAMDrives)
 	{
+		pOrder[n++] = UNIT_TAPE;
 		pOrder[n++] = UNIT_DISK_A;
 		pOrder[n++] = UNIT_DISK_B;
 		return n;
@@ -2739,7 +2741,7 @@ void CMenu::Draw (TPixel *pScreen)
 		unsigned Order[UNIT_COUNT];
 		unsigned nUnits = UnitOrder (Order);
 		if (   (m_nUnitSelected >= UNIT_DISK_C && !m_bFourDrives)
-		    || (m_bSAMDrives && !IS_UNIT_DISK (m_nUnitSelected)))
+		    || (m_bSAMDrives && m_nUnitSelected != UNIT_TAPE && !IS_UNIT_DISK (m_nUnitSelected)))
 		{
 			m_nUnitSelected = Order[0];
 		}
@@ -2747,7 +2749,7 @@ void CMenu::Draw (TPixel *pScreen)
 		{
 			unsigned i = Order[nPos];
 			CString Label;
-			if (m_bSAMDrives)
+			if (m_bSAMDrives && i != UNIT_TAPE)
 			{
 				Label = i == UNIT_DISK_A ? T ("Disquete 1:") : T ("Disquete 2:");
 			}

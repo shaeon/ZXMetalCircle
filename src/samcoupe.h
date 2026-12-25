@@ -46,6 +46,9 @@
 #include "debugtarget.h"
 #include "wd1772.h"
 #include "saa1099.h"
+#include "tape.h"
+#include "tapedeck.h"
+#include "earinput.h"
 #include "zxkeyboard.h"
 
 #define SAM_CLOCK		6000000
@@ -134,7 +137,8 @@ public:
 	unsigned GetClockFreq (void) const override
 		{ return m_bExactSpeed ? SAM_CLOCK : SAM_FRAME_TSTATES * 50; }
 	unsigned GetFrameTstates (void) const override	{ return SAM_FRAME_TSTATES; }
-	boolean IsAccelerating (void) const override	{ return m_bDiskAccel && IsDiskBusy (); }
+	boolean IsAccelerating (void) const override
+		{ return (m_bDiskAccel && IsDiskBusy ()) || (m_TapeMode != TapeModeNormal && m_pTape != 0 && m_pTape->IsPlaying ()); }
 	CMachineInput *GetInput (void) override		{ return &m_Keyboard; }
 	const TFileType *GetFileTypes (void) const override;
 	// Snapshots: el .ssn, un formato nuestro (samstate.cpp, docs/14_sam_snapshot.md)
@@ -169,6 +173,17 @@ public:
 	// DOS», como la de verdad): al ir a decirlo, se cambia el disco por uno
 	// con él, se repite el arranque y se devuelve el suyo
 	void SetBootDOS (const u8 *pCode, unsigned nSize, const char *pName);
+	// Las cintas (samtape.cpp): la del Spectrum, que es de quien llama. UseTape,
+	// al pasar a esta máquina (el reloj de la cinta es el suyo)
+	void SetTape (CTape *pTape);
+	void UseTape (void);
+	void SetTapeMode (TTapeMode Mode)		{ m_TapeMode = Mode; }
+	void SetSaveHandler (CTapeSaveHandler *pHandler)	{ m_pSaveHandler = pHandler; }	// 0: SAVE «al aire»
+	void SetEarInput (CEarInput *pEarInput)		{ m_pEarInput = pEarInput; m_Audio.SetEarInput (pEarInput); }
+	void TapePlay (void);
+	void TapeStop (void);				// a mano
+	void TapeInserted (void);			// (o rebobinada)
+
 	// MIDI Out: los bytes que ha mandado, para sacarlos fuera (SetMIDIOut: si
 	// hay por dónde). El SAM los da por enviados igual
 	void SetMIDIOut (boolean bOn)			{ m_bMIDIOut = bOn; m_nMIDIOut = m_nMIDIIn; }
@@ -248,10 +263,18 @@ private:
 	void OutBorder (u8 nValue);
 	void RestoreBeeper (void);		// el altavoz, según el borde
 	void OutVMPR (u8 nValue);
+	void OutHMPR (u8 nValue);
 	void AsicData (u8 Data[4]) const;	// lo que lee el ASIC ahora mismo
 	void SetDisk (unsigned nUnit, CRawFloppy *pDisk);
 	void RemoveBootDOS (void);
 	u64 Now (void) const			{ return m_nFrameStart + m_nTstates; }
+	void FindTapeROM (void);
+	boolean IsTapeReady (void) const;	// puesta, parada y por leer
+	void CountTapeRead (uint16_t nPort);
+	void EndTapeFrame (void);
+	boolean TapeTrap (uint16_t nAddress);
+	boolean LoadTrap (void);
+	boolean SaveTrap (void);
 	u8 ReadMouse (void);			// el siguiente de sus nueve valores
 	boolean IsMIDIBusy (void) const		{ return m_nTstates < m_nMIDIInt + MIDI_BUSY_TSTATES; }
 	u8 LightPen (boolean bLine) const;	// los puertos F8 (LPEN) y 1F8 (HPEN)
@@ -300,6 +323,17 @@ private:
 	boolean m_bBootDOSIn;			// está puesto en la unidad 1
 	u16 m_nROMBoot;				// BOOTEX, en la ROM (0: no se conoce)
 	unsigned m_nBootFrames;			// los que quedan para que arranque el disco
+	// las cintas
+	CTape *m_pTape;
+	CEarInput *m_pEarInput;
+	CTapeSaveHandler *m_pSaveHandler;
+	TTapeMode m_TapeMode;
+	boolean m_bTapeHeld;			// parada a mano: no arranca sola
+	unsigned m_nTapeFrames;			// para arrancarla o pararla
+	unsigned m_nTapeReads;			// lecturas de un cargador en este cuadro
+	u16 m_nTapePC, m_nTapePort;		// la última
+	u8 m_TapeRegs[6];
+	u16 m_nROMLoadStart, m_nROMLoadExit, m_nROMLoadFail, m_nROMSave;	// (0: no se conocen)
 	// el ratón
 	CZXKeyboard *m_pPorts;			// (de donde salen sus movimientos)
 	u64 m_nMouseAt;				// la última lectura

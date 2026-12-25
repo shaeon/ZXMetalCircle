@@ -1162,9 +1162,8 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	{
 		return TRUE;
 	}
-	if (   bSAM				// (sus cintas aún no van)
-	    && (   strcmp (pKey, "tape") == 0 || strcmp (pKey, "tapesound") == 0 || strcmp (pKey, "tapeaccel") == 0
-		|| strcmp (pKey, "savetrap") == 0 || strcmp (pKey, "zx81save") == 0))
+	// en las cintas del SAM, ni «Acelerar cargadores» ni «Modo del SAVE»
+	if (bSAM && (strcmp (pKey, "tapeaccel") == 0 || strcmp (pKey, "zx81save") == 0))
 	{
 		return FALSE;
 	}

@@ -35,6 +35,10 @@ static_assert (SAM_CELLS * 8 == SCREEN_WIDTH && SAM_BORDER_CELLS * 8 == BORDER_L
 static const TFileType SAMFileTypes[] =
 {
 	{".ssn", FileSnapshot},
+	{".tap", FileTape},
+	{".tzx", FileTape},
+	{".pzx", FileTape},
+	{".csw", FileTape},
 	{".mgt", FileDisk},
 	{".sad", FileDisk},
 	{".dsk", FileDisk},
@@ -450,6 +454,19 @@ CSAMCoupe::CSAMCoupe (CZXKeyboard *pKeyboard)
 	m_bBootDOSIn (FALSE),
 	m_nROMBoot (0),
 	m_nBootFrames (0),
+	m_pTape (0),
+	m_pEarInput (0),
+	m_pSaveHandler (0),
+	m_TapeMode (TapeModeFlash),
+	m_bTapeHeld (FALSE),
+	m_nTapeFrames (0),
+	m_nTapeReads (0),
+	m_nTapePC (0),
+	m_nTapePort (0),
+	m_nROMLoadStart (0),
+	m_nROMLoadExit (0),
+	m_nROMLoadFail (0),
+	m_nROMSave (0),
 	m_pPorts (pKeyboard),
 	m_nMouseAt (0),
 	m_nMouseByte (0),
@@ -481,6 +498,7 @@ CSAMCoupe::CSAMCoupe (CZXKeyboard *pKeyboard)
 	memset (m_CLUT, 0, sizeof m_CLUT);
 	memset (m_Keys, 0, sizeof m_Keys);
 	memset (m_Mouse, 0xFF, sizeof m_Mouse);
+	memset (m_TapeRegs, 0, sizeof m_TapeRegs);
 	m_pRAM = new u8[SAM_PAGES * SAM_PAGE_SIZE];
 	m_pFront = new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT];
 	m_pBack = new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT];
@@ -535,6 +553,7 @@ void CSAMCoupe::SetROM (const u8 *pROM)
 	{
 		memset (m_ROM, 0xFF, sizeof m_ROM);
 	}
+	FindTapeROM ();
 	PowerOn ();
 }
 
@@ -564,6 +583,11 @@ const TFileType *CSAMCoupe::GetFileTypes (void) const
 // detrás. Aquí solo se mira al llegar a esa dirección
 uint8_t CSAMCoupe::breakpoint (uint16_t address, uint8_t opcode)
 {
+	if (address >= 0xC000)				// la cinta (ROM1: samtape.cpp)
+	{
+		return   m_nSection[3] == SectionROM1 && TapeTrap (address)
+		       ? m_pRead[m_CPU.getRegPC () >> 14][m_CPU.getRegPC () & 0x3FFF] : opcode;
+	}
 	if (address != 0x0008 || (m_nLMPR & 0x20) || m_pBootDOS == 0)
 	{
 		return opcode;
@@ -1195,6 +1219,10 @@ void CSAMCoupe::RunFrame (void)
 	{
 		m_pDebug->SkipNext ();
 	}
+	if (!m_bFrameOpen)
+	{
+		m_Audio.SetFrameStart (m_nFrameStart);	// (la cinta va con el tiempo de siempre)
+	}
 	m_bFrameOpen = TRUE;
 	while (m_nTstates < SAM_FRAME_TSTATES)
 	{
@@ -1234,6 +1262,7 @@ void CSAMCoupe::RunFrame (void)
 	}
 
 	m_Audio.EndFrame (SAM_FRAME_TSTATES);
+	EndTapeFrame ();
 	for (unsigned i = 0; i < SAM_DRIVES; i++)
 	{
 		m_pFDC[i]->Sync (Now ());
@@ -1470,6 +1499,25 @@ uint8_t CSAMCoupe::inPort (uint16_t port)
 				}
 			}
 			nValue = (~nKeys & 0x1F) | 0x40 | (m_nBorder & 0x80);
+			if (m_pTape != 0 && m_pTape->IsInserted ())
+			{
+				CountTapeRead (port);
+			}
+			if (m_pTape != 0 && m_pTape->IsPlaying ())
+			{
+				m_Audio.AdvanceTo (m_nTstates);
+				if (!m_pTape->GetEarBit (Now ()))
+				{
+					nValue &= ~0x40;
+				}
+			}
+			else if (m_pEarInput != 0 && m_pEarInput->IsEnabled () && m_pEarInput->IsActive ())
+			{
+				if (!m_pEarInput->GetLevel (m_nTstates))	// un casete de verdad
+				{
+					nValue &= ~0x40;
+				}
+			}
 		}
 		break;
 	}
@@ -1539,6 +1587,16 @@ void CSAMCoupe::OutBorder (u8 nValue)
 		FillCells (m_nDrawLine, m_nDrawCell, m_nDrawCell + 1, m_Color[((nValue & 0x20) >> 2) | (nValue & 7)]);
 		m_nDrawCell++;
 	}
+}
+
+void CSAMCoupe::OutHMPR (u8 nValue)
+{
+	if ((m_nVMPR & 0x60) == 0x40 && ((m_nHMPR ^ nValue) & 0x60))
+	{
+		RenderTo (m_nTstates);		// (los colores del modo 3)
+	}
+	m_nHMPR = nValue;
+	UpdatePaging ();
 }
 
 void CSAMCoupe::RestoreBeeper (void)
@@ -1635,12 +1693,7 @@ void CSAMCoupe::outPort (uint16_t port, uint8_t value)
 			break;
 
 		case 0xFB:
-			if ((m_nVMPR & 0x60) == 0x40 && ((m_nHMPR ^ value) & 0x60))
-			{
-				RenderTo (m_nTstates);	// (los colores del modo 3)
-			}
-			m_nHMPR = value;
-			UpdatePaging ();
+			OutHMPR (value);
 			break;
 
 		case 0xFC:
