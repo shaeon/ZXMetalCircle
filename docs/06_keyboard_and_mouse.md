@@ -138,7 +138,7 @@ The Recreated ZX Spectrum (Elite Systems, 2013) is a replica of the rubber-key 4
 
 ## Kempston mouse
 
-A connected (hot-plugged) USB mouse works as a Kempston mouse. As in ZXBaremulator, it is only active when the selected joystick is **not** Kempston, because they share ports. If no mouse is connected, the ports do not respond, so programs that detect it do not find it.
+A connected (hot-plugged) USB mouse works as a Kempston mouse. As in ZXBaremulator, it is only active when the selected joystick is **not** Kempston, because they share ports. If no mouse is connected, the ports do not respond, so programs that detect it do not find it. On the SAM Coupé it acts as that machine's own, different mouse (guide 12), with any joystick.
 
 If the pointer moves too fast (it happens with high-DPI mice), lower the **Mouse sensitivity** in the settings (page 4, Keyboard; `mousesens=` in `cmdline.txt`): from 10 % to 200 % in steps of 10; 100 % is the movement as is. It applies at once.
 

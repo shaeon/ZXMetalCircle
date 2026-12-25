@@ -134,13 +134,15 @@ Al volver a **HDMI** se quitan `sdtv_mode`, `sdtv_aspect`, `hdmi_ignore_hotplug`
 
 El 128K, el 128K español, el +2, el +2A, el +3 y el +3e tienen un conector RS232/MIDI que manda MIDI (solo de salida). La señal es el bit 2 del puerto de E/S del AY (el registro 14) y la ROM y los programas mandan cada byte por programa, bit a bit, a 31250 baudios (8N1). Lo usa el `PLAY` del BASIC 128 con la orden `Y` (el canal MIDI: `PLAY "Y1cde"` toca en el AY y manda las notas al canal 1), y programas como el ZX MIDI Player.
 
-El emulador mira esa línea con su t-state exacto, saca los bytes como un receptor serie y los manda fuera de la Pi. Se elige en «Salida MIDI» de «Periféricos» (o `midi=`; por defecto no), solo en esos modelos (en los demás sale en gris), y se aplica al reiniciar la Pi:
+El emulador mira esa línea con su t-state exacto, saca los bytes como un receptor serie y los manda fuera de la Pi. Se elige en «Salida MIDI» de «Periféricos» (o `midi=`; por defecto no), solo en esos modelos y en el SAM Coupé (en los demás sale en gris), y se aplica al reiniciar la Pi:
 
 - **USB** (`midi=usb`): al primer aparato USB MIDI que se enchufe, un sintetizador o un interfaz USB-MIDI (se puede enchufar con el emulador en marcha). Se mandan los mensajes enteros (con el «running status» completado).
 - **Serie por el GPIO14** (`midi=gpio14`, pin 8; en todas las Pi): el puerto serie a 31250 baudios. Sin registro por el puerto serie, que usa ese pin.
 - **Serie por el GPIO8** (`midi=gpio8`, pin 24; solo en la Pi 4 y la 5, que tienen más puertos serie): deja el GPIO14 para el registro. No con el teclado del +3, que usa el GPIO8.
 
 Para la salida serie hace falta un conector MIDI (DIN de 5 patillas, hembra) y dos resistencias, como pide la especificación MIDI para 3,3 V: del pin del GPIO, una de **10 Ω** a la patilla **5** del DIN; de **3,3 V** (pin 1 o 17), una de **33 Ω** a la patilla **4**; y la patilla **2** a masa. La tabla de los GPIO está en [03_gpio_es.md](03_gpio_es.md).
+
+El **SAM Coupé** tiene un MIDI de verdad, por su propio puerto (FD): cada byte tarda 320 µs y avisa con una interrupción al acabar. Lo que manda sale por el mismo sitio.
 
 ## Issue 2/3 y velocidad
 

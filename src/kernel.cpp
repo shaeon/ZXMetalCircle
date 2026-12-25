@@ -1609,7 +1609,8 @@ void CKernel::UpdateUSB (void)
 			m_Settings.SetMousePresent (TRUE);
 
 			m_Logger.Write (FromKernel, LogNotice, "Mouse attached");
-			ShowMessage (m_Keyboard.GetJoystickMode () == JoystickKempston
+			ShowMessage (  IsSAMActive () ? T ("Ratón conectado")
+				     : m_Keyboard.GetJoystickMode () == JoystickKempston
 				     ? T ("Ratón: inactivo con joystick Kempston")
 				     : T ("Ratón Kempston conectado"));
 		}
@@ -1937,6 +1938,18 @@ void CKernel::NextJoystick (unsigned nPlayer)
 // automático (por defecto), solo joystick y solo teclas
 void CKernel::NextCursorMode (void)
 {
+	if (IsSAMActive ())		// en el SAM, joystick o teclas («automático» son teclas)
+	{
+		boolean bJoystick = m_Keyboard.GetCursorMode () != CursorJoystickOnly;
+		m_Keyboard.SetCursorMode (bJoystick ? CursorJoystickOnly : CursorBoth);
+		SyncSetting ("cursors");
+		ShowMessage (  m_Keyboard.GetJoystickMode () == JoystickNone ? T ("Cursores: teclas (no hay joystick: F4)")
+			     : !bJoystick ? T ("Cursores: teclas")
+			     : m_Keyboard.GetKeyRole (RoleKeyTab) == KeyRoleFire ? T ("Cursores: joystick (TAB dispara)")
+										 : T ("Cursores: joystick"));
+		return;
+	}
+
 	// por turno: automático, joystick, teclas; se salta el que haría lo mismo
 	// que el de ahora (en el Spectrum, «automático» con un joystick ya es solo
 	// joystick: queda joystick <-> teclas; en el ZX81 con Kempston, Fuller o
@@ -2625,6 +2638,10 @@ void CKernel::StartMIDI (void)
 	}
 
 	m_pSpectrum->SetMIDIOut (m_MIDIOut != MIDIOutNone);
+	if (m_pSAM != 0)
+	{
+		m_pSAM->SetMIDIOut (m_MIDIOut != MIDIOutNone);
+	}
 	if (m_MIDIOut != MIDIOutNone)
 	{
 		m_Logger.Write (FromKernel, LogNotice, "MIDI Out: %s",
@@ -2635,7 +2652,8 @@ void CKernel::StartMIDI (void)
 void CKernel::SendMIDI (void)
 {
 	u8 Buffer[MIDI_OUT_BUFFER];
-	unsigned nBytes = m_pSpectrum->ReadMIDI (Buffer, sizeof Buffer);
+	unsigned nBytes = IsSAMActive () ? m_pSAM->ReadMIDI (Buffer, sizeof Buffer)
+					 : m_pSpectrum->ReadMIDI (Buffer, sizeof Buffer);
 	if (nBytes == 0)
 	{
 		return;

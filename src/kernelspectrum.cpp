@@ -36,6 +36,10 @@ void CKernel::MachineFrame (void)
 		{
 			ZX8xTapeFrame ();	// la carga real: cómo va
 		}
+		if (IsSAMActive () && m_MIDIOut != MIDIOutNone)
+		{
+			SendMIDI ();		// el MIDI Out del SAM Coupé
+		}
 		return;				// (lo demás es del Spectrum)
 	}
 

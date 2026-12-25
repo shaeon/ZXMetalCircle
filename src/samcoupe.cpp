@@ -18,6 +18,9 @@
 
 #define BEEPER_LEVEL		9000		// (como el ZX81 y el Ace)
 #define KEYS_TSTATES		6000		// el teclado se mira cada milisegundo
+#define MOUSE_RESET_TSTATES	228		// 38 us
+#define MIDI_BYTE_TSTATES	1920		// 320 us: 10 bits a 31250 baudios
+#define MIDI_INT_TSTATES	96		// 16 us
 #define ERROR_LOADING		19		// de la ROM
 #define ERROR_NO_DOS		53
 #define BOOT_FRAMES		500		// lo más que se espera a que arranque el disco (llega en unos 200)
@@ -181,9 +184,38 @@ void CSAMKeyboard::ReleaseAll (void)
 	m_pKeyboard->ReleaseAll ();
 }
 
+unsigned CSAMKeyboard::JoystickOf (unsigned nPlayer) const
+{
+	TJoystickMode Mode = PlayerMode (nPlayer), Other = PlayerMode (nPlayer ^ 1);
+	if (Mode == JoystickSinclair1 || Mode == JoystickSinclair2)
+	{
+		return Mode == JoystickSinclair1 ? 0 : 1;
+	}
+	if ((Other == JoystickSinclair1 && nPlayer == 0) || (Other == JoystickSinclair2 && nPlayer == 1))
+	{
+		return nPlayer ^ 1;			// el suyo lo tiene el compañero
+	}
+	return nPlayer;
+}
+
+void CSAMKeyboard::PressJoystick (u8 Matrix[9], unsigned nJoystick, u8 nState)
+{
+	// izquierda, derecha, abajo, arriba y disparo
+	static const u8 Keys[2][5] = {{6, 7, 8, 9, 0}, {1, 2, 3, 4, 5}};
+	const u8 *pKeys = Keys[nJoystick];
+	if (nState & JOY_LEFT)			Press (Matrix, Digits[pKeys[0]]);
+	if (nState & JOY_RIGHT)			Press (Matrix, Digits[pKeys[1]]);
+	if (nState & JOY_DOWN)			Press (Matrix, Digits[pKeys[2]]);
+	if (nState & JOY_UP)			Press (Matrix, Digits[pKeys[3]]);
+	if (nState & (JOY_FIRE | JOY_FIRE2))	Press (Matrix, Digits[pKeys[4]]);
+}
+
 void CSAMKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 {
 	u8 Matrix[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+	boolean bJoystick = CursorsAreJoystick ();
+	u8 nJoy = 0;				// los cursores, si son un joystick
+	auto Fires = [&] (TRoleKey Key) { return bJoystick && m_pKeyboard->GetEffectiveRole (Key) == KeyRoleFire; };
 	boolean bShift = (nModifiers & (HID_MOD_LSHIFT | HID_MOD_RSHIFT)) != 0;
 	boolean bShiftUsed = FALSE;		// la Mayúscula era del signo
 	for (unsigned i = 0; i < 6; i++)
@@ -200,6 +232,15 @@ void CSAMKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 		else if (nKey >= 0x59 && nKey <= 0x62)	// teclado numérico: F1-F9 y F0
 		{
 			Press (Matrix, FKeys[(nKey - 0x59 + 1) % 10]);
+		}
+		else if (bJoystick && (nKey == HID_KEY_UP || nKey == HID_KEY_DOWN || nKey == HID_KEY_LEFT || nKey == HID_KEY_RIGHT))
+		{
+			nJoy |=   nKey == HID_KEY_UP ? JOY_UP : nKey == HID_KEY_DOWN ? JOY_DOWN
+				: nKey == HID_KEY_LEFT ? JOY_LEFT : JOY_RIGHT;
+		}
+		else if (nKey == HID_KEY_TAB && Fires (RoleKeyTab))
+		{
+			nJoy |= JOY_FIRE;
 		}
 		else if (nKey != 0)
 		{
@@ -234,8 +275,21 @@ void CSAMKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 	}
 	if (nModifiers & HID_MOD_RCTRL)
 	{
-		Press (Matrix, SK_CONTROL);
+		if (Fires (RoleKeyRightCtrl))
+		{
+			nJoy |= JOY_FIRE;
+		}
+		else
+		{
+			Press (Matrix, SK_CONTROL);
+		}
 	}
+	if (   ((nModifiers & HID_MOD_RALT) && Fires (RoleKeyAltGr))
+	    || ((nModifiers & (HID_MOD_LGUI | HID_MOD_RGUI)) && Fires (RoleKeyWindows)))
+	{
+		nJoy |= JOY_FIRE;
+	}
+	PressJoystick (Matrix, JoystickOf (0), nJoy);
 	for (unsigned i = 0; i < 9; i++)
 	{
 		m_PC[i] = Matrix[i];
@@ -349,15 +403,16 @@ void CSAMKeyboard::Read (u8 Matrix[9]) const
 		Spectrum[i] = ~m_pKeyboard->ReadPort ((u8) ~(1 << i)) & 0x1F;
 	}
 	FromSpectrum (Spectrum, Matrix);
-	// el Kempston y el Fuller no existen aquí: van al joystick 1 del SAM (6
-	// izquierda, 7 derecha, 8 abajo, 9 arriba y 0 disparo)
-	u8 nJoy = m_pKeyboard->ReadKempston ();
-	u8 nFuller = ~m_pKeyboard->ReadFuller ();
-	if ((nJoy & 0x02) || (nFuller & 0x04))	Press (Matrix, Digits[6]);
-	if ((nJoy & 0x01) || (nFuller & 0x08))	Press (Matrix, Digits[7]);
-	if ((nJoy & 0x04) || (nFuller & 0x02))	Press (Matrix, Digits[8]);
-	if ((nJoy & 0x08) || (nFuller & 0x01))	Press (Matrix, Digits[9]);
-	if ((nJoy & 0x10) || (nFuller & 0x80))	Press (Matrix, Digits[0]);
+	// los que van por un puerto no existen aquí: a los joysticks del SAM (los
+	// que son teclas ya vienen en la matriz)
+	for (unsigned i = 0; i < 2; i++)
+	{
+		TJoystickMode Mode = PlayerMode (i);
+		if (Mode == JoystickKempston || Mode == JoystickFuller || Mode == JoystickTimex)
+		{
+			PressJoystick (Matrix, JoystickOf (i), m_pKeyboard->GetPlayerJoystick (i));
+		}
+	}
 	for (unsigned i = 0; i < 9; i++)
 	{
 		Matrix[i] |= m_PC[i];
@@ -394,6 +449,17 @@ CSAMCoupe::CSAMCoupe (CZXKeyboard *pKeyboard)
 	m_bBootDOSIn (FALSE),
 	m_nROMBoot (0),
 	m_nBootFrames (0),
+	m_pPorts (pKeyboard),
+	m_nMouseAt (0),
+	m_nMouseByte (0),
+	m_nMouseX (0),
+	m_nMouseY (0),
+	m_nMouseReadX (0),
+	m_nMouseReadY (0),
+	m_nMIDIInt (MIDI_IDLE),
+	m_bMIDIOut (FALSE),
+	m_nMIDIIn (0),
+	m_nMIDIOut (0),
 	m_nAsicWake (0),
 	m_nKeysAt (0),
 	m_nResets (0),
@@ -411,6 +477,7 @@ CSAMCoupe::CSAMCoupe (CZXKeyboard *pKeyboard)
 	memset (m_NoRead, 0xFF, sizeof m_NoRead);
 	memset (m_CLUT, 0, sizeof m_CLUT);
 	memset (m_Keys, 0, sizeof m_Keys);
+	memset (m_Mouse, 0xFF, sizeof m_Mouse);
 	m_pRAM = new u8[SAM_PAGES * SAM_PAGE_SIZE];
 	m_pFront = new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT];
 	m_pBack = new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT];
@@ -1111,6 +1178,8 @@ void CSAMCoupe::Reset (void)
 	m_Audio.Reset ();
 	m_Audio.SetBeeper (0);
 	m_SAA.Reset ();
+	m_nMIDIInt = MIDI_IDLE;
+	m_nMouseByte = 0;
 	m_nResets++;
 }
 
@@ -1176,6 +1245,7 @@ void CSAMCoupe::RunFrame (void)
 	m_nFrameStart += SAM_FRAME_TSTATES;
 	m_nLineStart -= SAM_FRAME_TSTATES;
 	m_nKeysAt -= SAM_FRAME_TSTATES;
+	m_nMIDIInt = m_nMIDIInt < -MIDI_BUSY_TSTATES + SAM_FRAME_TSTATES ? (int) MIDI_IDLE : m_nMIDIInt - SAM_FRAME_TSTATES;
 	if (m_nAsicWake > 0)
 	{
 		m_nAsicWake -= SAM_FRAME_TSTATES;
@@ -1245,7 +1315,64 @@ u8 CSAMCoupe::Status (void) const
 	{
 		nStatus &= ~0x01;
 	}
+	if ((unsigned) (m_nTstates - m_nMIDIInt) < MIDI_INT_TSTATES)
+	{
+		nStatus &= ~0x10;
+	}
 	return nStatus;
+}
+
+// El ratón: nueve valores de cuatro bits, uno en cada lectura de la fila FF: dos
+// de cortesía, los botones (a 0 los pulsados: izquierdo, central y derecho), Y
+// (12 bits, hacia arriba) y X. Tras el último sigue por el segundo. Lo que se
+// mueve entre una vuelta y otra se guarda, hasta 127
+u8 CSAMCoupe::ReadMouse (void)
+{
+	if (Now () - m_nMouseAt >= MOUSE_RESET_TSTATES)
+	{
+		m_nMouseByte = 0;
+	}
+	m_nMouseAt = Now ();
+
+	if (m_nMouseByte == 2)
+	{
+		auto Travel = [] (int nTotal, int *pCounted)
+		{
+			int n = (int) ((u32) nTotal - (u32) *pCounted);
+			int nLimited = n > 127 ? 127 : n < -127 ? -127 : n;
+			*pCounted = (int) ((u32) nTotal - (u32) nLimited);	// (lo de más se pierde)
+			return nLimited;
+		};
+		m_nMouseReadX = Travel (m_pPorts->GetMouseTravelX (), &m_nMouseX);
+		m_nMouseReadY = Travel (m_pPorts->GetMouseTravelY (), &m_nMouseY);
+		unsigned nButtons = m_pPorts->GetMouseButtons ();
+		m_Mouse[2] = ~((nButtons & 1) | ((nButtons & 4) >> 1) | ((nButtons & 2) << 1));
+		m_Mouse[3] = m_nMouseReadY >> 8;
+		m_Mouse[4] = m_nMouseReadY >> 4;
+		m_Mouse[5] = m_nMouseReadY;
+		m_Mouse[6] = m_nMouseReadX >> 8;
+		m_Mouse[7] = m_nMouseReadX >> 4;
+		m_Mouse[8] = m_nMouseReadX;
+	}
+	u8 nValue = m_Mouse[m_nMouseByte] | 0xF0;
+	if (++m_nMouseByte == 9)			// leído entero: contado
+	{
+		m_nMouseByte = 1;
+		m_nMouseX = (int) ((u32) m_nMouseX + (u32) m_nMouseReadX);
+		m_nMouseY = (int) ((u32) m_nMouseY + (u32) m_nMouseReadY);
+	}
+	return nValue;
+}
+
+unsigned CSAMCoupe::ReadMIDI (u8 *pBuffer, unsigned nMax)
+{
+	unsigned n = 0, nIn = __atomic_load_n (&m_nMIDIIn, __ATOMIC_ACQUIRE);
+	while (n < nMax && m_nMIDIOut != nIn)
+	{
+		pBuffer[n++] = m_MIDI[m_nMIDIOut & (SAM_MIDI_BUFFER - 1)];
+		m_nMIDIOut = m_nMIDIOut + 1;
+	}
+	return n;
 }
 
 // El lápiz óptico: aun sin lápiz, por dónde va el haz (hay programas que lo
@@ -1303,7 +1430,7 @@ uint8_t CSAMCoupe::inPort (uint16_t port)
 		}
 		else
 		{
-			nValue = LightPen (FALSE);
+			nValue = LightPen (FALSE) | (IsMIDIBusy () ? 0x02 : 0);
 		}
 		break;
 
@@ -1336,6 +1463,10 @@ uint8_t CSAMCoupe::inPort (uint16_t port)
 			if (nHigh == 0xFF)	// CONTROL y los cursores
 			{
 				nKeys = m_Keys[8];
+				if (m_pPorts->IsMousePresent ())
+				{
+					nKeys |= ~ReadMouse ();
+				}
 			}
 			nValue = (~nKeys & 0x1F) | 0x40 | (m_nBorder & 0x80);
 		}
@@ -1361,6 +1492,10 @@ uint8_t CSAMCoupe::inPort (uint16_t port)
 			m_nAttr = b[2];
 		}
 		nValue = m_nAttr;
+		break;
+
+	case 0xFD:					// MIDI In: no hay nada
+		nValue = 0x00;
 		break;
 
 	default:
@@ -1508,6 +1643,19 @@ void CSAMCoupe::outPort (uint16_t port, uint8_t value)
 
 		case 0xFE:
 			OutBorder (value);
+			break;
+
+		case 0xFD:				// MIDI Out
+			if (!IsMIDIBusy ())		// (mientras sale uno, no hace caso)
+			{
+				// acaba en un múltiplo de 32; la INT, un poco antes
+				m_nMIDIInt = ((m_nTstates + MIDI_BYTE_TSTATES + 16 + 31) & ~31) - 16 - 32 - MIDI_INT_TSTATES + 1;
+				if (m_bMIDIOut && m_nMIDIIn - m_nMIDIOut < SAM_MIDI_BUFFER)
+				{
+					m_MIDI[m_nMIDIIn & (SAM_MIDI_BUFFER - 1)] = value;
+					__atomic_store_n (&m_nMIDIIn, m_nMIDIIn + 1, __ATOMIC_RELEASE);
+				}
+			}
 			break;
 
 		case 0xFF:				// el SAA1099

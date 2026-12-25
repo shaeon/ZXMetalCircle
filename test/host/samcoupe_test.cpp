@@ -375,6 +375,130 @@ static void TestSAA (void)
 	chk ("SAA: por los puertos 1FF y FF, a la izquierda; el reset lo calla", nPeakL > 1500 && nPeakL < 6000 && nPeakR < 50 && bQuiet);
 }
 
+// ---------------------------------------------------------------------------
+// El ratón, los dos joysticks y el MIDI
+
+static u8 Mouse[9];
+static void ReadMouse (int nCount = 9, bool bFromStart = true)
+{
+	if (bFromStart) S->SetTstates (S->GetTstates () + 400);	// (más de 38 us sin leer)
+	for (int i = 0; i < nCount; i++) Mouse[i] = S->inPort (0xFFFE) & 0x1F;
+}
+static int MouseXY (int i)		// 12 bits con signo
+{
+	int n = (Mouse[i] & 15) << 8 | (Mouse[i + 1] & 15) << 4 | (Mouse[i + 2] & 15);
+	return n >= 0x800 ? n - 0x1000 : n;
+}
+
+static bool Joy (u8 nPad, TJoystickMode Mode1, TJoystickMode Mode2, const char *pWant)
+{
+	Kbd.SetJoystickMode (Mode1);
+	Kbd.SetJoystickMode2 (Mode2);
+	Kbd.SetPadPlayer (0, 0);
+	Kbd.SetPadPlayer (1, 1);
+	Kbd.SetGamePadState (nPad, JOY_LEFT | JOY_UP | JOY_FIRE);
+	bool bOK = Keys (0, 0, pWant);
+	Kbd.SetGamePadState (nPad, 0);
+	Kbd.SetJoystickMode (JoystickNone);
+	Kbd.SetJoystickMode2 (JoystickNone);
+	return bOK;
+}
+
+static void TestInput (void)
+{
+	run (20);			// (que despierte el ASIC)
+	S->SetTstates (20000);
+	Kbd.MouseUpdate (1, 10, 5, 0);
+	ReadMouse ();
+	chk ("ratón: sin él, nada", Mouse[2] == 0x1F && Mouse[5] == 0x1F && Mouse[8] == 0x1F);
+	Kbd.SetMousePresent (TRUE);
+	Kbd.MouseUpdate (0, 0, 0, 0);
+	ReadMouse ();			// (lo que se movió antes)
+	Kbd.MouseUpdate (1, 10, 5, 0);
+	ReadMouse ();
+	chk ("ratón: dos de cortesía; el izquierdo, X 10 a la derecha, Y 5 hacia abajo", Mouse[0] == 0x1F && Mouse[1] == 0x1F
+	     && (Mouse[2] & 15) == 14 && MouseXY (3) == -5 && MouseXY (6) == 10);
+	ReadMouse ();
+	chk ("ratón: leído, ya no se mueve; el botón sigue", MouseXY (3) == 0 && MouseXY (6) == 0 && (Mouse[2] & 15) == 14);
+	Kbd.MouseUpdate (2, 0, 0, 0);
+	ReadMouse ();
+	bool bRight = (Mouse[2] & 15) == 11;
+	Kbd.MouseUpdate (4, 0, 0, 0);
+	ReadMouse ();
+	chk ("ratón: el derecho es el 3 y el central, el 2", bRight && (Mouse[2] & 15) == 13);
+	Kbd.MouseUpdate (0, -300, 0, 0);
+	ReadMouse (5);
+	Kbd.MouseUpdate (0, -7, 0, 0);
+	ReadMouse ();
+	chk ("ratón: a medias no cuenta; como mucho, 127", MouseXY (6) == -127);
+	ReadMouse ();
+	chk ("ratón: lo de más no se arrastra", MouseXY (6) == 0);
+	Kbd.MouseUpdate (0, 3, 0, 0);
+	ReadMouse (9);
+	Kbd.MouseUpdate (0, 4, 0, 0);
+	ReadMouse (8, false);		// seguidas: desde el segundo
+	chk ("ratón: otra vuelta seguida empieza en el segundo", Mouse[0] == 0x1F && (Mouse[7] & 15) == 4);
+	Kbd.SetMousePresent (FALSE);
+
+	// los mandos: izquierda, arriba y disparo
+	chk ("Kempston: el joystick 1 (6, 9 y 0)", Joy (0, JoystickKempston, JoystickNone, "000000001300000000"));
+	chk ("dos Kempston: el 1 y el 2", Joy (0, JoystickKempston, JoystickFuller, "000000001300000000")
+	     && Joy (1, JoystickKempston, JoystickFuller, "000000190000000000"));
+	chk ("el 1 con Sinclair 2 y el otro con Kempston: el 2 y el 1", Joy (0, JoystickSinclair2, JoystickKempston, "000000190000000000")
+	     && Joy (1, JoystickSinclair2, JoystickKempston, "000000001300000000"));
+	chk ("Kempston y Sinclair 1: el 2 y el 1", Joy (0, JoystickKempston, JoystickSinclair1, "000000190000000000")
+	     && Joy (1, JoystickKempston, JoystickSinclair1, "000000001300000000"));
+
+	Kbd.SetJoystickMode (JoystickKempston);
+	bool bKeys = Keys (0, HID_KEY_UP, "000000000000000002");
+	Kbd.SetCursorMode (CursorJoystickOnly);
+	chk ("cursores: teclas; con Alt+F4, el joystick", bKeys && Keys (0, HID_KEY_UP, "000000000200000000"));
+	chk ("y entonces AltGr dispara; TAB, el suyo", Keys (HID_MOD_RALT, HID_KEY_UP, "000000000300000000") && !Keys (0, HID_KEY_TAB, "000000000100000000"));
+	Kbd.SetJoystickMode (JoystickNone);
+	chk ("cursores en joystick, pero sin él: teclas", Keys (0, HID_KEY_UP, "000000000000000002"));
+	Kbd.SetCursorMode (CursorBoth);
+
+	// MIDI Out
+	S->SetMIDIOut (TRUE);
+	S->SetTstates (20000);
+	Out (0xFD, 0x90);
+	int t0 = S->GetTstates (), tInt = 0, tIntEnd = 0, tFree = 0;
+	bool bBusy = S->inPort (0x00F8) & 2;
+	Out (0xFD, 0x55);		// (aún sale el otro: se pierde)
+	for (int t = t0; t < t0 + 4000; t++)
+	{
+		S->SetTstates (t);
+		bool bInt = S->isActiveINT ();
+		if (bInt && tInt == 0) tInt = t;
+		if (!bInt && tInt != 0 && tIntEnd == 0) tIntEnd = t;
+		if (t % 8 == 0)
+		{
+			if (!(S->inPort (0x00F8) & 2) && tFree == 0) tFree = t;
+		}
+	}
+	printf ("  MIDI: INT a los %d, de %d; libre a los %d\n", tInt - t0, tIntEnd - tInt, tFree - t0);
+	chk ("MIDI: ocupado 320 us, y la INT de 16", bBusy && tInt - t0 > 1750 && tInt - t0 < 1850 && tIntEnd - tInt == 96
+	     && tFree - tInt > 180 && tFree - tInt <= 200);
+	S->SetTstates (tInt + 10);
+	chk ("MIDI: su bit de F9, el 4", (S->inPort (0xFFF9) & 0x1F) == 0x0F);
+	S->SetTstates (tInt + 1000);
+	Out (0xFD, 0x3C);
+	S->SetTstates (SAM_FRAME_TSTATES - 100);	// uno que acaba en el cuadro siguiente
+	Out (0xFD, 0x40);
+	S->SetTstates (SAM_FRAME_TSTATES);
+	run (1);
+	u8 Got[8];
+	unsigned n = S->ReadMIDI (Got, sizeof Got);
+	chk ("MIDI: los bytes, en orden y sin el perdido", n == 3 && Got[0] == 0x90 && Got[1] == 0x3C && Got[2] == 0x40 && S->ReadMIDI (Got, 8) == 0);
+	bBusy = S->inPort (0x00F8) & 2;
+	run (1);
+	chk ("MIDI: el que cruza el cuadro sigue saliendo en el otro, y acaba", bBusy && (S->inPort (0x00F8) & 2) == 0);
+	S->SetMIDIOut (FALSE);
+	Out (0xFD, 0x90);
+	chk ("MIDI: sin salida elegida, ocupado igual, y no guarda nada", (S->inPort (0x00F8) & 2) && S->ReadMIDI (Got, 8) == 0);
+	run (2);
+}
+
 int main (void)
 {
 	S = new CSAMCoupe (&Kbd);
@@ -572,9 +696,23 @@ int main (void)
 		h = Hash (S->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 		printf ("  imagen %08X\n", h);
 		chk ("PRINT 2+2: 4 y 0 OK", h == 0x26E93E29);
+
+		// la ROM lee el ratón en cada INT y lo deja en MSEDP (5B8E)
+		Kbd.SetMousePresent (TRUE);
+		Kbd.MouseUpdate (0, 0, 0, 0);
+		run (2);
+		const u8 *p = S->GetPage (0) + 0x1B8E;
+		Kbd.MouseUpdate (1, 0x25, -0x13, 0);
+		run (1);
+		chk ("la ROM lee el ratón: el izquierdo, X 25h, Y 13h", (p[1] & 15) == 14 && (p[2] & 15) == 0 && (p[3] & 15) == 1
+		     && (p[4] & 15) == 3 && (p[5] & 15) == 0 && (p[6] & 15) == 2 && (p[7] & 15) == 5);
+		run (1);
+		chk ("y al cuadro siguiente, quieto", (p[4] & 15) == 0 && (p[7] & 15) == 0);
+		Kbd.SetMousePresent (FALSE);
 	}
 	TestDisks ();
 	TestSAA ();
+	TestInput ();
 	printf (s_nFails ? "HAY FALLOS\n" : "todo OK\n");
 	return s_nFails != 0;
 }

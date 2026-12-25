@@ -136,13 +136,15 @@ Going back to **HDMI** removes `sdtv_mode`, `sdtv_aspect`, `hdmi_ignore_hotplug`
 
 The 128K, the Spanish 128K, the +2, the +2A, the +3 and the +3e have an RS232/MIDI socket that sends MIDI (output only). The signal is bit 2 of the AY's I/O port (register 14), and the ROM and programs send each byte in software, bit by bit, at 31250 baud (8N1). It is used by 128 BASIC's `PLAY` with the `Y` command (the MIDI channel: `PLAY "Y1cde"` plays on the AY and sends the notes to channel 1), and by programs like ZX MIDI Player.
 
-The emulator watches that line with its exact t-state, rebuilds the bytes like a serial receiver and sends them out of the Pi. It is chosen in "MIDI out" in "Peripherals" (or `midi=`; off by default), only on those models (on the others it is greyed out), and it applies when the Pi restarts:
+The emulator watches that line with its exact t-state, rebuilds the bytes like a serial receiver and sends them out of the Pi. It is chosen in "MIDI out" in "Peripherals" (or `midi=`; off by default), only on those models and on the SAM Coupé (on the others it is greyed out), and it applies when the Pi restarts:
 
 - **USB** (`midi=usb`): to the first USB MIDI device plugged in, a synthesizer or a USB-MIDI interface (it can be plugged in with the emulator running). Whole messages are sent (with "running status" filled in).
 - **Serial on GPIO14** (`midi=gpio14`, pin 8; on every Pi): the serial port at 31250 baud. No logging through the serial port, which uses that pin.
 - **Serial on GPIO8** (`midi=gpio8`, pin 24; only on the Pi 4 and 5, which have more serial ports): it leaves GPIO14 for logging. Not with the +3 keyboard, which uses GPIO8.
 
 For the serial output you need a MIDI socket (5-pin female DIN) and two resistors, as the MIDI specification asks for 3.3 V: from the GPIO pin, a **10 Ω** one to DIN pin **5**; from **3.3 V** (pin 1 or 17), a **33 Ω** one to pin **4**; and pin **2** to ground. The GPIO table is in [03_gpio.md](03_gpio.md).
+
+The **SAM Coupé** has a true MIDI output on its own port (FD): each byte takes 320 µs and an interrupt tells when it is done. What it sends goes out the same way.
 
 ## Issue 2/3 and speed
 

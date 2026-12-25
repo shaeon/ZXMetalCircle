@@ -322,7 +322,12 @@ int main (void)
 	Model ("sam");
 	chk ("SAM Coupé: «Memoria» en sus opciones; y «Acelerar disquetes»; ni las del Ace ni las cintas", Shows ("samram") && Shows ("samdos") && Shows ("diskaccel") && S.HasModelOptions ()
 	     && !Shows ("aceram") && !Shows ("acesound") && !Shows ("tape") && !Shows ("savetrap") && !Shows ("zx81save"));
+	S.SetMousePresent (TRUE);
+	S.SetValue ("joystick", "kempston");
+	bool bMIDI = Shows ("midi"), bMouse = Shows ("mousesens");
 	Model ("48k");
+	chk ("SAM Coupé: la salida MIDI y la sensibilidad del ratón, también con un Kempston; el 48K no", bMIDI && bMouse && !Shows ("midi") && !Shows ("mousesens"));
+	S.SetMousePresent (FALSE);
 	chk ("«Modo del SAVE»: ZX81 y Ace con «SAVE a la SD»; sin ella o en el 48K, en gris", bSave && !Shows ("zx81save") && !Shows ("acesound"));
 
 	// Página 8

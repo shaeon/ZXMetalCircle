@@ -1256,7 +1256,8 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// Mouse (no si el Kempston es el de un joystick)
 	if (strcmp (pKey, "mousesens") == 0)
 	{
-		return m_bMousePresent && !Is ("joystick", "kempston") && !Is ("joystick2", "kempston");
+		return m_bMousePresent && (   Is ("model", "sam")	// (el SAM tiene el suyo)
+					   || (!Is ("joystick", "kempston") && !Is ("joystick2", "kempston")));
 	}
 	// el teclado por GPIO no se puede montar en el conector de 26 pines
 	// (Pi 1 A y B): sale en gris, en «ninguno»
@@ -1365,7 +1366,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "midi") == 0)
 	{
 		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
-		return pInfo != 0 && ModelCanMIDI (pInfo->Model);
+		return Is ("model", "sam") || (pInfo != 0 && ModelCanMIDI (pInfo->Model));
 	}
 	// las tarjetas de sonido de 8 bits, en sus modelos (ModelCanSpecDrum y
 	// ModelCanSoundrive); los puertos del Soundrive, con él puesto

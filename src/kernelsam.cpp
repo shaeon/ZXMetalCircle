@@ -65,6 +65,7 @@ void CKernel::ConfigureSAM (void)
 {
 	m_pSAM->SetRAMSize (atoi (CurrentOption ("samram", "512")));
 	m_pSAM->SetDiskAcceleration (strcmp (CurrentOption ("diskaccel", "0"), "1") == 0);
+	m_pSAM->SetMIDIOut (m_MIDIOut != MIDIOutNone);
 	ConfigureSAMDOS ();
 	m_nNextFrameTime = 0;
 }
@@ -235,7 +236,16 @@ void CKernel::SAMStatusLines (void)
 	m_Menu.SetStatusLine (1, Line);
 	Line.Format (T ("Disquetes: 1:|%s| 2:|%s|"), m_pSAM->HasDisk (0) ? T ("sí") : "-", m_pSAM->HasDisk (1) ? T ("sí") : "-");
 	m_Menu.SetStatusLine (2, Line);
-	for (unsigned i = 3; i < 8; i++)
+	// a qué joystick del SAM va cada jugador
+	const CSAMKeyboard *pKeyboard = m_pSAM->GetSAMKeyboard ();
+	CString Joy (m_Keyboard.GetJoystickMode () == JoystickNone ? "-" : pKeyboard->JoystickOf (0) == 0 ? "1" : "2");
+	if (m_Keyboard.GetJoystickMode2 () != JoystickNone)
+	{
+		Joy.Append (pKeyboard->JoystickOf (1) == 0 ? " + 1" : " + 2");
+	}
+	Line.Format (T ("Joystick: |%s%s|"), (const char *) Joy, m_Keyboard.IsMousePresent () ? T (" +ratón") : "");
+	m_Menu.SetStatusLine (3, Line);
+	for (unsigned i = 4; i < 8; i++)
 	{
 		m_Menu.SetStatusLine (i, "");
 	}

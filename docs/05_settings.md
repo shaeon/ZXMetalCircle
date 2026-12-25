@@ -32,7 +32,7 @@ All the options go on a single line:
 | `recreated=` | `0` (never), `auto` (through a USB cable it is recognised when connected; otherwise, automatic detection), `1` (every USB keyboard is a Recreated) | `auto` |
 | `logifn=` | `1`: on the Logitech K400 Plus keyboard (with its Unifying receiver), F1-F12 without pressing Fn (the media functions then need Fn), like the Logitech Options setting; the keyboard forgets it when it sleeps; the emulator asks the receiver for its connection notices and sends it again when the keyboard wakes up and links (and with the first key after 3 seconds without any), retrying if the keyboard answers with an error. The device number comes from that notice (the first paired one until then). In the menu, "K400 Plus F keys" | `0` |
 | `logsd=` | Log on the SD (page 7, applied at once): `1` appends the log (the same as the serial port gives with `logdev=ttyS1`) to `SD:/registro.txt` once a second, up to 4 MB per boot; `2` also writes every USB keyboard report (modifiers and keys) and everything coming from the Logitech receiver. To send the log without a serial adapter | `0` |
-| `cursors=` | `both` ("automatic": with a joystick, joystick only, and Shift + cursor key is the Spectrum's cursor key; on the ZX81 and ZX80 with Kempston, Fuller or Timex, both), `keys` (keys only), `joystick` (joystick only). Alt+F4 switches them | `both` |
+| `cursors=` | `both` ("automatic": with a joystick, joystick only, and Shift + cursor key is the Spectrum's cursor key; on the ZX81 and ZX80 with Kempston, Fuller or Timex, both; on the SAM Coupé, keys), `keys` (keys only), `joystick` (joystick only). Alt+F4 switches them | `both` |
 | `tabkey=` | Tab: `ext` (EXTENDED MODE) or `fire` (fire, with a keyboard joystick) | `ext` |
 | `winkeys=` | Windows keys: `fire`, `ext` or `none` (nothing) | `fire` |
 | `rctrlkey=` | Right Ctrl: `ss` (SYMBOL SHIFT), `fire` or `ext` | `ss` |
@@ -82,7 +82,7 @@ All the options go on a single line:
 | `esxdir=` | folder imported into the esxDOS card, `0` for none | `esxdos_i` |
 | `spectranet=` | `1`, `0` | `0` |
 | `gs=` | `0`, `128`, `512`, `1024`, `2048`: the General Sound with that much memory in KB, on any model (64-bit version only). Its ROM, `roms/gs.rom`; another one with `romgs=`. In the settings, «General Sound» in «Peripherals» | `0` |
-| `midi=` | `usb`, `gpio14` or `gpio8` (Pi 4 and 5): MIDI out of the 128K, +2, +2A, +3 and +3e (see [11_picture_and_sound.md](11_picture_and_sound.md)); "MIDI out" in "Peripherals"; when the Pi restarts | `0` |
+| `midi=` | `usb`, `gpio14` or `gpio8` (Pi 4 and 5): MIDI out of the 128K, +2, +2A, +3, +3e and SAM Coupé (see [11_picture_and_sound.md](11_picture_and_sound.md)); "MIDI out" in "Peripherals"; when the Pi restarts | `0` |
 | `soundrive=` | the models fitted with the **Soundrive 1.05**, with the same names as `turbosound=`, `1` (all that can: the Pentagons and the Scorpion) or `0`. In the settings, "Soundrive" in each model's options | `0` |
 | `sdmode=` | `1` (ports 0F, 1F, 4F and 5F) or `2` (F1, F3, F9 and FB): the Soundrive switch. In the model options, "Soundrive ports" | `1` |
 | `specdrum=` | the models fitted with the Cheetah **SpecDrum** (an 8-bit DAC on port DF), with the same names as `turbosound=`, `1` (all that can: the Sinclair models and the TC2048) or `0`. In the settings, "SpecDrum" in each model's options | `0` |
@@ -99,7 +99,7 @@ All the options go on a single line:
 | `samdos=` | SAM Coupé (guide 12): disks without a DOS boot with MasterDOS (`1`) or say «No DOS», as on the real machine (`0`) | `1` |
 | `acesound=` | What is heard on the Jupiter Ace: `speaker` (its speaker, as on the real machine), `mic` (the tape output: what a cassette would record) or `both` | `speaker` |
 | `zx81kbd=` | `zx81` (original ZX81 layout), `128` (the 128-style layout of Paul Farrow's ROM) | `zx81` |
-| `mousesens=` | USB mouse sensitivity (Kempston Mouse), from `10` to `200` in steps of 10 (%): `100` is the movement as is; lower, slower | `100` |
+| `mousesens=` | USB mouse sensitivity (Kempston Mouse, or the SAM Coupé's), from `10` to `200` in steps of 10 (%): `100` is the movement as is; lower, slower | `100` |
 | `logdev=` | `ttyS1` (messages through the serial port) | |
 
 If the chosen sound device fails, the emulator automatically tries the other one.

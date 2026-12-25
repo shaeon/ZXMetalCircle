@@ -32,7 +32,7 @@ Todas las opciones van en una sola línea:
 | `recreated=` | `0` (nunca), `auto` (por cable USB se reconoce al conectarlo; si no, detección automática), `1` (todos los teclados USB son Recreated) | `auto` |
 | `logifn=` | `1`: en el teclado Logitech K400 Plus (con su receptor Unifying), F1-F12 sin pulsar Fn (las funciones multimedia pasan a ir con Fn), como la opción de Logitech Options; el teclado lo olvida al dormirse; el emulador le pide al receptor sus avisos de conexión y se lo vuelve a mandar cuando el teclado despierta y enlaza (y con la primera tecla tras 3 segundos sin ninguna), y lo repite si el teclado contesta con un error. El número de aparato sale de ese aviso (hasta entonces, el primero emparejado). En el menú, «Teclas F K400 Plus» | `0` |
 | `logsd=` | Registro en la SD (página 7, al momento): `1` añade el registro (lo mismo que sale por el puerto serie con `logdev=ttyS1`) a `SD:/registro.txt` una vez por segundo, hasta 4 MB por arranque; `2` además apunta cada informe de los teclados USB (modificadores y teclas) y todo lo que llega del receptor Logitech. Para mandar el registro sin adaptador serie | `0` |
-| `cursors=` | `both` («automático»: con un joystick, solo joystick, y Mayúsculas + cursor es la tecla de cursor del Spectrum; en el ZX81 y el ZX80 con Kempston, Fuller o Timex, las dos cosas), `keys` (solo teclas), `joystick` (solo joystick). Alt+F4 los cambia | `both` |
+| `cursors=` | `both` («automático»: con un joystick, solo joystick, y Mayúsculas + cursor es la tecla de cursor del Spectrum; en el ZX81 y el ZX80 con Kempston, Fuller o Timex, las dos cosas; en el SAM Coupé, teclas), `keys` (solo teclas), `joystick` (solo joystick). Alt+F4 los cambia | `both` |
 | `tabkey=` | TAB: `ext` (modo extendido) o `fire` (disparo, con joystick en el teclado) | `ext` |
 | `winkeys=` | Teclas Windows: `fire`, `ext` o `none` (nada) | `fire` |
 | `rctrlkey=` | Ctrl derecho: `ss` (SYMBOL SHIFT), `fire` o `ext` | `ss` |
@@ -82,7 +82,7 @@ Todas las opciones van en una sola línea:
 | `esxdir=` | carpeta desde la que se importa a la tarjeta de esxDOS, `0` para ninguna | `esxdos_i` |
 | `spectranet=` | `1`, `0` | `0` |
 | `gs=` | `0`, `128`, `512`, `1024`, `2048`: el General Sound con esa memoria en KB, en cualquier modelo (solo en la versión de 64 bits). Su ROM, `roms/gs.rom`; otra con `romgs=`. En la configuración, «General Sound» en «Periféricos» | `0` |
-| `midi=` | `usb`, `gpio14` o `gpio8` (Pi 4 y 5): la salida MIDI del 128K, +2, +2A, +3 y +3e (ver [11_picture_and_sound_es.md](11_picture_and_sound_es.md)); «Salida MIDI» en «Periféricos»; al reiniciar la Pi | `0` |
+| `midi=` | `usb`, `gpio14` o `gpio8` (Pi 4 y 5): la salida MIDI del 128K, +2, +2A, +3, +3e y SAM Coupé (ver [11_picture_and_sound_es.md](11_picture_and_sound_es.md)); «Salida MIDI» en «Periféricos»; al reiniciar la Pi | `0` |
 | `soundrive=` | los modelos que llevan el **Soundrive 1.05**, con los mismos nombres que `turbosound=`, `1` (todos los que pueden: los Pentagon y el Scorpion) o `0`. En la configuración, «Soundrive» en las opciones de cada modelo | `0` |
 | `sdmode=` | `1` (puertos 0F, 1F, 4F y 5F) o `2` (F1, F3, F9 y FB): el interruptor del Soundrive. En las opciones del modelo, «Puertos del Soundrive» | `1` |
 | `specdrum=` | los modelos que llevan el **SpecDrum** de Cheetah (un DAC de 8 bits en el puerto DF), con los mismos nombres que `turbosound=`, `1` (todos los que pueden: los de Sinclair y el TC2048) o `0`. En la configuración, «SpecDrum» en las opciones de cada modelo | `0` |
@@ -99,7 +99,7 @@ Todas las opciones van en una sola línea:
 | `samdos=` | SAM Coupé (guía 12): los discos que no llevan DOS arrancan con MasterDOS (`1`) o dan «No DOS», como en la máquina de verdad (`0`) | `1` |
 | `acesound=` | Lo que se oye en el Jupiter Ace: `speaker` (su altavoz, como el de verdad), `mic` (la salida de la cinta: lo que grabaría un casete) o `both` (los dos) | `speaker` |
 | `zx81kbd=` | `zx81` (teclado del ZX81 original), `128` (el de la ROM de Paul Farrow, parecido al del 128) | `zx81` |
-| `mousesens=` | Sensibilidad del ratón USB (Kempston Mouse), de `10` a `200` en pasos de 10 (%): `100` es el movimiento tal cual; menos, más lento | `100` |
+| `mousesens=` | Sensibilidad del ratón USB (Kempston Mouse, o el del SAM Coupé), de `10` a `200` en pasos de 10 (%): `100` es el movimiento tal cual; menos, más lento | `100` |
 | `logdev=` | `ttyS1` (mensajes por el puerto serie) | |
 
 Si falla el dispositivo de sonido elegido, el emulador prueba automáticamente el otro.
@@ -129,7 +129,7 @@ Desde la ayuda (F1), la tecla **C** abre la configuración: diez páginas con la
 | 1 Máquina | idioma, **marca**, modelo, **opciones del modelo** (ver abajo), velocidad, ULAplus |
 | 2 Imagen y sonido | borde, scanlines, píxeles iguales, escalado de la GPU* y modo HDMI* (en `config.txt`, ver [11_picture_and_sound_es.md](11_picture_and_sound_es.md)), frecuencia de la pantalla (50/60 Hz al vuelo), frecuencia exacta, sonido AY, volumen, altavoz, quitar pitido 1 bit, salida de sonido*, sonido por GPIO12* |
 | 3 Cintas y grabación | modo de carga, oír la carga, SAVE a la SD, formato de SAVE, modo del SAVE (ZX80/ZX81 y Ace), formato de F8, indicadores de unidad |
-| 4 Teclado | F5 / Alt+F5, Recreated ZX, teclado por GPIO*, teclado del ZX81, sensibilidad del ratón (en gris si no hay ratón o el Kempston es del joystick) |
+| 4 Teclado | F5 / Alt+F5, Recreated ZX, teclado por GPIO*, teclado del ZX81, sensibilidad del ratón (en gris si no hay ratón o, salvo en el SAM Coupé, el Kempston es del joystick) |
 | 5 Joysticks y mandos | joystick de los jugadores 1 y 2, mando de cada jugador, mandos de más, cursores del PC, disparo con el teclado, botones del mando, probar mandos (ver [04_usb_gamepads_es.md](04_usb_gamepads_es.md)) |
 | 6 Periféricos | Spectranet, interfaz esxDOS (divMMC o divIDE), importar a esxDOS*, memoria LEC, Interface 1, Multiface, RS232*, ZX Net*, casete real*, invertir casete*, GPIO del casete* |
 | 7 Red y hora | red*, red WiFi y país WiFi (se guardan en `wpa_supplicant.conf` y se usan al reiniciar, ver [10_network_es.md](10_network_es.md)), zona horaria*, horario de verano*, IP fija*, máscara*, puerta de enlace*, DNS*, servidor de hora*, comprobar HTTPS*, registro WiFi* |

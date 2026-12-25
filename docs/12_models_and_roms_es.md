@@ -230,7 +230,7 @@ El **Jupiter Ace** (Jupiter Cantab, 1982), de Richard Altwasser y Steven Vickers
 
 ## SAM Coupé
 
-El **SAM Coupé** (Miles Gordon Technology, 1989), el que quiso ser el sucesor del Spectrum: un Z80 a 6 MHz, 256K o 512K de RAM, 128 colores y pantallas de 256 x 192 con 16 colores o de 512 x 192 con 4. Es su propia máquina, no un modelo de Spectrum. **Va por fases**: ya funcionan su BASIC, sus disquetes y su sonido; todavía no tiene cintas ni snapshots.
+El **SAM Coupé** (Miles Gordon Technology, 1989), el que quiso ser el sucesor del Spectrum: un Z80 a 6 MHz, 256K o 512K de RAM, 128 colores y pantallas de 256 x 192 con 16 colores o de 512 x 192 con 4. Es su propia máquina, no un modelo de Spectrum. **Va por fases**: ya funcionan su BASIC, sus disquetes, su sonido, el ratón, los joysticks y la salida MIDI; todavía no tiene cintas ni snapshots.
 
 - **Arrancarlo**: F7, marca «Otros», «SAM Coupé», o `model=sam`. Su ROM (la 3.0, `roms/samcoupe.rom`) viene con el emulador. Al salir las franjas de colores, cualquier tecla lleva al BASIC.
 - **Memoria** (en sus opciones, `samram=`): 512K (de fábrica) o 256K. Al cambiarla se apaga y se enciende. F12 es su botón de reset (la memoria se queda como estaba).
@@ -239,7 +239,9 @@ El **SAM Coupé** (Miles Gordon Technology, 1989), el que quiso ser el sucesor d
 - **Sonido**: el SAA1099, con sus seis canales en estéreo, el ruido y las envolventes, y el altavoz (`BEEP`).
 - **Teclado del PC**: cada tecla del SAM en la suya. F0-F9, en el teclado numérico; los cursores, `ESC`, `TAB`, `CAPS` (Bloq Mayús) y `DELETE` (borrar), en las suyas; `SYMBOL`, el Ctrl izquierdo; `CONTROL`, el derecho; `EDIT`, la tecla Menú; `INV`, Insert; Supr, borrar a la derecha; Inicio y Fin, los de la línea.
 - **Teclado de GPIO** (o cualquiera de 40 teclas): `SYMBOL SHIFT` y una tecla dan el mismo signo que en el Spectrum. `CAPS SHIFT` + 5, 6, 7 y 8, los cursores; + 0, `DELETE`; + 1, `EDIT`; + 2, `CAPS`; + 3, `TAB`; + 4, `INV`; + ESPACIO, `ESC`. Con `CAPS SHIFT` y `SYMBOL SHIFT` a la vez, un número es F0-F9, y una letra, esa letra con `CONTROL`.
-- **Mandos**: los de Kempston y Fuller van a su joystick 1 (las teclas 6, 7, 8, 9 y 0).
+- **Joysticks**: los dos del SAM son teclas: el 1, 6 (izquierda), 7 (derecha), 8 (abajo), 9 (arriba) y 0 (disparo); el 2, 1, 2, 3, 4 y 5 en el mismo orden. Con Kempston, Fuller o Timex, cada jugador maneja el suyo; «Sinclair 1» y «Sinclair 2» son el 1 y el 2, para cambiarlos. F1 dice cuál lleva cada jugador. Los cursores del PC son teclas; con `Alt+F4` (`cursors=joystick`) mueven el joystick del jugador 1, y disparan AltGr y las teclas Windows (o las que tengas puestas como disparo).
+- **Ratón**: uno USB hace de ratón del SAM en cuanto se enchufa, sea cual sea el joystick. Los programas que lo usan lo leen solos; en el BASIC (`XMOUSE`, `YMOUSE`, `BUTTON`) hace falta cargar su controlador, como en la máquina de verdad. La velocidad, con «Sensibilidad ratón» (`mousesens=`).
+- **MIDI**: lo que el SAM manda por su MIDI Out sale por USB o por el GPIO, según «Salida MIDI» (`midi=`, guía 11). La entrada no está.
 - **Como el de verdad**: la disquetera, byte a byte, con el giro del disco, los pasos de la cabeza, el arranque del motor, los errores y el formateo; los cuatro modos de pantalla, con los cambios de color y de modo a mitad de la imagen; las interrupciones de cuadro y de línea; la paginación; y las esperas del ASIC (la CPU solo entra en la RAM uno de cada 8 t-states mientras se dibuja, y uno de cada 4 en el borde). El cuadro es de 312 líneas de 384 t-states (50,08 Hz; aquí, a 50 justos).
 - Lo que es solo del Spectrum avisa «No con el SAM».
 

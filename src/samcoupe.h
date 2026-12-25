@@ -22,6 +22,11 @@
 //    sin espera. Los puertos del ASIC (F8-FF), uno de cada 8.
 //  - El sonido: el SAA1099 (saa1099.h; puerto FF, y con A8, el registro) y el
 //    altavoz (el bit 4 de FE).
+//  - El ratón: en la fila del teclado FFFE, nueve lecturas seguidas dan los
+//    botones y lo que se ha movido, de cuatro en cuatro bits; a los 38 us sin
+//    leer, vuelve a empezar.
+//  - MIDI Out: el puerto FD. Cada byte tarda 320 us; mientras, el bit 1 de
+//    LPEN está a 1, y al acabar da una INT (el bit 4 de F9). MIDI In no hay.
 //  - Los disquetes: dos unidades de 3,5", cada una con su VL1772 (wd1772.h) en
 //    los puertos E0-E7 y F0-F7 (A2 es la cara).
 //
@@ -41,8 +46,7 @@
 #include "debugtarget.h"
 #include "wd1772.h"
 #include "saa1099.h"
-
-class CZXKeyboard;
+#include "zxkeyboard.h"
 
 #define SAM_CLOCK		6000000
 #define SAM_LINE_TSTATES	384
@@ -61,6 +65,7 @@ class CZXKeyboard;
 #define SAM_PAGE_SIZE		0x4000
 #define SAM_PAGES		32		// 512K
 #define SAM_DRIVES		2
+#define SAM_MIDI_BUFFER		256		// bytes sin recoger (potencia de 2)
 
 // El teclado del SAM: 9 filas (la 8 son CONTROL y los cursores), 1 = pulsada.
 // Lo del PC llega por aquí (CHostInput) y va tecla a tecla a las del SAM; lo
@@ -69,6 +74,13 @@ class CZXKeyboard;
 // tecla dan el mismo signo que en el Spectrum; CAPS SHIFT + 5-8, los cursores,
 // + 0 DELETE, + 1 EDIT, + 2 CAPS, + 3 TAB, + 4 INV y + ESPACIO, ESC; y con los
 // dos a la vez, un número es F0-F9 y una letra, con CONTROL.
+//
+// Los joysticks del SAM son teclas: el 1, 6 izquierda, 7 derecha, 8 abajo, 9
+// arriba y 0 disparo; el 2, de la 1 a la 5. El Sinclair 1 y el 2 son esos
+// mismos; los que en el Spectrum van por un puerto (Kempston, Fuller y Timex),
+// el del jugador, o el otro si lo tiene cogido el Sinclair del compañero. Los
+// cursores del PC son teclas, salvo con cursors=joystick (Alt+F4): entonces
+// mueven el del jugador 1, con las teclas de disparo de siempre.
 class CSAMKeyboard : public CMachineInput
 {
 public:
@@ -79,13 +91,23 @@ public:
 	void ReleasePCKeys (void) override;
 	void SetCaptured (boolean bCaptured) override;
 	void ReleaseAll (void) override;
+	boolean IsRAltFire (void) const override
+		{ return CursorsAreJoystick () && m_pKeyboard->GetEffectiveRole (RoleKeyAltGr) == KeyRoleFire; }
 
 	// Las 9 filas ahora mismo (1 = pulsada)
 	void Read (u8 Matrix[9]) const;
 	// Una matriz de 8x5 del Spectrum, con sus combinaciones, a la del SAM
 	static void FromSpectrum (const u8 Spectrum[8], u8 Matrix[9]);
+	// A qué joystick del SAM (0 o 1) va cada jugador
+	unsigned JoystickOf (unsigned nPlayer) const;
+	boolean CursorsAreJoystick (void) const
+		{ return m_pKeyboard->GetCursorMode () == CursorJoystickOnly && m_pKeyboard->GetJoystickMode () != JoystickNone; }
 
 private:
+	TJoystickMode PlayerMode (unsigned nPlayer) const
+		{ return nPlayer == 0 ? m_pKeyboard->GetJoystickMode () : m_pKeyboard->GetJoystickMode2 (); }
+	static void PressJoystick (u8 Matrix[9], unsigned nJoystick, u8 nState);	// (bits JOY_*)
+
 	CZXKeyboard *m_pKeyboard;
 	volatile u8 m_PC[9];
 };
@@ -139,6 +161,10 @@ public:
 	// DOS», como la de verdad): al ir a decirlo, se cambia el disco por uno
 	// con él, se repite el arranque y se devuelve el suyo
 	void SetBootDOS (const u8 *pCode, unsigned nSize, const char *pName);
+	// MIDI Out: los bytes que ha mandado, para sacarlos fuera (SetMIDIOut: si
+	// hay por dónde). El SAM los da por enviados igual
+	void SetMIDIOut (boolean bOn)			{ m_bMIDIOut = bOn; m_nMIDIOut = m_nMIDIIn; }
+	unsigned ReadMIDI (u8 *pBuffer, unsigned nMax);
 	void SetDiskAcceleration (boolean bOn)		{ m_bDiskAccel = bOn; }
 	boolean GetDiskAcceleration (void) const	{ return m_bDiskAccel; }
 
@@ -217,6 +243,8 @@ private:
 	void SetDisk (unsigned nUnit, CRawFloppy *pDisk);
 	void RemoveBootDOS (void);
 	u64 Now (void) const			{ return m_nFrameStart + m_nTstates; }
+	u8 ReadMouse (void);			// el siguiente de sus nueve valores
+	boolean IsMIDIBusy (void) const		{ return m_nTstates < m_nMIDIInt + MIDI_BUSY_TSTATES; }
 	u8 LightPen (boolean bLine) const;	// los puertos F8 (LPEN) y 1F8 (HPEN)
 
 private:
@@ -261,6 +289,19 @@ private:
 	boolean m_bBootDOSIn;			// está puesto en la unidad 1
 	u16 m_nROMBoot;				// BOOTEX, en la ROM (0: no se conoce)
 	unsigned m_nBootFrames;			// los que quedan para que arranque el disco
+	// el ratón
+	CZXKeyboard *m_pPorts;			// (de donde salen sus movimientos)
+	u64 m_nMouseAt;				// la última lectura
+	unsigned m_nMouseByte;			// cuál toca (0-8)
+	u8 m_Mouse[9];
+	int m_nMouseX, m_nMouseY;		// lo recorrido que ya se ha contado
+	int m_nMouseReadX, m_nMouseReadY;	// lo que se está contando ahora
+	// el MIDI
+	enum { MIDI_BUSY_TSTATES = 192, MIDI_IDLE = -1000000 };
+	int m_nMIDIInt;				// la INT del byte que sale (t-state del cuadro), o MIDI_IDLE
+	boolean m_bMIDIOut;
+	u8 m_MIDI[SAM_MIDI_BUFFER];
+	volatile unsigned m_nMIDIIn, m_nMIDIOut;	// (lo recoge el núcleo 0)
 	int m_nAsicWake;			// el ASIC despierta en este t-state (contando desde este cuadro)
 	u8 m_Keys[9];				// el teclado, leído hace poco (cada milisegundo)
 	int m_nKeysAt;
