@@ -116,6 +116,7 @@ public:
 
 	// Reloj del modelo emulado (las duraciones de la cinta son a 3,5 MHz)
 	void SetMachine (unsigned nClockFreq, boolean b48K);
+	boolean Is48K (void) const	{ return m_b48K; }	// el BlockStop48K para la cinta
 
 	// Tiempos turbo de la ROM v3 del TK90X (tkturbo=): los bloques estándar
 	// suenan a unos 4000 baudios. Vale desde el bloque siguiente.

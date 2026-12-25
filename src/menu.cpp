@@ -368,7 +368,10 @@ static void FormatTapeBlock (const CTape *pTape, unsigned nBlock, CString *pLine
 	case CTape::BlockCall:		Text = T ("Secuencia de llamadas");				break;
 	case CTape::BlockReturn:	Text = T ("Volver");						break;
 	case CTape::BlockSelect:	Text.Format (T ("Elegir (%u opciones)"), Info.nLength);	*pHighlight = TRUE;	break;
-	case CTape::BlockStop48K:	Text = T ("Parar si es un 48K");	*pHighlight = TRUE;	break;
+	case CTape::BlockStop48K:	// lo que va a pasar con el modelo de ahora
+		*pHighlight = pTape->Is48K ();
+		Text = pTape->Is48K () ? T ("PARAR LA CINTA (48K)") : T ("Parada de 48K: sigue");
+		break;
 	case CTape::BlockLevel:		Text = T ("Nivel de la señal");				break;
 	case CTape::BlockText:		Text.Format ("\"%s\"", Info.Text);	*pHighlight = TRUE;	break;
 	case CTape::BlockArchive:	Text.Format (T ("Información: %s"), Info.Text);		break;
