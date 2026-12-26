@@ -1,0 +1,79 @@
+--- a/addon/wlan/p9proc.cpp
++++ b/addon/wlan/p9proc.cpp
+@@ -203,6 +203,42 @@
+ 	pTask->SetUserData (&up->errstack, TASK_USER_DATA_ERROR_STACK);
+ }
+ 
++// The tasks which are not a CKProc (network, wpa_supplicant, application) get
++// an own error stack too. With one shared by all of them, an error could jump
++// into the function of another task, because they alternate in a command.
++struct task_errstack_t
++{
++	CTask *task;
++	struct task_errstack_t *next;
++	struct error_stack_t errstack;
++};
++
++static struct task_errstack_t *task_errstacks = 0;
++
++static struct error_stack_t *new_error_stack (CTask *pTask)
++{
++	// a terminated task may have had the same address: its stack is reused
++	struct task_errstack_t *p = task_errstacks;
++	while (p != 0 && p->task != pTask)
++	{
++		p = p->next;
++	}
++
++	if (p == 0)
++	{
++		p = new task_errstack_t;
++		assert (p != 0);
++		p->task = pTask;
++		p->next = task_errstacks;
++		task_errstacks = p;
++	}
++
++	p->errstack.stackptr = ERROR_STACK_SIZE;
++	pTask->SetUserData (&p->errstack, TASK_USER_DATA_ERROR_STACK);
++
++	return &p->errstack;
++}
++
+ struct error_stack_t *get_error_stack (void)
+ {
+ 	CTask *pTask = CScheduler::Get ()->GetCurrentTask ();
+@@ -212,7 +248,7 @@
+ 		(struct error_stack_t *) pTask->GetUserData (TASK_USER_DATA_ERROR_STACK);
+ 	if (errstack == 0)
+ 	{
+-		errstack = &up->errstack;
++		errstack = new_error_stack (pTask);
+ 	}
+ 
+ 	return errstack;
+--- a/addon/wlan/ether4330.c
++++ b/addon/wlan/ether4330.c
+@@ -1692,7 +1692,7 @@
+ static void
+ wlcmd(Ctlr *ctl, int write, int op, void *data, int dlen, void *res, int rlen)
+ {
+-	Block *b;
++	Block *volatile b;	/* changed after waserror() */
+ 	Sdpcm *p;
+ 	Cmd *q;
+ 	int len, tlen;
+@@ -1734,8 +1734,13 @@
+ 	b->wp += tlen;
+ 
+ 	if(iodebug) dump("cmd", b->rp, len);
++	if(waserror()){
++		qunlock(&ctl->pktlock);
++		nexterror();
++	}
+ 	packetrw(1, b->rp, len);
+ 	ctl->txseq++;
++	poperror();
+ 	qunlock(&ctl->pktlock);
+ 	freeb(b);
+ 	b = nil;

@@ -2964,12 +2964,29 @@ void CKernel::NetStatsContext (CString *pContext)
 	CString Part;
 	Part.Format (", tcpwin %u", g_nZXTCPWindow / 1460);
 	pContext->Append (Part);
-	int nRate, nChannel;
-	if (pThis->m_Network.IsWiFi () && ether4330_get_link (&nRate, &nChannel))
+	if (pThis->m_Network.IsWiFi ())
 	{
-		Part.Format (", signal %d dBm, link %d Mbit/s, channel %d",
-			     ether4330_get_rssi (), nRate / 2, nChannel);
-		pContext->Append (Part);
+		// Son tres órdenes al chip, en mitad del tráfico: como mucho cada 30 s,
+		// y una tarea cada vez (al subir muchos ficheros, se pedía en cada uno)
+		static CString Link;
+		static unsigned nAsked = 0;
+		static boolean bAsking = FALSE;
+		unsigned nNow = CTimer::Get ()->GetUptime ();
+		if (!bAsking && (nAsked == 0 || nNow - nAsked >= 30))
+		{
+			bAsking = TRUE;
+			nAsked = nNow;
+			int nRate, nChannel;
+			CString New;
+			if (ether4330_get_link (&nRate, &nChannel))
+			{
+				New.Format (", signal %d dBm, link %d Mbit/s, channel %d",
+					    ether4330_get_rssi (), nRate / 2, nChannel);
+			}
+			Link = New;
+			bAsking = FALSE;
+		}
+		pContext->Append (Link);
 	}
 }
 

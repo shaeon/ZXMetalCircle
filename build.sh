@@ -324,6 +324,18 @@ for T in $TARGETS; do
 		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
 	fi
 
+	# Los errores del controlador de la WiFi: las tareas que no son suyas (la
+	# red, la web, wpa_supplicant) compartían una sola pila de saltos, y como se
+	# alternan mientras esperan al chip, el error de una («wlcmd timeout») podía
+	# acabar en la función de otra y parar el emulador. Con el parche, cada
+	# tarea tiene la suya, y wlcmd suelta el envío (pktlock) si falla a medias.
+	# (Después de lo de wlcmd de arriba: el parche cuenta con ello)
+	if ! grep -q "task_errstack_t" "$C/addon/wlan/p9proc.cpp"; then
+		patch -d "$C" -p1 -s < "$ROOT/tools/circle/wlan_zxmc_errors.patch" \
+			|| { echo "No se pudo aplicar wlan_zxmc_errors.patch a Circle"; exit 1; }
+		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
+	fi
+
 	# DHCP con un checksum UDP mal puesto: hay routers que mandan la oferta de
 	# DHCP con un checksum UDP fijo y erróneo; Circle la tiraba y la Pi se
 	# quedaba sin IP («conectando» para siempre). En el puerto del cliente de
