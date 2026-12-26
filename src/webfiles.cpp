@@ -296,3 +296,63 @@ unsigned WebTextFromEditor (const char *pText, unsigned nLength, const TWebTextF
 	}
 	return nOut;
 }
+
+TWebUploadPath WebUploadPath (const char *pFileName, bool bTree, char *pSub, unsigned nSubSize,
+			      char *pName, unsigned nNameSize)
+{
+	pSub[0] = '\0';
+	pName[0] = '\0';
+	const char *pBase = pFileName;
+	for (const char *p = pFileName; *p != '\0'; p++)
+	{
+		if (*p == '/' || (!bTree && (*p == '\\' || *p == ':')))
+		{
+			pBase = p + 1;
+		}
+	}
+	if (bTree && pBase != pFileName)
+	{
+		// cada carpeta del camino tiene que valer como nombre
+		unsigned nLen = 0;
+		const char *p = pFileName;
+		while (p < pBase)
+		{
+			char Part[256];
+			unsigned n = 0;
+			while (*p != '/')
+			{
+				if (n >= sizeof Part - 1)
+				{
+					return WebUploadTooLong;
+				}
+				Part[n++] = *p++;
+			}
+			Part[n] = '\0';
+			p++;
+			if (n == 0)
+			{
+				continue;		// (barra al principio, o dos seguidas)
+			}
+			if (!WebValidName (Part))
+			{
+				return WebUploadBadName;
+			}
+			if (nLen + n + 2 > nSubSize)
+			{
+				return WebUploadTooLong;
+			}
+			if (nLen > 0)
+			{
+				pSub[nLen++] = '/';
+			}
+			memcpy (pSub + nLen, Part, n + 1);
+			nLen += n;
+		}
+	}
+	if (strlen (pBase) >= nNameSize)
+	{
+		return WebUploadTooLong;
+	}
+	strcpy (pName, pBase);
+	return WebValidName (pName) ? WebUploadOK : WebUploadBadName;
+}

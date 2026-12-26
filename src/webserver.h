@@ -124,10 +124,15 @@ private:
 	boolean m_bUploadOpen;
 	CString m_UploadTemp, m_UploadPath, m_UploadName;
 	boolean m_bUploadExists;
-	u64 m_nUploadBytes;
 	unsigned m_nUploadSaved;
 	unsigned m_nUploadParts;		// partes con fichero (para «sustituir»: solo la primera)
-	CString m_UploadError;			// el primer error ("" = ninguno)
+	CString m_UploadError;			// lo que para toda la subida ("" = nada)
+	unsigned m_nUploadFailed;		// los que no se han podido guardar, y cuáles
+	CString m_UploadFailed;			// (una línea cada uno, los primeros)
+	CString m_UploadLastDir;		// la última carpeta comprobada (al subir carpetas)
+	unsigned m_nUploadShownMB;		// el aviso en pantalla: lo que lleva
+	void UploadFail (const char *pMessage);
+	boolean MakeUploadDir (const char *pDir, const char *pSub, CString *pError);
 	boolean m_bSpeedUp;			// la prueba de velocidad (/speedup): se cuenta y se tira
 
 	// lo que llega del editor (todo en memoria: los textos son pequeños)

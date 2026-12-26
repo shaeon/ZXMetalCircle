@@ -15,6 +15,19 @@
 
 // Un nombre de fichero o carpeta (sin ruta) que se puede usar
 bool WebValidName (const char *pName);
+// El nombre con que llega un fichero subido, separado en su carpeta (pSub, sin
+// barras a los lados; "" si no hay) y su nombre. Sin bTree (ficheros sueltos),
+// solo cuenta lo de detrás de la última barra: hay navegadores que mandan la
+// ruta del PC. Con bTree (una carpeta), la ruta es relativa y se conserva.
+// WebUploadBadName: una parte no vale en FAT (o es «..»); WebUploadTooLong: no cabe
+enum TWebUploadPath
+{
+	WebUploadOK,
+	WebUploadBadName,
+	WebUploadTooLong
+};
+TWebUploadPath WebUploadPath (const char *pFileName, bool bTree, char *pSub, unsigned nSubSize,
+			      char *pName, unsigned nNameSize);
 
 // Del sistema: no se puede renombrar, mover, borrar ni sustituir. Los ficheros
 // del arranque de la raíz, las carpetas que usa el emulador y, en algunas de
