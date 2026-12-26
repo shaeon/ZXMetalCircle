@@ -196,6 +196,16 @@ for T in $TARGETS; do
 		make -C "$S" newlib MAKEINFO=true > "$S/newlib.log" 2>&1 || { tail -50 "$S/newlib.log"; exit 1; }
 		build_circle_libs "$C" "" "$R"
 	fi
+	# Desenchufar un aparato USB en las Pi 1, Zero, 2 y 3 (Circle 51.1): si le
+	# pillaba una transferencia a medias, el canal parado avisaba dos veces y
+	# Circle se paraba (dwhcidevice.cpp, "pStageData != 0"); además, la
+	# transferencia volvía a la cola cuando el aparato ya no existía. Con el
+	# parche solo se paran los canales de ese aparato, y la cola se vacía después
+	if [ "$R" -le 3 ] && ! grep -q "AbortActiveChannels (CUSBDevice" "$C/include/circle/usb/dwhcidevice.h"; then
+		patch -d "$C" -p1 -s < "$ROOT/tools/circle/dwhci_zxmc_unplug.patch" \
+			|| { echo "No se pudo aplicar dwhci_zxmc_unplug.patch a Circle"; exit 1; }
+		make -C "$C/lib/usb" -j"$JOBS" > /dev/null
+	fi
 	# VCHIQ (Pi 1-4): en una compilación incremental de antes de añadirlo
 	if [ "$R" != 5 ] && [ ! -f "$C/addon/vc4/vchiq/libvchiq.a" ]; then
 		for D in $CIRCLE_LIBS_VCHIQ; do

@@ -1,0 +1,103 @@
+--- a/lib/usb/dwhcidevice.cpp
++++ b/lib/usb/dwhcidevice.cpp
+@@ -387,13 +387,34 @@
+ void CDWHCIDevice::CancelDeviceTransactions (CUSBDevice *pUSBDevice)
+ {
+ #ifdef USE_USB_SOF_INTR
+-	m_TransactionQueue.FlushDevice (pUSBDevice);
++	// A halted channel puts its transaction back into the queue (see
++	// ChannelInterruptHandler()), and a failed request may be restarted by its
++	// completion routine. So the queue has to be flushed after the channels of
++	// the device have been stopped, until nothing is left of it.
++	unsigned nStartTicks = CTimer::GetClockTicks ();
++	boolean bActive;
++	do
++	{
++		bActive = AbortActiveChannels (pUSBDevice);
++
++		m_TransactionQueue.FlushDevice (pUSBDevice);
++	}
++	while (   bActive
++	       && CTimer::GetClockTicks () - nStartTicks < 100000);
++
++	if (bActive)
++	{
++		LOGWARN ("Cannot stop the transactions of a removed device");
++	}
++#else
++	AbortActiveChannels (pUSBDevice);
+ #endif
+-	AbortActiveChannels ();
+ }
+ 
+-void CDWHCIDevice::AbortActiveChannels (void)
++boolean CDWHCIDevice::AbortActiveChannels (CUSBDevice *pUSBDevice)
+ {
++	boolean bActive = FALSE;
++
+ 	// Force-disable any channel which is still actively transferring for a
+ 	// device that is being removed. Once !m_bRootPortEnabled (already set by
+ 	// DisableRootPort() before this is called), the resulting HALTED channel
+@@ -405,24 +426,39 @@
+ 	// further interrupt would ever arrive for that channel.
+ 	for (unsigned nChannel = 0; nChannel < m_nChannels; nChannel++)
+ 	{
+-		if (m_pStageData[nChannel] == 0)
++		// the interrupt handler must not free the channel in between
++		EnterCritical (FIQ_LEVEL);
++
++		CDWHCITransferStageData *pStageData = m_pStageData[nChannel];
++		boolean bOwn = pStageData != 0 && pStageData->GetDevice () == pUSBDevice;
++		if (bOwn)
+ 		{
+-			continue;
++			bActive = TRUE;
+ 		}
+ 
+-		CDWHCIRegister Character (DWHCI_HOST_CHAN_CHARACTER (nChannel));
+-		Character.Read ();
+-		if (Character.IsSet (DWHCI_HOST_CHAN_CHARACTER_ENABLE))
++		// channels of other devices continue, unless the root port is disabled
++		if (   bOwn
++		    || (pStageData != 0 && !m_bRootPortEnabled))
+ 		{
+-			Character.And (~DWHCI_HOST_CHAN_CHARACTER_ENABLE);
+-			Character.Or (DWHCI_HOST_CHAN_CHARACTER_DISABLE);
+-			Character.Write ();
+-
+-			CDWHCIRegister ChanInterruptMask (DWHCI_HOST_CHAN_INT_MASK (nChannel));
+-			ChanInterruptMask.Set (DWHCI_HOST_CHAN_INT_HALTED);
+-			ChanInterruptMask.Write ();
++			CDWHCIRegister Character (DWHCI_HOST_CHAN_CHARACTER (nChannel));
++			Character.Read ();
++			if (   Character.IsSet (DWHCI_HOST_CHAN_CHARACTER_ENABLE)
++			    && !Character.IsSet (DWHCI_HOST_CHAN_CHARACTER_DISABLE))
++			{
++				CDWHCIRegister ChanInterruptMask (DWHCI_HOST_CHAN_INT_MASK (nChannel));
++				ChanInterruptMask.Set (DWHCI_HOST_CHAN_INT_HALTED);
++				ChanInterruptMask.Write ();
++
++				Character.And (~DWHCI_HOST_CHAN_CHARACTER_ENABLE);
++				Character.Or (DWHCI_HOST_CHAN_CHARACTER_DISABLE);
++				Character.Write ();
++			}
+ 		}
++
++		LeaveCritical ();
+ 	}
++
++	return bActive;
+ }
+ 
+ boolean CDWHCIDevice::DeviceConnected (void)
+--- a/include/circle/usb/dwhcidevice.h
++++ b/include/circle/usb/dwhcidevice.h
+@@ -65,7 +65,7 @@
+ 	friend class CDWHCIRootPort;
+ 
+ 	void BeginRecoveryBackoff (void);
+-	void AbortActiveChannels (void);
++	boolean AbortActiveChannels (CUSBDevice *pUSBDevice);
+ 
+ 	void ResetRecoveryState (void)			// called on genuine unplug
+ 	{
