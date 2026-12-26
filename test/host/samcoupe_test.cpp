@@ -965,6 +965,10 @@ int main (void)
 	// el teclado
 	chk ("PC: A; Mayúsculas + A", Keys (0, 0x04, "000100000000000000") && Keys (HID_MOD_LSHIFT, 0x04, "010100000000000000"));
 	chk ("PC: los cursores y F1 (numérico 1), teclas suyas", Keys (0, HID_KEY_UP, "000000000000000002") && Keys (0, 0x59, "200000000000000000"));
+	chk ("PC: Windows + F1, F9 y F10, sus F1, F9 y F0; sin Windows, nada",
+	        Keys (HID_MOD_LGUI, HID_KEY_F1, "200000000000000000") && Keys (HID_MOD_RGUI, HID_KEY_F1 + 8, "000080000000000000")
+	     && Keys (HID_MOD_LGUI, HID_KEY_F1 + 9, "000000000080000000") && Keys (0, HID_KEY_F1, "000000000000000000")
+	     && Keys (HID_MOD_LGUI, HID_KEY_F1 + 10, "000000000000000000"));
 	chk ("PC: Ctrl, SYMBOL; el derecho, CONTROL", Keys (HID_MOD_LCTRL, 0, "000000000000000200") && Keys (HID_MOD_RCTRL, 0, "000000000000000001"));
 	chk ("PC: ; es una tecla suya, sin SHIFT", Keys (HID_MOD_LSHIFT, 0x36, "000000000000200000"));
 	chk ("Spectrum: CAPS SHIFT + 7, el cursor arriba", Spec (0, 0, 4, 3, -1, 0, "000000000000000002"));

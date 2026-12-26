@@ -6298,6 +6298,13 @@ unsigned CKernel::ReadWholeFile (const char *pPath, u8 *pBuffer, unsigned nMaxSi
 void CKernel::InsertDisk (const char *pPath, int nForceUnit)
 {
 	size_t nLen = pPath != 0 ? strlen (pPath) : 0;
+	if (nLen > 4 && strcasecmp (pPath + nLen - 4, ".sdf") == 0)
+	{
+		// un formato provisional del SAM que ya no se usa: los dos juegos que
+		// salieron en él están también en .DSK
+		ShowMessage (T ("Formato .sdf no admitido: búscalo en .dsk"));
+		return;
+	}
 	if (   IsSAMActive ()
 	    || (nLen > 4 && (   strcasecmp (pPath + nLen - 4, ".mgt") == 0
 			     || strcasecmp (pPath + nLen - 4, ".sad") == 0
@@ -8146,6 +8153,13 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	}
 
 	boolean bAlt = (rEvent.nModifiers & (HID_MOD_LALT | HID_MOD_RALT)) != 0;
+
+	// En el SAM, Windows + F1-F10 son sus F1-F9 y F0 (CSAMKeyboard::SetPCKeys)
+	if (   IsSAMActive () && !bAlt && (rEvent.nModifiers & (HID_MOD_LGUI | HID_MOD_RGUI))
+	    && rEvent.nKey >= HID_KEY_F1 && rEvent.nKey <= HID_KEY_F1 + 9)
+	{
+		return;
+	}
 
 	const TKeyBinding *pBinding = 0;
 	for (unsigned i = 0; i < sizeof KeyBindings / sizeof KeyBindings[0]; i++)

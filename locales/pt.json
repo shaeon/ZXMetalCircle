@@ -232,6 +232,7 @@
 	"Falta roms/plus3e-es.rom (ver LEEME)": "Falta roms/plus3e-es.rom (ver LEEME)",
 	"Error: %s": "Erro: %s",
 	"No se pudo guardar la descarga en la SD": "Não se guardou a transferência no SD",
+	"Formato .sdf no admitido: búscalo en .dsk": "Formato .sdf não suportado: procura-o em .dsk",
 	"Falta la ROM del +3 (ver LEEME)": "Falta a ROM do +3 (ver LEEME)",
 	"No se pudo leer el disquete": "Não foi possível ler o disquete",
 	"El fichero no es un disquete .DSK válido": "O ficheiro não é um disquete .DSK válido",

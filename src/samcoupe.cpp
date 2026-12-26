@@ -43,6 +43,7 @@ static const TFileType SAMFileTypes[] =
 	{".sad", FileDisk},
 	{".dsk", FileDisk},
 	{".sbt", FileDisk},		// (un programa suelto: ver InsertDisk)
+	{".sdf", FileDisk},		// (no se admite: InsertDisk lo dice)
 	{".zip", FileZip},
 	{0, FileUnknown}
 };
@@ -238,6 +239,15 @@ void CSAMKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 		{
 			Press (Matrix, FKeys[(nKey - 0x59 + 1) % 10]);
 		}
+		else if (nKey >= HID_KEY_F1 && nKey <= HID_KEY_F1 + 9)
+		{
+			// F1-F9 y F0 (F10) con una tecla Windows, para los teclados
+			// sin numérico; sin ella son del emulador (HandleKeyEvent)
+			if (nModifiers & (HID_MOD_LGUI | HID_MOD_RGUI))
+			{
+				Press (Matrix, FKeys[(nKey - HID_KEY_F1 + 1) % 10]);
+			}
+		}
 		else if (bJoystick && (nKey == HID_KEY_UP || nKey == HID_KEY_DOWN || nKey == HID_KEY_LEFT || nKey == HID_KEY_RIGHT))
 		{
 			nJoy |=   nKey == HID_KEY_UP ? JOY_UP : nKey == HID_KEY_DOWN ? JOY_DOWN
@@ -289,8 +299,8 @@ void CSAMKeyboard::SetPCKeys (u8 nModifiers, const u8 RawKeys[6])
 			Press (Matrix, SK_CONTROL);
 		}
 	}
-	if (   ((nModifiers & HID_MOD_RALT) && Fires (RoleKeyAltGr))
-	    || ((nModifiers & (HID_MOD_LGUI | HID_MOD_RGUI)) && Fires (RoleKeyWindows)))
+	// (las teclas Windows aquí no disparan: con F1-F10 son las F del SAM)
+	if ((nModifiers & HID_MOD_RALT) && Fires (RoleKeyAltGr))
 	{
 		nJoy |= JOY_FIRE;
 	}

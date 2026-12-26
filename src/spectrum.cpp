@@ -57,6 +57,7 @@ static const TFileType SpectrumFileTypes[] =
 	{".mgt", FileDisk},		// los del SAM Coupé, que pasa a emularse
 	{".sad", FileDisk},
 	{".sbt", FileDisk},
+	{".sdf", FileDisk},		// (no se admite: InsertDisk lo dice)
 	{".pok", FilePokes},
 	{".scr", FileScreen},		// también las de los Timex (512 y color extendido)
 	{".256", FileSpec256},		// Spec256: el .256 de Alberto Conde

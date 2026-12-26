@@ -74,6 +74,7 @@ static const TFileType ZX81FileTypes[] =
 	{".mgt", FileDisk},			// (los del SAM Coupé: pasa a él)
 	{".sad", FileDisk},
 	{".sbt", FileDisk},
+	{".sdf", FileDisk},		// (no se admite: InsertDisk lo dice)
 	{".zip", FileZip},
 	{0, FileUnknown}
 };
