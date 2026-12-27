@@ -1,5 +1,6 @@
 //
 // ata.cpp - Un disco IDE (ATA) con el disco de la tarjeta, para la divIDE
+// y el Atom Lite del SAM Coupé
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -21,7 +22,8 @@
 
 CATADevice::CATADevice (CSDCard *pCard)
 :	m_pCard (pCard),
-	m_pGeometryDevice (0)
+	m_pGeometryDevice (0),
+	m_pOwnDevice (0)
 {
 	Reset ();
 }
@@ -59,11 +61,27 @@ void CATADevice::Geometry (void)
 		return;
 	}
 	m_pGeometryDevice = pDevice;
+	if (pDevice != 0 && pDevice == m_pOwnDevice)
+	{
+		m_nCylinders = m_OwnGeometry[0];
+		m_nHeads = m_OwnGeometry[1];
+		m_nSectors = m_OwnGeometry[2];
+		return;
+	}
 	m_nHeads = 16;
 	m_nSectors = 63;
 	u32 nTotal = pDevice != 0 ? pDevice->GetSectors () : 0;
 	u32 nCylinders = nTotal / (m_nHeads * m_nSectors);
 	m_nCylinders = nCylinders > 16383 ? 16383 : (nCylinders == 0 ? 1 : nCylinders);
+}
+
+void CATADevice::SetGeometry (unsigned nCylinders, unsigned nHeads, unsigned nSectors)
+{
+	m_pOwnDevice = Device ();
+	m_OwnGeometry[0] = nCylinders;
+	m_OwnGeometry[1] = nHeads;
+	m_OwnGeometry[2] = nSectors;
+	m_pGeometryDevice = 0;
 }
 
 u8 CATADevice::Read (unsigned nRegister)

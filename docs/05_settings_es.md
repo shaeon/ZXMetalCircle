@@ -97,6 +97,7 @@ Todas las opciones van en una sola línea:
 | `aceram=` | Memoria del Jupiter Ace (guía 12): `0` (3K, la de serie), `16` (19K), `32` (35K) o `48` (51K) | `0` |
 | `samram=` | Memoria del SAM Coupé (guía 12): `512` o `256` (KB) | `512` |
 | `samext=` | RAM externa del SAM Coupé (guía 12): `0` (no) o de `1` a `4` (MB) | `0` |
+| `samhdd=` | SAM Coupé (guía 12): la imagen del Atom Lite, su disco duro, desde la raíz de la SD (`hdd/sam.hdf`), o `none` | `none` |
 | `samdos=` | SAM Coupé (guía 12): los discos que no llevan DOS arrancan con MasterDOS (`1`) o dan «No DOS», como en la máquina de verdad (`0`) | `1` |
 | `acesound=` | Lo que se oye en el Jupiter Ace: `speaker` (su altavoz, como el de verdad), `mic` (la salida de la cinta: lo que grabaría un casete) o `both` (los dos) | `speaker` |
 | `zx81kbd=` | `zx81` (teclado del ZX81 original), `128` (el de la ROM de Paul Farrow, parecido al del 128) | `zx81` |

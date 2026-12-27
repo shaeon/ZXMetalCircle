@@ -363,6 +363,7 @@ CKernel::CKernel (void)
 	m_pAceROM = 0;
 	m_pSAM = 0;
 	m_pSAMROM = 0;
+	m_pSAMAtomROM = 0;
 	m_bKiosk = FALSE;
 	m_nKioskIdleFrames = m_nIdleFrames = 0;
 	m_nAutorunWait = -1;
@@ -513,6 +514,7 @@ CKernel::CKernel (void)
 	m_nFrameStart = 0;
 	m_DSKPath[0][0] = m_DSKPath[1][0] = '\0';
 	m_SAMPath[0][0] = m_SAMPath[1][0] = '\0';
+	m_SAMHDDPath[0] = '\0';
 	for (unsigned i = 0; i < BETA_DRIVES; i++)
 	{
 		m_TRDPath[i][0] = '\0';
@@ -1060,7 +1062,7 @@ void CKernel::ParseOptions (void)
 	{
 		CString Path;
 		Path.Format (strncmp (pHDD, "SD:", 3) == 0 ? "%s" : "SD:/%s", pHDD);
-		MountHardDisk (Path);
+		MountHardDisk (Path, TRUE);
 	}
 
 	// Aceleración de cargadores (como en Fuse), en carga rápida e instantánea
@@ -2910,7 +2912,7 @@ bool CKernel::IsPathInUse (const char *pPath)
 			return true;
 		}
 	}
-	if (Used (m_HDDPath))
+	if (Used (m_HDDPath) || Used (m_SAMHDDPath))
 	{
 		return true;
 	}
@@ -3609,7 +3611,7 @@ void CKernel::ToggleDivMMC (void)
 		FILINFO Info;
 		if (f_stat ("SD:/hdd/esxdos.img", &Info) == FR_OK)
 		{
-			MountHardDisk ("hdd/esxdos.img");	// reinicia la máquina
+			MountHardDisk ("hdd/esxdos.img", TRUE);	// reinicia la máquina
 			ShowMessage (m_pSpectrum->IsDivIDE () ? T ("divIDE conectada (hdd/esxdos.img)")
 							      : T ("divMMC conectada (hdd/esxdos.img)"));
 			SyncPeripheralSettings ();
@@ -4165,7 +4167,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 			}
 			CString Path;
 			Path.Format (strncmp (pValue, "SD:", 3) == 0 ? "%s" : "SD:/%s", pValue);
-			MountHardDisk (Path);
+			MountHardDisk (Path, TRUE);
 		}
 	}
 	else if (strcmp (pKey, "tz") == 0 || strcmp (pKey, "dst") == 0)
@@ -4205,6 +4207,13 @@ void CKernel::ApplySetting (unsigned nIndex)
 		if (m_pSAM != 0)
 		{
 			ConfigureSAM ();	// (la memoria: apaga y enciende)
+		}
+	}
+	else if (strcmp (pKey, "samhdd") == 0)
+	{
+		if (m_pSAM != 0)
+		{
+			ChangeSAMHardDisk ();	// (ídem, si cambia)
 		}
 	}
 	else if (strcmp (pKey, "samdos") == 0)
@@ -4749,6 +4758,7 @@ void CKernel::FlushToSD (void)
 	{
 		m_HardDisk.Flush ();
 	}
+	m_SAMHardDisk.Flush ();
 	m_IF1Link.Flush ();
 }
 
@@ -4765,6 +4775,7 @@ void CKernel::RebootPi (boolean bSaveSettings)
 	FlushToSD ();
 
 	m_HardDisk.Close ();
+	m_SAMHardDisk.Close ();
 	f_mount (0, "SD:", 1);			// cierra la SD con todo escrito
 
 	CTimer::Get ()->MsDelay (200);
@@ -5146,7 +5157,7 @@ void CKernel::SetupROMLists (void)
 	}
 }
 
-// "Disco duro al arrancar" (hdd=) en la configuración: las imágenes de la
+// "Disco duro al arrancar" (hdd=) y el del SAM (samhdd=) en la configuración: las imágenes de la
 // carpeta hdd de la SD. Las que tienen espacios en el nombre no se pueden
 // poner en cmdline.txt (separa las opciones con espacios), y esxdos.img la
 // lleva la propia divMMC.
@@ -5160,6 +5171,7 @@ void CKernel::SetupHardDiskList (void)
 	if (!m_bSDMounted || f_opendir (&Dir, "SD:/hdd") != FR_OK)
 	{
 		CSettings::SetValueList ("hdd", m_HDDValues, m_HDDNames);
+		CSettings::SetValueList ("samhdd", m_HDDValues, m_HDDNames);
 		return;
 	}
 	unsigned nCount = 0;
@@ -5186,6 +5198,7 @@ void CKernel::SetupHardDiskList (void)
 	f_closedir (&Dir);
 	SortValueList (m_HDDValues, m_HDDNames, 1, 0);		// "ninguno" primero
 	CSettings::SetValueList ("hdd", m_HDDValues, m_HDDNames);
+	CSettings::SetValueList ("samhdd", m_HDDValues, m_HDDNames);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5214,6 +5227,7 @@ void CKernel::UpdateUnitLines (void)
 			m_Menu.SetUnitLine (UNIT_DISK_A + i, !m_pSAM->HasDisk (i) ? "" :
 							     m_SAMPath[i][0] != '\0' ? m_SAMPath[i] : T ("disquete nuevo"));
 		}
+		m_Menu.SetUnitLine (UNIT_HARDDISK, m_SAMHDDPath);
 		return;
 	}
 	m_Menu.SetUnitLine (UNIT_TAPE, m_Tape.IsInserted () ? m_Tape.GetName () : "");
@@ -5340,6 +5354,15 @@ void CKernel::EjectUnit (unsigned nUnit)
 			pDisk->Eject (i);
 			m_DSKPath[i][0] = '\0';
 			ShowMessage (i == 0 ? T ("Disquete A: expulsado") : T ("Disquete B: expulsado"));
+		}
+	}
+	else if (nUnit == UNIT_HARDDISK && IsSAMActive ())
+	{
+		if (m_SAMHDDPath[0] != '\0')
+		{
+			DetachSAMHardDisk ();
+			m_pSAM->PowerOn ();
+			ShowMessage (T ("Disco duro desmontado"));
 		}
 	}
 	else if (nUnit == UNIT_HARDDISK)
@@ -6121,8 +6144,19 @@ boolean CKernel::IsSettingsModel (TModel Model)
 // La imagen es la tarjeta de la ZXMMC (+3e) y de la divMMC (esxDOS). Si
 // lleva tabla del +3e (PLUSIDEDOS) o no hay divMMC, se arranca el +3e; si no,
 // con la divMMC activa, se reinicia la máquina actual para que esxDOS la lea.
-void CKernel::MountHardDisk (const char *pPath)
+// Con el SAM Coupé, o si es de un Atom Lite, va a él (kernelsam.cpp).
+void CKernel::MountHardDisk (const char *pPath, boolean bSpectrum)
 {
+	if (!bSpectrum && (IsSAMActive () || IsSAMHardDisk (pPath)))
+	{
+		MountSAMHardDisk (pPath);
+		return;
+	}
+	if (strcasecmp (pPath, m_SAMHDDPath) == 0)
+	{
+		DetachSAMHardDisk ();		// (la misma imagen, solo en un sitio)
+	}
+
 	m_pSpectrum->GetSDCard ()->Insert (0);
 
 	const char *pError = m_HardDisk.Open (pPath);
@@ -9043,7 +9077,8 @@ void CKernel::DrawIndicators (TPixel *pScreen)
 					  COLOR_UI_HILITE_TEXT, 4 /* verde */);
 		}
 
-		if (m_HardDisk.IsOpen () && CTimer::GetClockTicks64 () - m_nHDActivity < 200000)
+		if (   (IsSAMActive () ? m_SAMHardDisk.IsOpen () : m_HardDisk.IsOpen ())
+		    && CTimer::GetClockTicks64 () - m_nHDActivity < 200000)
 		{
 			// "H" arriba a la derecha mientras se usa el disco duro
 			const TVisibleRect &rVisible = m_Video.GetVisibleRect ();
@@ -9527,6 +9562,8 @@ TShutdownMode CKernel::Run (void)
 				m_HardDisk.Flush ();
 			}
 		}
+
+		UpdateSAMHardDisk ();
 
 		// Discos del Beta 128 modificados: 2 s después de usarlos, como mucho
 		// cada 3 s

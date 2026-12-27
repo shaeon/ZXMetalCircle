@@ -60,7 +60,8 @@ defecto.
                             zx81 era esta: ahora es el ZX81 de verdad
                     ace     Jupiter Ace (hace falta roms/jupiterace.rom)
                     sam     SAM Coupe (samram=512 o 256: su memoria;
-                            samext=0 a 4: la externa, en MB)
+                            samext=0 a 4: la externa, en MB;
+                            samhdd=hdd/sam.hdf: su disco duro, el Atom Lite)
 
  p3elang=es       Idioma de las ROMs del +3e incluidas:  es  o  en
 

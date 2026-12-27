@@ -1,5 +1,6 @@
 //
 // ata.h - Un disco IDE (ATA) con el disco de la tarjeta, para la divIDE
+// y el Atom Lite del SAM Coupé (atomlite.h)
 //
 // Solo el maestro: con el esclavo elegido (bit 4 del registro de cabeza y
 // unidad) no hay disco y el estado da 0. Modo PIO, sin esperas (BSY nunca
@@ -39,6 +40,13 @@ public:
 	u8 Read (unsigned nRegister);
 	void Write (unsigned nRegister, u8 nValue);
 
+	// Los cilindros, cabezas y sectores que dice tener, si no son los de
+	// siempre (hasta que se cambie de disco)
+	void SetGeometry (unsigned nCylinders, unsigned nHeads, unsigned nSectors);
+
+	// A medias con un sector
+	boolean IsTransferring (void) const	{ return m_Phase != PhaseReady; }
+
 	// ¿Contesta alguien? (el maestro elegido y con disco)
 	boolean IsAnswering (void) const	{ return MasterSelected () && Device () != 0; }
 
@@ -72,6 +80,8 @@ private:
 	// geometría (CHS)
 	unsigned m_nCylinders, m_nHeads, m_nSectors;
 	CBlockDevice *m_pGeometryDevice;	// el disco de esa geometría
+	CBlockDevice *m_pOwnDevice;		// el de la de SetGeometry (0: ninguno)
+	unsigned m_OwnGeometry[3];
 };
 
 #endif

@@ -1,7 +1,8 @@
 //
 // kernelsam.cpp - El SAM Coupé (samcoupe.h): otra máquina, como el ZX81 y el
 // Jupiter Ace. Su ROM (la 3.0), roms/samcoupe.rom, viene con el emulador: su
-// autor, el Dr. Andy Wright, deja distribuirla.
+// autor, el Dr. Andy Wright, deja distribuirla. La del Atom Lite, samatom.rom,
+// es la misma con el arranque de Edwin Blink.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -11,10 +12,12 @@
 #include "kernel.h"
 #include "i18n.h"
 #include <circle/string.h>
+#include <circle/timer.h>
 #include <fatfs/ff.h>
 #include <stdlib.h>
 
 #define SAM_ROM_NAME		"samcoupe.rom"
+#define SAM_ATOM_ROM_NAME	"samatom.rom"
 #define SAM_DOS_NAME		"masterdos.bin"
 #define SAM_DOS_MAX		0x8000
 
@@ -57,8 +60,14 @@ boolean CKernel::StartSAM (void)
 	StopZX81 ();				// (la ZX81+, si estaba)
 	EsxFolderToImage (TRUE);
 	ConfigureSAM ();			// (como al encenderlo)
+	const char *pError = m_SAMHDDPath[0] == '\0' ? AttachSAMSetting () : 0;
 	SetMachine (m_pSAM);
 
+	if (pError != 0)
+	{
+		ShowMessage (T (pError));
+		return TRUE;
+	}
 	CString Message;
 	Message.Format (T ("Modelo: %s"), m_pMachine->GetName ());
 	ShowMessage (Message);
@@ -160,7 +169,12 @@ void CKernel::InsertSAMDisk (const char *pPath, int nForceUnit)
 	}
 
 	unsigned nUnit = 0;
-	if (pPath == 0 && m_pSAM->HasDisk (0) && !m_pSAM->HasDisk (1))
+	if (nForceUnit == 1 && m_pSAM->HasAtomLite ())
+	{
+		ShowMessage (T ("Con el Atom Lite no hay disquete 2"));
+		return;
+	}
+	if (pPath == 0 && m_pSAM->HasDisk (0) && !m_pSAM->HasDisk (1) && !m_pSAM->HasAtomLite ())
 	{
 		nUnit = 1;
 	}
@@ -272,24 +286,204 @@ void CKernel::SaveSAMDisks (void)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// Sus snapshots (.ssn, samstate.cpp). Los disquetes van por su nombre, desde
-// la raíz de la SD
+// El Atom Lite: su tarjeta es una imagen (.HDF, .IMG...), aparte de la del
+// Spectrum. Con ella va su ROM, que arranca el B-DOS del disco, y no hay
+// segunda disquetera
+
+const char *CKernel::AttachSAMHardDisk (const char *pPath, boolean bPowerOn)
+{
+	if (strlen (pPath) >= MENU_PATH_LEN)
+	{
+		return N_("No se pudo abrir la imagen");
+	}
+	CString Path (pPath);				// (puede ser m_SAMHDDPath)
+	DetachSAMHardDisk ();
+	if (strcasecmp (Path, m_HDDPath) == 0)		// la misma imagen, solo en un sitio
+	{
+		m_pSpectrum->GetSDCard ()->Insert (0);
+		m_HardDisk.Close ();
+		m_HDDPath[0] = '\0';
+	}
+
+	const char *pError = m_SAMHardDisk.Open (Path);
+	unsigned nCylinders, nHeads, nSectors;
+	m_SAMHardDisk.GetGeometry (&nCylinders, &nHeads, &nSectors);
+	if (   pError == 0
+	    && CAtomLite::GetKind (&m_SAMHardDisk, nCylinders, nHeads, nSectors) == CAtomLite::KindAtom)
+	{
+		m_SAMHardDisk.Close ();
+		pError = N_("Es del Atom, no del Atom Lite");
+	}
+	if (pError != 0)
+	{
+		if (bPowerOn)
+		{
+			m_pSAM->PowerOn ();		// (se ha sacado el que hubiera)
+		}
+		return pError;
+	}
+
+	if (m_pSAM->HasDisk (1))
+	{
+		SaveDisks (TRUE);
+		m_pSAM->EjectDisk (1);
+		m_SAMPath[1][0] = '\0';
+	}
+	strcpy (m_SAMHDDPath, Path);
+	m_pSAM->GetAtomLite ()->SetDisk (&m_SAMHardDisk, nCylinders, nHeads, nSectors);
+	m_pSAM->GetAtomLite ()->SetHostTime (CTimer::Get ()->GetLocalTime ());
+
+	if (m_pSAMAtomROM == 0)
+	{
+		m_pSAMAtomROM = LoadROMFile (SAM_ATOM_ROM_NAME, SAM_ROM_SIZE);
+	}
+	if (m_pSAMAtomROM != 0)			// (sin ella, el B-DOS arranca de un disquete)
+	{
+		m_pSAM->SetROM (m_pSAMAtomROM, FALSE);
+	}
+	if (bPowerOn)
+	{
+		m_pSAM->PowerOn ();
+	}
+	return 0;
+}
+
+void CKernel::DetachSAMHardDisk (void)
+{
+	if (m_SAMHDDPath[0] == '\0')
+	{
+		return;
+	}
+	m_pSAM->GetAtomLite ()->SetDisk (0);
+	m_SAMHardDisk.Close ();			// (con lo que quede por escribir)
+	m_SAMHDDPath[0] = '\0';
+	m_pSAM->SetROM (m_pSAMROM, FALSE);
+}
+
+// Desde el navegador, la web, un ZIP o la pantalla de unidades. Apaga y
+// enciende: la ROM lo busca al arrancar
+void CKernel::MountSAMHardDisk (const char *pPath)
+{
+	CString Path (pPath);
+	boolean bChangeModel = !IsSAMActive ();
+	if (bChangeModel)
+	{
+		if (!StartSAM ())
+		{
+			return;
+		}
+		SyncSetting ("model");
+	}
+	const char *pError = AttachSAMHardDisk (Path, TRUE);
+	m_nNextFrameTime = 0;
+	if (pError != 0)
+	{
+		ShowMessage (T (pError));
+		return;
+	}
+	if (m_pSAMAtomROM == 0)
+	{
+		ShowMessage (T ("Falta roms/samatom.rom (ver LEEME)"));
+		return;
+	}
+	const char *pSlash = strrchr (Path, '/');
+	CString Message;
+	Message.Format ("%sAtom Lite: %s (%u MB)", bChangeModel ? "SAM Coupé  " : "",
+			pSlash != 0 ? pSlash + 1 : (const char *) Path, m_SAMHardDisk.GetSectors () / 2048);
+	ShowMessage (Message);
+}
+
+// samhdd=: el que se pone al encender el SAM. Al cambiarlo, ya
+const char *CKernel::AttachSAMSetting (void)
+{
+	const char *pValue = CurrentOption ("samhdd", "none");
+	if (!m_bSDMounted || *pValue == '\0' || strcmp (pValue, "none") == 0 || strcmp (pValue, "0") == 0)
+	{
+		return 0;
+	}
+	CString Path;
+	Path.Format (strncmp (pValue, "SD:", 3) == 0 ? "%s" : "SD:/%s", pValue);
+	return AttachSAMHardDisk (Path, TRUE);
+}
+
+void CKernel::ChangeSAMHardDisk (void)
+{
+	DetachSAMHardDisk ();
+	m_pSAM->PowerOn ();
+	const char *pError = AttachSAMSetting ();
+	if (pError != 0)
+	{
+		ShowMessage (T (pError));
+	}
+	m_nNextFrameTime = 0;
+}
+
+// ¿Es la imagen de un Atom Lite, con su B-DOS?
+boolean CKernel::IsSAMHardDisk (const char *pPath)
+{
+	CHardDiskImage *pDisk = new CHardDiskImage;
+	boolean bResult = FALSE;
+	if (pDisk->Open (pPath) == 0)
+	{
+		unsigned nCylinders, nHeads, nSectors;
+		pDisk->GetGeometry (&nCylinders, &nHeads, &nSectors);
+		bResult = CAtomLite::GetKind (pDisk, nCylinders, nHeads, nSectors) == CAtomLite::KindAtomLite;
+	}
+	delete pDisk;
+	return bResult;
+}
+
+void CKernel::UpdateSAMHardDisk (void)
+{
+	if (!m_SAMHardDisk.IsOpen ())
+	{
+		return;
+	}
+	m_pSAM->GetAtomLite ()->SetHostTime (CTimer::Get ()->GetLocalTime ());
+	u64 nNow = CTimer::GetClockTicks64 ();
+	if (m_pSAM->GetAtomLite ()->IsActive ())
+	{
+		m_nHDActivity = nNow;
+	}
+	else if (m_SAMHardDisk.IsDirty () && nNow - m_nHDActivity >= 1000000)
+	{
+		m_SAMHardDisk.Flush ();		// tras un segundo sin usarlo
+	}
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Sus snapshots (.ssn, samstate.cpp). Los disquetes y el disco duro van por
+// su nombre, desde la raíz de la SD
 
 // Antes de grabar uno: lo escrito en los disquetes, a sus ficheros
 void CKernel::PrepareSAMState (void)
 {
 	SaveDisks (TRUE);
+	auto Name = [] (const char *pPath) { return strncmp (pPath, "SD:/", 4) == 0 ? pPath + 4 : pPath; };
 	for (unsigned i = 0; i < SAM_DRIVES; i++)
 	{
-		const char *pPath = m_SAMPath[i];
-		m_pSAM->SetDiskName (i, strncmp (pPath, "SD:/", 4) == 0 ? pPath + 4 : pPath);
+		m_pSAM->SetDiskName (i, Name (m_SAMPath[i]));
 	}
+	m_pSAM->SetAtomName (Name (m_SAMHDDPath));
 }
 
 // Después de cargarlo: los que llevaba. El que ya no esté, se avisa
 boolean CKernel::SAMStateLoaded (CString *pMessage)
 {
 	boolean bMissing = FALSE;
+	const char *pAtom = m_pSAM->GetAtomName ();
+	CString AtomPath;
+	AtomPath.Format ("SD:/%s", pAtom);
+	if (pAtom[0] == '\0')
+	{
+		DetachSAMHardDisk ();
+	}
+	else if (strcmp (AtomPath, m_SAMHDDPath) != 0 && AttachSAMHardDisk (AtomPath, FALSE) != 0)
+	{
+		const char *pSlash = strrchr (pAtom, '/');
+		pMessage->Format (T ("Falta su disco duro: %s"), pSlash != 0 ? pSlash + 1 : pAtom);
+		bMissing = TRUE;
+	}
 	for (unsigned i = 0; i < SAM_DRIVES; i++)
 	{
 		if (!m_pSAM->IsDiskWanted (i))
@@ -344,6 +538,11 @@ void CKernel::SAMStatusLines (void)
 	Line.Format (T ("Vel. |x%u|  |%u.%02u c/s|"), m_nSpeed, m_nFPSx100 / 100, m_nFPSx100 % 100);
 	m_Menu.SetStatusLine (1, Line);
 	Line.Format (T ("Disquetes: 1:|%s| 2:|%s|"), m_pSAM->HasDisk (0) ? T ("sí") : "-", m_pSAM->HasDisk (1) ? T ("sí") : "-");
+	if (m_pSAM->HasAtomLite ())
+	{
+		Line.Format (T ("Disquete: |%s|  Atom Lite: |%u MB|"), m_pSAM->HasDisk (0) ? T ("sí") : "-",
+			     m_SAMHardDisk.GetSectors () / 2048);
+	}
 	m_Menu.SetStatusLine (2, Line);
 	// a qué joystick del SAM va cada jugador
 	const CSAMKeyboard *pKeyboard = m_pSAM->GetSAMKeyboard ();

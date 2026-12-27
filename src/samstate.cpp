@@ -122,12 +122,26 @@ boolean CSAMCoupe::SetDiskName (unsigned nUnit, const char *pPath)
 	return TRUE;
 }
 
+boolean CSAMCoupe::SetAtomName (const char *pPath)
+{
+	if (strlen (pPath) >= sizeof m_AtomName)
+	{
+		return FALSE;
+	}
+	strcpy (m_AtomName, pPath);
+	return TRUE;
+}
+
 const char *CSAMCoupe::CanSaveState (void) const
 {
 	// a media lectura (o arrancando de un disco) no se podría seguir igual
 	if (IsDiskSpinning () || m_bBootDOSIn || m_nBootFrames > 0)
 	{
 		return N_("Espera a que pare la disquetera");
+	}
+	if (m_AtomLite.IsBusy ())
+	{
+		return N_("El disco duro está en uso: prueba otra vez");
 	}
 	return 0;
 }
@@ -232,6 +246,15 @@ unsigned CSAMCoupe::SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBufferSi
 		}
 	}
 
+	if (HasAtomLite ())
+	{
+		W.Begin ("ATOM");
+		W.Byte (m_AtomLite.GetRegister ());
+		W.Byte (0);
+		W.Bytes (m_AtomName, strlen (m_AtomName));
+		W.End ();
+	}
+
 	for (unsigned i = 0; i < m_nPages + m_nExtPages; i++)
 	{
 		const u8 *pPage = DebugPage (i);	// (las suyas, y detrás las de la externa)
@@ -284,7 +307,8 @@ const char *CSAMCoupe::LoadState (const u8 *pData, unsigned nSize, const char *p
 	static const u8 *pExt[SAM_MAX_EXT_MB * SAM_PAGES_PER_MB];
 	static unsigned nExt[SAM_MAX_EXT_MB * SAM_PAGES_PER_MB];
 	memset (pExt, 0, sizeof pExt);
-	unsigned nDisk[SAM_DRIVES] = {0, 0}, nPage[SAM_PAGES] = {0};
+	const u8 *pAtom = 0;
+	unsigned nAtom = 0, nDisk[SAM_DRIVES] = {0, 0}, nPage[SAM_PAGES] = {0};
 	boolean bCRC = FALSE;
 	unsigned nPos = HEADER_SIZE;
 	while (!bCRC && nPos + BLOCK_HEADER <= nSize)
@@ -305,6 +329,11 @@ const char *CSAMCoupe::LoadState (const u8 *pData, unsigned nSize, const char *p
 		{
 			pDisk[p[0]] = p + 2;
 			nDisk[p[0]] = n - 2;
+		}
+		else if (Is ("ATOM", 2))
+		{
+			pAtom = p;
+			nAtom = n - 2;
 		}
 		else if (Is ("XRAM", 2) && (p[1] == 1 || (p[1] == 0 && n == 2 + SAM_PAGE_SIZE)))
 		{
@@ -433,5 +462,12 @@ const char *CSAMCoupe::LoadState (const u8 *pData, unsigned nSize, const char *p
 		}
 		m_DiskName[i][n] = '\0';
 	}
+	nAtom = nAtom < sizeof m_AtomName ? nAtom : 0;
+	if (nAtom != 0)
+	{
+		memcpy (m_AtomName, pAtom + 2, nAtom);
+	}
+	m_AtomName[nAtom] = '\0';
+	m_AtomLite.SetRegister (pAtom != 0 ? pAtom[0] : 0);
 	return 0;
 }

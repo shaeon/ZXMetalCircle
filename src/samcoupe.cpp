@@ -44,6 +44,10 @@ static const TFileType SAMFileTypes[] =
 	{".dsk", FileDisk},
 	{".sbt", FileDisk},		// (un programa suelto: ver InsertDisk)
 	{".sdf", FileDisk},		// (no se admite: InsertDisk lo dice)
+	{".vhd", FileHardDisk},		// el Atom Lite
+	{".img", FileHardDisk},
+	{".raw", FileHardDisk},
+	{".hdf", FileHardDisk},
 	{".zip", FileZip},
 	{0, FileUnknown}
 };
@@ -504,6 +508,7 @@ CSAMCoupe::CSAMCoupe (CZXKeyboard *pKeyboard)
 	m_pFDC[1] = &m_FDC2;
 	m_pDisk[0] = m_pDisk[1] = 0;
 	m_DiskName[0][0] = m_DiskName[1][0] = '\0';
+	m_AtomName[0] = '\0';
 	m_bDiskWanted[0] = m_bDiskWanted[1] = FALSE;
 	memset (m_ROM, 0xFF, sizeof m_ROM);
 	memset (m_NoRead, 0xFF, sizeof m_NoRead);
@@ -545,7 +550,7 @@ CSAMCoupe::~CSAMCoupe (void)
 	delete m_pBackWide;
 }
 
-void CSAMCoupe::SetROM (const u8 *pROM)
+void CSAMCoupe::SetROM (const u8 *pROM, boolean bPowerOn)
 {
 	m_bROM = pROM != 0;
 	if (pROM != 0)
@@ -567,7 +572,10 @@ void CSAMCoupe::SetROM (const u8 *pROM)
 		memset (m_ROM, 0xFF, sizeof m_ROM);
 	}
 	FindTapeROM ();
-	PowerOn ();
+	if (bPowerOn)
+	{
+		PowerOn ();
+	}
 }
 
 void CSAMCoupe::SetRAMSize (unsigned nKB)
@@ -1229,6 +1237,7 @@ void CSAMCoupe::Reset (void)
 		m_pFDC[i]->Sync (Now ());
 		m_pFDC[i]->Reset ();
 	}
+	m_AtomLite.Reset ();
 	RemoveBootDOS ();
 	m_nFrameStart += m_nTstates;		// (el disco sigue girando)
 	m_nBootFrames = 0;
@@ -1568,7 +1577,10 @@ uint8_t CSAMCoupe::inPort (uint16_t port)
 	case 0xE4: case 0xE5: case 0xE6: case 0xE7:
 	case 0xF0: case 0xF1: case 0xF2: case 0xF3:
 	case 0xF4: case 0xF5: case 0xF6: case 0xF7:
-		nValue = m_pFDC[(nLow >> 4) & 1]->Read (nLow & 3, Now ());
+		// (con BootDisk, el Atom Lite no contesta: la ROM se iría al disco duro)
+		nValue =   (nLow & 0x10) && HasAtomLite ()
+			 ? m_nBootFrames > 0 ? 0 : m_AtomLite.Read (nLow & 7)
+			 : m_pFDC[(nLow >> 4) & 1]->Read (nLow & 3, Now ());
 		break;
 
 	case 0xFA:	nValue = m_nLMPR;		break;
@@ -1707,6 +1719,11 @@ void CSAMCoupe::outPort (uint16_t port, uint8_t value)
 		case 0xF0: case 0xF1: case 0xF2: case 0xF3:
 		case 0xF4: case 0xF5: case 0xF6: case 0xF7:
 		{
+			if ((nLow & 0x10) && HasAtomLite ())
+			{
+				m_AtomLite.Write (nLow & 7, value);
+				break;
+			}
 			CWD1772 *pFDC = m_pFDC[(nLow >> 4) & 1];
 			pFDC->SetSide ((nLow >> 2) & 1, Now ());
 			pFDC->Write (nLow & 3, value, Now ());
@@ -1861,6 +1878,6 @@ const char *CSAMCoupe::DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nV
 	case 0xFD:	return "MIDI";
 	case 0xFE:	return nKind & WATCH_IN ? "KEYBOARD" : "BORDER";
 	case 0xFF:	return nKind & WATCH_IN ? "ATTRIBUTES" : "SAA1099";
-	default:	return (nPort & 0xE8) == 0xE0 ? "WD1772" : "none";
+	default:	return (nPort & 0xE8) == 0xE0 ? (nPort & 0x10) && static_cast<CSAMCoupe *> (pParam)->HasAtomLite () ? "Atom Lite" : "WD1772" : "none";
 	}
 }

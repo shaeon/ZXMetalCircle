@@ -187,6 +187,14 @@ private:
 	void EjectSAMDisk (unsigned nUnit);
 	void ConfigureSAMDOS (void);			// samdos=, sin reset
 	void SaveSAMDisks (void);
+	// El Atom Lite: la imagen, su ROM y apagar y encender. 0, o el error (N_)
+	void MountSAMHardDisk (const char *pPath);
+	const char *AttachSAMHardDisk (const char *pPath, boolean bPowerOn);
+	void DetachSAMHardDisk (void);			// sin reset
+	void ChangeSAMHardDisk (void);			// samhdd=
+	const char *AttachSAMSetting (void);
+	void UpdateSAMHardDisk (void);			// en cada vuelta: su uso, lo escrito y la hora
+	static boolean IsSAMHardDisk (const char *pPath);
 	void PrepareSAMState (void);
 	boolean SAMStateLoaded (CString *pMessage);
 	boolean LoadAceTape (const char *pPath);	// un .tap o .tzx del Ace: la cinta puesta
@@ -259,7 +267,7 @@ private:
 	void InsertBetaDisk (const char *pPath, int nForceUnit = -1);
 	boolean IsBetaDiskPath (const char *pPath) const;
 	boolean UseBetaDisks (void) const;	// las unidades A:/B: son las del Beta 128
-	void MountHardDisk (const char *pPath);
+	void MountHardDisk (const char *pPath, boolean bSpectrum = FALSE);	// (TRUE: aunque sea del SAM)
 	bool IsPathInUse (const char *pPath);		// la web: ¿se usa esta ruta o algo dentro?
 	static bool WebInUse (const char *pPath, void *pParam);
 	void DownloadAndLoad (const char *pNetPath);
@@ -720,6 +728,8 @@ private:
 	char			m_TRDPath[BETA_DRIVES][MENU_PATH_LEN];	// discos del Beta 128 (A: a D:)
 	CHardDiskImage		m_HardDisk;			// tarjeta de la ZXMMC (+3e)
 	char			m_HDDPath[MENU_PATH_LEN];
+	CHardDiskImage		m_SAMHardDisk;			// la del Atom Lite del SAM Coupé
+	char			m_SAMHDDPath[MENU_PATH_LEN];
 	u64			m_nHDActivity;
 	CString			m_MissingROMs;		// para el aviso al arrancar
 	CTNFSBrowser		m_TNFS;			// servidores TNFS en el selector
@@ -848,6 +858,7 @@ private:
 	const u8		*m_pAceROM;		// roms/jupiterace.rom (al usarla)
 	CSAMCoupe		*m_pSAM;		// el SAM Coupé (al usarlo la primera vez)
 	const u8		*m_pSAMROM;		// roms/samcoupe.rom (al usarla)
+	const u8		*m_pSAMAtomROM;		// roms/samatom.rom (ídem)
 	// autorun= y el modo kiosco (kernelautorun.cpp)
 	boolean			m_bKiosk;		// kiosk=1 (y sin quitar con la K)
 	unsigned		m_nKioskIdleFrames;	// kioskidle= (0: no)

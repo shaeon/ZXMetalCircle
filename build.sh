@@ -590,6 +590,7 @@ cp "$ROOT/roms/zx81.rom" "$ROOT/sdcard/roms/zx81.rom"
 # ROM del ZX81 (3.a edicion, la de EightyOne, sz81 y 81-libretro)
 cp "$ROOT/roms/"zx81-ed[123].rom "$ROOT/roms/zx80.rom" "$ROOT/sdcard/roms/"
 cp "$ROOT/roms/masterdos.bin" "$ROOT/sdcard/roms/"	# MasterDOS 2.3 (CRC32 4bdb743d), del Dr. Andy Wright, que deja distribuirlo (worldofsam.org/copyrights/andy-wright)
+cp "$ROOT/roms/samatom.rom" "$ROOT/sdcard/roms/"	# SAM Coupé, la ROM 3.0 que arranca del Atom Lite (AL BOOT 2.2, CRC32 9cf316a8), de Edwin Blink, que deja distribuir su software (worldofsam.org/copyrights/edwin-blink)
 cp "$ROOT/roms/samcoupe.rom" "$ROOT/sdcard/roms/"	# SAM Coupé, ROM 3.0 (CRC32 e535c25d), del repositorio samrom de Simon Owen, con permiso de su autor (Dr. Andy Wright)
 mkdir -p "$ROOT/sdcard/utils/spectranet"
 cp "$ROOT/third_party/spectranet/installer.tap" "$ROOT/third_party/spectranet/LEEME.txt" "$ROOT/third_party/spectranet/README.txt" "$ROOT/third_party/spectranet/LICENSE.txt" "$ROOT/sdcard/utils/spectranet/"

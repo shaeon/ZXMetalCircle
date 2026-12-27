@@ -42,6 +42,8 @@ public:
 	// cuántas veces se ha escrito desde que se abrió (para saber si hay algo
 	// nuevo que copiar de la imagen a la carpeta de esxDOS)
 	u32 GetWriteCount (void) const		{ return m_nWrites; }
+	// los del disco en la cabecera de un .hdf (FALSE: no los lleva)
+	boolean GetGeometry (unsigned *pCylinders, unsigned *pHeads, unsigned *pSectors) const;
 	const char *GetFormatName (void) const	{ return m_pFormat; }
 
 private:
@@ -55,6 +57,7 @@ private:
 	DWORD *m_pLinkMap;		// mapa de bloques para el fast seek
 	u32 m_nDataOffset;		// bytes antes del sector 0 (cabecera HDF)
 	u32 m_nSectors;
+	unsigned m_Geometry[3];		// cilindros, cabezas y sectores (a 0: no se sabe)
 	const char *m_pFormat;
 };
 

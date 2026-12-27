@@ -290,7 +290,8 @@ static const char *AboutLines[] =
 	N_("Pedro Gimeno: el bus del Ace en modo"),
 	N_("  2 y jtap2sptap.py (CC0)."),
 	N_("SimCoupe (Simon Owen y otros): el SAM"),
-	N_("  Coupé. Su ROM, del Dr. Andy Wright."),
+	N_("  Coupé. Su ROM, del Dr. Andy Wright;"),
+	N_("  la del Atom Lite, de Edwin Blink."),
 	N_("BMC64 (R. Rossi) y BMA800XL (aminch):"),
 	N_("  modo HDMI al vuelo en la Pi 5."),
 	N_("Spectranet: firmware (c) Dylan Smith."),
@@ -393,6 +394,7 @@ unsigned CMenu::UnitOrder (unsigned *pOrder) const
 		pOrder[n++] = UNIT_TAPE;
 		pOrder[n++] = UNIT_DISK_A;
 		pOrder[n++] = UNIT_DISK_B;
+		pOrder[n++] = UNIT_HARDDISK;	// el Atom Lite
 		return n;
 	}
 	for (unsigned i = 0; i < UNIT_DISK_C; i++)
@@ -2741,7 +2743,7 @@ void CMenu::Draw (TPixel *pScreen)
 		unsigned Order[UNIT_COUNT];
 		unsigned nUnits = UnitOrder (Order);
 		if (   (m_nUnitSelected >= UNIT_DISK_C && !m_bFourDrives)
-		    || (m_bSAMDrives && m_nUnitSelected != UNIT_TAPE && !IS_UNIT_DISK (m_nUnitSelected)))
+		    || (m_bSAMDrives && m_nUnitSelected > UNIT_HARDDISK))
 		{
 			m_nUnitSelected = Order[0];
 		}
@@ -2749,7 +2751,7 @@ void CMenu::Draw (TPixel *pScreen)
 		{
 			unsigned i = Order[nPos];
 			CString Label;
-			if (m_bSAMDrives && i != UNIT_TAPE)
+			if (m_bSAMDrives && IS_UNIT_DISK (i))
 			{
 				Label = i == UNIT_DISK_A ? T ("Disquete 1:") : T ("Disquete 2:");
 			}
@@ -3565,7 +3567,7 @@ void CMenu::Draw (TPixel *pScreen)
 			 N_("Elige una imagen de disco duro"), N_("Elige un cartucho del IF2"),
 			 N_("Elige un cartucho de microdrive")};
 		unsigned n = m_nUnitTarget < UNIT_MICRODRIVE ? m_nUnitTarget : UNIT_MICRODRIVE;
-		const char *pTitle =   m_bSAMDrives ? (  m_nUnitTarget == UNIT_DISK_A ? T ("Elige un disquete para el 1:")
+		const char *pTitle =   m_bSAMDrives && IS_UNIT_DISK (m_nUnitTarget) ? (  m_nUnitTarget == UNIT_DISK_A ? T ("Elige un disquete para el 1:")
 								       : T ("Elige un disquete para el 2:"))
 				     : m_nUnitTarget == UNIT_DISK_C ? T ("Elige un disquete para C:")
 				     : m_nUnitTarget == UNIT_DISK_D ? T ("Elige un disquete para D:") : T (Titles[n]);

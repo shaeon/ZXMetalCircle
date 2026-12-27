@@ -117,6 +117,10 @@ Siempre parado: sin una orden a medias y con el motor apagado.
 
 Un byte con la unidad (0 o 1), otro a 0 y, hasta el final, la ruta del fichero desde la raíz de la SD, en UTF-8, sin 0 al final (`juegos/sam/juego.mgt`). Sin ruta: un disquete nuevo, formateado y vacío. Si una unidad no tiene bloque `DISK`, está vacía.
 
+### `ATOM`: el disco duro
+
+Solo si llevaba un Atom Lite: un byte con su registro elegido (lo último escrito en el puerto F5), otro a 0 y la ruta de la imagen, como en `DISK`. Lo que hay en el disco no va en el snapshot. Los programas que no conozcan este bloque pueden saltárselo.
+
 ### `RAM `: una página de 16 KB
 
 Un byte con la página (de 0 a 31; en el de 256K, de 0 a 15), otro con cómo va (0, tal cual; 1, comprimida con zlib, RFC 1950) y los datos.

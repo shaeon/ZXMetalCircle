@@ -28,7 +28,8 @@
 //  - MIDI Out: el puerto FD. Cada byte tarda 320 us; mientras, el bit 1 de
 //    LPEN está a 1, y al acabar da una INT (el bit 4 de F9). MIDI In no hay.
 //  - Los disquetes: dos unidades de 3,5", cada una con su VL1772 (wd1772.h) en
-//    los puertos E0-E7 y F0-F7 (A2 es la cara).
+//    los puertos E0-E7 y F0-F7 (A2 es la cara). En lugar de la segunda puede
+//    ir un Atom Lite (atomlite.h), con su ROM, que arranca de él.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -45,6 +46,7 @@
 #include "z80operations.h"
 #include "debugtarget.h"
 #include "wd1772.h"
+#include "atomlite.h"
 #include "saa1099.h"
 #include "tape.h"
 #include "tapedeck.h"
@@ -124,7 +126,9 @@ public:
 	~CSAMCoupe (void);
 
 	// La ROM (32K; se copia). Con reset
-	void SetROM (const u8 *pROM);
+	void SetROM (const u8 *pROM)		{ SetROM (pROM, TRUE); }
+	// (bPowerOn a FALSE: solo la cambia, sin reset)
+	void SetROM (const u8 *pROM, boolean bPowerOn);
 	boolean HasROM (void) const		{ return m_bROM; }
 	// 256 o 512 (KB). Apaga y enciende
 	void SetRAMSize (unsigned nKB);
@@ -172,7 +176,15 @@ public:
 	CRawFloppy *GetDisk (unsigned nUnit)		{ return m_pDisk[nUnit]; }
 	boolean IsDiskSpinning (void) const;		// el motor, con un disco dentro
 	boolean IsDiskBusy (void) const;		// en uso (hace menos de 0,3 s)
+	// El Atom Lite: con una tarjeta, va en lugar de la segunda disquetera (que
+	// se saca antes). Sin reset
+	CAtomLite *GetAtomLite (void)			{ return &m_AtomLite; }
+	boolean HasAtomLite (void) const		{ return m_AtomLite.HasDisk (); }
+	// El nombre de su imagen, para los snapshots, como el de los disquetes
+	boolean SetAtomName (const char *pPath);
+	const char *GetAtomName (void) const		{ return m_AtomName; }
 	// Reset, y F9 (BOOT) pulsada hasta que se mueva el disco: arranca de él
+	// (y hasta entonces el Atom Lite no contesta: la suya iría al disco duro)
 	void BootDisk (void);
 	// El DOS para los discos que no lo llevan (0: ninguno, y la ROM dice «No
 	// DOS», como la de verdad): al ir a decirlo, se cambia el disco por uno
@@ -330,6 +342,8 @@ private:
 	CWD1772 m_FDC1, m_FDC2;
 	CWD1772 *m_pFDC[SAM_DRIVES];
 	CRawFloppy *m_pDisk[SAM_DRIVES];
+	CAtomLite m_AtomLite;
+	char m_AtomName[512];
 	char m_DiskName[SAM_DRIVES][512];	// (como MENU_PATH_LEN)
 	boolean m_bDiskWanted[SAM_DRIVES];
 	boolean m_bDiskAccel;

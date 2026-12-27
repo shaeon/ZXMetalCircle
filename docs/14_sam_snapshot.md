@@ -117,6 +117,10 @@ Always at rest: with no command under way and the motor off.
 
 A byte with the drive (0 or 1), another one set to 0 and, up to the end, the path of the file from the root of the SD card, in UTF-8, with no final 0 (`games/sam/game.mgt`). With no path: a new disk, formatted and empty. A drive without a `DISK` block is empty.
 
+### `ATOM`: the hard disk
+
+Only if it had an Atom Lite: a byte with its selected register (the last value written to port F5), another one set to 0 and the path of the image, as in `DISK`. The contents of the hard disk are not in the snapshot. Programs that do not know this block can skip it.
+
 ### `RAM `: a 16 KB page
 
 A byte with the page (0 to 31; 0 to 15 with 256K), another with how it is stored (0, as is; 1, compressed with zlib, RFC 1950) and the data.

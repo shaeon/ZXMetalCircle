@@ -10,13 +10,14 @@
 //  - el teclado: el del PC y las combinaciones del Spectrum
 //  - los disquetes: .MGT, .SAD y .DSK de ida y vuelta; el controlador, orden
 //    a orden y con sus tiempos; formatear; y arrancar uno con la ROM de verdad
+//  - el Atom Lite: el disco, su reloj, el snapshot y su ROM (roms/samatom.rom)
 //  - el SAA1099: tonos, ruido, envolventes, el registro 28 y por los puertos
 //    (se comparó aparte con SAASound a 64x-4096x y con sus discos de prueba)
 //  Con la de verdad (roms/samcoupe.rom): el arranque, con los instantes que se
 //  compararon con el modelo de SimCoupe (1500 cuadros, 1277244 accesos a los
 //  puertos, idénticos), y PRINT 2+2.
 //
-//   g++ $FLAGS -o samcoupe_test samcoupe_test.cpp $CORE $S/samcoupe.cpp $S/wd1772.cpp $S/rawfloppy.cpp roms_host.S
+//   g++ $FLAGS -o samcoupe_test samcoupe_test.cpp $CORE $S/samcoupe.cpp $S/atomlite.cpp $S/wd1772.cpp $S/rawfloppy.cpp roms_host.S
 #include "samcoupe.h"
 #include "zxkeyboard.h"
 #include "palette.h"
@@ -572,6 +573,114 @@ static void PutCRC (u8 *p, unsigned n)		// el del final, como lo dice el formato
 	for (int i = 0; i < 4; i++) p[n - 4 + i] = c >> 8 * i;
 }
 
+// El Atom Lite, con un disco nuestro en memoria
+class CTestDisk : public CBlockDevice
+{
+public:
+	CTestDisk (void) : m_nReads (0) { memset (m_Data, 0, sizeof m_Data); }
+	u32 GetSectors (void) const override	{ return sizeof m_Data / 512; }
+	boolean ReadSector (u32 n, u8 *p) override		{ m_nReads++; m_nLast = n; memcpy (p, m_Data + n * 512, 512); return TRUE; }
+	boolean WriteSector (u32 n, const u8 *p) override	{ memcpy (m_Data + n * 512, p, 512); return TRUE; }
+	u8 m_Data[4096 * 512];
+	unsigned m_nReads, m_nLast;
+};
+
+static void TestAtomLite (void)
+{
+	static CTestDisk Disk;
+	for (unsigned i = 0; i < sizeof Disk.m_Data; i++) Disk.m_Data[i] = i * 3 + (i >> 9);
+	auto Set = [] (u8 r, u8 v) { Out (0xF5, r); Out (0xF7, v); };
+	auto Get = [] (u8 r) { Out (0xF5, r); return S->inPort (0xF6); };
+
+	chk ("Atom Lite: sin tarjeta, en F0-F7 está la segunda disquetera", !S->HasAtomLite () && S->inPort (0xF6) != 0xFF);
+	S->GetAtomLite ()->SetDisk (&Disk);
+	S->GetAtomLite ()->SetHostTime (1798396080);		// domingo 27/12/2026, 18:28:00
+	chk ("y con ella, él", S->HasAtomLite () && S->inPort (0xF0) == 0xFF && Get (0x17) == 0x50 && Get (0x0E) == 0x50);
+
+	Set (0x11, 1); Set (0x17, 0xEF);			// 8 bits
+	Set (0x17, 0xEC);
+	Out (0xF5, 0x10);
+	u8 ID[512];
+	for (u8 &b : ID) b = S->inPort (0xF6);
+	chk ("Atom Lite: IDENTIFY, con la geometría de SimCoupe (64/2/32)", ID[2] == 64 && ID[6] == 2 && ID[12] == 32
+	     && (ID[120] | ID[121] << 8) == 4096 && Get (0x17) == 0x50);
+
+	// el cilindro 5, cabeza 1, sector 7: el 358; y el siguiente, seguido
+	Set (0x12, 2); Set (0x13, 7); Set (0x14, 5); Set (0x15, 0); Set (0x16, 0xA1); Set (0x17, 0x20);
+	Out (0xF5, 0x10);
+	bool bOK = true;
+	for (unsigned i = 0; i < 1024; i++) bOK = bOK && S->inPort (i & 1 ? 0xF6 : 0xF7) == Disk.m_Data[358 * 512 + i];
+	chk ("Atom Lite: leer dos sectores por CHS", bOK && Get (0x17) == 0x50);
+	Set (0x12, 1); Set (0x13, 0x34); Set (0x14, 2); Set (0x15, 0); Set (0x16, 0xE0); Set (0x17, 0x30);
+	Out (0xF5, 0x10);
+	bool bBusy = S->CanSaveState () != 0;
+	for (unsigned i = 0; i < 512; i++) Out (0xF7, i ^ 0x5A);
+	bOK = true;
+	for (unsigned i = 0; i < 512; i++) bOK = bOK && Disk.m_Data[0x234 * 512 + i] == (u8) (i ^ 0x5A);
+	chk ("Atom Lite: escribir uno por LBA; a medias no se graba un snapshot", bOK && bBusy && S->CanSaveState () == 0);
+	Set (0x16, 0xB0);
+	bOK = Get (0x17) == 0;
+	Set (0x0E, 4); Set (0x0E, 0);
+	chk ("Atom Lite: el esclavo no está; el reset del puerto de control", bOK && Get (0x17) == 0x50 && Get (0x11) == 1);
+
+	auto Clock = [] (u8 r) { Out (0xF5, 0x1D); Out (0xF6, r); return S->inPort (0xF7); };
+	chk ("Atom Lite: el reloj, en BCD (y el domingo es el 1)", Clock (0) == 0x00 && Clock (2) == 0x28 && Clock (4) == 0x18 && Clock (6) == 1
+	     && Clock (7) == 0x27 && Clock (8) == 0x12 && Clock (9) == 0x26 && Clock (0x0D) == 0x80);
+	Clock (0x40); Out (0xF7, 0x99);
+	bOK = Clock (0x40) == 0x99;
+	Clock (0x0A); Out (0xF7, 0x30);
+	chk ("Atom Lite: su memoria, y en el otro banco, el modelo y el siglo", bOK && Clock (0x40) == 0x78 && Clock (0x48) == 0x20);
+
+	unsigned c, h, s;
+	CAtomLite::Geometry (131072, &c, &h, &s);
+	bOK = c == 512 && h == 8 && s == 32;
+	CAtomLite::Geometry (16 * 63 * 1000, &c, &h, &s);
+	chk ("Atom Lite: la geometría, como SimCoupe", bOK && c == 1000 && h == 16 && s == 63);
+	bOK = CAtomLite::GetKind (&Disk) == CAtomLite::KindNone;
+	memcpy (Disk.m_Data + 0x100, "BOOT", 4);
+	bOK = bOK && CAtomLite::GetKind (&Disk) == CAtomLite::KindAtomLite;
+	memcpy (Disk.m_Data, "OBTO", 4);
+	chk ("Atom Lite: se reconocen sus discos y los del Atom", bOK && CAtomLite::GetKind (&Disk) == CAtomLite::KindAtom);
+
+	// el snapshot: su nombre y el registro
+	S->SetAtomName ("hdd/sam.hdf");
+	Out (0xF5, 0x1D);
+	unsigned n = S->SaveState (0, Snap, sizeof Snap);
+	CSAMCoupe *B = new CSAMCoupe (&Kbd);
+	bOK = B->LoadState (Snap, n, "a.ssn") == 0 && strcmp (B->GetAtomName (), "hdd/sam.hdf") == 0
+	      && B->GetAtomLite ()->GetRegister () == 0x1D;
+	S->GetAtomLite ()->SetDisk (0);
+	n = S->SaveState (0, Snap, sizeof Snap);
+	bOK = bOK && B->LoadState (Snap, n, "a.ssn") == 0 && B->GetAtomName ()[0] == '\0';
+	chk ("Atom Lite: el snapshot lleva el nombre de su imagen; sin él, ninguno", bOK);
+	delete B;
+
+	// su ROM: busca en él al encender, y con un disquete (BootDisk), en el disquete
+	static u8 Atom[SAM_ROM_SIZE], Floppy[819200];
+	FILE *f = fopen ("../../roms/samatom.rom", "rb");
+	bOK = f != 0 && fread (Atom, 1, sizeof Atom, f) == sizeof Atom;
+	if (f != 0) fclose (f);
+	memcpy (Disk.m_Data, "\0\0\0\0", 4);
+	S->GetAtomLite ()->SetDisk (&Disk);
+	Disk.m_nReads = 0;
+	S->SetROM (Atom);
+	for (unsigned i = 0; i < 400 && Disk.m_nReads == 0; i++) run (1);
+	chk ("samatom.rom: al encender lee el sector de arranque del disco duro", bOK && Disk.m_nReads != 0 && Disk.m_nLast == 0);
+	static const u8 Code[] = {0xF3, 0x21, 0x34, 0x12, 0x22, 0x00, 0x82, 0x18, 0xFE};
+	memset (Floppy, 0, sizeof Floppy);
+	memcpy (Floppy + 4 * 2 * 5120 + 9, Code, sizeof Code);
+	memcpy (Floppy + 4 * 2 * 5120 + 0x100, "BOOT", 4);
+	S->InsertDisk (0, Floppy, sizeof Floppy);
+	S->PowerOn ();
+	Disk.m_nReads = 0;
+	S->BootDisk ();
+	for (unsigned i = 0; i < 900 && S->ReadMemory (0x8200) != 0x34; i++) run (1);
+	chk ("samatom.rom: y BootDisk arranca del disquete", S->ReadMemory (0x8200) == 0x34 && S->ReadMemory (0x8201) == 0x12);
+	S->EjectDisk (0);
+	S->GetAtomLite ()->SetDisk (0);
+	S->SetROM (ROM);
+}
+
 static void TestState (void)
 {
 	// un programa que lo usa todo: pinta, cambia colores a media imagen (HALT y
@@ -1078,6 +1187,7 @@ int main (void)
 	TestSAA ();
 	TestInput ();
 	TestState ();
+	TestAtomLite ();
 	printf (s_nFails ? "HAY FALLOS\n" : "todo OK\n");
 	return s_nFails != 0;
 }
