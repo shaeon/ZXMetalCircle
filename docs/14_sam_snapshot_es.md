@@ -121,6 +121,14 @@ Un byte con la unidad (0 o 1), otro a 0 y, hasta el final, la ruta del fichero d
 
 Solo si llevaba un Atom Lite: un byte con su registro elegido (lo último escrito en el puerto F5), otro a 0 y la ruta de la imagen, como en `DISK`. Lo que hay en el disco no va en el snapshot. Los programas que no conozcan este bloque pueden saltárselo.
 
+### `SID `: el SID (148 bytes)
+
+Solo si el programa lo ha usado. Los 25 registros, del 0 al 24, y 7 bytes a 0; y luego, en números de 4 bytes: el último valor escrito y los ciclos que le quedan, y por cada voz: el acumulador, el registro de desplazamiento del ruido, el contador de la envolvente y su periodo, el contador exponencial y su periodo, el nivel de la envolvente, su fase (0 ataque, 1 caída y sostenido, 2 relajación) y si se ha quedado en cero (1). Son los de reSID.
+
+### `BLUE`: el Blue Alpha Sampler (4 bytes)
+
+Solo si se ha usado: el último dato, el último valor del puerto B, los avisos (bit 0, listo; bit 1, el reloj) y un 0.
+
 ### `RAM `: una página de 16 KB
 
 Un byte con la página (de 0 a 31; en el de 256K, de 0 a 15), otro con cómo va (0, tal cual; 1, comprimida con zlib, RFC 1950) y los datos.

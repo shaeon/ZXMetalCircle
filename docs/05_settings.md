@@ -98,6 +98,8 @@ All the options go on a single line:
 | `samram=` | SAM Coupé memory (guide 12): `512` or `256` (KB) | `512` |
 | `samext=` | SAM Coupé external RAM (guide 12): `0` (none) or `1` to `4` (MB) | `0` |
 | `samhdd=` | SAM Coupé (guide 12): the image for the Atom Lite, its hard disk, from the root of the SD card (`hdd/sam.hdf`), or `none` | `none` |
+| `samsid=` | SAM Coupé (guide 12): the SID chip, `6581`, `8580` or `0` (none) | `6581` |
+| `samblue=` | SAM Coupé (guide 12): the Blue Alpha Sampler, `1` or `0` | `1` |
 | `samdos=` | SAM Coupé (guide 12): disks without a DOS boot with MasterDOS (`1`) or say «No DOS», as on the real machine (`0`) | `1` |
 | `acesound=` | What is heard on the Jupiter Ace: `speaker` (its speaker, as on the real machine), `mic` (the tape output: what a cassette would record) or `both` | `speaker` |
 | `zx81kbd=` | `zx81` (original ZX81 layout), `128` (the 128-style layout of Paul Farrow's ROM) | `zx81` |

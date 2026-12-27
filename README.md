@@ -44,6 +44,7 @@ The licence and the credits can also be seen in the emulator itself: F1 and then
 - **WD1793** (the Pentagon's Beta 128 controller, `src/wd1793.cpp`): ESPectrum's, © 2017 Juan Carlos González Amestoy, adapted to ESPectrum by Víctor Iborra (MIT); here with the disks in memory. The TR-DOS paging follows Fuse.
 - **ZX81 and ZX80**: the ULA (the picture made by the CPU, the NMI and its wait states, and the TV that looks for the syncs) is picozx81's (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 or later), which comes from sz81/z81 (Russell Marks and others) and EightyOne (Michael D. Wynne and others); ported to z80cpp. The ZX81 ROMs (1st, 2nd and 3rd edition) and the ZX80 one (© Sinclair Research, written by Nine Tiles) are included as in those emulators.
 - **ymfm** (https://github.com/aaronsgiles/ymfm): the FM part of the YM2203 for TurboSound FM (BSD-3-Clause, Aaron Giles), in `third_party/ymfm` with its licence text.
+- **reSID** (by Dag Lem, GPL 2 or later; the copy at https://github.com/simonowen/resid): the SAM Coupé's SID, in `third_party/resid`, unmodified.
 - **HDMI mode switching on the Pi 5**: `src/kms` from BMC64 (Randy Rossi, https://github.com/randyrossi/bmc64), written by aminch for BMA800XL (GPL 3); also used to flip pages. Small additions marked in the files (the firmware's pixel format, `Hvs::Replace`).
 - **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, from its develop branch (December 2026: the new prefix decoding and breakpoints by address).
 - **ULA, contention, floating bus, paging and AY-3-8912**: ported to C++ from José Luis Sánchez's [JSpeccy](https://github.com/jsanchezv/JSpeccy).
@@ -337,6 +338,7 @@ Libraries, tools and tests
 third_party/z80cpp/  José Luis Sánchez's Z80
 third_party/mame/    MAME's uPD765 and PLL, compatibility layer, .DSK images
 third_party/ymfm/    ymfm (YM2203 FM, TurboSound FM)
+third_party/resid/   reSID (the SAM Coupé's SID)
 third_party/mbedtls/ Mbed TLS 3.6 (zxmc_config.h: reduced configuration)
 tools/i18n/          actualizar.py: keeps the translations up to date
 tools/circle/        patches build.sh applies to Circle

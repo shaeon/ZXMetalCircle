@@ -21,7 +21,8 @@
 //    apagada; en el modo 1, además, en franjas como las del Spectrum. La ROM,
 //    sin espera. Los puertos del ASIC (F8-FF), uno de cada 8.
 //  - El sonido: el SAA1099 (saa1099.h; puerto FF, y con A8, el registro) y el
-//    altavoz (el bit 4 de FE).
+//    altavoz (el bit 4 de FE). Y dos ampliaciones: el SID (samsid.h; puerto D4)
+//    y el Blue Alpha Sampler (bluealpha.h; 7C7F-7F7F).
 //  - El ratón: en la fila del teclado FFFE, nueve lecturas seguidas dan los
 //    botones y lo que se ha movido, de cuatro en cuatro bits; a los 38 us sin
 //    leer, vuelve a empezar.
@@ -48,6 +49,8 @@
 #include "wd1772.h"
 #include "atomlite.h"
 #include "saa1099.h"
+#include "samsid.h"
+#include "bluealpha.h"
 #include "tape.h"
 #include "tapedeck.h"
 #include "earinput.h"
@@ -166,6 +169,14 @@ public:
 	void Reset (void) override;		// (el botón: la RAM se queda)
 	void PowerOn (void);			// (con la RAM como al encender)
 	unsigned GetResetCount (void) const override	{ return m_nResets; }
+
+	// El botón BREAK: una NMI. La ROM para el programa y vuelve al BASIC, si el
+	// programa no ha puesto su propia rutina
+	void PressBreak (void)				{ m_CPU.triggerNMI (); }
+
+	// Las ampliaciones de sonido. Sin reset
+	void SetSID (boolean bOn, boolean b8580);
+	void SetBlueAlpha (boolean bOn);
 
 	// Los disquetes (0 y 1). InsertDisk da 0 o el error (N_)
 	// (bProgram: no es un disco, sino un programa que arranca solo, un .sbt)
@@ -312,6 +323,10 @@ private:
 	unsigned m_nDebugFrames;
 	CAudioMixer m_Audio;
 	CSAA1099 m_SAA;
+	CSAMSID m_SID;
+	boolean m_bSID;
+	CBlueAlpha m_BlueAlpha;
+	boolean m_bBlueAlpha;
 
 	u8 m_ROM[SAM_ROM_SIZE];
 	u8 *m_pRAM;				// 512K

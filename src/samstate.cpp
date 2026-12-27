@@ -217,6 +217,24 @@ unsigned CSAMCoupe::SaveState (unsigned nFormat, u8 *pBuffer, unsigned nBufferSi
 	W.Bytes (SAA, sizeof SAA);
 	W.End ();
 
+	if (m_bSID && m_SID.IsInUse ())
+	{
+		W.Begin ("SID ");
+		u8 SID[CSAMSID::STATE_SIZE];
+		m_SID.SaveState (SID);
+		W.Bytes (SID, sizeof SID);
+		W.End ();
+	}
+	if (m_BlueAlpha.IsInUse ())
+	{
+		W.Begin ("BLUE");
+		W.Byte (m_BlueAlpha.GetData ());
+		W.Byte (m_BlueAlpha.GetEnable ());
+		W.Byte (m_BlueAlpha.GetFlags (Now ()));
+		W.Byte (0);
+		W.End ();
+	}
+
 	for (unsigned i = 0; i < SAM_DRIVES; i++)
 	{
 		CWD1772::TSavedState S;
@@ -302,7 +320,7 @@ const char *CSAMCoupe::LoadState (const u8 *pData, unsigned nSize, const char *p
 		return N_("Snapshot de una versión más nueva");
 	}
 
-	const u8 *pMach = 0, *pZ80 = 0, *pASIC = 0, *pSAA = 0;
+	const u8 *pMach = 0, *pZ80 = 0, *pASIC = 0, *pSAA = 0, *pSID = 0, *pBlue = 0;
 	const u8 *pFDC[SAM_DRIVES] = {0, 0}, *pDisk[SAM_DRIVES] = {0, 0}, *pPage[SAM_PAGES] = {0};
 	static const u8 *pExt[SAM_MAX_EXT_MB * SAM_PAGES_PER_MB];
 	static unsigned nExt[SAM_MAX_EXT_MB * SAM_PAGES_PER_MB];
@@ -324,6 +342,8 @@ const char *CSAMCoupe::LoadState (const u8 *pData, unsigned nSize, const char *p
 		else if (Is ("Z80 ", Z80_SIZE))				pZ80 = p;
 		else if (Is ("ASIC", ASIC_SIZE))			pASIC = p;
 		else if (Is ("SAA ", CSAA1099::STATE_SIZE))		pSAA = p;
+		else if (Is ("SID ", CSAMSID::STATE_SIZE))		pSID = p;
+		else if (Is ("BLUE", 4))				pBlue = p;
 		else if (Is ("FDC ", FDC_SIZE) && p[0] < SAM_DRIVES)	pFDC[p[0]] = p;
 		else if (Is ("DISK", 2) && p[0] < SAM_DRIVES)
 		{
@@ -445,6 +465,15 @@ const char *CSAMCoupe::LoadState (const u8 *pData, unsigned nSize, const char *p
 	if (pSAA != 0)
 	{
 		m_SAA.LoadState (pSAA);
+	}
+	if (pSID != 0 && m_bSID)		// (sin él, o sin el bloque, como al encender)
+	{
+		m_SID.LoadState (pSID, m_nTstates);
+	}
+	if (pBlue != 0 && m_bBlueAlpha)
+	{
+		m_BlueAlpha.Set (pBlue[0], pBlue[1], pBlue[2], Now ());
+		m_Audio.SetSampler (pBlue[0]);
 	}
 	for (unsigned i = 0; i < SAM_DRIVES; i++)
 	{

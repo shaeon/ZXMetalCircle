@@ -2296,7 +2296,8 @@ void CKernel::UpdateStatusLines (void)
 			}
 			else if (strcmp (ShortHelp[i].pKey, "F11") == 0)
 			{
-				pDescription = IsJupiterAceActive () || IsSAMActive () ? (const char *) NotHere : T ("Arrancar el papel (impresora)");
+				pDescription =   IsSAMActive () ? T ("Botón BREAK (NMI)")
+					       : IsJupiterAceActive () ? (const char *) NotHere : T ("Arrancar el papel (impresora)");
 			}
 			else if (strcmp (ShortHelp[i].pKey, "F9") == 0)
 			{
@@ -4221,6 +4222,13 @@ void CKernel::ApplySetting (unsigned nIndex)
 		if (m_pSAM != 0)
 		{
 			ConfigureSAMDOS ();
+		}
+	}
+	else if (strcmp (pKey, "samsid") == 0 || strcmp (pKey, "samblue") == 0)
+	{
+		if (m_pSAM != 0)
+		{
+			ConfigureSAMSound ();
 		}
 	}
 	else if (strcmp (pKey, "acesound") == 0)
@@ -6458,9 +6466,16 @@ void CKernel::EjectDisks (void)
 // La NMI (F5, o Alt+F5 con f5=files, y el pulsador del teclado GPIO). Si no
 // la atiende nadie (sin Multiface, divMMC ni Spectranet), la NMI sola solo
 // resetearía el 48K (su ROM salta a 0) o no haría nada (128K): se abre el
-// navegador de ficheros, como Alt+F5.
+// navegador de ficheros, como Alt+F5. En el SAM Coupé (también con F11), su
+// botón BREAK.
 void CKernel::SendNMI (void)
 {
+	if (IsSAMActive ())
+	{
+		m_pSAM->PressBreak ();
+		ShowMessage ("BREAK (NMI)");
+		return;
+	}
 	if (!IsSpectrumActive () || !m_pSpectrum->IsNMIAttended ())
 	{
 		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
@@ -8248,6 +8263,13 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	if (Action == ActionEjectCartridge && IsRealZX81Active ())
 	{
 		TearPrinterPaper ();
+		return;
+	}
+
+	// F11 con el SAM Coupé: su botón BREAK
+	if (Action == ActionEjectCartridge && IsSAMActive ())
+	{
+		SendNMI ();
 		return;
 	}
 

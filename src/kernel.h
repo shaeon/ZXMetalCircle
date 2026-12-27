@@ -186,6 +186,7 @@ private:
 	void InsertSAMDisk (const char *pPath, int nForceUnit);	// 0: disquete nuevo
 	void EjectSAMDisk (unsigned nUnit);
 	void ConfigureSAMDOS (void);			// samdos=, sin reset
+	void ConfigureSAMSound (void);			// samsid= y samblue=, sin reset
 	void SaveSAMDisks (void);
 	// El Atom Lite: la imagen, su ROM y apagar y encender. 0, o el error (N_)
 	void MountSAMHardDisk (const char *pPath);

@@ -447,6 +447,8 @@ CSAMCoupe::CSAMCoupe (CZXKeyboard *pKeyboard)
 	m_pWatch (0),
 	m_bFrameOpen (FALSE),
 	m_nDebugFrames (0),
+	m_bSID (TRUE),
+	m_bBlueAlpha (TRUE),
 	m_bROM (FALSE),
 	m_nPages (SAM_PAGES),
 	m_pExtRAM (0),
@@ -606,6 +608,32 @@ void CSAMCoupe::ConfigureAudio (void)
 {
 	m_Audio.Configure (GetClockFreq (), 0);
 	m_Audio.SetSAA (&m_SAA);
+	m_Audio.SetChip (m_bSID ? &m_SID : 0);
+	m_Audio.SetSampler (m_BlueAlpha.GetData ());
+}
+
+void CSAMCoupe::SetSID (boolean bOn, boolean b8580)
+{
+	if (m_SID.Is8580 () != b8580)
+	{
+		m_SID.SetModel8580 (b8580);
+	}
+	if (bOn != m_bSID)
+	{
+		m_bSID = bOn;
+		m_SID.Reset ();
+		m_Audio.SetChip (bOn ? &m_SID : 0);
+	}
+}
+
+void CSAMCoupe::SetBlueAlpha (boolean bOn)
+{
+	if (bOn != m_bBlueAlpha)
+	{
+		m_bBlueAlpha = bOn;
+		m_BlueAlpha.Reset ();
+		m_Audio.SetSampler (0);
+	}
 }
 
 const TFileType *CSAMCoupe::GetFileTypes (void) const
@@ -1254,6 +1282,8 @@ void CSAMCoupe::Reset (void)
 	m_Audio.Reset ();
 	m_Audio.SetBeeper (0);
 	m_SAA.Reset ();
+	m_SID.Reset ();
+	m_BlueAlpha.Reset ();
 	m_nMIDIInt = MIDI_IDLE;
 	m_nMouseByte = 0;
 	m_nResets++;
@@ -1583,6 +1613,13 @@ uint8_t CSAMCoupe::inPort (uint16_t port)
 			 : m_pFDC[(nLow >> 4) & 1]->Read (nLow & 3, Now ());
 		break;
 
+	case 0x7F:
+		if (m_bBlueAlpha && CBlueAlpha::IsPort (port))
+		{
+			nValue = m_BlueAlpha.Read (port, Now ());
+		}
+		break;
+
 	case 0xFA:	nValue = m_nLMPR;		break;
 	case 0xFB:	nValue = m_nHMPR;		break;
 	case 0xFC:	nValue = m_nVMPR | 0x80;	break;
@@ -1712,6 +1749,22 @@ void CSAMCoupe::outPort (uint16_t port, uint8_t value)
 		case 0x81:
 			m_nHEPR = value;
 			UpdatePaging ();
+			break;
+
+		case 0x7F:				// el Blue Alpha Sampler
+			if (m_bBlueAlpha && CBlueAlpha::IsPort (port) && m_BlueAlpha.Write (port, value, Now ()))
+			{
+				m_Audio.AdvanceTo (m_nTstates);
+				m_Audio.SetSampler (value);
+			}
+			break;
+
+		case 0xD4:				// el SID (no en el modo 1: los programas del Spectrum)
+			if (m_bSID && (m_nVMPR & 0x60) != 0)
+			{
+				m_Audio.AdvanceTo (m_nTstates);
+				m_SID.Write (port >> 8, value, m_nTstates);
+			}
 			break;
 
 		case 0xE0: case 0xE1: case 0xE2: case 0xE3:	// los disquetes
@@ -1870,6 +1923,8 @@ const char *CSAMCoupe::DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nV
 	{
 	case 0x80:	return "LEPR";
 	case 0x81:	return "HEPR";
+	case 0x7F:	return CBlueAlpha::IsPort (nPort) ? "Blue Alpha" : "none";
+	case 0xD4:	return "SID";
 	case 0xF8:	return nKind & WATCH_IN ? nPort & 0x100 ? "HPEN" : "LPEN" : "CLUT";
 	case 0xF9:	return nKind & WATCH_IN ? "STATUS" : "LINE INT";
 	case 0xFA:	return "LMPR";

@@ -81,6 +81,8 @@ static TSettingDef Settings[] =
 	{"samext",	N_("RAM externa"),	SETTINGS_MODEL_PAGE, "0|1|2|3|4", N_("no|1 MB|2 MB|3 MB|4 MB"),		"0",	TRUE},
 	{"samhdd",	N_("Disco duro Atom Lite"), SETTINGS_MODEL_PAGE, "none", N_("ninguno"),			"none",	TRUE},
 	{"samdos",	N_("Discos sin DOS"),	SETTINGS_MODEL_PAGE, "1|0", N_("con MasterDOS|no arrancan"),		"1",	TRUE},
+	{"samsid",	N_("Chip SID"),		SETTINGS_MODEL_PAGE, "6581|8580|0", N_("6581|8580|no"),			"6581",	TRUE},
+	{"samblue",	N_("Blue Alpha Sampler"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"acesound",	N_("Sonido"),		SETTINGS_MODEL_PAGE, "speaker|mic|both", N_("altavoz|cinta (MIC)|los dos"), "speaker", TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"ay48",	N_("Interfaz AY"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (puertos del 128K)"),		"0",	TRUE},
@@ -1158,7 +1160,8 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	boolean bSAM = Is ("model", "sam");		// (y el SAM Coupé)
 	boolean bNotSpectrum = bZX81 || bAce || bSAM;
 	if (strcmp (pKey, "samram") == 0 || strcmp (pKey, "samext") == 0
-	    || strcmp (pKey, "samdos") == 0 || strcmp (pKey, "samhdd") == 0)
+	    || strcmp (pKey, "samdos") == 0 || strcmp (pKey, "samhdd") == 0
+	    || strcmp (pKey, "samsid") == 0 || strcmp (pKey, "samblue") == 0)
 	{
 		return bSAM;
 	}

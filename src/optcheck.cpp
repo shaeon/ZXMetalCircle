@@ -56,6 +56,8 @@ static const TOptionDef Options[] =
 	{"samext",	"0|1|2|3|4"},
 	{"samdos",	"0|1"},
 	{"samhdd",	0},
+	{"samsid",	"6581|8580|0"},
+	{"samblue",	"0|1"},
 	{"autorun",	0},
 	{"kiosk",	"0|1"},
 	{"kioskidle",	"0|2|5|10|30"},

@@ -85,7 +85,15 @@ void CKernel::ConfigureSAM (void)
 	m_pSAM->SetSaveHandler (m_bSDMounted && strcmp (CurrentOption ("savetrap", "1"), "0") != 0 ? this : 0);
 	m_pSAM->GetAudio ()->SetTapeSound (strcmp (CurrentOption ("tapesound", "1"), "0") != 0);
 	ConfigureSAMDOS ();
+	ConfigureSAMSound ();
 	m_nNextFrameTime = 0;
+}
+
+void CKernel::ConfigureSAMSound (void)
+{
+	const char *pSID = CurrentOption ("samsid", "6581");
+	m_pSAM->SetSID (strcmp (pSID, "0") != 0, strcmp (pSID, "8580") == 0);
+	m_pSAM->SetBlueAlpha (strcmp (CurrentOption ("samblue", "1"), "0") != 0);
 }
 
 // El DOS para los discos que no lo llevan. Si falta el fichero, no arrancan

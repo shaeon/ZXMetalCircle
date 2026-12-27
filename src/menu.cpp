@@ -292,6 +292,7 @@ static const char *AboutLines[] =
 	N_("SimCoupe (Simon Owen y otros): el SAM"),
 	N_("  Coupé. Su ROM, del Dr. Andy Wright;"),
 	N_("  la del Atom Lite, de Edwin Blink."),
+	N_("reSID (Dag Lem): el SID del SAM."),
 	N_("BMC64 (R. Rossi) y BMA800XL (aminch):"),
 	N_("  modo HDMI al vuelo en la Pi 5."),
 	N_("Spectranet: firmware (c) Dylan Smith."),

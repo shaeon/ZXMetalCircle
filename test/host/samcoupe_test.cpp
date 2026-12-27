@@ -10,6 +10,7 @@
 //  - el teclado: el del PC y las combinaciones del Spectrum
 //  - los disquetes: .MGT, .SAD y .DSK de ida y vuelta; el controlador, orden
 //    a orden y con sus tiempos; formatear; y arrancar uno con la ROM de verdad
+//  - el SID (reSID), el Blue Alpha Sampler y el botón BREAK
 //  - el Atom Lite: el disco, su reloj, el snapshot y su ROM (roms/samatom.rom)
 //  - el SAA1099: tonos, ruido, envolventes, el registro 28 y por los puertos
 //    (se comparó aparte con SAASound a 64x-4096x y con sus discos de prueba)
@@ -17,7 +18,7 @@
 //  compararon con el modelo de SimCoupe (1500 cuadros, 1277244 accesos a los
 //  puertos, idénticos), y PRINT 2+2.
 //
-//   g++ $FLAGS -o samcoupe_test samcoupe_test.cpp $CORE $S/samcoupe.cpp $S/atomlite.cpp $S/wd1772.cpp $S/rawfloppy.cpp roms_host.S
+//   g++ $FLAGS -o samcoupe_test samcoupe_test.cpp $CORE $S/samcoupe.cpp $S/atomlite.cpp $S/samsid.cpp ../../third_party/resid/*.cc $S/wd1772.cpp $S/rawfloppy.cpp roms_host.S
 #include "samcoupe.h"
 #include "zxkeyboard.h"
 #include "palette.h"
@@ -681,6 +682,114 @@ static void TestAtomLite (void)
 	S->SetROM (ROM);
 }
 
+// Lo que suena en n cuadros: cruces por cero (de abajo arriba) y el máximo
+static void Listen (int n, unsigned *pCrossings, int *pMax)
+{
+	*pCrossings = 0;
+	*pMax = 0;
+	int nLast = 0;
+	while (n-- > 0)
+	{
+		S->RunFrame ();
+		const s16 *p = S->GetAudio ()->GetBuffer ();
+		for (unsigned i = 0; i < S->GetAudio ()->GetFrameCount (); i++, p += 2)
+		{
+			*pCrossings += nLast < 0 && p[0] >= 0;
+			nLast = p[0];
+			*pMax = p[0] > *pMax ? p[0] : *pMax;
+		}
+		S->GetAudio ()->ClearBuffer ();
+	}
+}
+
+static void TestSoundAddOns (void)
+{
+	// un bucle que no hace nada: DI; JR $
+	static u8 Idle[SAM_ROM_SIZE] = {0xF3, 0x18, 0xFE};
+	S->SetROM (Idle);
+	auto SID = [] (u8 r, u8 v) { Out (r << 8 | 0xD4, v); };
+	auto Tone = [&] (void)				// 440 Hz (7382 a 1 MHz), un diente de sierra
+	{
+		SID (0, 0xD6); SID (1, 0x1C); SID (5, 0x00); SID (6, 0xF0); SID (24, 15); SID (4, 0x21);
+	};
+	unsigned n;
+	int nMax;
+	Tone ();
+	Listen (50, &n, &nMax);
+	chk ("SID: en el modo 1 no contesta", nMax == 0);
+	Out (0xFC, 0x60);
+	Tone ();
+	Listen (20, &n, &nMax);
+	Listen (100, &n, &nMax);
+	printf ("  SID: %u ciclos en 2 s, máximo %d\n", n, nMax);
+	chk ("SID: 440 Hz", n >= 878 && n <= 882 && nMax > 3000 && nMax < 8000);
+	unsigned nSize = S->SaveState (0, Snap, sizeof Snap);
+	CSAMCoupe *B = new CSAMCoupe (&Kbd);
+	B->SetROM (Idle);
+	bool bOK = B->LoadState (Snap, nSize, "a.ssn") == 0;
+	unsigned nAgain = B->SaveState (0, Snap2, sizeof Snap2);
+	chk ("SID: va en el snapshot, con sus contadores", bOK && nAgain == nSize && memcmp (Snap, Snap2, nSize) == 0);
+	S->SetSID (FALSE, FALSE);
+	Listen (50, &n, &nMax);
+	Tone ();
+	Listen (50, &n, &nMax);
+	chk ("SID: sin él, nada", nMax == 0);
+	S->SetSID (TRUE, TRUE);
+	Tone ();
+	Listen (20, &n, &nMax);
+	Listen (100, &n, &nMax);
+	chk ("SID: el 8580", n >= 878 && n <= 882);
+	S->Reset ();
+	Listen (50, &n, &nMax);
+	chk ("SID: el reset lo calla", nMax == 0);
+
+	// Blue Alpha: el dato, sus señales y el reloj de 18 kHz
+	chk ("Blue Alpha: parado", S->inPort (0x7E7F) == 0x00 && S->inPort (0x7D7F) == 0x00);
+	Out (0x7F7F, 0xC1);
+	Out (0x7D7F, 0xFE);
+	unsigned nEdges = 0;
+	S->SetTstates (0);
+	for (u8 nLast = 0; S->GetTstates () < 60000; )
+	{
+		u8 nNow = S->inPort (0x7E7F);
+		nEdges += (nNow ^ nLast) & 1;
+		nLast = nNow;
+	}
+	chk ("Blue Alpha: el reloj, 180 ciclos en 10 ms, y listo", nEdges >= 358 && nEdges <= 361 && (S->inPort (0x7E7F) & 0xFE) == 0xA0);
+	run (1);
+	for (unsigned i = 0; i < 100; i++)
+	{
+		Out (0x7C7F, i & 1 ? 0xFF : 0x00);
+		run (1);
+	}
+	Out (0xFF7F, 0x00);				// (el VoiceBox no es él)
+	chk ("Blue Alpha: el dato se lee", S->inPort (0x7C7F) == 0xFF);
+	Out (0x7C7F, 0x00);
+	Listen (1, &n, &nMax);
+	Out (0x7C7F, 0xFF);
+	Listen (1, &n, &nMax);
+	chk ("Blue Alpha: suena", nMax > 10000);
+	nSize = S->SaveState (0, Snap, sizeof Snap);
+	bOK = B->LoadState (Snap, nSize, "a.ssn") == 0 && B->inPort (0x7C7F) == 0xFF;
+	S->SetBlueAlpha (FALSE);
+	chk ("Blue Alpha: va en el snapshot; sin él, el puerto está libre", bOK && S->inPort (0x7C7F) == 0xFF && S->inPort (0x7E7F) == 0xFF);
+	S->SetBlueAlpha (TRUE);
+	S->SetSID (TRUE, FALSE);
+	delete B;
+
+	// el botón BREAK: la NMI, también con las interrupciones quitadas
+	run (1);
+	Idle[0x66] = 0x18;				// 66: JR $
+	Idle[0x67] = 0xFE;
+	S->SetROM (Idle);
+	run (3);
+	bOK = S->GetCPU ()->getRegPC () < 0x10;
+	S->PressBreak ();
+	run (1);
+	chk ("BREAK: la NMI", bOK && S->GetCPU ()->getRegPC () == 0x66);
+	S->SetROM (ROM);
+}
+
 static void TestState (void)
 {
 	// un programa que lo usa todo: pinta, cambia colores a media imagen (HALT y
@@ -1168,6 +1277,20 @@ int main (void)
 		h = Hash (S->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 		printf ("  imagen %08X\n", h);
 		chk ("PRINT 2+2: 4 y 0 OK", h == 0x26E93E29);
+		// 10 GO TO 10, RUN y el botón BREAK: deja escribir otra vez
+		static const u8 Loop[] = {0x1E, 0x27, HID_KEY_SPACE, 0x0A, 0x12, 0x17, 0x12, HID_KEY_SPACE, 0x1E, 0x27, HID_KEY_ENTER,
+					  0x15, 0x18, 0x11, HID_KEY_ENTER};
+		for (u8 k : Loop)
+		{
+			Type (0, k);
+		}
+		run (20);
+		h = Hash (S->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		S->PressBreak ();
+		run (10);
+		u32 h2 = Hash (S->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
+		printf ("  imagen %08X\n", h2);
+		chk ("BREAK con la ROM: 15 BREAK into program, 10:1", h2 != h && h2 == 0xFD10E3A1);
 
 		// la ROM lee el ratón en cada INT y lo deja en MSEDP (5B8E)
 		Kbd.SetMousePresent (TRUE);
@@ -1188,6 +1311,7 @@ int main (void)
 	TestInput ();
 	TestState ();
 	TestAtomLite ();
+	TestSoundAddOns ();
 	printf (s_nFails ? "HAY FALLOS\n" : "todo OK\n");
 	return s_nFails != 0;
 }

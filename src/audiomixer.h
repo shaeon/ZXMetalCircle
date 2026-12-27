@@ -18,8 +18,20 @@
 #define AUDIO_MAX_FRAME_SAMPLES	1024	// 48000/50 = 960 + margen
 #define COVOX_SCALE		28	// 256 pasos: de pico a pico, más o menos un canal del AY
 
+#define SAMPLER_SCALE		128
+
 class CTurboSoundFM;
 class CSAA1099;
+
+// Un chip más, que el mezclador suma (el SID del SAM Coupé)
+class CMixerChip
+{
+public:
+	virtual ~CMixerChip (void) {}
+	// lo que ha sonado desde la última vez hasta ese t-state del cuadro
+	virtual void Sample (int nTstates, int *pLeft, int *pRight) = 0;
+	virtual void EndFrame (int nTstatesFrame) = 0;
+};
 
 class CAudioMixer
 {
@@ -33,6 +45,7 @@ public:
 	void SetFM (CTurboSoundFM *pFM)		{ m_pFM = pFM; }
 	// El SAA1099 del SAM Coupé, sumado (0 = no); va con los t-states del cuadro
 	void SetSAA (CSAA1099 *pSAA)		{ m_pSAA = pSAA; }
+	void SetChip (CMixerChip *pChip)	{ m_pChip = pChip; }	// ídem, otro
 	void Reset (void);
 
 	// Avanza la generación de audio hasta el t-state indicado del cuadro actual
@@ -53,6 +66,10 @@ public:
 	{
 		m_nSoundrive[nDAC & 3] = ((int) nValue - 128) * COVOX_SCALE;
 	}
+
+	// Blue Alpha Sampler: su DAC de 8 bits (a los dos lados), tan alto como el
+	// SAA1099 al máximo; llamar antes a AdvanceTo()
+	void SetSampler (u8 nValue)	{ m_nSampler = nValue * SAMPLER_SCALE; }
 
 	// Sonido de la carga: la señal de la cinta (entrada EAR) también llega al
 	// altavoz, como en el Spectrum real. nFrameStart = t-states absolutos del
@@ -109,6 +126,7 @@ private:
 	CAY8912 *m_pAY2;
 	CTurboSoundFM *m_pFM;
 	CSAA1099 *m_pSAA;
+	CMixerChip *m_pChip;
 	CTape *m_pTape;
 	CEarInput *m_pEarInput;
 	boolean m_bTapeSound;
@@ -122,6 +140,7 @@ private:
 	int m_nCovox;
 	int m_nSoundrive[4];
 	int m_nSpecDrum;
+	int m_nSampler;
 
 	int m_nAccLeft, m_nAccRight, m_nAccCount;
 	int m_nAccBeeper;

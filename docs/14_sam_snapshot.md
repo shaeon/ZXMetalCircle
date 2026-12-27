@@ -121,6 +121,14 @@ A byte with the drive (0 or 1), another one set to 0 and, up to the end, the pat
 
 Only if it had an Atom Lite: a byte with its selected register (the last value written to port F5), another one set to 0 and the path of the image, as in `DISK`. The contents of the hard disk are not in the snapshot. Programs that do not know this block can skip it.
 
+### `SID `: the SID (148 bytes)
+
+Only if the program has used it. The 25 registers, 0 to 24, and 7 bytes set to 0; then, as 4-byte numbers: the last value written and the cycles it has left, and for each voice: the accumulator, the noise shift register, the envelope counter and its period, the exponential counter and its period, the envelope level, its phase (0 attack, 1 decay and sustain, 2 release) and whether it is held at zero (1). They are reSID's.
+
+### `BLUE`: the Blue Alpha Sampler (4 bytes)
+
+Only if it has been used: the last data, the last value of port B, the flags (bit 0, ready; bit 1, the clock) and a 0.
+
 ### `RAM `: a 16 KB page
 
 A byte with the page (0 to 31; 0 to 15 with 256K), another with how it is stored (0, as is; 1, compressed with zlib, RFC 1950) and the data.

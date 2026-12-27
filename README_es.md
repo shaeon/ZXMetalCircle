@@ -50,6 +50,7 @@ La licencia y los créditos también se ven en el propio emulador: F1 y luego **
 - **WD1793** (el controlador del Beta 128 del Pentagon, `src/wd1793.cpp`): el de ESPectrum, © 2017 Juan Carlos González Amestoy, adaptado a ESPectrum por Víctor Iborra (MIT); aquí, con los discos en memoria. La paginación de TR-DOS sigue a Fuse.
 
 - **ymfm** (https://github.com/aaronsgiles/ymfm): la parte FM del YM2203 para el TurboSound FM (BSD-3-Clause, Aaron Giles), en `third_party/ymfm` con el texto de su licencia.
+- **reSID** (de Dag Lem, GPL 2 o posterior; la copia de https://github.com/simonowen/resid): el SID del SAM Coupé, en `third_party/resid`, sin modificar.
 - **Cambio de modo HDMI en la Pi 5**: `src/kms` de BMC64 (Randy Rossi, https://github.com/randyrossi/bmc64), escrito por aminch para BMA800XL (GPL 3); también para cambiar de página. Pequeños añadidos marcados en los ficheros (el formato de píxel del firmware, `Hvs::Replace`).
 - **CPU Z80**: [z80cpp](https://github.com/jsanchezv/z80cpp) de José Luis Sánchez (GPL 3), en `third_party/z80cpp`, de su rama develop (diciembre de 2026: la descodificación nueva de los prefijos y las trampas por dirección).
 - **ULA, contención, bus flotante, paginación y AY-3-8912**: portados a C++ desde [JSpeccy](https://github.com/jsanchezv/JSpeccy), de José Luis Sánchez.
@@ -343,6 +344,7 @@ Bibliotecas, herramientas y pruebas
 third_party/z80cpp/  el Z80 de José Luis Sánchez
 third_party/mame/    uPD765 y PLL de MAME, capa de compatibilidad, imágenes .DSK
 third_party/ymfm/    ymfm (FM del YM2203, TurboSound FM)
+third_party/resid/   reSID (el SID del SAM Coupé)
 third_party/mbedtls/ Mbed TLS 3.6 (zxmc_config.h: configuración reducida)
 tools/i18n/          actualizar.py: mantiene al día las traducciones
 tools/circle/        parches que build.sh aplica a Circle
