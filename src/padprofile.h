@@ -111,6 +111,10 @@ public:
 	static boolean ParseAction (const char *pText, TPadAction *pAction);
 	static void FormatAction (const TPadAction &Action, char *pBuffer, unsigned nSize);
 
+	// Los dos ejes de las direcciones de un mando genérico: el primero y el
+	// segundo, menos en los que ponen la cruceta en otros
+	static void StickAxes (u16 nVID, u16 nPID, int nAxes, int *pX, int *pY);
+
 private:
 	TPadAction m_Action[PAD_BUTTONS];
 	char m_Name[PAD_PROFILE_NAME];

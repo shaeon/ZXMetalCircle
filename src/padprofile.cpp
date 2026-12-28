@@ -581,3 +581,18 @@ void CPadProfile::ActiveFile (const char *pActive, unsigned nLength, const char 
 	}
 	Append (pFile, nSize, ".txt");
 }
+
+void CPadProfile::StickAxes (u16 nVID, u16 nPID, int nAxes, int *pX, int *pY)
+{
+	*pX = 0;
+	*pY = 1;
+
+	// Los de tipo NES y SNES con el chip de DragonRise dicen tener cinco ejes
+	// (X, X, X, X, Y), y la cruceta son los dos últimos. Los otros no se
+	// mueven, y el primero vale siempre 1: la izquierda, a tope.
+	if (nVID == 0x0079 && nPID == 0x0011 && nAxes >= 5)
+	{
+		*pX = 3;
+		*pY = 4;
+	}
+}

@@ -1683,8 +1683,15 @@ void CKernel::GamePadStatusHandler (unsigned nDeviceIndex, const TGamePadState *
 		if (nHat >= 3 && nHat <= 5)			nJoy |= JOY_DOWN;
 		if (nHat >= 5 && nHat <= 7)			nJoy |= JOY_LEFT;
 	}
-	int nX = AxisDirection (pState, bKnown ? GamePadAxisLeftX : 0);
-	int nY = AxisDirection (pState, bKnown ? GamePadAxisLeftY : 1);
+	int nAxisX = GamePadAxisLeftX;
+	int nAxisY = GamePadAxisLeftY;
+	if (!bKnown)
+	{
+		CPadProfile::StickAxes (pThis->m_PadVID[nDeviceIndex], pThis->m_PadPID[nDeviceIndex],
+					pState->naxes, &nAxisX, &nAxisY);
+	}
+	int nX = AxisDirection (pState, nAxisX);
+	int nY = AxisDirection (pState, nAxisY);
 	if (nX < 0) nJoy |= JOY_LEFT;
 	if (nX > 0) nJoy |= JOY_RIGHT;
 	if (nY < 0) nJoy |= JOY_UP;
