@@ -17,6 +17,11 @@
 static u16 Get16 (const u8 *p)	{ return p[0] | (p[1] << 8); }
 static u32 Get32 (const u8 *p)	{ return p[0] | (p[1] << 8) | (p[2] << 16) | ((u32) p[3] << 24); }
 
+// ¿Caben nLen bytes desde nPos? Restando: con posiciones enormes (un zip
+// dañado), la suma daría la vuelta
+static boolean Fits (u32 nPos, u32 nLen, u32 nSize)
+	{ return nPos <= nSize && nLen <= nSize - nPos; }
+
 CZipFile::CZipFile (unsigned nMaxEntries)
 :	m_pData (0),
 	m_nSize (0),
@@ -73,7 +78,7 @@ boolean CZipFile::Open (const u8 *pData, unsigned nSize)
 	unsigned nPos = nDirOffset;
 	for (unsigned n = 0; n < nCount && m_nEntries < m_nMaxEntries; n++)
 	{
-		if (nPos + 46 > nSize || Get32 (pData + nPos) != SIG_CENTRAL)
+		if (!Fits (nPos, 46, nSize) || Get32 (pData + nPos) != SIG_CENTRAL)
 		{
 			break;
 		}
@@ -81,7 +86,7 @@ boolean CZipFile::Open (const u8 *pData, unsigned nSize)
 		unsigned nNameLen = Get16 (pData + nPos + 28);
 		unsigned nExtraLen = Get16 (pData + nPos + 30);
 		unsigned nCommentLen = Get16 (pData + nPos + 32);
-		if (nPos + 46 + nNameLen > nSize)
+		if (!Fits (nPos, 46 + nNameLen, nSize))
 		{
 			break;
 		}
@@ -241,12 +246,12 @@ int CZipFile::Extract (unsigned nEntry, u8 *pDest, unsigned nDestSize) const
 	}
 
 	unsigned nLocal = E.nLocalOffset;
-	if (nLocal + 30 > m_nSize || Get32 (m_pData + nLocal) != SIG_LOCAL)
+	if (!Fits (nLocal, 30, m_nSize) || Get32 (m_pData + nLocal) != SIG_LOCAL)
 	{
 		return -1;
 	}
 	unsigned nStart = nLocal + 30 + Get16 (m_pData + nLocal + 26) + Get16 (m_pData + nLocal + 28);
-	if (nStart > m_nSize || E.nCompressed > m_nSize - nStart)
+	if (!Fits (nStart, E.nCompressed, m_nSize))
 	{
 		return -1;
 	}

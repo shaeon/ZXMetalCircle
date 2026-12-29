@@ -242,6 +242,9 @@ jobs:
           ./pok_test
           g++ -O2 -std=c++17 -I. -I$S -o zxinfo_pok_test zxinfo_pok_test.cpp $S/download/zxinfo.cpp $S/inflate.cpp t_stub.cpp
           ./zxinfo_pok_test
+          # zips cortados o dañados (con AddressSanitizer: leer de más es un fallo)
+          g++ -O1 -g -std=c++17 -Wall -fsanitize=address,undefined -I. -I$S -I$S/download -o zipdamaged_test download/zipdamaged_test.cpp $S/download/zxinfo.cpp $S/zipfile.cpp $S/inflate.cpp
+          ./zipdamaged_test
           g++ -O2 -std=c++17 -Wall -I. -I$S -o wificonfig_test wificonfig_test.cpp $S/wificonfig.cpp
           ./wificonfig_test
           # reintentos del cliente HTTPS: se compila con Mbed TLS, como en la Pi
