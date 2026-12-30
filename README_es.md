@@ -69,7 +69,7 @@ Copyright (C) 2026 Shaeon (Carlos Palmero).
 
 Este programa es software libre: puede redistribuirse y/o modificarse bajo los términos de la **Licencia Pública General de GNU** publicada por la Free Software Foundation, ya sea la **versión 3** de la Licencia o (a su elección) cualquier versión posterior. Ver [LICENSE](LICENSE).
 
-Hace falta la versión 3 porque la librería Circle y z80cpp tienen licencia GPL v3. El código de terceros conserva sus avisos de copyright y sus licencias, todas compatibles con la GPL v3: Fuse (GPL v2 o posterior), SpectRusty (LGPL v3 o posterior), uPD765 y PLL de disquete de MAME (BSD-3-Clause), ymfm (BSD-3-Clause), Mbed TLS (Apache-2.0), jsmn (MIT), firmware de la Spectranet (MIT).
+Hace falta la versión 3 porque la librería Circle y z80cpp tienen licencia GPL v3. El código de terceros conserva sus avisos de copyright y sus licencias, todas compatibles con la GPL v3: Fuse (GPL v2 o posterior), SpectRusty (LGPL v3 o posterior), uPD765 y PLL de disquete de MAME (BSD-3-Clause), ymfm (BSD-3-Clause), reSID (GPL v2 o posterior), Mbed TLS (Apache-2.0), jsmn (MIT), firmware de la Spectranet (MIT).
 
 Las ROMs y los ficheros de sistema que acompañan al emulador no están cubiertos por la GPL y son de sus respectivos dueños: las ROMs de Sinclair y Amstrad se distribuyen con permiso de Amstrad para su uso en emuladores; las del +3e, con permiso de Garry Lancaster; el emulador de ZX81 de Paul Farrow, con su permiso, mientras el emulador no se venda; esxDOS (Papaya Dezign), para uso no comercial; el CP/M del LEC de Jiří Lamač, gratuito sin ánimo de lucro y citando al autor. El firmware de la Raspberry Pi y el de la WiFi los descarga `build.sh` y conservan sus licencias (`LICENCE.broadcom` y los ficheros de `firmware/`).
 
@@ -79,7 +79,7 @@ Este proyecto se ofrece **"tal cual", sin garantía de ningún tipo**, expresa o
 
 ZX Spectrum y Sinclair son marcas de sus respectivos propietarios; Raspberry Pi es una marca de Raspberry Pi Ltd. Este proyecto no está afiliado a ellos ni cuenta con su respaldo.
 
-## Estado (versión 1.16)
+## Estado (versión 1.17)
 
 Hecho:
 
@@ -87,7 +87,7 @@ Hecho:
 - Inves Spectrum+ de Investrónica: sin contención, con los tiempos de su imagen (medidos con analizador lógico por imd.guru), RAM debajo de la ROM, el OUT al puerto 254 con AND de la memoria y las demás rarezas de su chip TAHC10 (ver la guía 12).
 - Spec256 (en F7, «Otros»): juegos de 48K y de 128K a 256 colores sin choque de atributos, con el `.256` de Alberto Conde, el paquete clásico de Spec256 y EmuZWin (`.GFX` + `.SNA` + `.CFG` + `.B00`…) o el `.ezx` de EmuZWin, con sus fondos y su mezcla de colores; F8 los graba en un `.256` (ver la guía 12; los juegos no vienen con el emulador).
 - Jupiter Ace (en F7, «Otros»): su propia máquina, con Forth, de 3K a 51K, sus cintas `.tap` y `.tzx` (al instante o de verdad), SAVE a la SD y sus snapshots `.ace`. Su ROM no viene con el emulador: está en <https://jupiter-ace.co.uk/roms.html> («ACE ROM 8K») y se copia con el nombre `roms/jupiterace.rom` (ver la guía 12).
-- SAM Coupé (en F7, «Otros»), por fases: su propia máquina, con 256K o 512K (y hasta 4 MB de externa), los cuatro modos de pantalla (también el de 512 x 192), sus 128 colores y su BASIC. Con sus disquetes (`.mgt`, `.sad` y `.dsk`), también para grabar y formatear, los programas `.sbt`, su sonido (SAA1099) en estéreo, el ratón, los dos joysticks, la salida MIDI, sus cintas (también SAVE a la SD) y sus snapshots `.ssn` (ver la guía 12).
+- SAM Coupé (en F7, «Otros»): su propia máquina, con 256K o 512K (y hasta 4 MB de externa), los cuatro modos de pantalla (también el de 512 x 192), sus 128 colores y su BASIC. Con sus disquetes (`.mgt`, `.sad` y `.dsk`), también para grabar y formatear, los programas `.sbt`, su disco duro (Atom Lite), su sonido (SAA1099) en estéreo, el SID y el Blue Alpha Sampler, el ratón, los dos joysticks, la salida MIDI, sus cintas (también SAVE a la SD) y sus snapshots `.ssn` (ver la guía 12).
 - Timex TC2048, TC2068, Timex Sinclair 2068 y Unipolbrit Komputer 2086: los modos de vídeo del SCLD (segunda pantalla, color de 8×1 y alta resolución de 512 puntos), el AY y los joysticks Timex del 2068, cartuchos .DCK (DOCK, EXROM y HOME), snapshots con su modo de vídeo, carga en silencio como los de verdad y el teclado propio del 2068 (ver la guía 12).
 - Pentagon 128, 512 y 1024, el clon ruso más extendido: sus tiempos (71680 T, 48,83 cuadros por segundo), sin contención, el puerto FF de fábrica o con la modificación «puerto #FF», 512 KB en el 512 y 1 MB con el puerto EFF7, 16 colores, el reloj CMOS y el turbo a 7 MHz en el 1024, Covox, su ROM con el menú del Pentagon y su **Beta 128 con TR-DOS** (también en los 48K y 128K, como en ESPectrum): discos .TRD y .SCL que arrancan al abrirlos y grabación en el disco (ver la guía 12).
 - Scorpion ZS-256, el otro gran clon ruso (en F7, con los Pentagon en «Rusos»): 256 KB con el puerto 1FFD, su ROM de 64 KB con el monitor de servicio y su Beta 128 dentro con su propia TR-DOS, el botón MAGIC (F5) con el monitor de servicio, Covox en el DD, sin contención; y, si se quiere, el Turbo+ (7 MHz), la ProfROM 4.01 y la interfaz de disco duro SMUC.
