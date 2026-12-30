@@ -470,6 +470,7 @@ void CKernel::RescueReboot (unsigned nBlinks)
 {
 	FlushToSD ();
 	m_HardDisk.Close ();
+	m_SAMHardDisk.Close ();
 	f_mount (0, "SD:", 1);
 	m_ActLED.Blink (nBlinks, 150, 150);
 	CTimer::Get ()->MsDelay (200);
@@ -679,6 +680,7 @@ void CKernel::PowerOffPi (boolean bSaveSettings)
 
 	FlushToSD ();
 	m_HardDisk.Close ();
+	m_SAMHardDisk.Close ();
 	f_mount (0, "SD:", 1);			// cierra la SD con todo escrito
 
 	if (m_pSound != 0)

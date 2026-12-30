@@ -10,7 +10,7 @@ All the options go on a single line:
 
 | Option | Values | Default |
 | --- | --- | --- |
-| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, with its 4K ROM or with the 8K one), `zx81` (Sinclair ZX81), `zx81plus` (Paul Farrow's ZX81+, on the 128K), `ace` (Jupiter Ace; its ROM is not included: guide 12) | `128k` |
+| `model=` | `16k`, `48k`, `128k`, `plus2`, `plus2a`, `plus3`, `plus3e`, `tk90x`, `tk95`, `zx80`, `zx80-8k` (Sinclair ZX80, with its 4K ROM or with the 8K one), `zx81` (Sinclair ZX81), `zx81plus` (Paul Farrow's ZX81+, on the 128K), `ace` (Jupiter Ace; its ROM is not included: guide 12), `sam` (SAM Coupé: guide 12) | `128k` |
 | `autorun=` | A file on the SD loaded at power-on (path from the root; with spaces, in quotes); see «Loading something at power-on and kiosk mode» | (nothing) |
 | `kiosk=` | `1`: kiosk mode (no menus; see below), `0` | `0` |
 | `kioskidle=` | In kiosk mode, idle minutes before loading the autorun again: `0` (no), `2`, `5`, `10`, `30` | `0` |
@@ -23,7 +23,7 @@ All the options go on a single line:
 | `updconfig=` | On update, the configuration files: `keep` (kept; the new one is left as `.nuevo`) or `new` (the new one is used; yours is kept as `.bak`) | `keep` |
 | `tape=` | `flash` (instant), `fast`, `normal` (real). With instant loading, if the tape has blocks for a custom loader (turbo, tones, pulses...), the whole tape is loaded by pulses, as with fast | `flash` |
 | `tapeaccel=` | `1` (accelerate known loaders), `0` | `1` |
-| `diskaccel=` | `1` (+3/+3e: accelerated emulation while the disk drive is in use; copy protections are not affected; in the menu, "Accelerate floppies", in the +3 and +3e options), `0` | `0` |
+| `diskaccel=` | `1` (+3, +3e, TR-DOS and SAM Coupé: accelerated emulation while the disk drive is in use; copy protections are not affected; in the menu, "Accelerate floppies", in their options), `0` | `0` |
 | `plus2aver=`, `plus3ver=` | ROM version of the +2A and +3: `41` (4.1 English), `40` (4.0 English), `es` (Spanish); `roms/plus3-41.rom`, `plus3-40.rom` or `plus3-es.rom` is used | `41` on the +2A, `40` on the +3 |
 | `joystick=` | `none`, `kempston`, `fuller`, `sinclair1`, `sinclair2`, `cursor`, `qaop`, `timex` | `kempston` |
 | `sounddev=` | `sndhdmi`, `sndpwm`, `sndusb` (Pi 4/400), `none` | `sndhdmi` |
@@ -32,7 +32,7 @@ All the options go on a single line:
 | `recreated=` | `0` (never), `auto` (through a USB cable it is recognised when connected; otherwise, automatic detection), `1` (every USB keyboard is a Recreated) | `auto` |
 | `logifn=` | `1`: on the Logitech K400 Plus keyboard (with its Unifying receiver), F1-F12 without pressing Fn (the media functions then need Fn), like the Logitech Options setting; the keyboard forgets it when it sleeps; the emulator asks the receiver for its connection notices and sends it again when the keyboard wakes up and links (and with the first key after 3 seconds without any), retrying if the keyboard answers with an error. The device number comes from that notice (the first paired one until then). In the menu, "K400 Plus F keys" | `0` |
 | `logsd=` | Log on the SD (page 7, applied at once): `1` appends the log (the same as the serial port gives with `logdev=ttyS1`) to `SD:/registro.txt` once a second, up to 4 MB per boot; `2` also writes every USB keyboard report (modifiers and keys) and everything coming from the Logitech receiver. To send the log without a serial adapter | `0` |
-| `cursors=` | `both` ("automatic": with a joystick, joystick only, and Shift + cursor key is the Spectrum's cursor key; on the ZX81 and ZX80 with Kempston, Fuller or Timex, both), `keys` (keys only), `joystick` (joystick only). Alt+F4 switches them | `both` |
+| `cursors=` | `both` ("automatic": with a joystick, joystick only, and Shift + cursor key is the Spectrum's cursor key; on the ZX81 and ZX80 with Kempston, Fuller or Timex, both; on the SAM Coupé, keys), `keys` (keys only), `joystick` (joystick only). Alt+F4 switches them | `both` |
 | `tabkey=` | Tab: `ext` (EXTENDED MODE) or `fire` (fire, with a keyboard joystick) | `ext` |
 | `winkeys=` | Windows keys: `fire`, `ext` or `none` (nothing) | `fire` |
 | `rctrlkey=` | Right Ctrl: `ss` (SYMBOL SHIFT), `fire` or `ext` | `ss` |
@@ -82,7 +82,7 @@ All the options go on a single line:
 | `esxdir=` | folder imported into the esxDOS card, `0` for none | `esxdos_i` |
 | `spectranet=` | `1`, `0` | `0` |
 | `gs=` | `0`, `128`, `512`, `1024`, `2048`: the General Sound with that much memory in KB, on any model (64-bit version only). Its ROM, `roms/gs.rom`; another one with `romgs=`. In the settings, «General Sound» in «Peripherals» | `0` |
-| `midi=` | `usb`, `gpio14` or `gpio8` (Pi 4 and 5): MIDI out of the 128K, +2, +2A, +3 and +3e (see [11_picture_and_sound.md](11_picture_and_sound.md)); "MIDI out" in "Peripherals"; when the Pi restarts | `0` |
+| `midi=` | `usb`, `gpio14` or `gpio8` (Pi 4 and 5): MIDI out of the 128K, +2, +2A, +3, +3e and SAM Coupé (see [11_picture_and_sound.md](11_picture_and_sound.md)); "MIDI out" in "Peripherals"; when the Pi restarts | `0` |
 | `soundrive=` | the models fitted with the **Soundrive 1.05**, with the same names as `turbosound=`, `1` (all that can: the Pentagons and the Scorpion) or `0`. In the settings, "Soundrive" in each model's options | `0` |
 | `sdmode=` | `1` (ports 0F, 1F, 4F and 5F) or `2` (F1, F3, F9 and FB): the Soundrive switch. In the model options, "Soundrive ports" | `1` |
 | `specdrum=` | the models fitted with the Cheetah **SpecDrum** (an 8-bit DAC on port DF), with the same names as `turbosound=`, `1` (all that can: the Sinclair models and the TC2048) or `0`. In the settings, "SpecDrum" in each model's options | `0` |
@@ -95,9 +95,15 @@ All the options go on a single line:
 | `gpiokbd=` | `48`, `plus3` (GPIO keyboard type), `0` (none) | `48` (`0` on the 26-pin Pi 1 A and B) |
 | `zx81rom=`, `zx81ram=`, `zx81hz=`, `zx81fps=`, `zx81wrx=`, `zx81lowram=`, `zx81m1not=`, `zx81chr=`, `zx81sound=`, `zx81tv=`, `zx81vhold=`, `zx81tapemsg=`, `zx81printer=`, `zx81chroma=` | ZX81 and ZX80 options (see guide 12): ROM edition (`3`, `2`, `1`), memory (`16`, `1`, `2`, `3`, `4`, `32`, `48`), 50/60 Hz link (`50`, `60`), pace (`smooth`, `exact`), WRX (`auto`, `1`, `0`), RAM at 8K-16K (`0`, `1`), M1NOT (`0`, `1`) graphics board (`none`, `chr128`, `qsudg`), sound board (`none`, `zonx`, `qs`) TV sound (`0`, `1`) vertical hold (`auto`, `fixed`), real loading messages (`0`, `1`) ZX Printer (`0`, `1`) and Chroma (`0`, `1`) | `3`, `16`, `50`, `smooth`, `auto`, `0`, `0`, `none`, `none`, `0`, `auto`, `0` (`1` in the factory one), `0`, `0` |
 | `aceram=` | Jupiter Ace memory (guide 12): `0` (3K, standard), `16` (19K), `32` (35K) or `48` (51K) | `0` |
+| `samram=` | SAM Coupé memory (guide 12): `512` or `256` (KB) | `512` |
+| `samext=` | SAM Coupé external RAM (guide 12): `0` (none) or `1` to `4` (MB) | `0` |
+| `samhdd=` | SAM Coupé (guide 12): the image for the Atom Lite, its hard disk, from the root of the SD card (`hdd/sam.hdf`), or `none` | `none` |
+| `samsid=` | SAM Coupé (guide 12): the SID chip, `6581`, `8580` or `0` (none) | `6581` |
+| `samblue=` | SAM Coupé (guide 12): the Blue Alpha Sampler, `1` or `0` | `1` |
+| `samdos=` | SAM Coupé (guide 12): disks without a DOS boot with MasterDOS (`1`) or say «No DOS», as on the real machine (`0`) | `1` |
 | `acesound=` | What is heard on the Jupiter Ace: `speaker` (its speaker, as on the real machine), `mic` (the tape output: what a cassette would record) or `both` | `speaker` |
 | `zx81kbd=` | `zx81` (original ZX81 layout), `128` (the 128-style layout of Paul Farrow's ROM) | `zx81` |
-| `mousesens=` | USB mouse sensitivity (Kempston Mouse), from `10` to `200` in steps of 10 (%): `100` is the movement as is; lower, slower | `100` |
+| `mousesens=` | USB mouse sensitivity (Kempston Mouse, or the SAM Coupé's), from `10` to `200` in steps of 10 (%): `100` is the movement as is; lower, slower | `100` |
 | `logdev=` | `ttyS1` (messages through the serial port) | |
 
 If the chosen sound device fails, the emulator automatically tries the other one.

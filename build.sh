@@ -164,21 +164,25 @@ for T in $TARGETS; do
 	if [ "$R" -le 3 ]; then
 		USBFIQ=1
 	fi
+	MULTICORE=0
+	if [ "$R" -ge 2 ]; then
+		MULTICORE=1
+	fi
 	# Se rehace todo si faltan las bibliotecas o si se compilaron con otro
-	# tamaño de kernel, con o sin el USB por FIQ, con otros bloques del heap
+	# tamaño de kernel, con o sin el USB por FIQ o los varios núcleos, con otros bloques del heap
 	# o con FatFs sin UTF-8 (una compilación incremental de antes de cambiarlo)
 	if [ ! -f "$C/lib/libcircle.a" ] || [ ! -f "$S/install/$NL/lib/libc.a" ] \
 	   || ! grep -q "KERNEL_MAX_SIZE=$KERNEL_MAX_HEX\b" "$C/Config.mk" \
 	   || [ "$(grep -c -- "-DUSE_USB_FIQ" "$C/Config.mk")" != "$USBFIQ" ] \
+	   || [ "$(grep -c -- "-DARM_ALLOW_MULTI_CORE" "$C/Config.mk")" != "$MULTICORE" ] \
 	   || ! grep -q -- "-DHEAP_BLOCK_BUCKET_SIZES=$HEAP_BUCKETS\b" "$C/Config.mk" \
 	   || ! grep -q "define FF_LFN_UNICODE.2" "$C/addon/fatfs/ffconf.h"; then
 		rm -rf "$S"
 		cp -a "$SRC" "$S"
-		# Pi 2, 3 y 4: soporte multinúcleo de Circle (la imagen se amplía en
-		# el núcleo 1, ver src/videocore.h). La Pi 5 no lo necesita (va
-		# sobrada) y de momento se compila sin él.
+		# Pi 2 a 5: soporte multinúcleo de Circle (cada núcleo, a lo suyo: ver
+		# src/cores.h)
 		OPT="-o HEAP_BLOCK_BUCKET_SIZES=$HEAP_BUCKETS"
-		if [ "$R" -ge 2 ] && [ "$R" -le 4 ]; then
+		if [ "$R" -ge 2 ]; then
 			OPT="$OPT -o ARM_ALLOW_MULTI_CORE"
 		fi
 		if [ "$USBFIQ" = 1 ]; then
@@ -191,6 +195,16 @@ for T in $TARGETS; do
 		# MAKEINFO=true: sin texinfo (solo hace la documentación de newlib)
 		make -C "$S" newlib MAKEINFO=true > "$S/newlib.log" 2>&1 || { tail -50 "$S/newlib.log"; exit 1; }
 		build_circle_libs "$C" "" "$R"
+	fi
+	# Desenchufar un aparato USB en las Pi 1, Zero, 2 y 3 (Circle 51.1): si le
+	# pillaba una transferencia a medias, el canal parado avisaba dos veces y
+	# Circle se paraba (dwhcidevice.cpp, "pStageData != 0"); además, la
+	# transferencia volvía a la cola cuando el aparato ya no existía. Con el
+	# parche solo se paran los canales de ese aparato, y la cola se vacía después
+	if [ "$R" -le 3 ] && ! grep -q "AbortActiveChannels (CUSBDevice" "$C/include/circle/usb/dwhcidevice.h"; then
+		patch -d "$C" -p1 -s < "$ROOT/tools/circle/dwhci_zxmc_unplug.patch" \
+			|| { echo "No se pudo aplicar dwhci_zxmc_unplug.patch a Circle"; exit 1; }
+		make -C "$C/lib/usb" -j"$JOBS" > /dev/null
 	fi
 	# VCHIQ (Pi 1-4): en una compilación incremental de antes de añadirlo
 	if [ "$R" != 5 ] && [ ! -f "$C/addon/vc4/vchiq/libvchiq.a" ]; then
@@ -307,6 +321,18 @@ for T in $TARGETS; do
 		[ "$(grep -c "zxmc_join_timeout" "$WETH")" = 1 ] \
 		&& [ "$(grep -c "tsleep(&ctl->joinr, joindone, ctl, 15000);" "$WETH")" = 1 ] \
 			|| { echo "No se pudo poner el tiempo máximo al join de la WiFi (ether4330.c)"; exit 1; }
+		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
+	fi
+
+	# Los errores del controlador de la WiFi: las tareas que no son suyas (la
+	# red, la web, wpa_supplicant) compartían una sola pila de saltos, y como se
+	# alternan mientras esperan al chip, el error de una («wlcmd timeout») podía
+	# acabar en la función de otra y parar el emulador. Con el parche, cada
+	# tarea tiene la suya, y wlcmd suelta el envío (pktlock) si falla a medias.
+	# (Después de lo de wlcmd de arriba: el parche cuenta con ello)
+	if ! grep -q "task_errstack_t" "$C/addon/wlan/p9proc.cpp"; then
+		patch -d "$C" -p1 -s < "$ROOT/tools/circle/wlan_zxmc_errors.patch" \
+			|| { echo "No se pudo aplicar wlan_zxmc_errors.patch a Circle"; exit 1; }
 		make -C "$C/addon/wlan" -j"$JOBS" > /dev/null
 	fi
 
@@ -563,6 +589,9 @@ cp "$ROOT/roms/spectranet.rom" "$ROOT/sdcard/roms/spectranet.rom"
 cp "$ROOT/roms/zx81.rom" "$ROOT/sdcard/roms/zx81.rom"
 # ROM del ZX81 (3.a edicion, la de EightyOne, sz81 y 81-libretro)
 cp "$ROOT/roms/"zx81-ed[123].rom "$ROOT/roms/zx80.rom" "$ROOT/sdcard/roms/"
+cp "$ROOT/roms/masterdos.bin" "$ROOT/sdcard/roms/"	# MasterDOS 2.3 (CRC32 4bdb743d), del Dr. Andy Wright, que deja distribuirlo (worldofsam.org/copyrights/andy-wright)
+cp "$ROOT/roms/samatom.rom" "$ROOT/sdcard/roms/"	# SAM Coupé, la ROM 3.0 que arranca del Atom Lite (AL BOOT 2.2, CRC32 9cf316a8), de Edwin Blink, que deja distribuir su software (worldofsam.org/copyrights/edwin-blink)
+cp "$ROOT/roms/samcoupe.rom" "$ROOT/sdcard/roms/"	# SAM Coupé, ROM 3.0 (CRC32 e535c25d), del repositorio samrom de Simon Owen, con permiso de su autor (Dr. Andy Wright)
 mkdir -p "$ROOT/sdcard/utils/spectranet"
 cp "$ROOT/third_party/spectranet/installer.tap" "$ROOT/third_party/spectranet/LEEME.txt" "$ROOT/third_party/spectranet/README.txt" "$ROOT/third_party/spectranet/LICENSE.txt" "$ROOT/sdcard/utils/spectranet/"
 

@@ -53,10 +53,13 @@
 #include "esxfolder.h"
 #include "if1link.h"
 #include "i18n.h"
+#include "cores.h"
+#include "cpucore.h"
 #include "videocore.h"
 #include "zx81.h"
 #include "zx81machine.h"
 #include "jupiterace.h"
+#include "samcoupe.h"
 #include "pokfile.h"
 #include <circle/gpiomanager.h>
 #include <circle/sched/scheduler.h>
@@ -121,6 +124,7 @@ public:
 
 	// CTapeSaveHandler
 	boolean SaveTapeBlock (const u8 *pBlock, unsigned nLength) override;
+	boolean DoSaveTapeBlock (const u8 *pBlock, unsigned nLength);
 
 private:
 	void ParseOptions (void);
@@ -134,7 +138,7 @@ private:
 	void ResetMachine (void);		// F12, Alt+R y el pulsador
 	void HandleKeyEvent (const TKeyEvent &rEvent);
 	void UpdateKeyRepeat (void);		// repetición de los cursores en los menús
-	boolean LoadTape (const char *pPath);
+	boolean LoadTape (const char *pPath, boolean bUnit = FALSE);	// (bUnit: solo ponerla)
 	boolean LoadSnapshot (const char *pPath);
 	// ZIP: cintas y snapshots al vuelo, discos y Microdrive a SD:/tmp
 	void LoadTKROMs (const char *pTKROM, const char *pTKLang, const char *pMenu, boolean bReset);
@@ -168,6 +172,32 @@ private:
 	boolean IsJupiterAceActive (void) const		{ return m_pMachine == m_pJupiterAce && m_pJupiterAce != 0; }
 	boolean IsJupiterAceROMPresent (void);
 	void ConfigureJupiterAce (void);		// sus opciones (aceram=), con reset
+	// El SAM Coupé (kernelsam.cpp, samcoupe.h): otra máquina
+	boolean StartSAM (void);
+	// La cinta (m_Tape), en la máquina que la usa: el Spectrum o el SAM Coupé
+	void MachineTapePlay (void);
+	void MachineTapeStop (void);
+	void MachineTapeInserted (void);
+	void ApplyTapeMode (void);
+	boolean IsSAMActive (void) const		{ return m_pMachine == m_pSAM && m_pSAM != 0; }
+	boolean IsSAMROMPresent (void);
+	void ConfigureSAM (void);			// sus opciones (samram=), con reset
+	void SAMStatusLines (void);
+	void InsertSAMDisk (const char *pPath, int nForceUnit);	// 0: disquete nuevo
+	void EjectSAMDisk (unsigned nUnit);
+	void ConfigureSAMDOS (void);			// samdos=, sin reset
+	void ConfigureSAMSound (void);			// samsid= y samblue=, sin reset
+	void SaveSAMDisks (void);
+	// El Atom Lite: la imagen, su ROM y apagar y encender. 0, o el error (N_)
+	void MountSAMHardDisk (const char *pPath);
+	const char *AttachSAMHardDisk (const char *pPath, boolean bPowerOn);
+	void DetachSAMHardDisk (void);			// sin reset
+	void ChangeSAMHardDisk (void);			// samhdd=
+	const char *AttachSAMSetting (void);
+	void UpdateSAMHardDisk (void);			// en cada vuelta: su uso, lo escrito y la hora
+	static boolean IsSAMHardDisk (const char *pPath);
+	void PrepareSAMState (void);
+	boolean SAMStateLoaded (CString *pMessage);
 	boolean LoadAceTape (const char *pPath);	// un .tap o .tzx del Ace: la cinta puesta
 	void AceTapeKey (boolean bRewind);		// F2 y F3 con el Ace
 	// Cargar algo al encender y el modo kiosco (kernelautorun.cpp)
@@ -238,7 +268,7 @@ private:
 	void InsertBetaDisk (const char *pPath, int nForceUnit = -1);
 	boolean IsBetaDiskPath (const char *pPath) const;
 	boolean UseBetaDisks (void) const;	// las unidades A:/B: son las del Beta 128
-	void MountHardDisk (const char *pPath);
+	void MountHardDisk (const char *pPath, boolean bSpectrum = FALSE);	// (TRUE: aunque sea del SAM)
 	bool IsPathInUse (const char *pPath);		// la web: ¿se usa esta ruta o algo dentro?
 	static bool WebInUse (const char *pPath, void *pParam);
 	void DownloadAndLoad (const char *pNetPath);
@@ -517,6 +547,9 @@ private:
 	void KeyDebugRows (int *pFirst, int *pEnd);	// y el panel de Alt+D
 	void UpdateStatusLines (void);
 	void OutputAudio (void);
+	unsigned RunMachineFrame (void);
+	static void MachineFrameJob (void *pParam);
+	void WaitMachineIdle (void);
 	void WaitFrame (void);
 	boolean IsTyping (void) const;		// tecla hace poco y cinta en marcha
 	boolean IsAccelerating (void) const;	// carga acelerada, salvo si se escribe
@@ -692,15 +725,19 @@ private:
 	unsigned		m_nIF1Mode;		// 0 = nunca, 1 = siempre, 2 = al insertar un cartucho
 	char			m_MDRPath[MICRODRIVES][MENU_PATH_LEN];
 	char			m_DSKPath[2][MENU_PATH_LEN];	// discos del +3 (A: y B:)
+	char			m_SAMPath[SAM_DRIVES][MENU_PATH_LEN];	// los del SAM Coupé (1 y 2)
 	char			m_TRDPath[BETA_DRIVES][MENU_PATH_LEN];	// discos del Beta 128 (A: a D:)
 	CHardDiskImage		m_HardDisk;			// tarjeta de la ZXMMC (+3e)
 	char			m_HDDPath[MENU_PATH_LEN];
+	CHardDiskImage		m_SAMHardDisk;			// la del Atom Lite del SAM Coupé
+	char			m_SAMHDDPath[MENU_PATH_LEN];
 	u64			m_nHDActivity;
 	CString			m_MissingROMs;		// para el aviso al arrancar
 	CTNFSBrowser		m_TNFS;			// servidores TNFS en el selector
 	CEarInput		m_EarInput;		// casete real (GPIO o USB)
 	CExclusions		m_Exclusions;		// excluir.txt (selector y web)
 	CSpectranetCircleNet	m_SnetNet;		// red de la Pi para la Spectranet
+	CSpectranetCore0Net	m_SnetCore0 {&m_SnetNet};	// (la misma, desde el núcleo de la máquina)
 	CSettings		m_Settings;		// pantallas de configuración
 	CEsxFolder		m_EsxFolder;		// esxDOS sobre la carpeta SD:/esxdos
 	unsigned		m_nEsxProgressTime;	// último aviso de progreso de la importación
@@ -708,7 +745,12 @@ private:
 	CI18n			m_I18n;			// idiomas (SD:/locales)
 #ifdef ARM_ALLOW_MULTI_CORE
 	CVideoCore		*m_pVideoCore;		// ampliación de la imagen en el núcleo 1
+	CCores			*m_pCores;		// los otros núcleos en marcha (0: todo en el 0)
 #endif
+	boolean			m_bInFrame;		// la máquina está con un cuadro (núcleo 2)
+	unsigned		m_nCPULast;		// lo que tardó en emularse el último cuadro (us)
+	unsigned		m_nCPUTime;		// (la media)
+	u64			m_nSharedUs;		// núcleo 0 libre mientras el 2 emulaba, en esta vuelta
 	unsigned		m_nCore0Time;		// tiempo de cada cuadro en el núcleo 0 (us, media)
 	u64			m_nFrameStart;
 	CString			m_LangValues;		// "es|en..." para la configuración
@@ -815,6 +857,9 @@ private:
 	const u8		*m_pZX80ROM;		// roms/zx80.rom (al usarla)
 	CJupiterAce		*m_pJupiterAce;		// el Jupiter Ace (al usarlo la primera vez)
 	const u8		*m_pAceROM;		// roms/jupiterace.rom (al usarla)
+	CSAMCoupe		*m_pSAM;		// el SAM Coupé (al usarlo la primera vez)
+	const u8		*m_pSAMROM;		// roms/samcoupe.rom (al usarla)
+	const u8		*m_pSAMAtomROM;		// roms/samatom.rom (ídem)
 	// autorun= y el modo kiosco (kernelautorun.cpp)
 	boolean			m_bKiosk;		// kiosk=1 (y sin quitar con la K)
 	unsigned		m_nKioskIdleFrames;	// kioskidle= (0: no)
@@ -834,6 +879,10 @@ private:
 		int Load (const char *pName, u8 *pBuffer, unsigned nMax) override;
 		int LoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81) override;
 		boolean Save (const char *pName, const u8 *pData, unsigned nSize) override;
+
+		int DoLoad (const char *pName, u8 *pBuffer, unsigned nMax);
+		int DoLoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81);
+		boolean DoSave (const char *pName, const u8 *pData, unsigned nSize);
 
 		CKernel *m_pKernel;
 		CString m_TapeDir;		// su carpeta (para LOAD "nombre")

@@ -127,6 +127,34 @@ int main (void)
 	chk ("cmdline: sin salto final si no lo tenía", RoundTrip ("a=1", "a=1 b=2  \r\n", true, "a=1 b=2"));
 	chk ("vacío", RoundTrip ("", "", false, ""));
 
+	// las subidas: ficheros sueltos y carpetas (con su ruta)
+	{
+		auto Up = [] (const char *pIn, bool bTree, TWebUploadPath Expect, const char *pSub = "", const char *pName = "")
+		{
+			char Sub[257], Name[257];
+			TWebUploadPath R = WebUploadPath (pIn, bTree, Sub, sizeof Sub, Name, sizeof Name);
+			return R == Expect && (R != WebUploadOK || (strcmp (Sub, pSub) == 0 && strcmp (Name, pName) == 0));
+		};
+		chk ("subir: suelto", Up ("juego.tap", false, WebUploadOK, "", "juego.tap"));
+		chk ("subir: suelto con la ruta del PC", Up ("C:\\Users\\x\\juego.tap", false, WebUploadOK, "", "juego.tap"));
+		chk ("subir: suelto con barras, solo el nombre", Up ("a/b/juego.tap", false, WebUploadOK, "", "juego.tap"));
+		chk ("subir: carpeta", Up ("a/b c/juego.tap", true, WebUploadOK, "a/b c", "juego.tap"));
+		chk ("subir: carpeta, un fichero de fuera", Up ("juego.tap", true, WebUploadOK, "", "juego.tap"));
+		chk ("subir: carpeta con barras de más", Up ("/a//b/j.tap", true, WebUploadOK, "a/b", "j.tap"));
+		chk ("subir: carpeta con ..", Up ("a/../../kernel8.img", true, WebUploadBadName));
+		chk ("subir: carpeta con .", Up ("a/./j.tap", true, WebUploadBadName));
+		chk ("subir: carpeta con \\", Up ("a\\..\\j.tap", true, WebUploadBadName));
+		chk ("subir: carpeta con nombre que FAT no admite", Up ("a:b/j.tap", true, WebUploadBadName));
+		chk ("subir: sin nombre", Up ("a/", true, WebUploadBadName));
+		char Long[700];
+		memset (Long, 'x', sizeof Long);
+		Long[150] = Long[300] = Long[450] = '/';
+		Long[460] = '\0';
+		chk ("subir: ruta demasiado larga", Up (Long, true, WebUploadTooLong));
+		Long[150] = 'x';
+		chk ("subir: una carpeta demasiado larga", Up (Long, true, WebUploadTooLong));
+	}
+
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails ? 1 : 0;
 }

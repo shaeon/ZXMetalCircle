@@ -47,6 +47,7 @@ Un snapshot es una "foto" del Spectrum entero: registros del Z80, memoria, pagin
   - .Z80, versiones 1, 2 y 3, comprimidos o no;
   - .SNA de 48K y de 128K;
   - .SZX, el formato de Spectaculator y Fuse, con páginas comprimidas o no;
+  - .SSN, el del SAM Coupé, propio de ZXMetalCircle (guía 14);
   - .SP, del emulador «Spectrum» de Pedro Gimeno y de VgaSpec, de 16K o 48K. Si lleva su propia ROM, se carga como cartucho del Interface 2 (se pierde al grabar con F8).
 - El emulador cambia solo al modelo del snapshot (16K, 48K, 128K, +2 o +2A). Un .SNA de 128K se carga en el +2 o el +2A si ese es el modelo actual, porque el formato no los distingue.
 - **Grabar**: F8 guarda el estado en `snaps/<cinta>_001.z80`, `_002`, etc., con el nombre de la cinta actual o `snap` si no hay ninguna. El formato se elige con `snapformat=`:

@@ -36,6 +36,14 @@ void CKernel::MachineFrame (void)
 		{
 			ZX8xTapeFrame ();	// la carga real: cómo va
 		}
+		if (IsSAMActive () && m_MIDIOut != MIDIOutNone)
+		{
+			SendMIDI ();		// el MIDI Out del SAM Coupé
+		}
+		if (IsSAMActive () && m_Tape.IsSelectPending () && !m_Menu.IsOpen ())
+		{
+			OpenTapeSelect ();	// (una cinta con bloque de selección)
+		}
 		return;				// (lo demás es del Spectrum)
 	}
 
@@ -201,6 +209,10 @@ boolean CKernel::SnapMenuResult (TMenuResult Result)
 // mensaje que lo dice
 boolean CKernel::MachineStateLoaded (CString *pMessage)
 {
+	if (IsSAMActive ())
+	{
+		return SAMStateLoaded (pMessage);
+	}
 	if (!IsSpectrumActive ())
 	{
 		return FALSE;
@@ -235,6 +247,11 @@ void CKernel::MachineStatusLines (void)
 	if (IsRealZX81Active ())
 	{
 		ZX81StatusLines ();
+		return;
+	}
+	if (IsSAMActive ())
+	{
+		SAMStatusLines ();
 		return;
 	}
 	if (IsJupiterAceActive ())
@@ -445,6 +462,10 @@ void CKernel::UpdateModelAvailable (void)
 	if (IsJupiterAceROMPresent ())
 	{
 		nMask |= 1U << (ModelCount + OtherJupiterAce);
+	}
+	if (IsSAMROMPresent ())
+	{
+		nMask |= 1U << (ModelCount + OtherSAMCoupe);
 	}
 	m_Menu.SetModelAvailable (nMask);
 	m_Settings.SetModelAvailable (nMask);		// (y la configuración desde la web)

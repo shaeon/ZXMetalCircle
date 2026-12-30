@@ -506,9 +506,33 @@ void CTape::Eject (void)
 	m_nOriginalSize = 0;
 }
 
+unsigned CTape::TZXHeader (u8 *pHeader, unsigned nLength)
+{
+	auto Put = [] (u8 *p, unsigned nValue) { p[0] = nValue & 0xFF; p[1] = nValue >> 8; };
+	if (nLength <= 0xFFFF)
+	{
+		pHeader[0] = 0x10;
+		Put (pHeader + 1, TAP_PAUSE_MS);	// pausa de 1 s, como la ROM
+		Put (pHeader + 3, nLength);
+		return 5;
+	}
+	pHeader[0] = 0x11;
+	Put (pHeader + 1, PILOT_PULSE);
+	Put (pHeader + 3, SYNC1_PULSE);
+	Put (pHeader + 5, SYNC2_PULSE);
+	Put (pHeader + 7, ZERO_PULSE);
+	Put (pHeader + 9, ONE_PULSE);
+	Put (pHeader + 11, PILOT_DATA);
+	pHeader[13] = 8;
+	Put (pHeader + 14, TAP_PAUSE_MS);
+	Put (pHeader + 16, nLength & 0xFFFF);
+	pHeader[18] = nLength >> 16;
+	return TZX_HEADER_MAX;
+}
+
 boolean CTape::AppendTZXBlock (const u8 *pBlock, unsigned nLength, const char *pName)
 {
-	if ((!m_bTZX && m_nBlocks > 0) || nLength > 0xFFFF)
+	if (!m_bTZX && m_nBlocks > 0)
 	{
 		return FALSE;
 	}
@@ -528,12 +552,14 @@ boolean CTape::AppendTZXBlock (const u8 *pBlock, unsigned nLength, const char *p
 		m_bTZX = TRUE;
 	}
 
-	if (m_nBlocks >= TAPE_MAX_BLOCKS || m_nSize + 5 + nLength > TAPE_MAX_SIZE)
+	u8 Header[TZX_HEADER_MAX];
+	unsigned nHeader = TZXHeader (Header, nLength);
+	if (m_nBlocks >= TAPE_MAX_BLOCKS || m_nSize + nHeader + nLength > TAPE_MAX_SIZE)
 	{
 		return FALSE;
 	}
 
-	u8 *pNew = new u8[m_nSize + 5 + nLength];
+	u8 *pNew = new u8[m_nSize + nHeader + nLength];
 	if (pNew == 0)
 	{
 		return FALSE;
@@ -541,18 +567,14 @@ boolean CTape::AppendTZXBlock (const u8 *pBlock, unsigned nLength, const char *p
 
 	memcpy (pNew, m_pData, m_nSize);
 	u8 *p = pNew + m_nSize;
-	p[0] = 0x10;
-	p[1] = TAP_PAUSE_MS & 0xFF;	// pausa de 1 s, como la ROM
-	p[2] = TAP_PAUSE_MS >> 8;
-	p[3] = nLength & 0xFF;
-	p[4] = nLength >> 8;
-	memcpy (p + 5, pBlock, nLength);
+	memcpy (p, Header, nHeader);
+	memcpy (p + nHeader, pBlock, nLength);
 
 	delete [] m_pData;
 	m_pData = pNew;
 
 	m_BlockOffset[m_nBlocks++] = m_nSize;
-	m_nSize += 5 + nLength;
+	m_nSize += nHeader + nLength;
 
 	m_nBlock = m_nBlocks;
 	m_bPlaying = FALSE;
@@ -682,6 +704,11 @@ static void CopyText (char *pDest, unsigned nSize, const u8 *pSrc, unsigned nLen
 }
 
 // Un bloque de datos estándar (flag + datos + paridad): cabecera de la ROM o datos
+static boolean IsSAMHeader (const u8 *pBlock, unsigned nLength)
+{
+	return nLength == 82 && pBlock[0] == 0x01 && pBlock[1] >= 16 && pBlock[1] <= 20;
+}
+
 static void DescribeStandard (const u8 *pBlock, unsigned nLength, CTape::TBlockInfo *pInfo)
 {
 	if (nLength == 19 && pBlock[0] == 0x00 && pBlock[1] <= 3)
@@ -692,6 +719,20 @@ static void DescribeStandard (const u8 *pBlock, unsigned nLength, CTape::TBlockI
 		CopyText (pInfo->Text, sizeof pInfo->Text, pBlock + 2, 10);
 		pInfo->nLength = pBlock[12] | (pBlock[13] << 8);
 		pInfo->nStart = pBlock[14] | (pBlock[15] << 8);
+		return;
+	}
+
+	// La del SAM Coupé: el tipo, el nombre y, desde el byte 31, dónde empieza y
+	// cuánto ocupa (una página de 16K y lo que sobra)
+	if (IsSAMHeader (pBlock, nLength))
+	{
+		static const CTape::TBlockKind Kinds[5] =
+			{CTape::BlockProgram, CTape::BlockNumArray, CTape::BlockCharArray, CTape::BlockBytes, CTape::BlockScreen};
+		auto Number = [] (const u8 *p) { return (p[0] & 0x1F) << 14 | ((p[1] | p[2] << 8) & 0x3FFF); };
+		pInfo->Kind = Kinds[pBlock[1] - 16];
+		CopyText (pInfo->Text, sizeof pInfo->Text, pBlock + 2, 10);
+		pInfo->nStart = Number (pBlock + 32) + 0x4000;
+		pInfo->nLength = Number (pBlock + 35);
 		return;
 	}
 
@@ -723,6 +764,7 @@ boolean CTape::HasCustomBlocks (void)
 		case BlockNumArray:
 		case BlockCharArray:
 		case BlockBytes:
+		case BlockScreen:
 		case BlockData:
 		case BlockTurbo:
 		case BlockPureData:
@@ -840,7 +882,12 @@ boolean CTape::GetBlockInfo (unsigned nBlock, TBlockInfo *pInfo) const
 	switch (p[0])
 	{
 	case 0x10:	DescribeStandard (p + 5, Word (p + 3), pInfo);			break;
-	case 0x11:	pInfo->Kind = BlockTurbo;	pInfo->nLength = Word24 (p + 16);
+	case 0x11:	if (IsSAMHeader (p + 19, Word24 (p + 16)))
+			{
+				DescribeStandard (p + 19, Word24 (p + 16), pInfo);
+				break;
+			}
+			pInfo->Kind = BlockTurbo;	pInfo->nLength = Word24 (p + 16);
 			pInfo->nFlag = pInfo->nLength > 0 ? p[19] : 0;			break;
 	case 0x12:	pInfo->Kind = BlockTone;	pInfo->nLength = Word (p + 3);	break;
 	case 0x13:	pInfo->Kind = BlockPulses;	pInfo->nLength = p[1];		break;
@@ -902,7 +949,31 @@ static boolean Near (unsigned nValue, unsigned nStd)
 	return nValue >= nStd * 85 / 100 && nValue <= nStd * 115 / 100;
 }
 
-const u8 *CTape::GetStandardBlock (unsigned *pLength)
+CTape::TOwner CTape::GetOwner (void) const
+{
+	for (unsigned i = 0; i < m_nBlocks; i++)
+	{
+		unsigned nLength = 0;
+		const u8 *p = StandardData (i, &nLength);
+		if (p == 0 && m_bTZX)
+		{
+			const u8 *q = m_pData + m_BlockOffset[i];
+			if (q[0] == 0x11)		// (el SAM graba a varias velocidades)
+			{
+				p = q + 19;
+				nLength = Word24 (q + 16);
+			}
+		}
+		if (p != 0)
+		{
+			return   IsSAMHeader (p, nLength) ? OwnerSAM
+			       : nLength == 19 && p[0] == 0x00 ? OwnerSpectrum : OwnerUnknown;
+		}
+	}
+	return OwnerUnknown;
+}
+
+const u8 *CTape::GetStandardBlock (unsigned *pLength, boolean bAnySpeed)
 {
 	while (m_nBlock < m_nBlocks)
 	{
@@ -970,6 +1041,11 @@ const u8 *CTape::GetStandardBlock (unsigned *pLength)
 			// "Turbo" con los tiempos de la ROM (con margen) y bytes enteros:
 			// hay TZX que guardan así bloques normales (JSpeccy los carga al
 			// instante por lo mismo; cita Midnight Resistance 128K)
+			if (bAnySpeed && p[13] == 8)
+			{
+				*pLength = Word24 (p + 16);
+				return p + 19;
+			}
 			if (   Near (Word (p + 1), PILOT_PULSE) && Near (Word (p + 3), SYNC1_PULSE)
 			    && Near (Word (p + 5), SYNC2_PULSE) && Near (Word (p + 7), ZERO_PULSE)
 			    && Near (Word (p + 9), ONE_PULSE) && p[13] == 8)

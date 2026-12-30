@@ -143,7 +143,9 @@ void CKernel::LogitechCompletion (CUSBRequest *pURB, void *pParam, void *pContex
 	unsigned nIndex = (uintptr) pParam & 0xFF;
 	unsigned nGen = (uintptr) pParam >> 8;
 	boolean bOK = pURB->GetStatus () != 0;
-	unsigned nLength = pURB->GetResultLength ();
+	// (si ha fallado, como al desenchufar el receptor, Circle no deja preguntar
+	// el tamaño: se para)
+	unsigned nLength = bOK ? pURB->GetResultLength () : 0;
 	delete pURB;
 
 	if (   nIndex >= MAX_KEYBOARDS

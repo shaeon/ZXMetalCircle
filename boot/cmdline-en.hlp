@@ -43,6 +43,10 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                             EFF7 and 16 colours; the 128's ROM)
                     zx81    ZX81 with Paul Farrow's emulator (on the 128K;
                             needs roms/zx81.rom)
+                    ace     Jupiter Ace (needs roms/jupiterace.rom)
+                    sam     SAM Coupe (samram=512 or 256: its memory;
+                            samext=0 to 4: external, in MB;
+                            samhdd=hdd/sam.hdf: its hard disk, the Atom Lite)
 
  lang=es          Language of the menus and the web page: es (Spanish),
                   en (English), pt (European Portuguese) or pt-br (Brazilian
@@ -226,8 +230,9 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                     zx81   the original ZX81 one (default)
                     128    the one in Paul Farrow's ROM, with symbols and
                            graphics moved to look like the 128's
- mousesens=100    USB mouse sensitivity (Kempston Mouse), from 10 to 200 in
-                  steps of 10 (%). 100 = movement as is; lower, slower
+ mousesens=100    USB mouse sensitivity (Kempston Mouse, or the
+                  SAM Coupe's), from 10 to 200 in steps of 10 (%).
+                  100 = movement as is; lower, slower
                   (useful with high-DPI mice)
                   With the ZX81 running: PRINT USR 8255 (ZX81 layout) and
                   PRINT USR 8252 (128 layout)
@@ -295,7 +300,7 @@ If an option is misspelt, the emulator says so at boot for about 10 seconds
                   mode icon is always shown.
 
  multicore=1      Pi 2, 3, 4 and Zero 2 W: the image scaling runs on core 1
-                  (0 = everything on core 0)
+                  (0 = on core 0)
 
 ------------------------------------------------------------------------------
  PERIPHERALS

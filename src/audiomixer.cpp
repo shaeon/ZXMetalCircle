@@ -8,6 +8,7 @@
 //
 #include "audiomixer.h"
 #include "tsfm.h"
+#include "saa1099.h"
 
 #define AY_STEP_TSTATES	16
 #define TAPE_LEVEL	2500	// la cinta suena más baja que el beeper
@@ -17,6 +18,8 @@ CAudioMixer::CAudioMixer (void)
 	m_pAY (0),
 	m_pAY2 (0),
 	m_pFM (0),
+	m_pSAA (0),
+	m_pChip (0),
 	m_pTape (0),
 	m_pEarInput (0),
 	m_bTapeSound (TRUE),
@@ -45,6 +48,7 @@ void CAudioMixer::Reset (void)
 	m_nCovox = 0;
 	m_nSoundrive[0] = m_nSoundrive[1] = m_nSoundrive[2] = m_nSoundrive[3] = 0;
 	m_nSpecDrum = 0;
+	m_nSampler = 0;
 	m_nAccLeft = m_nAccRight = m_nAccCount = 0;
 	m_nAccBeeper = 0;
 	m_nDCInL = m_nDCOutL = m_nDCInR = m_nDCOutR = 0;
@@ -118,9 +122,9 @@ void CAudioMixer::AdvanceTo (int nTstates)
 		}
 
 		m_nAccBeeper += nBeeper;
-		m_nAccLeft += nLeft + m_nCovox + m_nSpecDrum	// (Covox y SpecDrum, a los dos lados)
+		m_nAccLeft += nLeft + m_nCovox + m_nSpecDrum + m_nSampler	// (a los dos lados)
 			      + m_nSoundrive[0] + m_nSoundrive[1];
-		m_nAccRight += nRight + m_nCovox + m_nSpecDrum + m_nSoundrive[2] + m_nSoundrive[3];
+		m_nAccRight += nRight + m_nCovox + m_nSpecDrum + m_nSampler + m_nSoundrive[2] + m_nSoundrive[3];
 		m_nAccCount++;
 
 		m_nPhase += AY_STEP_TSTATES * AUDIO_SAMPLE_RATE;
@@ -208,6 +212,20 @@ void CAudioMixer::Emit (void)
 		nL += nFM;
 		nR += nFM;
 	}
+	if (m_pSAA != 0)
+	{
+		int nLeft, nRight;
+		m_pSAA->Sample (m_nLastTstate, &nLeft, &nRight);
+		nL += nLeft;
+		nR += nRight;
+	}
+	if (m_pChip != 0)
+	{
+		int nLeft, nRight;
+		m_pChip->Sample (m_nLastTstate, &nLeft, &nRight);
+		nL += nLeft;
+		nR += nRight;
+	}
 	m_nAccLeft = m_nAccRight = m_nAccCount = 0;
 	m_nAccBeeper = 0;
 
@@ -232,6 +250,14 @@ void CAudioMixer::EndFrame (int nTstatesFrame)
 {
 	AdvanceTo (nTstatesFrame);
 	m_nLastTstate -= nTstatesFrame;
+	if (m_pSAA != 0)
+	{
+		m_pSAA->EndFrame (nTstatesFrame);
+	}
+	if (m_pChip != 0)
+	{
+		m_pChip->EndFrame (nTstatesFrame);
+	}
 }
 
 void CAudioMixer::AddFrame (const int *pLeft, const int *pRight, unsigned nSlots)

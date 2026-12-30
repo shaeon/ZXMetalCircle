@@ -40,6 +40,11 @@ static const TFileType AceFileTypes[] =
 	{".tap", FileTapeAce},
 	{".tzx", FileTapeAce},
 	{".ace", FileSnapshot},
+	{".ssn", FileSnapshot},		// (el del SAM Coupé: pasa a él)
+	{".mgt", FileDisk},		// (los del SAM Coupé: pasa a él)
+	{".sad", FileDisk},
+	{".sbt", FileDisk},
+	{".sdf", FileDisk},		// (no se admite: InsertDisk lo dice)
 	{".zip", FileZip},
 	{0, FileUnknown}
 };

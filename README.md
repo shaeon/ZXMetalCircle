@@ -44,11 +44,13 @@ The licence and the credits can also be seen in the emulator itself: F1 and then
 - **WD1793** (the Pentagon's Beta 128 controller, `src/wd1793.cpp`): ESPectrum's, © 2017 Juan Carlos González Amestoy, adapted to ESPectrum by Víctor Iborra (MIT); here with the disks in memory. The TR-DOS paging follows Fuse.
 - **ZX81 and ZX80**: the ULA (the picture made by the CPU, the NMI and its wait states, and the TV that looks for the syncs) is picozx81's (Ian Jordan, https://github.com/ikjordan/picozx81, GPL 2 or later), which comes from sz81/z81 (Russell Marks and others) and EightyOne (Michael D. Wynne and others); ported to z80cpp. The ZX81 ROMs (1st, 2nd and 3rd edition) and the ZX80 one (© Sinclair Research, written by Nine Tiles) are included as in those emulators.
 - **ymfm** (https://github.com/aaronsgiles/ymfm): the FM part of the YM2203 for TurboSound FM (BSD-3-Clause, Aaron Giles), in `third_party/ymfm` with its licence text.
+- **reSID** (by Dag Lem, GPL 2 or later; the copy at https://github.com/simonowen/resid): the SAM Coupé's SID, in `third_party/resid`, unmodified.
 - **HDMI mode switching on the Pi 5**: `src/kms` from BMC64 (Randy Rossi, https://github.com/randyrossi/bmc64), written by aminch for BMA800XL (GPL 3); also used to flip pages. Small additions marked in the files (the firmware's pixel format, `Hvs::Replace`).
 - **Z80 CPU**: [z80cpp](https://github.com/jsanchezv/z80cpp) by José Luis Sánchez (GPL 3), in `third_party/z80cpp`, from its develop branch (December 2026: the new prefix decoding and breakpoints by address).
 - **ULA, contention, floating bus, paging and AY-3-8912**: ported to C++ from José Luis Sánchez's [JSpeccy](https://github.com/jsanchezv/JSpeccy).
 - **ROMs**: JSpeccy's (Spectrum and Interface 1); the Spanish Spectrum+, Spanish 128K, Spanish +2A/+3, Inves Spectrum+ and Pentagon 128 ones and TR-DOS 5.04T, ZEsarUX's (César Hernández; the Pentagon's, also in MAME and ESPectrum, and TR-DOS have an unclear copyright); the Gluk 6.61 service ROM of the Pentagon 512 and 1024 (Mr Gluk), the one in Unreal Speccy Portable and MiSTer (same situation); ZEsarUX's Scorpion ZS-256 2.95 ROM and the Scorpion ProfROM 4.01 (MOA), the one in Unreal Speccy (same situation); the General Sound 1.05a ROM (Stinger, 1997, with the 2007 fixes), the one in ZEsarUX (same situation). Amstrad allows the Spectrum ROMs to be distributed for use in emulators.
 - **Jupiter Ace**: the interrupt mode 2 bus value (the two video RAMs, ORed) and the half-readable character RAM follow Pedro Gimeno's research (Retrocomputing Stack Exchange, question 20350); `tools/jtap2sptap.py` is his (CC0, public domain), tidied up.
+- **SAM Coupé**: the timing and behaviour of the ASIC follow [SimCoupe](https://github.com/simonowen/simcoupe), by Simon Owen, Dave Laundon and Allan Skillman (GPL 2 or later). Its sound chip, the SAA1099, behaves after [SAASound](https://github.com/stripwax/SAASound), by Dave Hooper and Simon Owen. Its ROM 3.0, by Dr Andy Wright, who allows distributing it, is the one in the [samrom](https://github.com/simonowen/samrom) repository (GPL 2, with its source code). MasterDOS 2.3 is also his, and he [allows distributing it](https://www.worldofsam.org/copyrights/andy-wright). The Atom Lite ROM (AL BOOT 2.2) and B-DOS are by Edwin Blink, who [allows distributing](https://www.worldofsam.org/copyrights/edwin-blink) his software.
 - **Circle**: Rene Stange (GPL 3). The Circle fix for DHCP with a wrong UDP checksum comes from **MetalNext**, by David Crespo (GPL 3).
 
 ## AI assistance and resources
@@ -61,7 +63,7 @@ Copyright (C) 2026 Shaeon (Carlos Palmero).
 
 This program is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License** as published by the Free Software Foundation, either **version 3** of the License, or (at your option) any later version. See [LICENSE](LICENSE).
 
-Version 3 is required because the Circle library and z80cpp are licensed under the GPL v3. Third-party code keeps its own copyright notices and licenses, all compatible with the GPL v3: Fuse (GPL v2 or later), SpectRusty (LGPL v3 or later), MAME uPD765 and floppy PLL (BSD-3-Clause), ymfm (BSD-3-Clause), Mbed TLS (Apache-2.0), jsmn (MIT), Spectranet firmware (MIT).
+Version 3 is required because the Circle library and z80cpp are licensed under the GPL v3. Third-party code keeps its own copyright notices and licenses, all compatible with the GPL v3: Fuse (GPL v2 or later), SpectRusty (LGPL v3 or later), MAME uPD765 and floppy PLL (BSD-3-Clause), ymfm (BSD-3-Clause), reSID (GPL v2 or later), Mbed TLS (Apache-2.0), jsmn (MIT), Spectranet firmware (MIT).
 
 The ROMs and system files distributed with the emulator are not covered by the GPL and belong to their respective owners: the Sinclair and Amstrad ROMs are distributed with Amstrad's permission for use in emulators; the +3e ROMs with Garry Lancaster's permission; Paul Farrow's ZX81 emulator with his permission, as long as the emulator is not sold; esxDOS (Papaya Dezign) for non-commercial use; the LEC CP/M by Jiří Lamač, free for non-profit use with credit. The Raspberry Pi firmware and the WiFi firmware are downloaded by `build.sh` and keep their own licences (`LICENCE.broadcom` and the files in `firmware/`).
 
@@ -71,7 +73,7 @@ This project is provided **"as is", without warranty of any kind**, express or i
 
 ZX Spectrum and Sinclair are trademarks of their respective owners; Raspberry Pi is a trademark of Raspberry Pi Ltd. This project is not affiliated with or endorsed by them.
 
-## Status (version 1.16)
+## Status (version 1.17)
 
 Done:
 
@@ -79,6 +81,7 @@ Done:
 - Investrónica's Inves Spectrum+: no contention, its own frame timings (imd.guru's logic analyser measurements), RAM under the ROM, the OUT to port 254 ANDed with memory and the other quirks of its TAHC10 chip (see guide 12).
 - Spec256 (in F7, "Other"): 48K and 128K games in 256 colours with no attribute clash, with Alberto Conde's `.256`, the classic Spec256 and EmuZWin package (`.GFX` + `.SNA` + `.CFG` + `.B00`…) or EmuZWin's `.ezx`, with their backgrounds and colour mixing; F8 saves them as a `.256` (see guide 12; the games do not come with the emulator).
 - Jupiter Ace (in F7, "Other"): its own machine, with Forth, from 3K to 51K, its `.tap` and `.tzx` tapes (instant or real), SAVE to the SD card and its `.ace` snapshots. Its ROM is not included: it is at <https://jupiter-ace.co.uk/roms.html> ("ACE ROM 8K") and is copied as `roms/jupiterace.rom` (see guide 12).
+- SAM Coupé (in F7, "Other"): its own machine, with 256K or 512K (and up to 4 MB external), the four screen modes (including the 512 x 192 one), its 128 colours and its BASIC. With its disks (`.mgt`, `.sad` and `.dsk`), also for writing and formatting, `.sbt` programs, its hard disk (Atom Lite), its stereo sound (SAA1099), the SID and the Blue Alpha Sampler, the mouse, both joysticks, MIDI out, its tapes (also SAVE to the SD card) and its `.ssn` snapshots (see guide 12).
 - Timex TC2048, TC2068, Timex Sinclair 2068 and Unipolbrit Komputer 2086: the SCLD's video modes (second screen, 8×1 colour and 512-pixel high resolution), the AY and Timex joysticks of the 2068, .DCK cartridges (DOCK, EXROM and HOME), snapshots with their video mode, silent loading as on the real machines and the 2068's own keyboard (see guide 12).
 - Pentagon 128, 512 and 1024, the most widespread Russian clone: its timings (71680 T, 48.83 frames a second), no contention, port FF stock or with the "port #FF" mod, 512 KB on the 512 and 1 MB with port EFF7, 16 colours, the CMOS clock and the 7 MHz turbo on the 1024, Covox, its ROM with the Pentagon menu and its **Beta 128 with TR-DOS** (also on the 48K and 128K, as in ESPectrum): .TRD and .SCL disks that boot when opened and saving to the disk (see guide 12).
 - Scorpion ZS-256, the other big Russian clone (in F7, with the Pentagons under "Russian"): 256 KB with port 1FFD, its 64 KB ROM with the service monitor and its built-in Beta 128 with its own TR-DOS, the MAGIC button (F5) with the service monitor, Covox on DD, no contention; optionally the Turbo+ (7 MHz), ProfROM 4.01 and the SMUC hard disk interface.
@@ -90,7 +93,7 @@ Done:
 - Selectable border size (none, standard, full, huge) and scanlines.
 - Beeper and AY-3-8912 at 48 kHz, through HDMI or the 3.5 mm jack (PWM). The AY has selectable stereo (ABC, ACB, BAC or mono), and TurboSound (two AYs, six channels), TurboSound FM (two YM2203, twelve channels) and, in the 64-bit version, the General Sound (its own 12 MHz Z80, MOD modules, up to 2 MB) are optional. The beeper goes through a speaker model taken from Fuse.
 - Digital sound cards, each one on the models that had it: Covox (Pentagon and Scorpion), Soundrive 1.05 (four 8-bit DACs in stereo, Pentagon and Scorpion) and Cheetah's SpecDrum (Sinclair models and TC2048).
-- MIDI Out of the 128K, Spanish 128K, +2, +2A, +3 and +3e (`PLAY "Y..."` and the programs that use it), to a USB MIDI device or to the serial port on the GPIO at 31250 baud (see guides 03 and 11).
+- MIDI Out of the 128K, Spanish 128K, +2, +2A, +3 and +3e (`PLAY "Y..."` and the programs that use it) and of the SAM Coupé, to a USB MIDI device or to the serial port on the GPIO at 31250 baud (see guides 03 and 11).
 - Loading sound: the tape signal is heard through the speaker, as on the real Spectrum.
 - Issue 2 or Issue 3 keyboard and emulation speed x1, x2, x4 or x10.
 - TAP, TZX, PZX and CSW tapes with three loading modes:
@@ -140,7 +143,7 @@ Done:
 - WiFi network chosen from the Pi itself (settings, page 7), with a list of the nearby networks by signal strength and the connection step on screen.
 - System screen (F1, S): Pi model and RAM, CPU and temperature (with undervoltage and throttling warnings), screen, sound, version and SD card. The time now shows the seconds everywhere.
 - Menus and web page in Spanish, English, Portuguese and Russian (more languages can be added without recompiling).
-- On the 4-core Pis, the image scaling runs on core 1.
+- On the 4-core Pis, the emulated machine runs on one core, the image scaling on another, and the network, the card, USB and sound on another.
 - The GPU's scaling filter can be chosen in the settings: sharp, smooth or very smooth (`scaling_kernel` in `config.txt`).
 - SD card file browser with folders and jump by letter; when reopened, the cursor stays on the last file chosen. With F2: rename, delete, create folders, copy and move (with a progress bar), protected like the web page (`filechanges=0` turns it off).
 - **Pokes and cheats**: Alt+C lists the game's pokes from a .POK file (in `pokes/`, or downloaded from ZXDB when there is network), and Alt+O enters a POKE by hand.
@@ -229,6 +232,7 @@ Everything about how to use the emulator is in the [`docs`](docs/README.md) fold
 | 11 | [Picture and sound](docs/11_picture_and_sound.md) | border and scanlines, sound, Issue 2/3 and speed, several cores |
 | 12 | [Models and ROMs](docs/12_models_and_roms.md) | Spanish Spectrum+ and 128K, Inves, Timex, TK90X and TK95, Pentagon, Scorpion, ZX81 and ZX80, the ROMs |
 | 13 | [Updating the emulator](docs/13_updating.md) | updating from GitHub (page 10 of the settings) |
+| 14 | [SAM Coupé snapshots](docs/14_sam_snapshot.md) | how to use them and the `.ssn` format inside |
 
 ## Structure
 
@@ -252,6 +256,13 @@ src/timexdock.*      Timex .DCK cartridges
 src/cmos.*           Pentagon 1024 CMOS clock
 src/zx81.*           Paul Farrow's ZX81+ (the ZX81 on a 128K)
 src/zx81machine.*    real ZX81 and ZX80 (picozx81's ULA)
+src/samcoupe.*       SAM Coupé (after SimCoupe)
+src/samstate.cpp     its snapshots (.ssn)
+src/samtape.cpp      its tapes
+src/deflate.*        zlib compressor
+src/saa1099.*        SAM's SAA1099 sound chip (after SAASound)
+src/wd1772.*         WD1772 floppy disk controller
+src/rawfloppy.*      raw floppy disks (.MGT, .SAD and .DSK)
 src/zxprinter.*      ZX Printer
 src/palette.h        Spectrum and ULAplus colours (RGB565)
 src/roms.S           embedded ROMs
@@ -309,6 +320,7 @@ src/earinput.*       EAR input from a real cassette; earsource.*: GPIO with a co
 Picture and display
 src/video.*          framebuffer with triple buffering and text drawing (UTF-8, European letters)
 src/videolayout.h    framebuffer size for scanlines; widelines.h: the Timex 512-pixel lines
+src/cores.h          who does what on each core; cpucore.h: the machine, on core 2 (Pi 2 to 5)
 src/videocore.*      image scaling on core 1 (Pi 2/3/4)
 src/displaymode.*    HDMI mode and pixel clock on the fly (Pi 1-4 through the firmware, Pi 5 with src/kms)
 src/displaychoose.*  which mode to ask for to run at 50 or 60 Hz, and the EDID
@@ -326,6 +338,7 @@ Libraries, tools and tests
 third_party/z80cpp/  José Luis Sánchez's Z80
 third_party/mame/    MAME's uPD765 and PLL, compatibility layer, .DSK images
 third_party/ymfm/    ymfm (YM2203 FM, TurboSound FM)
+third_party/resid/   reSID (the SAM Coupé's SID)
 third_party/mbedtls/ Mbed TLS 3.6 (zxmc_config.h: reduced configuration)
 tools/i18n/          actualizar.py: keeps the translations up to date
 tools/circle/        patches build.sh applies to Circle

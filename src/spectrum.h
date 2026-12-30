@@ -212,6 +212,8 @@ public:
 	// Casete (tapedeck.h)
 	void SetTapeMode (TTapeMode Mode)	{ m_Deck.SetMode (Mode); }
 	TTapeMode GetTapeMode (void) const	{ return m_Deck.GetMode (); }
+	void UseTape (void)			// (al volver de otra máquina: su reloj)
+		{ m_pTape->Stop (); m_pTape->SetMachine (m_pTiming->nClockFreq, m_pTiming->CodeModel == CodeModel48K); m_Deck.Inserted (); }
 	void TapePlay (void)			{ m_Deck.Play (GetAbsoluteTstates ()); }
 	void TapeStop (void)			{ m_Deck.Stop (); }
 	void TapeInserted (void)		{ m_Deck.Inserted (); }	// tras insertar o rebobinar: arma el autoarranque

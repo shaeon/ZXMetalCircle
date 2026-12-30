@@ -47,10 +47,10 @@ jobs:
           sed 's#"roms/#"../../roms/#' ../../src/roms.S > roms_host.S
           echo '.section .note.GNU-stack,"",@progbits' >> roms_host.S
           S=../../src; M=../../third_party/mame
-          CORE="$S/spectrum.cpp $S/spec256file.cpp $S/spec256video.cpp $S/sha256.cpp $S/debugctl.cpp $S/ula.cpp $S/zxmemory.cpp $S/pagers.cpp $S/timexdock.cpp $S/divmmc.cpp $S/ata.cpp $S/smuc.cpp $S/gsound.cpp $S/midiout.cpp $S/tapedeck.cpp $S/snapshot.cpp $S/ay8912.cpp $S/tsfm.cpp $S/cmos.cpp $S/audiomixer.cpp $S/tape.cpp $S/hostinput.cpp $S/zxkeyboard.cpp \
+          CORE="$S/spectrum.cpp $S/spec256file.cpp $S/spec256video.cpp $S/sha256.cpp $S/debugctl.cpp $S/ula.cpp $S/zxmemory.cpp $S/pagers.cpp $S/timexdock.cpp $S/divmmc.cpp $S/ata.cpp $S/smuc.cpp $S/gsound.cpp $S/midiout.cpp $S/tapedeck.cpp $S/snapshot.cpp $S/ay8912.cpp $S/tsfm.cpp $S/saa1099.cpp $S/cmos.cpp $S/audiomixer.cpp $S/tape.cpp $S/hostinput.cpp $S/zxkeyboard.cpp \
                 $S/interface1.cpp $S/plus3disk.cpp $S/beta128.cpp $S/wd1793.cpp $S/sdcard.cpp $S/spectranet.cpp $S/earinput.cpp \
                 $S/zxnet.cpp $M/*.cpp $M/compat/*.cpp $S/inflate.cpp ../../third_party/z80cpp/z80.cpp ../../third_party/ymfm/ymfm_opn.cpp ../../third_party/ymfm/ymfm_ssg.cpp ../../third_party/ymfm/ymfm_adpcm.cpp"
-          FLAGS="-O2 -std=c++17 -DWITH_BREAKPOINT_SUPPORT -I. -I$S -I../../third_party/z80cpp -I../../third_party/ymfm -I$M/compat -I$M"
+          FLAGS="-O2 -std=c++17 -DWITH_BREAKPOINT_SUPPORT -I. -I$S -I../../third_party/z80cpp -I../../third_party/ymfm -I../../third_party/resid -I$M/compat -I$M"
           g++ $FLAGS -o kempston_ports_test kempston_ports_test.cpp $CORE roms_host.S
           ./kempston_ports_test
           g++ $FLAGS -o mouse_sens_test mouse_sens_test.cpp $CORE roms_host.S
@@ -193,6 +193,9 @@ jobs:
           ./zx81save_test
           g++ $FLAGS -o jupiterace_test jupiterace_test.cpp $CORE $S/jupiterace.cpp roms_host.S
           ./jupiterace_test
+          # SAM Coupé: paginación, espera, imagen, teclado y el arranque de su ROM
+          g++ $FLAGS -o samcoupe_test samcoupe_test.cpp $CORE $S/samcoupe.cpp $S/atomlite.cpp $S/samsid.cpp ../../third_party/resid/*.cc $S/samstate.cpp $S/samtape.cpp $S/deflate.cpp $S/wd1772.cpp $S/rawfloppy.cpp roms_host.S
+          ./samcoupe_test
           g++ $FLAGS -o mdr_format_test mdr_format_test.cpp $CORE roms_host.S
           ./mdr_format_test
           g++ -O2 -std=c++17 -I. -I$S -o joystick_test joystick_test.cpp $S/zxkeyboard.cpp
@@ -223,6 +226,8 @@ jobs:
           ./logring_test
           g++ -O2 -std=c++17 -I. -Iweb/shim -I$S -o netstats_test netstats_test.cpp $S/netstats.cpp
           ./netstats_test
+          g++ -O2 -std=c++17 -DCPUCORE_TEST -pthread -I$S -o cpucore_test cpucore_test.cpp
+          ./cpucore_test
           g++ -O2 -std=c++17 -I. -Iweb/shim -I$S -o blockwriter_test blockwriter_test.cpp
           ./blockwriter_test
           g++ -O2 -std=c++17 -I. -I$S -o summertime_test summertime_test.cpp $S/summertime.cpp
@@ -237,6 +242,9 @@ jobs:
           ./pok_test
           g++ -O2 -std=c++17 -I. -I$S -o zxinfo_pok_test zxinfo_pok_test.cpp $S/download/zxinfo.cpp $S/inflate.cpp t_stub.cpp
           ./zxinfo_pok_test
+          # zips cortados o dañados (con AddressSanitizer: leer de más es un fallo)
+          g++ -O1 -g -std=c++17 -Wall -fsanitize=address,undefined -I. -I$S -I$S/download -o zipdamaged_test download/zipdamaged_test.cpp $S/download/zxinfo.cpp $S/zipfile.cpp $S/inflate.cpp
+          ./zipdamaged_test
           g++ -O2 -std=c++17 -Wall -I. -I$S -o wificonfig_test wificonfig_test.cpp $S/wificonfig.cpp
           ./wificonfig_test
           # reintentos del cliente HTTPS: se compila con Mbed TLS, como en la Pi

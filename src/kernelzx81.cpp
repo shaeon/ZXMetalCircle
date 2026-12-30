@@ -75,6 +75,14 @@ void CKernel::SetMachine (CMachine *pMachine)
 		return;
 	}
 	m_pMachine = pMachine;
+	if (pMachine == m_pSpectrum)	// (la cinta, si la hay, sigue puesta)
+	{
+		m_pSpectrum->UseTape ();
+	}
+	else if (m_pSAM != 0 && pMachine == m_pSAM)
+	{
+		m_pSAM->UseTape ();
+	}
 	SetFileTypes (m_pMachine->GetFileTypes ());
 	m_Input.SetMachineInput (m_pMachine->GetInput ());
 	m_Keyboard.ReleaseAll ();
@@ -296,7 +304,8 @@ static boolean HasExt (const char *pPath, const char *pExt)
 }
 
 // Antes de cargar un snapshot: el .z81 (de EightyOne) es del ZX81 o del ZX80,
-// y se pasa a esa máquina; el .ace, al Jupiter Ace; cualquier otro, del
+// y se pasa a esa máquina; el .ace, al Jupiter Ace; el .ssn, al SAM Coupé;
+// cualquier otro, del
 // Spectrum
 boolean CKernel::SnapshotMachine (const char *pPath, const u8 *pData, unsigned nSize)
 {
@@ -305,6 +314,18 @@ boolean CKernel::SnapshotMachine (const char *pPath, const u8 *pData, unsigned n
 		if (!IsJupiterAceActive ())
 		{
 			if (!StartJupiterAce ())
+			{
+				return FALSE;
+			}
+			SyncSetting ("model");
+		}
+		return TRUE;
+	}
+	if (HasExt (pPath, ".ssn"))
+	{
+		if (!IsSAMActive ())
+		{
+			if (!StartSAM ())
 			{
 				return FALSE;
 			}
@@ -613,8 +634,30 @@ static int ReadSDFile (const char *pPath, u8 *pBuffer, unsigned nMax)
 	return Result == FR_OK ? (int) nRead : -1;
 }
 
-// LOAD "nombre": en la carpeta de la cinta y, si no, en saves
+// Los pide la máquina a mitad del cuadro: la tarjeta y los avisos son del núcleo 0
 int CKernel::CZX8xSD::Load (const char *pName, u8 *pBuffer, unsigned nMax)
+{
+	int nSize = -1;
+	OnCore0 ([&] { nSize = DoLoad (pName, pBuffer, nMax); });
+	return nSize;
+}
+
+int CKernel::CZX8xSD::LoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81)
+{
+	int nSize = -1;
+	OnCore0 ([&] { nSize = DoLoadTape (pBuffer, nMax, pP81); });
+	return nSize;
+}
+
+boolean CKernel::CZX8xSD::Save (const char *pName, const u8 *pData, unsigned nSize)
+{
+	boolean bOK = FALSE;
+	OnCore0 ([&] { bOK = DoSave (pName, pData, nSize); });
+	return bOK;
+}
+
+// LOAD "nombre": en la carpeta de la cinta y, si no, en saves
+int CKernel::CZX8xSD::DoLoad (const char *pName, u8 *pBuffer, unsigned nMax)
 {
 	CString Path;
 	Path.Format ("%s/%s", (const char *) m_TapeDir, pName);
@@ -633,7 +676,7 @@ int CKernel::CZX8xSD::Load (const char *pName, u8 *pBuffer, unsigned nMax)
 	return nSize;
 }
 
-int CKernel::CZX8xSD::LoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81)
+int CKernel::CZX8xSD::DoLoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81)
 {
 	if (m_nTapeSize == 0)
 	{
@@ -650,7 +693,7 @@ int CKernel::CZX8xSD::LoadTape (u8 *pBuffer, unsigned nMax, boolean *pP81)
 }
 
 // SAVE: a la carpeta saves de la SD (como el Spectrum)
-boolean CKernel::CZX8xSD::Save (const char *pName, const u8 *pData, unsigned nSize)
+boolean CKernel::CZX8xSD::DoSave (const char *pName, const u8 *pData, unsigned nSize)
 {
 	if (!m_pKernel->m_bSDMounted)
 	{

@@ -361,6 +361,9 @@ CKernel::CKernel (void)
 	m_pZX81Machine = 0;
 	m_pJupiterAce = 0;
 	m_pAceROM = 0;
+	m_pSAM = 0;
+	m_pSAMROM = 0;
+	m_pSAMAtomROM = 0;
 	m_bKiosk = FALSE;
 	m_nKioskIdleFrames = m_nIdleFrames = 0;
 	m_nAutorunWait = -1;
@@ -501,10 +504,17 @@ CKernel::CKernel (void)
 	m_bNewDisk720 = FALSE;
 #ifdef ARM_ALLOW_MULTI_CORE
 	m_pVideoCore = 0;
+	m_pCores = 0;
 #endif
+	m_bInFrame = FALSE;
+	m_nCPULast = 0;
+	m_nCPUTime = 0;
+	m_nSharedUs = 0;
 	m_nCore0Time = 0;
 	m_nFrameStart = 0;
 	m_DSKPath[0][0] = m_DSKPath[1][0] = '\0';
+	m_SAMPath[0][0] = m_SAMPath[1][0] = '\0';
+	m_SAMHDDPath[0] = '\0';
 	for (unsigned i = 0; i < BETA_DRIVES; i++)
 	{
 		m_TRDPath[i][0] = '\0';
@@ -644,19 +654,30 @@ boolean CKernel::Initialize (void)
 			m_Logger.Write (FromKernel, LogError, "Cannot initialize frame buffer");
 		}
 #ifdef ARM_ALLOW_MULTI_CORE
-		// La ampliación de la imagen va en el núcleo 1 (multicore=0 lo evita)
-		else if (m_Options.GetAppOptionDecimal ("multicore", 1) != 0)
+		else
 		{
-			m_pVideoCore = new CVideoCore (&m_Video);
-			if (!m_pVideoCore->Start ())
+			// Cada núcleo, a lo suyo (cores.h): la máquina emulada va siempre
+			// en el 2, y la ampliación de la imagen en el 1 (multicore=0 la
+			// deja en el 0; en la Pi 5 la hace el HVS)
+			CVideoCore *pVideoCore = 0;
+#if RASPPI <= 4
+			if (m_Options.GetAppOptionDecimal ("multicore", 1) != 0)
 			{
-				m_Logger.Write (FromKernel, LogWarning, "No arrancan los otros nucleos");
-				delete m_pVideoCore;
-				m_pVideoCore = 0;
+				pVideoCore = new CVideoCore (&m_Video);
+			}
+#endif
+			CCores *pCores = new CCores (pVideoCore);
+			if (pCores->Start ())
+			{
+				m_pVideoCore = pVideoCore;
+				m_pCores = pCores;
+				m_Logger.Write (FromKernel, LogNotice, "Maquina en el nucleo 2%s",
+						pVideoCore != 0 ? ", imagen en el 1" : "");
 			}
 			else
 			{
-				m_Logger.Write (FromKernel, LogNotice, "Imagen ampliada en el nucleo 1");
+				// (todo en el 0; sin borrarlos, por si alguno sí arrancó)
+				m_Logger.Write (FromKernel, LogWarning, "No arrancan los otros nucleos");
 			}
 		}
 #endif
@@ -955,7 +976,7 @@ void CKernel::ParseOptions (void)
 	}
 	else if (FindOtherModel (pModel) < OtherModelCount)
 	{
-		m_nStartOther = FindOtherModel (pModel);	// el ZX81, el ZX80 o el Ace, al empezar (Run)
+		m_nStartOther = FindOtherModel (pModel);	// el ZX81, el ZX80, el Ace o el SAM, al empezar (Run)
 	}
 	m_bKiosk = m_Options.GetAppOptionDecimal ("kiosk", 0) == 1;	// (modo kiosco: kernelautorun.cpp)
 
@@ -1041,7 +1062,7 @@ void CKernel::ParseOptions (void)
 	{
 		CString Path;
 		Path.Format (strncmp (pHDD, "SD:", 3) == 0 ? "%s" : "SD:/%s", pHDD);
-		MountHardDisk (Path);
+		MountHardDisk (Path, TRUE);
 	}
 
 	// Aceleración de cargadores (como en Fuse), en carga rápida e instantánea
@@ -1590,7 +1611,8 @@ void CKernel::UpdateUSB (void)
 			m_Settings.SetMousePresent (TRUE);
 
 			m_Logger.Write (FromKernel, LogNotice, "Mouse attached");
-			ShowMessage (m_Keyboard.GetJoystickMode () == JoystickKempston
+			ShowMessage (  IsSAMActive () ? T ("Ratón conectado")
+				     : m_Keyboard.GetJoystickMode () == JoystickKempston
 				     ? T ("Ratón: inactivo con joystick Kempston")
 				     : T ("Ratón Kempston conectado"));
 		}
@@ -1661,8 +1683,15 @@ void CKernel::GamePadStatusHandler (unsigned nDeviceIndex, const TGamePadState *
 		if (nHat >= 3 && nHat <= 5)			nJoy |= JOY_DOWN;
 		if (nHat >= 5 && nHat <= 7)			nJoy |= JOY_LEFT;
 	}
-	int nX = AxisDirection (pState, bKnown ? GamePadAxisLeftX : 0);
-	int nY = AxisDirection (pState, bKnown ? GamePadAxisLeftY : 1);
+	int nAxisX = GamePadAxisLeftX;
+	int nAxisY = GamePadAxisLeftY;
+	if (!bKnown)
+	{
+		CPadProfile::StickAxes (pThis->m_PadVID[nDeviceIndex], pThis->m_PadPID[nDeviceIndex],
+					pState->naxes, &nAxisX, &nAxisY);
+	}
+	int nX = AxisDirection (pState, nAxisX);
+	int nY = AxisDirection (pState, nAxisY);
 	if (nX < 0) nJoy |= JOY_LEFT;
 	if (nX > 0) nJoy |= JOY_RIGHT;
 	if (nY < 0) nJoy |= JOY_UP;
@@ -1918,6 +1947,18 @@ void CKernel::NextJoystick (unsigned nPlayer)
 // automático (por defecto), solo joystick y solo teclas
 void CKernel::NextCursorMode (void)
 {
+	if (IsSAMActive ())		// en el SAM, joystick o teclas («automático» son teclas)
+	{
+		boolean bJoystick = m_Keyboard.GetCursorMode () != CursorJoystickOnly;
+		m_Keyboard.SetCursorMode (bJoystick ? CursorJoystickOnly : CursorBoth);
+		SyncSetting ("cursors");
+		ShowMessage (  m_Keyboard.GetJoystickMode () == JoystickNone ? T ("Cursores: teclas (no hay joystick: F4)")
+			     : !bJoystick ? T ("Cursores: teclas")
+			     : m_Keyboard.GetKeyRole (RoleKeyTab) == KeyRoleFire ? T ("Cursores: joystick (TAB dispara)")
+										 : T ("Cursores: joystick"));
+		return;
+	}
+
 	// por turno: automático, joystick, teclas; se salta el que haría lo mismo
 	// que el de ahora (en el Spectrum, «automático» con un joystick ya es solo
 	// joystick: queda joystick <-> teclas; en el ZX81 con Kempston, Fuller o
@@ -2262,7 +2303,8 @@ void CKernel::UpdateStatusLines (void)
 			}
 			else if (strcmp (ShortHelp[i].pKey, "F11") == 0)
 			{
-				pDescription = IsJupiterAceActive () ? (const char *) NotHere : T ("Arrancar el papel (impresora)");
+				pDescription =   IsSAMActive () ? T ("Botón BREAK (NMI)")
+					       : IsJupiterAceActive () ? (const char *) NotHere : T ("Arrancar el papel (impresora)");
 			}
 			else if (strcmp (ShortHelp[i].pKey, "F9") == 0)
 			{
@@ -2398,17 +2440,29 @@ void CKernel::LoadMultifaceROMs (void)
 // modifican las cintas de los juegos.
 boolean CKernel::SaveTapeBlock (const u8 *pBlock, unsigned nLength)
 {
-	if (!m_bSDMounted || nLength > 0xFFFF)
+	boolean bOK = FALSE;			// (a mitad del cuadro: la tarjeta, el núcleo 0)
+	OnCore0 ([&] { bOK = DoSaveTapeBlock (pBlock, nLength); });
+	return bOK;
+}
+
+boolean CKernel::DoSaveTapeBlock (const u8 *pBlock, unsigned nLength)
+{
+	if (!m_bSDMounted || (nLength > 0xFFFF && !IsSAMActive ()))
 	{
 		return FALSE;
 	}
 
-	if (!m_bSaveTape || !m_Tape.IsInserted ())
+	// El SAM Coupé graba siempre en .TZX: sus bloques pueden pasar de 64K
+	boolean bSaveTZX = m_bSaveTZX || IsSAMActive ();
+	size_t nPath = strlen (m_TapePath);
+	boolean bIsTZX = nPath > 4 && strcasecmp (m_TapePath + nPath - 4, ".tzx") == 0;
+	if (!m_bSaveTape || !m_Tape.IsInserted () || (IsSAMActive () && !bIsTZX))
 	{
-		// Nombre a partir de la cabecera (bloque de 19 bytes con flag 0)
+		// Nombre a partir de la cabecera (bloque de 19 bytes con flag 0; la del
+		// SAM, de 82, con el 1)
 		char Name[16];
 		unsigned n = 0;
-		if (pBlock[0] == 0x00 && nLength == 19)
+		if ((pBlock[0] == 0x00 && nLength == 19) || (IsSAMActive () && pBlock[0] == 0x01 && nLength == 82))
 		{
 			for (unsigned i = 2; i < 12; i++)
 			{
@@ -2439,7 +2493,7 @@ boolean CKernel::SaveTapeBlock (const u8 *pBlock, unsigned nLength)
 
 		CString Path;
 		FILINFO Info;
-		const char *pExt = m_bSaveTZX ? "tzx" : "tap";
+		const char *pExt = bSaveTZX ? "tzx" : "tap";
 		Path.Format ("SD:/saves/%s.%s", Name, pExt);
 		for (unsigned nTry = 2; f_stat (Path, &Info) == FR_OK; nTry++)
 		{
@@ -2457,7 +2511,7 @@ boolean CKernel::SaveTapeBlock (const u8 *pBlock, unsigned nLength)
 		m_Tape.Eject ();
 
 		// un .TZX nuevo empieza con su cabecera
-		if (m_bSaveTZX && !WriteFile (m_TapePath, (const u8 *) "ZXTape!\x1A\x01\x14", 10, FALSE))
+		if (bSaveTZX && !WriteFile (m_TapePath, (const u8 *) "ZXTape!\x1A\x01\x14", 10, FALSE))
 		{
 			ShowMessage (T ("Error al grabar en la SD"));
 			return FALSE;
@@ -2466,17 +2520,12 @@ boolean CKernel::SaveTapeBlock (const u8 *pBlock, unsigned nLength)
 
 	boolean bTZXFile = strcasecmp (m_TapePath + strlen (m_TapePath) - 4, ".tzx") == 0;
 
-	// .TAP: longitud + bloque; .TZX: bloque 0x10 (pausa de 1 s) + longitud + bloque
-	u8 Header[5];
+	// .TAP: longitud + bloque; .TZX: bloque 0x10 (pausa de 1 s; o 0x11) + longitud + bloque
+	u8 Header[CTape::TZX_HEADER_MAX];
 	unsigned nHeader;
 	if (bTZXFile)
 	{
-		Header[0] = 0x10;
-		Header[1] = 1000 & 0xFF;
-		Header[2] = 1000 >> 8;
-		Header[3] = nLength & 0xFF;
-		Header[4] = nLength >> 8;
-		nHeader = 5;
+		nHeader = CTape::TZXHeader (Header, nLength);
 	}
 	else
 	{
@@ -2596,6 +2645,10 @@ void CKernel::StartMIDI (void)
 	}
 
 	m_pSpectrum->SetMIDIOut (m_MIDIOut != MIDIOutNone);
+	if (m_pSAM != 0)
+	{
+		m_pSAM->SetMIDIOut (m_MIDIOut != MIDIOutNone);
+	}
 	if (m_MIDIOut != MIDIOutNone)
 	{
 		m_Logger.Write (FromKernel, LogNotice, "MIDI Out: %s",
@@ -2606,7 +2659,8 @@ void CKernel::StartMIDI (void)
 void CKernel::SendMIDI (void)
 {
 	u8 Buffer[MIDI_OUT_BUFFER];
-	unsigned nBytes = m_pSpectrum->ReadMIDI (Buffer, sizeof Buffer);
+	unsigned nBytes = IsSAMActive () ? m_pSAM->ReadMIDI (Buffer, sizeof Buffer)
+					 : m_pSpectrum->ReadMIDI (Buffer, sizeof Buffer);
 	if (nBytes == 0)
 	{
 		return;
@@ -2720,6 +2774,10 @@ void CKernel::StartEarInput (void)
 	{
 		m_EarInput.SetEnabled (TRUE);
 		m_pSpectrum->SetEarInput (&m_EarInput);
+		if (m_pSAM != 0)
+		{
+			m_pSAM->SetEarInput (&m_EarInput);
+		}
 		m_Logger.Write (FromKernel, LogNotice, "Entrada de cinta: %s", pEar);
 	}
 }
@@ -2843,7 +2901,7 @@ bool CKernel::IsPathInUse (const char *pPath)
 	};
 	for (unsigned i = 0; i < 2; i++)
 	{
-		if (Used (m_DSKPath[i]))
+		if (Used (m_DSKPath[i]) || Used (m_SAMPath[i]))
 		{
 			return true;
 		}
@@ -2862,7 +2920,7 @@ bool CKernel::IsPathInUse (const char *pPath)
 			return true;
 		}
 	}
-	if (Used (m_HDDPath))
+	if (Used (m_HDDPath) || Used (m_SAMHDDPath))
 	{
 		return true;
 	}
@@ -2916,12 +2974,29 @@ void CKernel::NetStatsContext (CString *pContext)
 	CString Part;
 	Part.Format (", tcpwin %u", g_nZXTCPWindow / 1460);
 	pContext->Append (Part);
-	int nRate, nChannel;
-	if (pThis->m_Network.IsWiFi () && ether4330_get_link (&nRate, &nChannel))
+	if (pThis->m_Network.IsWiFi ())
 	{
-		Part.Format (", signal %d dBm, link %d Mbit/s, channel %d",
-			     ether4330_get_rssi (), nRate / 2, nChannel);
-		pContext->Append (Part);
+		// Son tres órdenes al chip, en mitad del tráfico: como mucho cada 30 s,
+		// y una tarea cada vez (al subir muchos ficheros, se pedía en cada uno)
+		static CString Link;
+		static unsigned nAsked = 0;
+		static boolean bAsking = FALSE;
+		unsigned nNow = CTimer::Get ()->GetUptime ();
+		if (!bAsking && (nAsked == 0 || nNow - nAsked >= 30))
+		{
+			bAsking = TRUE;
+			nAsked = nNow;
+			int nRate, nChannel;
+			CString New;
+			if (ether4330_get_link (&nRate, &nChannel))
+			{
+				New.Format (", signal %d dBm, link %d Mbit/s, channel %d",
+					    ether4330_get_rssi (), nRate / 2, nChannel);
+			}
+			Link = New;
+			bAsking = FALSE;
+		}
+		pContext->Append (Link);
 	}
 }
 
@@ -3430,7 +3505,7 @@ boolean CKernel::LoadSpectranetFlash (void)
 	}
 
 	CSpectranet *pSnet = m_pSpectrum->GetSpectranet ();
-	pSnet->SetNet (&m_SnetNet);
+	pSnet->SetNet (&m_SnetCore0);
 	pSnet->LoadFlash (Flash, sizeof Flash);
 	bLoaded = TRUE;
 	m_Logger.Write (FromKernel, LogNotice, "Spectranet: flash de %s",
@@ -3544,7 +3619,7 @@ void CKernel::ToggleDivMMC (void)
 		FILINFO Info;
 		if (f_stat ("SD:/hdd/esxdos.img", &Info) == FR_OK)
 		{
-			MountHardDisk ("hdd/esxdos.img");	// reinicia la máquina
+			MountHardDisk ("hdd/esxdos.img", TRUE);	// reinicia la máquina
 			ShowMessage (m_pSpectrum->IsDivIDE () ? T ("divIDE conectada (hdd/esxdos.img)")
 							      : T ("divMMC conectada (hdd/esxdos.img)"));
 			SyncPeripheralSettings ();
@@ -3766,6 +3841,12 @@ void CKernel::SyncSetting (const char *pKey)
 	else if (strcmp (pKey, "aceram") == 0 && m_pJupiterAce != 0)
 	{
 		Value.Format ("%u", m_pJupiterAce->GetRAMExpansion ());	// (un .ace la sube)
+		pValue = Value;
+	}
+	else if (strcmp (pKey, "samram") == 0 && m_pSAM != 0)	pValue = m_pSAM->GetRAMSize () == 256 ? "256" : "512";
+	else if (strcmp (pKey, "samext") == 0 && m_pSAM != 0)
+	{
+		Value.Format ("%u", m_pSAM->GetExternalRAM ());
 		pValue = Value;
 	}
 	else if (strcmp (pKey, "gluk") == 0)		pValue = m_pSpectrum->GetGluk () ? "1" : "0";
@@ -4044,9 +4125,20 @@ void CKernel::ApplySetting (unsigned nIndex)
 		{
 			m_pJupiterAce->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
 		}
+		if (m_pSAM != 0)
+		{
+			m_pSAM->GetAudio ()->SetTapeSound (strcmp (pValue, "1") == 0);
+		}
 	}
 	else if (strcmp (pKey, "tapeaccel") == 0)	m_pSpectrum->SetLoaderAcceleration (strcmp (pValue, "1") == 0);
-	else if (strcmp (pKey, "diskaccel") == 0)	m_pSpectrum->SetDiskAcceleration (strcmp (pValue, "1") == 0);
+	else if (strcmp (pKey, "diskaccel") == 0)
+	{
+		m_pSpectrum->SetDiskAcceleration (strcmp (pValue, "1") == 0);
+		if (m_pSAM != 0)
+		{
+			m_pSAM->SetDiskAcceleration (strcmp (pValue, "1") == 0);
+		}
+	}
 	else if (   strcmp (pKey, "p3elang") == 0 || strncmp (pKey, "rom", 3) == 0
 		 || strcmp (pKey, "plus2aver") == 0 || strcmp (pKey, "plus3ver") == 0)
 	{
@@ -4083,7 +4175,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 			}
 			CString Path;
 			Path.Format (strncmp (pValue, "SD:", 3) == 0 ? "%s" : "SD:/%s", pValue);
-			MountHardDisk (Path);
+			MountHardDisk (Path, TRUE);
 		}
 	}
 	else if (strcmp (pKey, "tz") == 0 || strcmp (pKey, "dst") == 0)
@@ -4116,6 +4208,34 @@ void CKernel::ApplySetting (unsigned nIndex)
 		if (m_pJupiterAce != 0)
 		{
 			ConfigureJupiterAce ();	// (la memoria: con reset)
+		}
+	}
+	else if (strcmp (pKey, "samram") == 0 || strcmp (pKey, "samext") == 0)
+	{
+		if (m_pSAM != 0)
+		{
+			ConfigureSAM ();	// (la memoria: apaga y enciende)
+		}
+	}
+	else if (strcmp (pKey, "samhdd") == 0)
+	{
+		if (m_pSAM != 0)
+		{
+			ChangeSAMHardDisk ();	// (ídem, si cambia)
+		}
+	}
+	else if (strcmp (pKey, "samdos") == 0)
+	{
+		if (m_pSAM != 0)
+		{
+			ConfigureSAMDOS ();
+		}
+	}
+	else if (strcmp (pKey, "samsid") == 0 || strcmp (pKey, "samblue") == 0)
+	{
+		if (m_pSAM != 0)
+		{
+			ConfigureSAMSound ();
 		}
 	}
 	else if (strcmp (pKey, "acesound") == 0)
@@ -4171,6 +4291,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	{
 		m_pSpectrum->SetTapeMode (strcmp (pValue, "flash") == 0 ? TapeModeFlash
 					  : (strcmp (pValue, "normal") == 0 ? TapeModeNormal : TapeModeFast));
+		ApplyTapeMode ();
 		if (m_pZX81Machine != 0)
 		{
 			m_pZX81Machine->SetRealLoad (strcmp (pValue, "normal") == 0);
@@ -4183,6 +4304,10 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "savetrap") == 0)
 	{
 		m_pSpectrum->SetSaveHandler (m_bSDMounted && strcmp (pValue, "1") == 0 ? this : 0);
+		if (m_pSAM != 0)
+		{
+			m_pSAM->SetSaveHandler (m_bSDMounted && strcmp (pValue, "1") == 0 ? this : 0);
+		}
 		ConfigureZX81Save ();	// (el ZX80/ZX81 y el Ace de verdad)
 	}
 	else if (strcmp (pKey, "savefmt") == 0)		m_bSaveTZX = strcmp (pValue, "tzx") == 0;
@@ -4648,6 +4773,7 @@ void CKernel::FlushToSD (void)
 	{
 		m_HardDisk.Flush ();
 	}
+	m_SAMHardDisk.Flush ();
 	m_IF1Link.Flush ();
 }
 
@@ -4664,6 +4790,7 @@ void CKernel::RebootPi (boolean bSaveSettings)
 	FlushToSD ();
 
 	m_HardDisk.Close ();
+	m_SAMHardDisk.Close ();
 	f_mount (0, "SD:", 1);			// cierra la SD con todo escrito
 
 	CTimer::Get ()->MsDelay (200);
@@ -5045,7 +5172,7 @@ void CKernel::SetupROMLists (void)
 	}
 }
 
-// "Disco duro al arrancar" (hdd=) en la configuración: las imágenes de la
+// "Disco duro al arrancar" (hdd=) y el del SAM (samhdd=) en la configuración: las imágenes de la
 // carpeta hdd de la SD. Las que tienen espacios en el nombre no se pueden
 // poner en cmdline.txt (separa las opciones con espacios), y esxdos.img la
 // lleva la propia divMMC.
@@ -5059,6 +5186,7 @@ void CKernel::SetupHardDiskList (void)
 	if (!m_bSDMounted || f_opendir (&Dir, "SD:/hdd") != FR_OK)
 	{
 		CSettings::SetValueList ("hdd", m_HDDValues, m_HDDNames);
+		CSettings::SetValueList ("samhdd", m_HDDValues, m_HDDNames);
 		return;
 	}
 	unsigned nCount = 0;
@@ -5085,6 +5213,7 @@ void CKernel::SetupHardDiskList (void)
 	f_closedir (&Dir);
 	SortValueList (m_HDDValues, m_HDDNames, 1, 0);		// "ninguno" primero
 	CSettings::SetValueList ("hdd", m_HDDValues, m_HDDNames);
+	CSettings::SetValueList ("samhdd", m_HDDValues, m_HDDNames);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5104,6 +5233,18 @@ void CKernel::OpenUnitsScreen (void)
 
 void CKernel::UpdateUnitLines (void)
 {
+	m_Menu.SetSAMDrives (IsSAMActive ());
+	if (IsSAMActive ())
+	{
+		m_Menu.SetUnitLine (UNIT_TAPE, m_Tape.IsInserted () ? m_Tape.GetName () : "");
+		for (unsigned i = 0; i < SAM_DRIVES; i++)
+		{
+			m_Menu.SetUnitLine (UNIT_DISK_A + i, !m_pSAM->HasDisk (i) ? "" :
+							     m_SAMPath[i][0] != '\0' ? m_SAMPath[i] : T ("disquete nuevo"));
+		}
+		m_Menu.SetUnitLine (UNIT_HARDDISK, m_SAMHDDPath);
+		return;
+	}
 	m_Menu.SetUnitLine (UNIT_TAPE, m_Tape.IsInserted () ? m_Tape.GetName () : "");
 
 	CPlus3Disk *pDisk = m_pSpectrum->GetDisk ();
@@ -5162,7 +5303,7 @@ void CKernel::MountUnitNow (unsigned nUnit, const char *pPath)
 {
 	if (nUnit == UNIT_TAPE)
 	{
-		LoadTape (pPath);
+		LoadTape (pPath, TRUE);
 	}
 	else if (IS_UNIT_DISK (nUnit))
 	{
@@ -5194,10 +5335,14 @@ void CKernel::EjectUnit (unsigned nUnit)
 	{
 		if (m_Tape.IsInserted ())
 		{
-			m_pSpectrum->TapeStop ();
+			MachineTapeStop ();
 			m_Tape.Eject ();
 			ShowMessage (T ("Cinta sacada"));
 		}
+	}
+	else if (IS_UNIT_DISK (nUnit) && IsSAMActive ())
+	{
+		EjectSAMDisk (UNIT_DISK_INDEX (nUnit));
 	}
 	else if (IS_UNIT_DISK (nUnit) && UseBetaDisks ())
 	{
@@ -5224,6 +5369,15 @@ void CKernel::EjectUnit (unsigned nUnit)
 			pDisk->Eject (i);
 			m_DSKPath[i][0] = '\0';
 			ShowMessage (i == 0 ? T ("Disquete A: expulsado") : T ("Disquete B: expulsado"));
+		}
+	}
+	else if (nUnit == UNIT_HARDDISK && IsSAMActive ())
+	{
+		if (m_SAMHDDPath[0] != '\0')
+		{
+			DetachSAMHardDisk ();
+			m_pSAM->PowerOn ();
+			ShowMessage (T ("Disco duro desmontado"));
 		}
 	}
 	else if (nUnit == UNIT_HARDDISK)
@@ -6005,8 +6159,19 @@ boolean CKernel::IsSettingsModel (TModel Model)
 // La imagen es la tarjeta de la ZXMMC (+3e) y de la divMMC (esxDOS). Si
 // lleva tabla del +3e (PLUSIDEDOS) o no hay divMMC, se arranca el +3e; si no,
 // con la divMMC activa, se reinicia la máquina actual para que esxDOS la lea.
-void CKernel::MountHardDisk (const char *pPath)
+// Con el SAM Coupé, o si es de un Atom Lite, va a él (kernelsam.cpp).
+void CKernel::MountHardDisk (const char *pPath, boolean bSpectrum)
 {
+	if (!bSpectrum && (IsSAMActive () || IsSAMHardDisk (pPath)))
+	{
+		MountSAMHardDisk (pPath);
+		return;
+	}
+	if (strcasecmp (pPath, m_SAMHDDPath) == 0)
+	{
+		DetachSAMHardDisk ();		// (la misma imagen, solo en un sitio)
+	}
+
 	m_pSpectrum->GetSDCard ()->Insert (0);
 
 	const char *pError = m_HardDisk.Open (pPath);
@@ -6181,6 +6346,22 @@ unsigned CKernel::ReadWholeFile (const char *pPath, u8 *pBuffer, unsigned nMaxSi
 // Sin ruta: disco nuevo formateado en la primera unidad libre (A:, luego B:).
 void CKernel::InsertDisk (const char *pPath, int nForceUnit)
 {
+	size_t nLen = pPath != 0 ? strlen (pPath) : 0;
+	if (nLen > 4 && strcasecmp (pPath + nLen - 4, ".sdf") == 0)
+	{
+		// un formato provisional del SAM que ya no se usa: los dos juegos que
+		// salieron en él están también en .DSK
+		ShowMessage (T ("Formato .sdf no admitido: búscalo en .dsk"));
+		return;
+	}
+	if (   IsSAMActive ()
+	    || (nLen > 4 && (   strcasecmp (pPath + nLen - 4, ".mgt") == 0
+			     || strcasecmp (pPath + nLen - 4, ".sad") == 0
+			     || strcasecmp (pPath + nLen - 4, ".sbt") == 0)))
+	{
+		InsertSAMDisk (pPath, nForceUnit);
+		return;
+	}
 	if (pPath != 0 ? IsBetaDiskPath (pPath) : UseBetaDisks ())
 	{
 		InsertBetaDisk (pPath, nForceUnit);
@@ -6263,6 +6444,14 @@ void CKernel::EjectDisks (void)
 {
 	SaveDisks (TRUE);
 
+	if (IsSAMActive ())
+	{
+		EjectSAMDisk (0);
+		EjectSAMDisk (1);
+		ShowMessage (T ("Disquetes expulsados"));
+		return;
+	}
+
 	if (UseBetaDisks ())
 	{
 		for (unsigned i = 0; i < BETA_DRIVES; i++)
@@ -6284,9 +6473,16 @@ void CKernel::EjectDisks (void)
 // La NMI (F5, o Alt+F5 con f5=files, y el pulsador del teclado GPIO). Si no
 // la atiende nadie (sin Multiface, divMMC ni Spectranet), la NMI sola solo
 // resetearía el 48K (su ROM salta a 0) o no haría nada (128K): se abre el
-// navegador de ficheros, como Alt+F5.
+// navegador de ficheros, como Alt+F5. En el SAM Coupé (también con F11), su
+// botón BREAK.
 void CKernel::SendNMI (void)
 {
+	if (IsSAMActive ())
+	{
+		m_pSAM->PressBreak ();
+		ShowMessage ("BREAK (NMI)");
+		return;
+	}
 	if (!IsSpectrumActive () || !m_pSpectrum->IsNMIAttended ())
 	{
 		memcpy (m_pFrozen, m_pMachine->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
@@ -6416,6 +6612,11 @@ void CKernel::InsertBetaDisk (const char *pPath, int nForceUnit)
 // o .trd)
 void CKernel::SaveDisks (boolean bForce)
 {
+	if (m_pSAM != 0 && (bForce || !m_pSAM->IsDiskSpinning ()))
+	{
+		SaveSAMDisks ();
+	}
+
 	CBeta128 *pBeta = m_pSpectrum->GetBeta128 ();
 	if (bForce || !m_pSpectrum->IsBetaInUse ())
 	{
@@ -6509,6 +6710,52 @@ void CKernel::YieldDelay (unsigned nMilliseconds)
 	{
 		m_Scheduler.Yield ();
 		PollVideo ();
+	}
+}
+
+// Un cuadro de la máquina, en el núcleo 2 (cpucore.h). Mientras, el 0 hace lo
+// que le pida (la tarjeta, la red) y cede el control a las tareas de la red.
+// Devuelve lo que ha tardado en emularse (us)
+unsigned CKernel::RunMachineFrame (void)
+{
+#ifdef ARM_ALLOW_MULTI_CORE
+	if (m_pCores != 0)
+	{
+		m_bInFrame = TRUE;
+		CCPUCore::Start (MachineFrameJob, this);
+		while (!CCPUCore::IsDone ())
+		{
+			if (!CCPUCore::Serve ())
+			{
+				u64 nStart = CTimer::GetClockTicks64 ();
+				m_Scheduler.Yield ();
+				PollVideo ();
+				m_nSharedUs += CTimer::GetClockTicks64 () - nStart;
+			}
+		}
+		m_bInFrame = FALSE;
+		return m_nCPULast;
+	}
+#endif
+	MachineFrameJob (this);
+	return m_nCPULast;
+}
+
+void CKernel::MachineFrameJob (void *pParam)
+{
+	CKernel *pThis = static_cast<CKernel *> (pParam);
+	unsigned nStart = CTimer::GetClockTicks ();
+	pThis->m_pMachine->RunFrame ();
+	pThis->m_nCPULast = CTimer::GetClockTicks () - nStart;
+}
+
+// Las tareas de Circle (el depurador de la web), antes de tocar la máquina:
+// hasta la próxima vez que cedan el control no empieza otro cuadro
+void CKernel::WaitMachineIdle (void)
+{
+	while (m_bInFrame)
+	{
+		m_Scheduler.Yield ();
 	}
 }
 
@@ -6666,7 +6913,7 @@ void CKernel::ToggleRecording (boolean bEarInput)
 			memcpy (pTZX + sizeof Header, pData, nLength);
 			if (m_Tape.InsertTZX (pTZX, sizeof Header + nLength, (const char *) Path + 10))
 			{
-				m_pSpectrum->TapeInserted ();
+				MachineTapeInserted ();
 				strncpy (m_TapePath, Path, sizeof m_TapePath - 1);
 				m_TapePath[sizeof m_TapePath - 1] = '\0';
 				m_bSaveTape = FALSE;
@@ -7069,7 +7316,11 @@ boolean CKernel::LoadDock (const char *pPath)
 
 boolean CKernel::LoadSnapshot (const char *pPath)
 {
-	u8 *Buffer = m_pWork;	// SNAPSHOT_MAX_SIZE < WORK_BUFFER_SIZE
+	if (m_pSAM != 0)
+	{
+		SaveSAMDisks ();	// (un .ssn puede cambiarlos; antes de leerlo, que usa m_pWork)
+	}
+	u8 *Buffer = m_pWork;
 
 	int nSourceSize = SourceSize (pPath);
 	if (nSourceSize < 0)
@@ -7079,7 +7330,7 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	}
 
 	unsigned nSize = (unsigned) nSourceSize;
-	boolean bOK =    nSize > 0 && nSize <= SNAPSHOT_MAX_SIZE
+	boolean bOK =    nSize > 0 && nSize <= WORK_BUFFER_SIZE	// (un .ssn con memoria externa)
 		      && ReadSource (pPath, Buffer, nSize);
 
 	if (!bOK)
@@ -7111,6 +7362,8 @@ boolean CKernel::LoadSnapshot (const char *pPath)
 	SyncSetting ("soundrive");
 	SyncSetting ("sdmode");
 	SyncSetting ("aceram");		// (un .ace con más memoria la sube)
+	SyncSetting ("samram");		// (y un .ssn trae la suya)
+	SyncSetting ("samext");
 	PokeSetGame (pPath, PokeGameSnapshot);
 	m_nNextFrameTime = 0;
 
@@ -7165,6 +7418,10 @@ boolean CKernel::SaveSnapshot (int nFormat)
 	{
 		nFormat = 0;
 	}
+	if (IsSAMActive ())
+	{
+		PrepareSAMState ();
+	}
 	unsigned nSize = m_pMachine->SaveState ((unsigned) nFormat, Buffer, WORK_BUFFER_SIZE);	// (el .256 de Spec256 no cabe en SNAPSHOT_MAX_SIZE)
 	if (nSize == 0)
 	{
@@ -7175,6 +7432,11 @@ boolean CKernel::SaveSnapshot (int nFormat)
 	char Base[32];
 	unsigned n = 0;
 	const char *pTapeName = m_Tape.IsInserted () ? m_Tape.GetName () : "";
+	if (IsSAMActive () && m_SAMPath[0][0] != '\0')	// (el de su disquete)
+	{
+		const char *pSlash = strrchr (m_SAMPath[0], '/');
+		pTapeName = pSlash != 0 ? pSlash + 1 : "";
+	}
 	for (const char *p = pTapeName; *p != '\0' && *p != '.' && n < sizeof Base - 1; p++)
 	{
 		char ch = *p;
@@ -7227,7 +7489,7 @@ boolean CKernel::SaveSnapshot (int nFormat)
 }
 
 // La pregunta de F8 con la ULAplus en uso
-boolean CKernel::LoadTape (const char *pPath)
+boolean CKernel::LoadTape (const char *pPath, boolean bUnit)
 {
 	int nSourceSize = SourceSize (pPath);
 	if (nSourceSize < 0)
@@ -7312,8 +7574,28 @@ boolean CKernel::LoadTape (const char *pPath)
 				pName, m_Tape.GetUnsupportedBlocks ());
 	}
 
-	m_pSpectrum->TapeInserted ();
-	PokeSetGame (pPath, PokeGameTape);
+	// una cinta del SAM Coupé pasa a él; una del Spectrum, con el SAM en marcha,
+	// al Spectrum, salvo desde Unidades (el SAM también las lee)
+	CTape::TOwner Owner = m_Tape.GetOwner ();
+	if (Owner == CTape::OwnerSAM && !IsSAMActive ())
+	{
+		if (!StartSAM ())
+		{
+			m_Tape.Eject ();
+			return FALSE;
+		}
+		SyncSetting ("model");
+	}
+	else if (Owner == CTape::OwnerSpectrum && IsSAMActive () && !bUnit)
+	{
+		StopRealZX81 ();
+		SyncSetting ("model");
+	}
+	MachineTapeInserted ();
+	if (!IsSAMActive ())
+	{
+		PokeSetGame (pPath, PokeGameTape);
+	}
 
 	strncpy (m_TapePath, pPath, sizeof m_TapePath - 1);
 	m_TapePath[sizeof m_TapePath - 1] = '\0';
@@ -7325,7 +7607,10 @@ boolean CKernel::LoadTape (const char *pPath)
 	Message.Format (T ("Cinta: %s"), pName);
 	ShowMessage (Message);
 
-	CheckTapeModel ();
+	if (!IsSAMActive ())
+	{
+		CheckTapeModel ();
+	}
 
 	return TRUE;
 }
@@ -7423,7 +7708,7 @@ void CKernel::ApplySpeaker (void)
 	if (strcmp (m_Speaker, "beeper") == 0)		Speaker = CAudioMixer::SpeakerBeeper;
 	else if (strcmp (m_Speaker, "tv") == 0)		Speaker = CAudioMixer::SpeakerTV;
 	else if (strcmp (m_Speaker, "off") == 0)	Speaker = CAudioMixer::SpeakerOff;
-	else if (m_pZX81Machine != 0 && m_pMachine == m_pZX81Machine)
+	else if ((m_pZX81Machine != 0 && m_pMachine == m_pZX81Machine) || IsSAMActive ())	// (el SAM, también)
 	{
 		Speaker = CAudioMixer::SpeakerTV;
 	}
@@ -7645,7 +7930,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 			// cuando el programa la lee
 			unsigned nBlock = m_Menu.GetSelectedTapeBlock ();
 			m_Tape.SeekBlock (nBlock);
-			m_pSpectrum->TapeInserted ();
+			MachineTapeInserted ();
 			CString Message;
 			Message.Format (T ("Cinta en el bloque %u"), nBlock + 1);
 			ShowMessage (Message);
@@ -7837,12 +8122,12 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		else if (Result == MenuResultChoice)
 		{
 			m_Tape.Select (m_Menu.GetChoice ());	// bloque 0x28: sigue la carga
-			m_pSpectrum->TapePlay ();
+			MachineTapePlay ();
 		}
 		else if (Result == MenuResultChoiceCancel)
 		{
 			m_Tape.CancelSelect ();
-			m_pSpectrum->TapePlay ();
+			MachineTapePlay ();
 		}
 		else if (Result == MenuResultReboot)
 		{
@@ -7925,6 +8210,13 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 
 	boolean bAlt = (rEvent.nModifiers & (HID_MOD_LALT | HID_MOD_RALT)) != 0;
 
+	// En el SAM, Windows + F1-F10 son sus F1-F9 y F0 (CSAMKeyboard::SetPCKeys)
+	if (   IsSAMActive () && !bAlt && (rEvent.nModifiers & (HID_MOD_LGUI | HID_MOD_RGUI))
+	    && rEvent.nKey >= HID_KEY_F1 && rEvent.nKey <= HID_KEY_F1 + 9)
+	{
+		return;
+	}
+
 	const TKeyBinding *pBinding = 0;
 	for (unsigned i = 0; i < sizeof KeyBindings / sizeof KeyBindings[0]; i++)
 	{
@@ -7981,6 +8273,13 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		return;
 	}
 
+	// F11 con el SAM Coupé: su botón BREAK
+	if (Action == ActionEjectCartridge && IsSAMActive ())
+	{
+		SendNMI ();
+		return;
+	}
+
 	// F2 y F3 con el Jupiter Ace: su cinta
 	if (IsJupiterAceActive () && (Action == ActionTapePlayStop || Action == ActionTapeRewind))
 	{
@@ -7998,8 +8297,6 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	// Con otra máquina (el ZX81), lo que solo es del Spectrum se avisa
 	switch (Action)
 	{
-	case ActionTapePlayStop:
-	case ActionTapeRewind:
 	case ActionNMI:
 	case ActionPokes:
 	case ActionPokeManual:
@@ -8010,13 +8307,21 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 	case ActionEjectMicrodrives:
 	case ActionRecord:
 	case ActionRecordEar:
-	case ActionBlankDisk:
-	case ActionEjectDisks:
-	case ActionUnits:
 	case ActionEjectCartridge:
 	case ActionIssue:
 	case ActionAYStereo:
 		if (!SpectrumOnly ())
+		{
+			return;
+		}
+		break;
+
+	case ActionTapePlayStop:			// (el SAM Coupé también lleva cintas
+	case ActionTapeRewind:				//  y disquetes)
+	case ActionBlankDisk:
+	case ActionEjectDisks:
+	case ActionUnits:
+		if (!IsSAMActive () && !SpectrumOnly ())
 		{
 			return;
 		}
@@ -8072,12 +8377,12 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		}
 		else if (m_Tape.IsPlaying ())
 		{
-			m_pSpectrum->TapeStop ();
+			MachineTapeStop ();
 			ShowMessage (T ("Cinta parada"));
 		}
 		else
 		{
-			m_pSpectrum->TapePlay ();
+			MachineTapePlay ();
 			ShowMessage (m_Tape.IsPlaying () ? T ("Cinta en marcha") : T ("Fin de la cinta"));
 		}
 		break;
@@ -8125,7 +8430,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 
 	case ActionTapeMode:
 		m_pSpectrum->SetTapeMode ((TTapeMode) ((m_pSpectrum->GetTapeMode () + 1) % TapeModeCount));
-		if (!IsSpectrumActive () && m_pSpectrum->GetTapeMode () == TapeModeFast)
+		if (!IsSpectrumActive () && !IsSAMActive () && m_pSpectrum->GetTapeMode () == TapeModeFast)
 		{
 			// (el ZX81 y el ZX80: instantánea o real)
 			m_pSpectrum->SetTapeMode (TapeModeNormal);
@@ -8133,6 +8438,7 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		Message.Format (T ("Carga: %s"), T (TapeModeNames[m_pSpectrum->GetTapeMode ()]));
 		ShowMessage (Message);
 		SyncSetting ("tape");
+		ApplyTapeMode ();
 		if (m_pZX81Machine != 0)
 		{
 			m_pZX81Machine->SetRealLoad (m_pSpectrum->GetTapeMode () == TapeModeNormal);
@@ -8262,8 +8568,8 @@ void CKernel::HandleKeyEvent (const TKeyEvent &rEvent)
 		break;
 
 	case ActionBlankDisk:
-		// Pentagon: disco de TR-DOS de 80 pistas y dos caras
-		if (UseBetaDisks ())
+		// Pentagon: disco de TR-DOS de 80 pistas y dos caras; el SAM, de 800K
+		if (UseBetaDisks () || IsSAMActive ())
 		{
 			InsertDisk (0);
 			break;
@@ -8648,8 +8954,23 @@ void CKernel::DrawKeyDebug (TPixel *pScreen)
 	Line.Format (T ("%u.%02u c/s  Alt+D cierra"), m_nFPSx100 / 100, m_nFPSx100 % 100);
 	m_Video.DrawText (pScreen, x0, y0 + 8, Line, COLOR_UI_DIM, COLOR_UI_PANEL);
 
-	// Tiempo por cuadro (de 20 ms): emulación y demás en el núcleo 0, y la
-	// ampliación de la imagen en el núcleo 1 si va aparte
+	// Tiempo por cuadro (de 20 ms) en cada núcleo: el bucle (0), la máquina (2)
+	// y la ampliación de la imagen (1). Con uno solo, todo junto
+#ifdef ARM_ALLOW_MULTI_CORE
+	if (m_pCores != 0 && nRender != 0)
+	{
+		Line.Format (T ("N0 %u.%u  CPU %u.%u  Imagen %u.%u ms"),
+			     m_nCore0Time / 1000, (m_nCore0Time / 100) % 10,
+			     m_nCPUTime / 1000, (m_nCPUTime / 100) % 10, nRender / 1000, (nRender / 100) % 10);
+	}
+	else if (m_pCores != 0)
+	{
+		Line.Format (T ("Núcleo 0: %u.%u ms  CPU: %u.%u ms"),
+			     m_nCore0Time / 1000, (m_nCore0Time / 100) % 10,
+			     m_nCPUTime / 1000, (m_nCPUTime / 100) % 10);
+	}
+	else
+#endif
 	if (nRender != 0)
 	{
 		Line.Format (T ("Núcleo 0: %u.%u ms  Imagen: %u.%u ms"),
@@ -8785,7 +9106,8 @@ void CKernel::DrawIndicators (TPixel *pScreen)
 					  COLOR_UI_HILITE_TEXT, 4 /* verde */);
 		}
 
-		if (m_HardDisk.IsOpen () && CTimer::GetClockTicks64 () - m_nHDActivity < 200000)
+		if (   (IsSAMActive () ? m_SAMHardDisk.IsOpen () : m_HardDisk.IsOpen ())
+		    && CTimer::GetClockTicks64 () - m_nHDActivity < 200000)
 		{
 			// "H" arriba a la derecha mientras se usa el disco duro
 			const TVisibleRect &rVisible = m_Video.GetVisibleRect ();
@@ -8793,9 +9115,10 @@ void CKernel::DrawIndicators (TPixel *pScreen)
 					  COLOR_UI_HILITE_TEXT, 1 /* azul */);
 		}
 
-		if (m_pSpectrum->HasDiskDrive () && m_pSpectrum->GetDisk ()->IsMotorOn ())
+		if (  IsSAMActive () ? m_pSAM->IsDiskSpinning ()
+				     : m_pSpectrum->HasDiskDrive () && m_pSpectrum->GetDisk ()->IsMotorOn ())
 		{
-			// "D" arriba a la derecha mientras gira el disco del +3
+			// "D" arriba a la derecha mientras gira el disco del +3 o del SAM
 			const TVisibleRect &rVisible = m_Video.GetVisibleRect ();
 			m_Video.DrawText (pScreen, rVisible.x + rVisible.nWidth - 40, rVisible.y + 6, "D",
 					  COLOR_UI_HILITE_TEXT, 2 /* rojo */);
@@ -8889,7 +9212,7 @@ boolean CKernel::IsTyping (void) const
 {
 	return    m_nLastKeyTime != 0
 	       && CTimer::GetClockTicks64 () - m_nLastKeyTime < TYPING_SLOWDOWN_US
-	       && (m_Tape.IsPlaying () || m_pSpectrum->IsDiskAccelerating ());
+	       && (IsSAMActive () ? m_pSAM->IsAccelerating () : m_Tape.IsPlaying () || m_pSpectrum->IsDiskAccelerating ());
 }
 
 // Cinta en carga rápida o instantánea, o disco acelerado (diskaccel=1) con la
@@ -8919,6 +9242,7 @@ void CKernel::WaitFrame (void)
 	if (m_nFrameStart != 0 && nBusyUs > m_nFrameStart)
 	{
 		unsigned nBusy = (unsigned) (nBusyUs - m_nFrameStart);
+		nBusy = nBusy > m_nSharedUs ? nBusy - (unsigned) m_nSharedUs : 0;	// (sin lo que dio a la red)
 		m_nCore0Time = m_nCore0Time == 0 ? nBusy : (m_nCore0Time * 15 + nBusy) / 16;
 	}
 
@@ -8935,6 +9259,7 @@ void CKernel::WaitFrame (void)
 		m_Scheduler.Yield ();
 		PollVideo ();
 	}
+	m_nCPUTime = m_nCPUTime == 0 ? m_nCPULast : (m_nCPUTime * 15 + m_nCPULast) / 16;
 	m_nFrameStart = CTimer::GetClockTicks64 ();
 	CNetStats::s_Frames.nIdleUs += m_nFrameStart - nWaitStart;
 
@@ -9158,6 +9483,7 @@ TShutdownMode CKernel::Run (void)
 
 		// A velocidad xN se emulan N cuadros por cada cuadro real, sin sonido
 		u64 nEmuStart = CTimer::GetClockTicks64 ();	// (netstats)
+		m_nSharedUs = 0;
 		unsigned nSpeed = bDebugFrame ? 1 : GetEffectiveSpeed ();
 		for (unsigned nFrame = 0; nFrame < nSpeed; nFrame++)
 		{
@@ -9178,7 +9504,7 @@ TShutdownMode CKernel::Run (void)
 				}
 			}
 
-			m_pMachine->RunFrame ();
+			RunMachineFrame ();
 			if (DebugFrameOpen ())
 			{
 				m_bPaused = TRUE;		// el depurador ha parado a mitad del cuadro
@@ -9229,6 +9555,7 @@ TShutdownMode CKernel::Run (void)
 		u64 nYieldEnd = CTimer::GetClockTicks64 ();
 		CNetStats::s_Frames.nFrames++;
 		CNetStats::s_Frames.nEmuUs += nYieldStart - nEmuStart;
+		CNetStats::s_Frames.nSharedUs += m_nSharedUs;
 		CNetStats::s_Frames.nYieldAfterUs += nYieldEnd - nYieldStart;
 
 		// Red: servicios al conectar, avisos de la WiFi
@@ -9265,6 +9592,8 @@ TShutdownMode CKernel::Run (void)
 			}
 		}
 
+		UpdateSAMHardDisk ();
+
 		// Discos del Beta 128 modificados: 2 s después de usarlos, como mucho
 		// cada 3 s
 		if (UseBetaDisks ())
@@ -9280,6 +9609,13 @@ TShutdownMode CKernel::Run (void)
 				m_nLastDSKSave = nNow;
 				SaveDisks (FALSE);
 			}
+		}
+
+		// Los del SAM Coupé: en cuanto para el motor (2 s después de usarlo)
+		if (IsSAMActive () && !m_pSAM->IsDiskSpinning () && CTimer::GetClockTicks64 () - m_nLastDSKSave >= 3000000)
+		{
+			m_nLastDSKSave = CTimer::GetClockTicks64 ();
+			SaveSAMDisks ();
 		}
 
 		// Discos del +3 modificados: con el motor parado 2 s, como mucho cada 3 s

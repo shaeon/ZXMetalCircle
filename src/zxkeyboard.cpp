@@ -151,6 +151,7 @@ CZXKeyboard::CZXKeyboard (void)
 
 	m_bMousePresent = FALSE;
 	m_nMouseX = m_nMouseY = 0;
+	m_nMouseTravelX = m_nMouseTravelY = 0;
 	m_nMouseSens = 100;
 	m_nMouseRestX = m_nMouseRestY = 0;
 	m_nMouseWheel = 0x0F;
@@ -623,6 +624,8 @@ void CZXKeyboard::MouseUpdate (unsigned nButtons, int nDX, int nDY, int nWheel)
 	// X crece hacia la derecha; Y crece hacia arriba (en USB crece hacia abajo)
 	m_nMouseX = (u8) (m_nMouseX + nDX);
 	m_nMouseY = (u8) (m_nMouseY - nDY);
+	m_nMouseTravelX = m_nMouseTravelX + (u32) nDX;
+	m_nMouseTravelY = m_nMouseTravelY - (u32) nDY;
 	m_nMouseWheel = (m_nMouseWheel - nWheel) & 0x0F;
 	m_nMouseButtons = nButtons;
 }

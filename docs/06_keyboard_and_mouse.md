@@ -116,7 +116,7 @@ With the **GPIO keyboard**: extended mode + SYMBOL SHIFT + C opens the pokes and
 Shown at the top left, without stopping the emulation:
 - the last USB keyboard report (modifiers and up to 6 keys, in hexadecimal);
 - the Spectrum matrix with the pressed keys highlighted, adding up all sources (USB, GPIO, Recreated, cursor keys);
-- the real speed in frames per second, and how long each frame takes on core 0 (and the image scaling on core 1, on the 4-core models).
+- the real speed in frames per second, and how long each frame takes on core 0 (and, on the 4-core models, the machine on core 2 and the image scaling on core 1).
 
 It shows exactly what the Spectrum receives when a key does something odd. Alt+D again removes it.
 
@@ -138,7 +138,7 @@ The Recreated ZX Spectrum (Elite Systems, 2013) is a replica of the rubber-key 4
 
 ## Kempston mouse
 
-A connected (hot-plugged) USB mouse works as a Kempston mouse. As in ZXBaremulator, it is only active when the selected joystick is **not** Kempston, because they share ports. If no mouse is connected, the ports do not respond, so programs that detect it do not find it.
+A connected (hot-plugged) USB mouse works as a Kempston mouse. As in ZXBaremulator, it is only active when the selected joystick is **not** Kempston, because they share ports. If no mouse is connected, the ports do not respond, so programs that detect it do not find it. On the SAM Coupé it acts as that machine's own, different mouse (guide 12), with any joystick.
 
 If the pointer moves too fast (it happens with high-DPI mice), lower the **Mouse sensitivity** in the settings (page 4, Keyboard; `mousesens=` in `cmdline.txt`): from 10 % to 200 % in steps of 10; 100 % is the movement as is. It applies at once.
 

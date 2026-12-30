@@ -53,6 +53,11 @@ static const TFileType SpectrumFileTypes[] =
 	{".80",  FileProgramZX81},
 	{".z81", FileSnapshot},		// el del ZX81 o del ZX80 (EightyOne)
 	{".ace", FileSnapshot},		// el del Jupiter Ace, que pasa a emularse
+	{".ssn", FileSnapshot},		// el del SAM Coupé, que pasa a emularse
+	{".mgt", FileDisk},		// los del SAM Coupé, que pasa a emularse
+	{".sad", FileDisk},
+	{".sbt", FileDisk},
+	{".sdf", FileDisk},		// (no se admite: InsertDisk lo dice)
 	{".pok", FilePokes},
 	{".scr", FileScreen},		// también las de los Timex (512 y color extendido)
 	{".256", FileSpec256},		// Spec256: el .256 de Alberto Conde

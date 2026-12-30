@@ -458,7 +458,7 @@ void CKernel::TapeLeave (const char *pMessage, boolean bSeek)
 			m_Tape.SeekBlock (nBlock);
 		}
 	}
-	m_pSpectrum->TapeInserted ();
+	MachineTapeInserted ();
 	ShowMessage (pMessage);
 }
 

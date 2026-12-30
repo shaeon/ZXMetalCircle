@@ -232,7 +232,7 @@ static const char PageStyle[] =
 	"body{font-family:sans-serif;background:#10123a;color:#e8e8e8;margin:0;padding:12px}"
 	"h1{color:#eeeb46;font-size:1.3em;margin:0 0 4px}"
 	"a{color:#7fd6ff}.st{color:#8a8ca0;font-size:.9em}"
-	".msg{background:#36efde;color:#000;padding:6px;margin:8px 0}"
+	".msg{background:#36efde;color:#000;padding:6px;margin:8px 0;white-space:pre-line;overflow-wrap:anywhere}"
 	"table{border-collapse:collapse;width:100%}table.f{table-layout:fixed}"
 	"td{padding:6px;border-bottom:1px solid #2a2c5a;vertical-align:middle}"
 	"td.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
@@ -280,9 +280,10 @@ CZXWebServer::CZXWebServer (CNetSubSystem *pNetSubSystem, CZXWebServer *pListene
 	m_pNet (pNetSubSystem),
 	m_bUploadOpen (FALSE),
 	m_bUploadExists (FALSE),
-	m_nUploadBytes (0),
 	m_nUploadSaved (0),
 	m_nUploadParts (0),
+	m_nUploadFailed (0),
+	m_nUploadShownMB (0),
 	m_pEdit (0),
 	m_nEdit (0),
 	m_bEditing (FALSE),
@@ -1216,6 +1217,10 @@ void CZXWebServer::RequestStart (void)
 	m_nUploadSaved = 0;
 	m_nUploadParts = 0;
 	m_UploadError = "";
+	m_nUploadFailed = 0;
+	m_UploadFailed = "";
+	m_UploadLastDir = "";
+	m_nUploadShownMB = 0;
 	m_bSpeedUp = FALSE;
 	delete [] m_pEdit;
 	m_pEdit = 0;
@@ -1283,71 +1288,152 @@ boolean CZXWebServer::UploadBegin (const char *pPath, const char *pParams, const
 		return FALSE;
 	}
 
-	// algunos navegadores mandan la ruta completa: solo vale el nombre
-	const char *pBase = pFileName;
-	for (const char *p = pFileName; *p != '\0'; p++)
+	// con tree=1 (una carpeta, lo pone la página) los nombres llevan su ruta;
+	// si no, solo vale el nombre. Lo que falle desde aquí es de este fichero:
+	// se apunta y se sigue con los demás
+	char Tree[4], Sub[HTTP_MAX_PATH + 1], Base[HTTP_MAX_PATH + 1];
+	boolean bTree = Replace[0] == '\0' && GetParam (pParams, "tree", Tree, sizeof Tree) && Tree[0] == '1';
+	CString Error;
+	if (Replace[0] != '\0' && m_nUploadParts > 1)
 	{
-		if (*p == '/' || *p == '\\' || *p == ':')
-		{
-			pBase = p + 1;
-		}
+		return FALSE;			// al sustituir, solo el primero
 	}
-	if (*pBase == '\0' || strstr (pBase, "..") != 0)
-	{
-		return FALSE;
-	}
+	TWebUploadPath Result = WebUploadPath (pFileName, bTree, Sub, sizeof Sub, Base, sizeof Base);
+	const char *pBase = Base;
 	if (Replace[0] != '\0')
 	{
-		if (m_nUploadParts > 1)
-		{
-			return FALSE;		// al sustituir, solo el primero
-		}
 		pBase = Replace;
+		Result = WebValidName (pBase) ? WebUploadOK : WebUploadBadName;
 	}
-	if (!WebValidName (pBase))
+	if (Result == WebUploadBadName)
 	{
-		m_UploadError.Format (T ("Nombre no válido: %s"), pBase);
+		Error.Format (T ("Nombre no válido: %s"), bTree || *pBase == '\0' ? pFileName : pBase);
+		UploadFail (Error);
 		return FALSE;
 	}
+	// (un nombre más largo llega cortado: ReadMultipart)
+	if (   Result == WebUploadTooLong || strlen (pFileName) >= HTTP_MAX_PATH
+	    || strlen (Dir) + strlen (Sub) + strlen (pBase) + 20 > HTTP_MAX_PATH)
+	{
+		Error.Format (T ("Ruta demasiado larga: %s"), pFileName);
+		UploadFail (Error);
+		return FALSE;
+	}
+	if (Sub[0] != '\0')
+	{
+		if (!MakeUploadDir (Dir, Sub, &Error))
+		{
+			UploadFail (Error);
+			return FALSE;
+		}
+		if (Dir[0] != '\0')
+		{
+			strcat (Dir, "/");
+		}
+		strcat (Dir, Sub);
+	}
+	const char *pShown = bTree ? pFileName : pBase;	// en los avisos
 
 	CString Rel;
 	m_UploadPath.Format (Dir[0] != '\0' ? "SD:/%s/%s" : "SD:/%s%s", Dir, pBase);
 	Rel.Format (Dir[0] != '\0' ? "%s/%s" : "%s%s", Dir, pBase);
 	m_UploadTemp.Format ("%s.~subida%u", (const char *) m_UploadPath, GetWorker ());	// (una por trabajador)
-	m_UploadName = pBase;
+	m_UploadName = pShown;
 	FILINFO Info;
 	m_bUploadExists = f_stat (m_UploadPath, &Info) == FR_OK;
 	if (Protected (Rel))
 	{
-		m_UploadError.Format (T ("Protegido: %s"), pBase);
-		return FALSE;
+		Error.Format (T ("Protegido: %s"), pShown);
 	}
-	if (InUse (Rel))
+	else if (InUse (Rel))
 	{
-		m_UploadError.Format (T ("En uso: %s (sácalo antes)"), pBase);
-		return FALSE;
+		Error.Format (T ("En uso: %s (sácalo antes)"), pShown);
 	}
-	if (Replace[0] != '\0' && !m_bUploadExists)
+	else if (Replace[0] != '\0' && !m_bUploadExists)
 	{
-		m_UploadError.Format (T ("No existe: %s"), pBase);
-		return FALSE;
+		Error.Format (T ("No existe: %s"), pShown);
 	}
-	if (m_bUploadExists && (Info.fattrib & AM_DIR))
+	else if (m_bUploadExists && (Info.fattrib & AM_DIR))
 	{
-		m_UploadError.Format (T ("Ya existe %s"), pBase);
-		return FALSE;
+		Error.Format (T ("Ya existe %s"), pShown);
 	}
-
-	if (f_open (&m_UploadFile, m_UploadTemp, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
+	else if (f_open (&m_UploadFile, m_UploadTemp, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK)
 	{
-		m_UploadError.Format (T ("No se pudo guardar %s"), pBase);
+		Error.Format (T ("No se pudo guardar %s"), pShown);
+	}
+	if (Error.GetLength () > 0)
+	{
+		UploadFail (Error);
 		return FALSE;
 	}
 	m_bUploadOpen = TRUE;
 	m_UploadWriter.Begin (&m_UploadFile);
-	m_nUploadBytes = 0;
 	m_NetStats.Begin ("upload", pBase, CTimer::GetClockTicks64 ());
-	BusyProgress (T ("Red: guardando %s (%u de %u KB)"), pBase, 0, GetContentLength ());
+	// (lo que lleva de toda la subida, que puede ser de muchos ficheros)
+	m_nUploadShownMB = (unsigned) (GetBodyReceived () >> 20);
+	BusyProgress (T ("Red: guardando %s (%u de %u KB)"), pBase, GetBodyReceived (), GetContentLength ());
+	return TRUE;
+}
+
+// Un fichero que no se ha podido guardar: se dice cuál al final (UploadResult)
+#define UPLOAD_MAX_LISTED	40
+
+void CZXWebServer::UploadFail (const char *pMessage)
+{
+	if (m_nUploadFailed++ < UPLOAD_MAX_LISTED)
+	{
+		m_UploadFailed.Append ("\n");
+		m_UploadFailed.Append (pMessage);
+	}
+}
+
+// La carpeta pSub (con las de su camino) dentro de pDir, al subir una carpeta:
+// las que faltan se crean, y en las que ya están se añade
+boolean CZXWebServer::MakeUploadDir (const char *pDir, const char *pSub, CString *pError)
+{
+	CString Full;
+	Full.Format (pDir[0] != '\0' ? "%s/%s" : "%s%s", pDir, pSub);
+	if (strcmp (Full, m_UploadLastDir) == 0)
+	{
+		return TRUE;			// la misma que la del fichero anterior
+	}
+	char Path[2 * HTTP_MAX_PATH + 8];
+	strcpy (Path, "SD:/");
+	strncat (Path, Full, sizeof Path - 5);
+	char *p = Path + 4 + (pDir[0] != '\0' ? strlen (pDir) + 1 : 0);
+	for (;;)
+	{
+		p = strchr (p, '/');
+		if (p != 0)
+		{
+			*p = '\0';
+		}
+		if (ProtectedFolder (Path + 4))
+		{
+			pError->Format (T ("Protegido: %s"), Path + 4);
+			return FALSE;
+		}
+		FILINFO Info;
+		if (f_stat (Path, &Info) == FR_OK)
+		{
+			if (!(Info.fattrib & AM_DIR))
+			{
+				pError->Format (T ("Ya existe %s"), Path + 4);
+				return FALSE;
+			}
+		}
+		else if (f_mkdir (Path) != FR_OK)
+		{
+			pError->Format (T ("No se pudo crear %s"), Path + 4);
+			return FALSE;
+		}
+		if (p == 0)
+		{
+			break;
+		}
+		*p++ = '/';
+	}
+	m_UploadLastDir = Full;
 	return TRUE;
 }
 
@@ -1399,13 +1485,13 @@ boolean CZXWebServer::UploadData (const u8 *pData, unsigned nLength)
 		}
 	}
 	m_NetStats.AddBytes (nLength);
-	// (el aviso en pantalla, cada MB)
-	if ((m_nUploadBytes >> 20) != ((m_nUploadBytes + nLength) >> 20))
+	// (el aviso en pantalla, cada MB de toda la subida)
+	if ((unsigned) (GetBodyReceived () >> 20) != m_nUploadShownMB)
 	{
+		m_nUploadShownMB = (unsigned) (GetBodyReceived () >> 20);
 		BusyProgress (T ("Red: guardando %s (%u de %u KB)"), m_UploadName, GetBodyReceived (),
 			      GetContentLength ());
 	}
-	m_nUploadBytes += nLength;
 	return TRUE;
 }
 
@@ -1445,10 +1531,9 @@ void CZXWebServer::UploadEnd (boolean bComplete)
 	if (!bOK)
 	{
 		f_unlink (m_UploadTemp);
-		if (m_UploadError.GetLength () == 0)
-		{
-			m_UploadError.Format (T ("No se pudo guardar %s"), (const char *) m_UploadName);
-		}
+		CString Error;
+		Error.Format (T ("No se pudo guardar %s"), (const char *) m_UploadName);
+		UploadFail (Error);
 		return;
 	}
 	m_nUploadSaved++;
@@ -1457,23 +1542,45 @@ void CZXWebServer::UploadEnd (boolean bComplete)
 // El mensaje de /up, cuando ya ha llegado todo
 CString CZXWebServer::UploadResult (void)
 {
-	CString Message;
+	CString Message, Part;
+	if (m_nUploadSaved > 0)
+	{
+		Message.Format (T ("Subidos %u fichero(s)"), m_nUploadSaved);
+	}
+	if (m_nUploadFailed > 0)
+	{
+		if (m_nUploadSaved == 0 && m_nUploadFailed == 1)
+		{
+			Message = (const char *) m_UploadFailed + 1;	// (sin su salto de línea)
+		}
+		else
+		{
+			Part.Format (T ("No se han podido guardar %u:"), m_nUploadFailed);
+			if (m_nUploadSaved > 0)
+			{
+				Message.Append (". ");
+			}
+			Message.Append (Part);
+			Message.Append (m_UploadFailed);
+		}
+		if (m_nUploadFailed > UPLOAD_MAX_LISTED)
+		{
+			Part.Format (T ("...y %u más"), m_nUploadFailed - UPLOAD_MAX_LISTED);
+			Message.Append ("\n");
+			Message.Append (Part);
+		}
+	}
 	if (m_UploadError.GetLength () > 0)
 	{
-		if (m_nUploadSaved > 0)
+		if (Message.GetLength () > 0)
 		{
-			Message.Format (T ("Subidos %u fichero(s)"), m_nUploadSaved);
 			Message.Append (". ");
 		}
 		Message.Append (m_UploadError);
 	}
-	else if (m_nUploadSaved == 0)
+	if (Message.GetLength () == 0)
 	{
 		Message = T ("No se ha recibido ningún fichero");
-	}
-	else
-	{
-		Message.Format (T ("Subidos %u fichero(s)"), m_nUploadSaved);
 	}
 	return Message;
 }
@@ -2160,7 +2267,7 @@ function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function q(u,p){return u+(u.indexOf('?')<0?'?':'&')+p}
 function get(u,f){var x=new XMLHttpRequest();x.open('GET',u);x.onload=function(){f(x.status==200?x.responseText:null)};x.onerror=function(){f(null)};x.send()}
 function rom(){return S&&(S.zx?S.rom81:S.ace?1:S.rom48)}
-function LT(){return S&&S.zx?L81:S&&S.ace?AL:L}
+function LT(){return S&&S.zx?L81:S&&S.ace?AL:S&&S.sam?{}:L}
 function lab(a){if(SY.a[a]!==undefined)return SY.a[a];if(S&&S.zrom8&&Z81V[a])return Z81V[a];var n=LT()[a];if(n===undefined)return '';if(a<0x4000&&!rom())return '';return n}
 function near(a){var T=LT();for(var i=a;i>=0&&i>a-0x800;i--){if(SY.a[i]!==undefined)return SY.a[i];if(a<0x4000&&rom()&&T[i]!==undefined)return T[i]}return ''}
 function link(a){var n=lab(a);return '<a href="#" data-a="'+a+'">$'+hx(a,4)+'</a>'+(n?' <span class="lb">'+esc(n)+'</span>':'')}
@@ -2384,7 +2491,7 @@ function scBank(){if(!S)return -1;if(SC.src=='5')return 5;if(SC.src=='7')return 
 function scAddr(){if(SC.src=='a'){var v=parseInt($('sca').value,16);return isNaN(v)?0x4000:v&65535}return scBank()>=0?0:0x4000}
 function scBeam(){var s=S;if(!s||!s.lw)return null;var l0=Math.floor(s.fsb/s.lw),l=Math.floor(s.t/s.lw);
  return {y:l-l0,x:((s.t%s.lw)-(s.fsb%s.lw))*2,line:l,t:s.t}}
-function scTick(){if(S)$('scp').hidden=!!(S.zx||S.ace);if(!S||!S.p||S.zx||S.ace)return;var key=S.f+':'+S.t+':'+S.r.PC+':'+SC.src+':'+SC.w+':'+$('sca').value+':'+(S.p7||0);
+function scTick(){if(S)$('scp').hidden=!!(S.zx||S.ace||S.sam);if(!S||!S.p||S.zx||S.ace||S.sam)return;var key=S.f+':'+S.t+':'+S.r.PC+':'+SC.src+':'+SC.w+':'+$('sca').value+':'+(S.p7||0);
  if(key==scKey||scBusy)return;scKey=key;scBusy=1;var b=scBank();
  getBin(q(urlS,'mem='+scAddr()+'&n=6912&raw=1'+(b>=0?'&bank='+b:'')),function(m){scM=m&&m.length>=6912?m:null;
   if(SC.w!='ula'){scBusy=0;scDraw();return}
@@ -3520,9 +3627,9 @@ function q(s){return up.querySelector(s)}
 function fmt(s,a){return s.replace(/%(\d)/g,function(m,i){return a[i-1]})}
 function mb(n){return n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1).replace('.',',')+' MB'}
 window.addEventListener('beforeunload',function(e){if(busy){e.preventDefault();e.returnValue=''}});
-function send(form,files){
+function send(form,files,paths){
 var list=files||form.f.files,n=list.length;if(!n||busy)return;
-var fd=new FormData(form);if(files){fd.delete('f');for(var i=0;i<n;i++)fd.append('f',files[i],files[i].name)}
+var fd=new FormData(form);if(files){fd.delete('f');for(var i=0;i<n;i++)fd.append('f',files[i],paths?paths[i]:files[i].name)}
 var sizes=[],tot=0;for(var i=0;i<n;i++){sizes.push(list[i].size);tot+=list[i].size}
 var x=new XMLHttpRequest(),t0=Date.now(),sent=0;busy=true;
 up.className='up';up.hidden=false;if(getComputedStyle(up).position=='fixed')document.body.style.paddingBottom=(up.offsetHeight+12)+'px';q('b').textContent=D.t;q('.e').textContent='';q('.f').textContent='';
@@ -3533,7 +3640,7 @@ x.upload.onprogress=function(e){if(!e.lengthComputable)return;
 sent=e.total?tot*e.loaded/e.total:0;var a=0,k=0;for(;k<n-1;k++){a+=sizes[k];if(sent<a)break}
 var pc=tot?Math.floor(100*sent/tot):100,s=(Date.now()-t0)/1000,v=s>0.5?sent/s:0;
 q('.bar i').style.width=(tot?100*sent/tot:100)+'%';
-q('.f').textContent=e.loaded>=e.total?D.w:fmt(D.f,[k+1,n,list[k].name]);
+q('.f').textContent=e.loaded>=e.total?D.w:fmt(D.f,[k+1,n,paths?paths[k]:list[k].name]);
 q('.n').textContent=fmt(D.n,[mb(sent),mb(tot),pc])+(v?' \u00b7 '+mb(v)+'/s \u00b7 '+fmt(D.r,[Math.ceil((tot-sent)/v)]):'');
 document.title=pc+'% \u00b7 '+title};
 function fail(head){busy=false;document.title=title;if(sb)sb.disabled=false;up.className='up err';
@@ -3541,13 +3648,39 @@ q('b').textContent=head;q('.f').textContent=fmt(D.g,[done(sent),n]);q('.e').text
 bt.textContent=D.x;bt.onclick=function(){location.reload()}}
 x.onload=function(){busy=false;document.open();document.write(x.responseText);document.close()};
 x.onerror=function(){fail(D.k)};x.onabort=function(){fail(D.a)};
-x.open('POST',form.action);x.send(fd)}
+x.open('POST',form.action+(paths?'&tree=1':''));x.send(fd)}
 window.zxSend=send;
+// las carpetas: se recorren aquí y cada fichero va con su ruta (tree=1), sin
+// los que dejan en ellas Windows y macOS
+function junk(s){return /^(\.DS_Store|\._.*|\.AppleDouble|\.Spotlight-V100|\.Trashes|\.fseventsd|\.TemporaryItems|__MACOSX|Thumbs\.db|ehthumbs(_vista)?\.db|desktop\.ini|\$RECYCLE\.BIN|System Volume Information)$/i.test(s)}
+function note(h,f){up.className='up err';up.hidden=false;q('b').textContent=h;q('.f').textContent=f||'';q('.n').textContent='';q('.e').textContent='';q('.bar i').style.width='0';
+q('button').textContent=D.x;q('button').onclick=function(){up.hidden=true}}
+function tree(fs,ps,bad){var a=[],b=[];for(var i=0;i<fs.length;i++)if(!ps[i].split('/').some(junk)){a.push(fs[i]);b.push(ps[i])}
+if(bad)alert(fmt(D.u,[bad]));if(!a.length){note(D.v);return}
+if(fm.onsubmit&&fm.onsubmit()===false)return;send(fm,a,b)}
+function walk(en){var fs=[],ps=[],bad=0,st=en.map(function(e){return[e,e.name]}).reverse();
+function next(){if(!st.length){tree(fs,ps,bad);return}
+var t=st.pop(),e=t[0],p=t[1];
+if(junk(e.name)){setTimeout(next,0);return}
+if(e.isFile){e.file(function(f){fs.push(f);ps.push(p);next()},function(){bad++;next()});return}
+var r=e.createReader(),sub=[];
+function more(){r.readEntries(function(l){if(l.length){for(var i=0;i<l.length;i++)sub.push([l[i],p+'/'+l[i].name]);more();return}
+while(sub.length)st.push(sub.pop());next()},function(){bad++;next()})}
+more()}
+next()}
+var ud=document.getElementById('upd'),ui=document.getElementById('updi');
+if(ud&&ui&&'webkitdirectory' in ui&&!matchMedia('(hover:none)').matches){ud.hidden=false;ud.onclick=function(){if(!busy)ui.click()};
+ui.onchange=function(){var a=[],b=[];for(var i=0;i<ui.files.length;i++){a.push(ui.files[i]);b.push(ui.files[i].webkitRelativePath||ui.files[i].name)}
+ui.value='';tree(a,b,0)}}
 fm.addEventListener('submit',function(e){if(e.defaultPrevented)return;e.preventDefault();send(fm)});
 if(dz){dz.hidden=false;
 dz.addEventListener('dragover',function(e){e.preventDefault();dz.className='drop on'});
 dz.addEventListener('dragleave',function(){dz.className='drop'});
 dz.addEventListener('drop',function(e){e.preventDefault();dz.className='drop';
+if(busy)return;
+var it=e.dataTransfer.items,en=[],dir=false;
+for(var i=0;it&&i<it.length;i++){var w=it[i].webkitGetAsEntry&&it[i].webkitGetAsEntry();if(w){en.push(w);dir=dir||w.isDirectory}}
+if(dir){walk(en);return}
 var fs=e.dataTransfer.files;if(!fs.length)return;
 if(fm.onsubmit&&fm.onsubmit()===false)return;send(fm,fs)})}
 })();</script>)";
@@ -3808,35 +3941,40 @@ THTTPStatus CZXWebServer::SendDirectory (const char *pDir, const char *pMessage,
 	{
 		// el aviso de la subida (lo enseña UploadScript) y sus textos
 		Html.Append (UploadStyle);
-		CString Title, Texts[11];
+		CString Title, Texts[13];
 		HTMLEscape (pDir, &Esc);
 		Title.Format (T ("Subiendo a SD:/%s"), (const char *) Esc);
-		const char *pTexts[11] =
+		const char *pTexts[13] =
 		{
 			T ("Cancelar"), T ("%1 de %2: %3"), T ("Terminando…"), T ("%1 de %2 (%3 %)"),
 			T ("quedan %1 s"), T ("Han llegado enteros %1 de %2."),
 			T ("Lo que no llegó entero no queda en la SD. Vuelve a cargar la página para ver lo que se ha guardado."),
-			T ("Cerrar"), T ("Subida cortada"), T ("Subida cancelada"), (const char *) Title
+			T ("Cerrar"), T ("Subida cortada"), T ("Subida cancelada"), (const char *) Title,
+			T ("No se han podido leer %1 ficheros o carpetas: se sube el resto."),
+			T ("En la carpeta no hay ningún fichero que subir")
 		};
-		for (unsigned i = 0; i < 11; i++)
+		for (unsigned i = 0; i < 13; i++)
 		{
 			HTMLEscape (pTexts[i], &Texts[i]);
 		}
 		Line.Format ("<div class=\"up\" id=\"up\" hidden data-c=\"%s\" data-f=\"%s\" data-w=\"%s\" data-n=\"%s\" "
-			     "data-r=\"%s\" data-g=\"%s\" data-e=\"%s\" data-x=\"%s\" data-k=\"%s\" data-a=\"%s\" data-t=\"%s\">"
+			     "data-r=\"%s\" data-g=\"%s\" data-e=\"%s\" data-x=\"%s\" data-k=\"%s\" data-a=\"%s\" data-t=\"%s\" data-u=\"%s\" data-v=\"%s\">"
 			     "<div class=\"h\"><b></b><button type=\"button\"></button></div><div class=\"f\"></div>"
 			     "<div class=\"bar\"><i></i></div><div class=\"n\"></div><div class=\"e\"></div></div>",
 			     (const char *) Texts[0], (const char *) Texts[1], (const char *) Texts[2], (const char *) Texts[3],
 			     (const char *) Texts[4], (const char *) Texts[5], (const char *) Texts[6], (const char *) Texts[7],
-			     (const char *) Texts[8], (const char *) Texts[9], (const char *) Texts[10]);
+			     (const char *) Texts[8], (const char *) Texts[9], (const char *) Texts[10],
+			     (const char *) Texts[11], (const char *) Texts[12]);
 		Html.Append (Line);
 
 		Line.Format ("<form id=\"upf\" method=\"post\" enctype=\"multipart/form-data\" action=\"/up?d=%s\"%s>"
 			     "%s <input type=\"file\" name=\"f\" multiple> "
-			     "<input type=\"submit\" value=\"%s\"></form>", (const char *) DirEnc, (const char *) PutWarn,
-			     T ("Subir a esta carpeta:"), T ("Subir"));
+			     "<input type=\"submit\" value=\"%s\"> <button type=\"button\" id=\"upd\" hidden>%s</button>"
+			     "</form><input type=\"file\" id=\"updi\" webkitdirectory hidden>",
+			     (const char *) DirEnc, (const char *) PutWarn,
+			     T ("Subir a esta carpeta:"), T ("Subir"), T ("Subir una carpeta..."));
 		Html.Append (Line);
-		Line.Format ("<div class=\"drop\" id=\"drop\" hidden>%s</div>", T ("o arrastra aquí ficheros"));
+		Line.Format ("<div class=\"drop\" id=\"drop\" hidden>%s</div>", T ("o arrastra aquí ficheros o carpetas"));
 		Html.Append (Line);
 	}
 

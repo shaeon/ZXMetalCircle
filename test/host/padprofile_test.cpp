@@ -162,6 +162,15 @@ int main (void)
 	CPadProfile::ActiveFile (0, 0, "kempston", F, sizeof F);
 	chk ("sin activo.txt -> kempston.txt", strcmp (F, "kempston.txt") == 0);
 
+	// 8. Los ejes de las direcciones de los genéricos
+	int nX, nY;
+	CPadProfile::StickAxes (0x1234, 0x5678, 5, &nX, &nY);
+	chk ("ejes: un genérico, el primero y el segundo", nX == 0 && nY == 1);
+	CPadProfile::StickAxes (0x0079, 0x0011, 5, &nX, &nY);
+	chk ("ejes: el 0079:0011 (tipo NES), el cuarto y el quinto", nX == 3 && nY == 4);
+	CPadProfile::StickAxes (0x0079, 0x0011, 2, &nX, &nY);
+	chk ("ejes: un 0079:0011 con solo dos ejes, esos dos", nX == 0 && nY == 1);
+
 	printf (fails ? "%d fallos\n" : "todo OK\n", fails);
 	return fails ? 1 : 0;
 }

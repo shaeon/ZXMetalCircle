@@ -16,16 +16,24 @@ El beeper (y el sonido de la carga) pasa por un modelo del altavoz tomado de **F
 
 Cada modelo lleva su compensación de volumen (el del 48K quita los graves y sonaría más bajo).
 
-## Varios núcleos (Pi 2, 3, 4 y Zero 2 W)
+## Varios núcleos (Pi 2, 3, 4, 5 y Zero 2 W)
 
-En los modelos de 4 núcleos, la **ampliación de la imagen a la pantalla** (el aumento, las scanlines, el borde enorme) se hace en el **núcleo 1**, mientras el núcleo 0 sigue con todo lo demás: la emulación, el sonido, USB, la red y la SD. Es lo que más memoria mueve en cada cuadro (unos 4 MB a 1080p), así que el núcleo 0 queda con más margen para la red, las descargas, esxDOS o la Spectranet.
+En los modelos de 4 núcleos, cada uno hace lo suyo:
 
-- El núcleo 0 entrega cada cuadro terminado y el núcleo 1 lo amplía en la página oculta de la pantalla; el cambio de página lo hace el núcleo 0 en cuanto el 1 termina. Si el núcleo 1 aún está con el anterior, ese cuadro no se muestra (como cuando la emulación va con retraso). La imagen puede llegar hasta un cuadro (20 ms) más tarde.
-- Los cambios de borde o scanlines paran un momento al núcleo 1.
-- **Alt+D** muestra cuánto tarda cada cuadro en el núcleo 0 y la ampliación en el núcleo 1 (de los 20 ms que dura un cuadro). En la Pi 1 y la Zero, de un solo núcleo, muestra el tiempo del núcleo 0 con la imagen incluida.
-- `multicore=0` en `cmdline.txt` vuelve a hacerlo todo en el núcleo 0. Se aplica al reiniciar.
-- Por dentro: `src/videocore.h/.cpp` y Circle compilado con `ARM_ALLOW_MULTI_CORE` (solo para la Pi 2, 3 y 4; la Pi 5 de momento usa un solo núcleo).
-- **Probado**: el reparto entre los dos núcleos, en el PC con hilos (3.000 cuadros con tiempos al azar y 31 cambios de modo, sin errores), y en QEMU con el kernel de 64 bits de la Pi 3 (QEMU no arranca los de 32 bits de la Pi 2 y 3). Falta probarlo en una Pi real.
+| Núcleo | Qué hace |
+|---|---|
+| 0 | El emulador: menús, teclado y mandos USB, red y web, tarjeta SD, sonido |
+| 1 | La **ampliación de la imagen** a la pantalla (el aumento, las scanlines, el borde enorme). En la Pi 5 la hace su hardware de vídeo (HVS) y este núcleo queda libre |
+| 2 | La **máquina emulada**: el Z80, la ULA, el AY y los periféricos |
+| 3 | Libre |
+
+Así, el núcleo 0 queda casi entero para la red y la tarjeta: las copias por la web, las descargas, esxDOS o la Spectranet ya no tienen que esperar a que acabe de emularse cada cuadro. En la Pi 1 y la Zero, de un solo núcleo, todo va en el mismo, como siempre.
+
+- El núcleo 0 encarga cada cuadro al 2 y, mientras, atiende a la red. Si la máquina necesita a mitad del cuadro algo que solo puede hacer el 0 (un sector de la tarjeta de esxDOS o del disco duro, un socket de la Spectranet, la ZX Net, un SAVE), se lo pide y espera. Los menús, las cargas y los snapshots van siempre entre dos cuadros.
+- El núcleo 0 entrega cada cuadro terminado y el 1 lo amplía en la página oculta de la pantalla; el cambio de página lo hace el 0 en cuanto el 1 termina. Si el 1 aún está con el anterior, ese cuadro no se muestra (como cuando la emulación va con retraso). La imagen puede llegar hasta un cuadro (20 ms) más tarde. Los cambios de borde o scanlines paran un momento al núcleo 1.
+- **Alt+D** muestra cuánto tarda cada cuadro (de los 20 ms que dura): **N0**, el núcleo 0 sin contar lo que da a la red; **CPU**, la máquina, en el 2; e **Imagen**, la ampliación, en el 1. En la Pi 1 y la Zero, el tiempo del núcleo 0 con todo incluido.
+- `multicore=0` en `cmdline.txt` deja la ampliación de la imagen en el núcleo 0 (al reiniciar). La máquina va siempre en el 2.
+- Por dentro: `src/cores.h` (quién hace qué), `src/cpucore.h` (la máquina), `src/videocore.h/.cpp` (la imagen) y Circle compilado con `ARM_ALLOW_MULTI_CORE`.
 
 ## Test de velocidad
 
@@ -126,13 +134,15 @@ Al volver a **HDMI** se quitan `sdtv_mode`, `sdtv_aspect`, `hdmi_ignore_hotplug`
 
 El 128K, el 128K español, el +2, el +2A, el +3 y el +3e tienen un conector RS232/MIDI que manda MIDI (solo de salida). La señal es el bit 2 del puerto de E/S del AY (el registro 14) y la ROM y los programas mandan cada byte por programa, bit a bit, a 31250 baudios (8N1). Lo usa el `PLAY` del BASIC 128 con la orden `Y` (el canal MIDI: `PLAY "Y1cde"` toca en el AY y manda las notas al canal 1), y programas como el ZX MIDI Player.
 
-El emulador mira esa línea con su t-state exacto, saca los bytes como un receptor serie y los manda fuera de la Pi. Se elige en «Salida MIDI» de «Periféricos» (o `midi=`; por defecto no), solo en esos modelos (en los demás sale en gris), y se aplica al reiniciar la Pi:
+El emulador mira esa línea con su t-state exacto, saca los bytes como un receptor serie y los manda fuera de la Pi. Se elige en «Salida MIDI» de «Periféricos» (o `midi=`; por defecto no), solo en esos modelos y en el SAM Coupé (en los demás sale en gris), y se aplica al reiniciar la Pi:
 
 - **USB** (`midi=usb`): al primer aparato USB MIDI que se enchufe, un sintetizador o un interfaz USB-MIDI (se puede enchufar con el emulador en marcha). Se mandan los mensajes enteros (con el «running status» completado).
 - **Serie por el GPIO14** (`midi=gpio14`, pin 8; en todas las Pi): el puerto serie a 31250 baudios. Sin registro por el puerto serie, que usa ese pin.
 - **Serie por el GPIO8** (`midi=gpio8`, pin 24; solo en la Pi 4 y la 5, que tienen más puertos serie): deja el GPIO14 para el registro. No con el teclado del +3, que usa el GPIO8.
 
 Para la salida serie hace falta un conector MIDI (DIN de 5 patillas, hembra) y dos resistencias, como pide la especificación MIDI para 3,3 V: del pin del GPIO, una de **10 Ω** a la patilla **5** del DIN; de **3,3 V** (pin 1 o 17), una de **33 Ω** a la patilla **4**; y la patilla **2** a masa. La tabla de los GPIO está en [03_gpio_es.md](03_gpio_es.md).
+
+El **SAM Coupé** tiene un MIDI de verdad, por su propio puerto (FD): cada byte tarda 320 µs y avisa con una interrupción al acabar. Lo que manda sale por el mismo sitio.
 
 ## Issue 2/3 y velocidad
 

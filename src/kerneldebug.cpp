@@ -286,6 +286,10 @@ CDebugTarget *CKernel::DebugTarget (void)
 	{
 		return m_pJupiterAce;
 	}
+	if (IsSAMActive ())
+	{
+		return m_pSAM;
+	}
 	if (IsZX81Active ())
 	{
 		return 0;
@@ -307,6 +311,10 @@ void CKernel::UpdateDebugHooks (void)
 	{
 		m_pJupiterAce->DebugWatch (pWatch);
 	}
+	if (m_pSAM != 0)
+	{
+		m_pSAM->DebugWatch (pWatch);
+	}
 }
 
 // ¿El depurador ha dejado el cuadro a medias en la máquina que corre?
@@ -319,6 +327,10 @@ boolean CKernel::DebugFrameOpen (void) const
 	if (IsJupiterAceActive ())
 	{
 		return m_pJupiterAce->DebugIsFrameOpen ();
+	}
+	if (IsSAMActive ())
+	{
+		return m_pSAM->DebugIsFrameOpen ();
 	}
 	return m_pZX81Machine != 0 && m_pMachine == m_pZX81Machine && m_pZX81Machine->DebugIsFrameOpen ();
 }
@@ -773,18 +785,23 @@ boolean CKernel::DebugPauseAfterInterrupt (void)
 }
 
 // Para la web (webserver.h)
+// Las llama la tarea de la web: la máquina puede estar a mitad de un cuadro, en
+// su núcleo; se espera a que acabe
 boolean CKernel::WebDebugState (CString *pJSON, void *pParam)
 {
+	((CKernel *) pParam)->WaitMachineIdle ();
 	return ((CKernel *) pParam)->DebugState (pJSON);
 }
 
 unsigned CKernel::WebDebugRead (unsigned nAddress, int nBank, int nPlane, u8 *pBuffer, unsigned nCount, void *pParam)
 {
+	((CKernel *) pParam)->WaitMachineIdle ();
 	return ((CKernel *) pParam)->DebugRead (nAddress, nBank, nPlane, pBuffer, nCount);
 }
 
 unsigned CKernel::WebDebugScreen (u8 *pBuffer, unsigned nSize, void *pParam)
 {
+	((CKernel *) pParam)->WaitMachineIdle ();
 	CKernel *pThis = (CKernel *) pParam;
 	CDebugTarget *pTarget = pThis->DebugTarget ();
 	if (pTarget == 0 || !pThis->m_bPaused)		// (solo en pausa: con la emulación en marcha cambia sola)
@@ -797,6 +814,7 @@ unsigned CKernel::WebDebugScreen (u8 *pBuffer, unsigned nSize, void *pParam)
 // Los nombres del programa (las palabras del Forth del Ace): un objeto JSON
 unsigned CKernel::WebDebugLabels (u8 *pBuffer, unsigned nSize, void *pParam)
 {
+	((CKernel *) pParam)->WaitMachineIdle ();
 	CDebugTarget *pTarget = ((CKernel *) pParam)->DebugTarget ();
 	unsigned n = pTarget != 0 ? pTarget->DebugLabels ((char *) pBuffer, nSize) : 0;
 	if (n == 0 && nSize >= 2)
@@ -809,10 +827,12 @@ unsigned CKernel::WebDebugLabels (u8 *pBuffer, unsigned nSize, void *pParam)
 
 unsigned CKernel::WebDebugHeat (u8 *pBuffer, unsigned nSize, void *pParam)
 {
+	((CKernel *) pParam)->WaitMachineIdle ();
 	return ((CKernel *) pParam)->m_Debug.GetHeat (pBuffer, nSize);
 }
 
 void CKernel::WebDebugCommand (const char *pCommand, void *pParam)
 {
+	((CKernel *) pParam)->WaitMachineIdle ();
 	((CKernel *) pParam)->DebugCommand (pCommand);
 }

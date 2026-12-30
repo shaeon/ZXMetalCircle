@@ -126,6 +126,15 @@ public:
 	u8 ReadMouseButtons (void) const;
 	u8 ReadMouseX (void) const	{ return m_nMouseX; }
 	u8 ReadMouseY (void) const	{ return m_nMouseY; }
+	// El ratón tal cual, para el SAM Coupé: lo recorrido desde el arranque (X a
+	// la derecha, Y hacia arriba) y los botones (0 izquierdo, 1 derecho, 2 central)
+	boolean IsMousePresent (void) const	{ return m_bMousePresent; }
+	int GetMouseTravelX (void) const	{ return (int) m_nMouseTravelX; }
+	int GetMouseTravelY (void) const	{ return (int) m_nMouseTravelY; }
+	unsigned GetMouseButtons (void) const	{ return m_nMouseButtons; }
+
+	// Lo que marca el joystick del jugador 0 o 1 (bits JOY_*), sea cual sea
+	u8 GetPlayerJoystick (unsigned nPlayer) const	{ return GetJoystickState (nPlayer); }
 
 	void SetJoystickMode (TJoystickMode Mode);
 	void SetCursorMode (TCursorMode Mode)	{ m_CursorMode = Mode; }
@@ -212,6 +221,7 @@ private:
 
 	volatile boolean m_bMousePresent;
 	volatile u8 m_nMouseX, m_nMouseY;
+	volatile u32 m_nMouseTravelX, m_nMouseTravelY;	// (dan la vuelta)
 	volatile u8 m_nMouseWheel;
 	unsigned m_nMouseSens;			// %
 	int m_nMouseRestX, m_nMouseRestY;	// lo que sobró (en centésimas)		// contador de 4 bits (Kempston Mouse Turbo)

@@ -323,6 +323,11 @@ static unsigned Get16 (const unsigned char *p)	{ return p[0] | (p[1] << 8); }
 static unsigned long Get32 (const unsigned char *p)
 	{ return p[0] | (p[1] << 8) | ((unsigned long) p[2] << 16) | ((unsigned long) p[3] << 24); }
 
+// ¿Caben nLen bytes desde nPos? Restando: con posiciones enormes (un zip
+// dañado), la suma daría la vuelta en 32 bits
+static bool Fits (size_t nPos, size_t nLen, size_t nSize)
+	{ return nPos <= nSize && nLen <= nSize - nPos; }
+
 size_t ZipExtract (const unsigned char *pZip, size_t nZipSize, unsigned char *pOut, size_t nOutSize,
 		   char *pName, size_t nNameSize)
 {
@@ -348,7 +353,7 @@ size_t ZipExtract (const unsigned char *pZip, size_t nZipSize, unsigned char *pO
 	int nBestRank = (int) NUM_EXTENSIONS;
 	size_t nBestEntry = 0;
 	size_t p = nDir;
-	for (unsigned i = 0; i < nEntries && p + 46 <= nZipSize; i++)
+	for (unsigned i = 0; i < nEntries && Fits (p, 46, nZipSize); i++)
 	{
 		if (Get32 (pZip + p) != 0x02014B50)
 		{
@@ -357,6 +362,10 @@ size_t ZipExtract (const unsigned char *pZip, size_t nZipSize, unsigned char *pO
 		unsigned nNameLen = Get16 (pZip + p + 28);
 		unsigned nExtra = Get16 (pZip + p + 30);
 		unsigned nComment = Get16 (pZip + p + 32);
+		if (!Fits (p, 46 + nNameLen, nZipSize))	// zip dañado: el nombre se sale
+		{
+			break;
+		}
 		int nRank = ExtensionRank ((const char *) pZip + p + 46, nNameLen);
 		if (nRank >= 0 && nRank < nBestRank)
 		{
@@ -389,18 +398,22 @@ size_t ZipExtract (const unsigned char *pZip, size_t nZipSize, unsigned char *pO
 	}
 	Copy (pName, nNameSize, pFull + nStart, nNameLen - nStart);
 
-	if (nLocal + 30 > nZipSize || Get32 (pZip + nLocal) != 0x04034B50 || nSize > nOutSize)
+	if (!Fits (nLocal, 30, nZipSize) || Get32 (pZip + nLocal) != 0x04034B50 || nSize > nOutSize)
 	{
 		return 0;
 	}
 	size_t nData = nLocal + 30 + Get16 (pZip + nLocal + 26) + Get16 (pZip + nLocal + 28);
-	if (nData + nCompressed > nZipSize)
+	if (!Fits (nData, nCompressed, nZipSize))
 	{
 		return 0;
 	}
 
 	if (nMethod == 0)
 	{
+		if (nSize != nCompressed)		// zip dañado: leería de más
+		{
+			return 0;
+		}
 		memcpy (pOut, pZip + nData, nSize);
 		return nSize;
 	}

@@ -116,7 +116,7 @@ Con el **teclado GPIO**: modo extendido + SYMBOL SHIFT + C abre los pokes y modo
 Muestra arriba a la izquierda, sin parar la emulación:
 - el último informe del teclado USB (modificadores y hasta 6 teclas, en hexadecimal);
 - la matriz del Spectrum con las teclas pulsadas resaltadas, sumando todas las fuentes (USB, GPIO, Recreated, cursores);
-- la velocidad real en cuadros por segundo, y cuánto tarda cada cuadro en el núcleo 0 (y la ampliación de la imagen en el núcleo 1, en los modelos de 4 núcleos).
+- la velocidad real en cuadros por segundo, y cuánto tarda cada cuadro en el núcleo 0 (y, en los modelos de 4 núcleos, la máquina en el 2 y la ampliación de la imagen en el 1).
 
 Sirve para ver exactamente qué recibe el Spectrum cuando una tecla hace algo raro. Alt+D otra vez lo quita.
 
@@ -138,7 +138,7 @@ El Recreated ZX Spectrum (Elite Systems, 2013) es una réplica del 48K de gomas 
 
 ## Ratón Kempston
 
-Un ratón USB conectado (en caliente) funciona como ratón Kempston. Igual que en ZXBaremulator, solo está activo cuando el joystick seleccionado **no** es Kempston, porque comparten puertos. Si no hay ratón conectado, los puertos no responden, así que los programas que lo detectan no lo encuentran.
+Un ratón USB conectado (en caliente) funciona como ratón Kempston. Igual que en ZXBaremulator, solo está activo cuando el joystick seleccionado **no** es Kempston, porque comparten puertos. Si no hay ratón conectado, los puertos no responden, así que los programas que lo detectan no lo encuentran. En el SAM Coupé hace de su ratón, que es otro (guía 12), con cualquier joystick.
 
 Si el puntero va demasiado rápido (pasa con los ratones de muchos DPI), baja la **Sensibilidad del ratón** en la configuración (página 4, Teclado; `mousesens=` en `cmdline.txt`): de 10 % a 200 % en pasos de 10, 100 % es el movimiento tal cual. Se aplica al momento.
 

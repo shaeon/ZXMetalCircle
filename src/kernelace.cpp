@@ -78,12 +78,13 @@ boolean CKernel::LoadAceTape (const char *pPath)
 {
 	int nSize = SourceSize (pPath);
 	static u8 Buffer[0x20000];
-	if (nSize <= 0 || nSize > (int) sizeof Buffer || !ReadSource (pPath, Buffer, (unsigned) nSize))
+	boolean bFits = nSize <= (int) sizeof Buffer;	// (las del SAM Coupé pueden ser más largas)
+	if (nSize <= 0 || (bFits && !ReadSource (pPath, Buffer, (unsigned) nSize)))
 	{
 		ShowMessage (T ("No se puede abrir el fichero"));
 		return FALSE;
 	}
-	if (!CJupiterAce::IsAceTape (Buffer, (unsigned) nSize))
+	if (!bFits || !CJupiterAce::IsAceTape (Buffer, (unsigned) nSize))
 	{
 		// un .tap (o .tzx) del Spectrum con el Ace en marcha: al Spectrum
 		StopRealZX81 ();
@@ -125,6 +126,7 @@ boolean CKernel::StartOtherModel (TOtherModel Model)
 	{
 	case OtherZX81Plus:	return StartZX81 (0);
 	case OtherJupiterAce:	return StartJupiterAce ();
+	case OtherSAMCoupe:	return StartSAM ();
 	default:		return Model < OtherZX81Plus && StartRealZX81 (Model);
 	}
 }
@@ -135,6 +137,10 @@ TOtherModel CKernel::ActiveOtherModel (void) const
 	if (IsJupiterAceActive ())
 	{
 		return OtherJupiterAce;
+	}
+	if (IsSAMActive ())
+	{
+		return OtherSAMCoupe;
 	}
 	if (IsRealZX81Active ())
 	{

@@ -3,7 +3,7 @@
 //
 // Para saber qué frena una subida o una descarga por la web: cuánto se espera
 // a que lleguen (o salgan) los datos, cuánto tarda la tarjeta y qué les pasa a
-// los cuadros del emulador mientras tanto (cuánto emula el núcleo 0, cuánto
+// los cuadros del emulador mientras tanto (cuánto dura la emulación, cuánto
 // les da a las tareas de red, cuántos llegan tarde). Al acabar cada copia,
 // una línea en el registro («net: ...»). No cambia nada de cómo se copia.
 //
@@ -28,6 +28,7 @@ struct TNetFrameCounters
 	u64	nFrames;		// cuadros emulados
 	u64	nMenuFrames;		// vueltas con un menú abierto o en pausa (sin emular)
 	u64	nEmuUs;			// emulando (RunFrame y lo de cada cuadro)
+	u64	nSharedUs;		// de eso, el núcleo 0 en las tareas (la máquina, en el 2)
 	u64	nYieldAfterUs;		// en las tareas tras cada cuadro (la red, la tarjeta...)
 	u64	nIdleUs;		// esperando el cuadro siguiente (también en las tareas)
 	u64	nLate;			// cuadros que empiezan tarde (más de 1 ms)

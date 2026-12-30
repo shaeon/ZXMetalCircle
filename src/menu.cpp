@@ -98,6 +98,7 @@ CMenu::CMenu (CVideo *pVideo)
 	m_nProgressDone = m_nProgressTotal = 0;
 	m_bUnitsFromShortcut = FALSE;
 	m_bFourDrives = FALSE;
+	m_bSAMDrives = FALSE;
 	m_bSettingsFromShortcut = FALSE;
 	m_nAboutTop = 0;
 	m_nKeyListPages = 0;
@@ -288,6 +289,10 @@ static const char *AboutLines[] =
 	N_("  EightyOne: la ULA del ZX81."),
 	N_("Pedro Gimeno: el bus del Ace en modo"),
 	N_("  2 y jtap2sptap.py (CC0)."),
+	N_("SimCoupe (Simon Owen y otros): el SAM"),
+	N_("  Coupé. Su ROM, del Dr. Andy Wright;"),
+	N_("  la del Atom Lite, de Edwin Blink."),
+	N_("reSID (Dag Lem): el SID del SAM."),
 	N_("BMC64 (R. Rossi) y BMA800XL (aminch):"),
 	N_("  modo HDMI al vuelo en la Pi 5."),
 	N_("Spectranet: firmware (c) Dylan Smith."),
@@ -344,6 +349,7 @@ static void FormatTapeBlock (const CTape *pTape, unsigned nBlock, CString *pLine
 	case CTape::BlockNumArray:	Text.Format (T ("Matriz numérica: %s"), Info.Text);		break;
 	case CTape::BlockCharArray:	Text.Format (T ("Matriz de caracteres: %s"), Info.Text);	break;
 	case CTape::BlockBytes:		Text.Format (T ("Bytes: %s %u,%u"), Info.Text, Info.nStart, Info.nLength);	break;
+	case CTape::BlockScreen:	Text.Format (T ("Pantalla: %s"), Info.Text);			break;
 	case CTape::BlockData:
 		if (Info.nFlag == 0xFF)	Text.Format (T ("  datos (%u bytes)"), Info.nLength);
 		else			Text.Format (T ("  datos, flag %02X (%u bytes)"), Info.nFlag, Info.nLength);
@@ -365,7 +371,10 @@ static void FormatTapeBlock (const CTape *pTape, unsigned nBlock, CString *pLine
 	case CTape::BlockCall:		Text = T ("Secuencia de llamadas");				break;
 	case CTape::BlockReturn:	Text = T ("Volver");						break;
 	case CTape::BlockSelect:	Text.Format (T ("Elegir (%u opciones)"), Info.nLength);	*pHighlight = TRUE;	break;
-	case CTape::BlockStop48K:	Text = T ("Parar si es un 48K");	*pHighlight = TRUE;	break;
+	case CTape::BlockStop48K:	// lo que va a pasar con el modelo de ahora
+		*pHighlight = pTape->Is48K ();
+		Text = pTape->Is48K () ? T ("PARAR LA CINTA (48K)") : T ("Parada de 48K: sigue");
+		break;
 	case CTape::BlockLevel:		Text = T ("Nivel de la señal");				break;
 	case CTape::BlockText:		Text.Format ("\"%s\"", Info.Text);	*pHighlight = TRUE;	break;
 	case CTape::BlockArchive:	Text.Format (T ("Información: %s"), Info.Text);		break;
@@ -381,6 +390,14 @@ static void FormatTapeBlock (const CTape *pTape, unsigned nBlock, CString *pLine
 unsigned CMenu::UnitOrder (unsigned *pOrder) const
 {
 	unsigned n = 0;
+	if (m_bSAMDrives)
+	{
+		pOrder[n++] = UNIT_TAPE;
+		pOrder[n++] = UNIT_DISK_A;
+		pOrder[n++] = UNIT_DISK_B;
+		pOrder[n++] = UNIT_HARDDISK;	// el Atom Lite
+		return n;
+	}
 	for (unsigned i = 0; i < UNIT_DISK_C; i++)
 	{
 		pOrder[n++] = i;
@@ -1706,7 +1723,7 @@ TMenuResult CMenu::HandleKey (const TKeyEvent &rEvent)
 		}
 		if (Order[nPos] != m_nUnitSelected)
 		{
-			m_nUnitSelected = UNIT_TAPE;		// (C: o D: ya no están)
+			m_nUnitSelected = Order[0];		// (C: o D: ya no están)
 			nPos = 0;
 		}
 		if (nKey == HID_KEY_UP && nPos > 0)
@@ -2726,15 +2743,20 @@ void CMenu::Draw (TPixel *pScreen)
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), T ("Unidades"), COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 		unsigned Order[UNIT_COUNT];
 		unsigned nUnits = UnitOrder (Order);
-		if (m_nUnitSelected >= UNIT_DISK_C && !m_bFourDrives)
+		if (   (m_nUnitSelected >= UNIT_DISK_C && !m_bFourDrives)
+		    || (m_bSAMDrives && m_nUnitSelected > UNIT_HARDDISK))
 		{
-			m_nUnitSelected = UNIT_TAPE;
+			m_nUnitSelected = Order[0];
 		}
 		for (unsigned nPos = 0; nPos < nUnits; nPos++)
 		{
 			unsigned i = Order[nPos];
 			CString Label;
-			if (i == UNIT_DISK_C || i == UNIT_DISK_D)
+			if (m_bSAMDrives && IS_UNIT_DISK (i))
+			{
+				Label = i == UNIT_DISK_A ? T ("Disquete 1:") : T ("Disquete 2:");
+			}
+			else if (i == UNIT_DISK_C || i == UNIT_DISK_D)
 			{
 				Label = i == UNIT_DISK_C ? T ("Disquete C:") : T ("Disquete D:");
 			}
@@ -3546,7 +3568,9 @@ void CMenu::Draw (TPixel *pScreen)
 			 N_("Elige una imagen de disco duro"), N_("Elige un cartucho del IF2"),
 			 N_("Elige un cartucho de microdrive")};
 		unsigned n = m_nUnitTarget < UNIT_MICRODRIVE ? m_nUnitTarget : UNIT_MICRODRIVE;
-		const char *pTitle =   m_nUnitTarget == UNIT_DISK_C ? T ("Elige un disquete para C:")
+		const char *pTitle =   m_bSAMDrives && IS_UNIT_DISK (m_nUnitTarget) ? (  m_nUnitTarget == UNIT_DISK_A ? T ("Elige un disquete para el 1:")
+								       : T ("Elige un disquete para el 2:"))
+				     : m_nUnitTarget == UNIT_DISK_C ? T ("Elige un disquete para C:")
 				     : m_nUnitTarget == UNIT_DISK_D ? T ("Elige un disquete para D:") : T (Titles[n]);
 		m_pVideo->DrawText (pScreen, tx, ROW_Y (1), pTitle, COLOR_UI_TITLE, COLOR_UI_PANEL, TEXT_COLS);
 	}

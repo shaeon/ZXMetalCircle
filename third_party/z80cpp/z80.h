@@ -374,6 +374,9 @@ public:
     bool isPendingEI() const { return pendingEI; }
     void setPendingEI(bool state) { pendingEI = state; }
 
+    // TRUE entre un prefijo DD o FD y su instrucción (ZXMetalCircle)
+    bool isPrefixPending() const { return prefixOpcode != 0; }
+
     // Reset
     void reset();
 

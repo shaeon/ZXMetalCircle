@@ -77,6 +77,12 @@ static TSettingDef Settings[] =
 	{"zx81printer",	N_("Impresora ZX Printer"), SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"zx81chroma",	N_("Color (Chroma)"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí"),			"0",	TRUE},
 	{"aceram",	N_("Memoria"),		SETTINGS_MODEL_PAGE, "0|16|32|48", N_("3K|19K (+16K)|35K (+32K)|51K (+48K)"), "0", TRUE},
+	{"samram",	N_("Memoria"),		SETTINGS_MODEL_PAGE, "512|256", "512K|256K",			"512",	TRUE},
+	{"samext",	N_("RAM externa"),	SETTINGS_MODEL_PAGE, "0|1|2|3|4", N_("no|1 MB|2 MB|3 MB|4 MB"),		"0",	TRUE},
+	{"samhdd",	N_("Disco duro Atom Lite"), SETTINGS_MODEL_PAGE, "none", N_("ninguno"),			"none",	TRUE},
+	{"samdos",	N_("Discos sin DOS"),	SETTINGS_MODEL_PAGE, "1|0", N_("con MasterDOS|no arrancan"),		"1",	TRUE},
+	{"samsid",	N_("Chip SID"),		SETTINGS_MODEL_PAGE, "6581|8580|0", N_("6581|8580|no"),			"6581",	TRUE},
+	{"samblue",	N_("Blue Alpha Sampler"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
 	{"acesound",	N_("Sonido"),		SETTINGS_MODEL_PAGE, "speaker|mic|both", N_("altavoz|cinta (MIC)|los dos"), "speaker", TRUE},
 	{"issue",	N_("Teclado"),		SETTINGS_MODEL_PAGE, "3|2", "Issue 3|Issue 2",				"3",	TRUE},
 	{"ay48",	N_("Interfaz AY"),	SETTINGS_MODEL_PAGE, "0|1", N_("no|sí (puertos del 128K)"),		"0",	TRUE},
@@ -612,7 +618,8 @@ void CSettings::SetValue (unsigned nIndex, const char *pValue)
 			else if (strcasecmp (pValue, "on") == 0)	pValue = "on";	// (ON, On...)
 			else if (strcasecmp (pValue, "us") == 0)	pValue = "us";
 		}
-		else if (strcmp (Settings[nIndex].pKey, "hdd") == 0 && (*pValue == '\0' || strcmp (pValue, "0") == 0))
+		else if ((strcmp (Settings[nIndex].pKey, "hdd") == 0 || strcmp (Settings[nIndex].pKey, "samhdd") == 0)
+			 && (*pValue == '\0' || strcmp (pValue, "0") == 0))
 		{
 			pValue = "none";
 		}
@@ -1150,7 +1157,23 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	boolean bZX81 = Is ("model", "zx81") || Is ("model", "zx80") || Is ("model", "zx80-8k");
 	// el Jupiter Ace, lo mismo: nada del Spectrum
 	boolean bAce = Is ("model", "ace");
-	boolean bNotSpectrum = bZX81 || bAce;
+	boolean bSAM = Is ("model", "sam");		// (y el SAM Coupé)
+	boolean bNotSpectrum = bZX81 || bAce || bSAM;
+	if (strcmp (pKey, "samram") == 0 || strcmp (pKey, "samext") == 0
+	    || strcmp (pKey, "samdos") == 0 || strcmp (pKey, "samhdd") == 0
+	    || strcmp (pKey, "samsid") == 0 || strcmp (pKey, "samblue") == 0)
+	{
+		return bSAM;
+	}
+	if (bSAM && strcmp (pKey, "diskaccel") == 0)
+	{
+		return TRUE;
+	}
+	// en las cintas del SAM, ni «Acelerar cargadores» ni «Modo del SAVE»
+	if (bSAM && (strcmp (pKey, "tapeaccel") == 0 || strcmp (pKey, "zx81save") == 0))
+	{
+		return FALSE;
+	}
 	if (strcmp (pKey, "aceram") == 0 || strcmp (pKey, "acesound") == 0)
 	{
 		return bAce;
@@ -1239,7 +1262,8 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	// Mouse (no si el Kempston es el de un joystick)
 	if (strcmp (pKey, "mousesens") == 0)
 	{
-		return m_bMousePresent && !Is ("joystick", "kempston") && !Is ("joystick2", "kempston");
+		return m_bMousePresent && (   Is ("model", "sam")	// (el SAM tiene el suyo)
+					   || (!Is ("joystick", "kempston") && !Is ("joystick2", "kempston")));
 	}
 	// el teclado por GPIO no se puede montar en el conector de 26 pines
 	// (Pi 1 A y B): sale en gris, en «ninguno»
@@ -1348,7 +1372,7 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "midi") == 0)
 	{
 		const TModelInfo *pInfo = FindModel (m_Value[Find ("model")]);
-		return pInfo != 0 && ModelCanMIDI (pInfo->Model);
+		return Is ("model", "sam") || (pInfo != 0 && ModelCanMIDI (pInfo->Model));
 	}
 	// las tarjetas de sonido de 8 bits, en sus modelos (ModelCanSpecDrum y
 	// ModelCanSoundrive); los puertos del Soundrive, con él puesto

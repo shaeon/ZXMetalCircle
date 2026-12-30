@@ -10,14 +10,12 @@
 
 #ifdef ARM_ALLOW_MULTI_CORE
 
-#include <circle/memory.h>
 #include <circle/synchronize.h>
 #include <circle/timer.h>
 #include <circle/util.h>
 
 CVideoCore::CVideoCore (CVideo *pVideo)
-:	CMultiCoreSupport (CMemorySystem::Get ()),
-	m_pVideo (pVideo),
+:	m_pVideo (pVideo),
 	m_pBuffer (new TPixel[SCREEN_WIDTH * SCREEN_HEIGHT]),
 	m_pWide (new TWideLines),
 	m_bWide (FALSE),
@@ -33,11 +31,6 @@ CVideoCore::~CVideoCore (void)
 {
 	delete [] m_pBuffer;
 	delete m_pWide;
-}
-
-boolean CVideoCore::Start (void)
-{
-	return Initialize ();		// arranca los núcleos 1-3 en Run ()
 }
 
 // Despierta al núcleo 1 si está esperando (WFE)
@@ -132,13 +125,8 @@ void CVideoCore::Resume (void)
 	}
 }
 
-void CVideoCore::Run (unsigned nCore)
+void CVideoCore::Loop (void)
 {
-	if (nCore != 1)
-	{
-		return;			// los núcleos 2 y 3 no hacen nada
-	}
-
 	for (;;)
 	{
 		if (m_bPauseRequest)

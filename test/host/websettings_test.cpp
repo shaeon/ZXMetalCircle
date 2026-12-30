@@ -68,10 +68,12 @@ int main (void)
 	chk ("modelos: una lista con todos", nModels >= 10);
 	S.GetChoice (nModel, 0, V, sizeof V, N, sizeof N, &G);
 	chk ("el primero, con su marca (Sinclair)", strcmp (G, "Sinclair") == 0);
+	S.GetChoice (nModel, nModels - 3, V, sizeof V, N, sizeof N, &G);
+	chk ("el antepenúltimo, ZX81+ (ZX80/ZX81)", strcmp (V, "zx81plus") == 0 && strcmp (G, "ZX80/ZX81") == 0);
 	S.GetChoice (nModel, nModels - 2, V, sizeof V, N, sizeof N, &G);
-	chk ("el penúltimo, ZX81+ (ZX80/ZX81)", strcmp (V, "zx81plus") == 0 && strcmp (G, "ZX80/ZX81") == 0);
+	chk ("el penúltimo, el Jupiter Ace (Otros)", strcmp (V, "ace") == 0 && strcmp (G, "Otros") == 0);
 	S.GetChoice (nModel, nModels - 1, V, sizeof V, N, sizeof N, &G);
-	chk ("el último, el Jupiter Ace (Otros)", strcmp (V, "ace") == 0 && strcmp (G, "Otros") == 0);
+	chk ("el último, el SAM Coupé (Otros)", strcmp (V, "sam") == 0 && strcmp (G, "Otros") == 0);
 	chk ("poner el 48K", S.SetFromWeb (nModel, "48k") && strcmp (S.GetValue (nModel), "48k") == 0);
 	S.SetModelAvailable (1U);		// solo el primero
 	S.GetChoice (nModel, 2, V, sizeof V, N, sizeof N, &G);

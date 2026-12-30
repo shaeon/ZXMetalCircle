@@ -58,6 +58,10 @@ defecto.
                     zx81plus  ZX81+ de Paul Farrow (el ZX81 emulado en el
                             128K; hace falta roms/zx81.rom). Hasta ahora,
                             zx81 era esta: ahora es el ZX81 de verdad
+                    ace     Jupiter Ace (hace falta roms/jupiterace.rom)
+                    sam     SAM Coupe (samram=512 o 256: su memoria;
+                            samext=0 a 4: la externa, en MB;
+                            samhdd=hdd/sam.hdf: su disco duro, el Atom Lite)
 
  p3elang=es       Idioma de las ROMs del +3e incluidas:  es  o  en
 
@@ -284,9 +288,10 @@ zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
                     zx81   el del ZX81 original (por defecto)
                     128    el de la ROM de Paul Farrow, con los signos y los
                            graficos movidos para parecerse al del 128
- mousesens=100    Sensibilidad del raton USB (Kempston Mouse), de 10 a 200
-                  en pasos de 10 (%). 100 = el movimiento tal cual; menos,
-                  mas lento (util con ratones de muchos DPI)
+ mousesens=100    Sensibilidad del raton USB (Kempston Mouse, o
+                  el del SAM Coupe), de 10 a 200 en pasos de 10 (%).
+                  100 = el movimiento tal cual; menos, mas lento
+                  (util con ratones de muchos DPI)
                   Con el ZX81 en marcha: PRINT USR 8255 (el del ZX81) y
                   PRINT USR 8252 (el del 128)
 
@@ -362,7 +367,7 @@ zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
                   pagina 5).
 
  multicore=1      Pi 2, 3, 4 y Zero 2 W: la ampliacion de la imagen va en el
-                  nucleo 1 (0 = todo en el nucleo 0)
+                  nucleo 1 (0 = en el nucleo 0)
 
  lang=es          Idioma de los menus y la web: es (espanol), en (ingles),
                   pt (portugues de Portugal), pt-br (portugues de Brasil), o
