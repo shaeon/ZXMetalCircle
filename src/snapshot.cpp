@@ -208,7 +208,7 @@ const char *CSnapshot::LoadSP (CSpectrum *p, const u8 *pData, unsigned nSize)
 		p->m_Mem.m_RAM[Banks[nAddress >> 14]][nAddress & 0x3FFF] = pMem[i];
 	}
 
-	Z80 &CPU = p->m_CPU;
+	Z80Regs &CPU = p->m_CPU;
 	CPU.setRegBC (Word (pData + 6));
 	CPU.setRegDE (Word (pData + 8));
 	CPU.setRegHL (Word (pData + 10));
@@ -267,7 +267,7 @@ const char *CSnapshot::LoadSNA (CSpectrum *p, const u8 *pData, unsigned nSize)
 		SetModel (p, Model48K);
 	}
 
-	Z80 &CPU = p->m_CPU;
+	Z80Regs &CPU = p->m_CPU;
 	CPU.setRegI (pData[0]);
 	CPU.setRegHLx (Word (pData + 1));
 	CPU.setRegDEx (Word (pData + 3));
@@ -537,7 +537,7 @@ const char *CSnapshot::LoadZ80 (CSpectrum *p, const u8 *pData, unsigned nSize)
 		bAY = TRUE;
 	}
 
-	Z80 &CPU = p->m_CPU;
+	Z80Regs &CPU = p->m_CPU;
 	CPU.setRegA (pData[0]);
 	CPU.setFlags (pData[1]);
 	CPU.setRegBC (Word (pData + 2));
@@ -681,7 +681,7 @@ unsigned CSnapshot::SaveZ80 (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	}
 
 	memset (pBuffer, 0, nHeaderLen);
-	Z80 &CPU = p->m_CPU;
+	Z80Regs &CPU = p->m_CPU;
 
 	pBuffer[0] = CPU.getRegA ();
 	pBuffer[1] = CPU.getFlags ();
@@ -836,7 +836,7 @@ const char *CSnapshot::LoadSZX (CSpectrum *p, const u8 *pData, unsigned nSize)
 	SetModel (p, Model);
 
 	static u8 PageBuffer[0x4000];
-	Z80 &CPU = p->m_CPU;
+	Z80Regs &CPU = p->m_CPU;
 	boolean bHaveZ80 = FALSE;
 
 	unsigned nPos = 8;
@@ -1116,7 +1116,7 @@ unsigned CSnapshot::SaveSNA (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	{
 		return 0;		// ni el .SNA (los Pentagon 512 y 1024 y el Scorpion van en .SZX)
 	}
-	Z80 &CPU = p->m_CPU;
+	Z80Regs &CPU = p->m_CPU;
 	boolean b48 = Is48 (p->m_Model);
 	unsigned nPaged = p->m_Mem.m_nPort7FFD & 0x07;
 
@@ -1203,7 +1203,7 @@ unsigned CSnapshot::SaveSNA (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 
 unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 {
-	Z80 &CPU = p->m_CPU;
+	Z80Regs &CPU = p->m_CPU;
 	unsigned nPos = 0;
 
 	#define NEED(n)	if (nPos + (n) > nBufferSize) return 0

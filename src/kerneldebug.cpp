@@ -93,7 +93,7 @@ boolean CKernel::DebugState (CString *pJSON)
 	{
 		return FALSE;
 	}
-	const Z80 *pCPU = pTarget->DebugCPU ();
+	const Z80Regs *pCPU = pTarget->DebugCPU ();
 	CString Part;
 
 	*pJSON = "{";
@@ -461,7 +461,7 @@ boolean CKernel::DebugSetRegister (const char *p)
 	{
 		return FALSE;
 	}
-	Z80 *pCPU = pTarget->DebugCPUWrite ();
+	Z80Regs *pCPU = pTarget->DebugCPUWrite ();
 	static const char *Names[] = {"AF", "BC", "DE", "HL", "AF'", "BC'", "DE'", "HL'", "IX", "IY", "SP", "PC", "I", "R"};
 	unsigned i = 0;
 	while (i < sizeof Names / sizeof Names[0] && strcmp (Name, Names[i]) != 0)
@@ -580,7 +580,7 @@ void CKernel::DebugCommand (const char *pCommand)
 	{
 		return;
 	}
-	const Z80 *pCPU = pTarget->DebugCPU ();
+	const Z80Regs *pCPU = pTarget->DebugCPU ();
 	u16 nAddress;
 	int nBank;
 	boolean bStopped = m_bPaused && !m_Menu.IsOpen ();
@@ -769,7 +769,7 @@ boolean CKernel::DebugPauseAfterInterrupt (void)
 	{
 		return FALSE;
 	}
-	const Z80 *pCPU = pTarget->DebugCPU ();
+	const Z80Regs *pCPU = pTarget->DebugCPU ();
 	u16 nReturn;
 	if (!CDebugControl::JustInterrupted (pCPU->getRegPC (), pCPU->getRegSP (), pCPU->isIFF1 (), pCPU->isIFF2 (),
 					     pCPU->getIM () == Z80::IM2 ? 2 : 1, pCPU->getRegI (),

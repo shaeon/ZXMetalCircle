@@ -2770,7 +2770,7 @@ int CSpectrum::DebugBankOf (uint16_t nAddress, void *pParam)
 // Un registro para las condiciones del depurador (TDebugOperand)
 uint16_t CSpectrum::DebugReg (unsigned nReg, void *pParam)
 {
-	const Z80 &CPU = ((CSpectrum *) pParam)->m_CPU;
+	const Z80Regs &CPU = ((CSpectrum *) pParam)->m_CPU;
 	switch (nReg)
 	{
 	case DebugRegA:		return CPU.getRegA ();

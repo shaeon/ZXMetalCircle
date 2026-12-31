@@ -484,7 +484,7 @@ unsigned CZX81Machine::DebugJSON (char *pBuffer, unsigned nSize) const
 
 uint16_t CZX81Machine::DebugReg (unsigned nReg, void *pParam)
 {
-	const Z80 &CPU = ((CZX81Machine *) pParam)->m_CPU;
+	const Z80Regs &CPU = ((CZX81Machine *) pParam)->m_CPU;
 	switch (nReg)
 	{
 	case DebugRegA:		return CPU.getRegA ();

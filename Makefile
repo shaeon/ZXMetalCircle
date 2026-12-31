@@ -68,7 +68,7 @@ include $(CIRCLEHOME)/Rules.mk
 
 INCLUDE	:= $(CIRCLE_STDLIB_INCLUDES) $(INCLUDE)
 INCLUDE	+= -I third_party/mbedtls/include -I third_party/mbedtls -I src -I third_party/z80cpp -I third_party/compat -I third_party/mame/compat -I third_party/mame -I third_party/ymfm -I third_party/resid -I .
-DEFINE	+= -DWITH_BREAKPOINT_SUPPORT -DMBEDTLS_CONFIG_FILE='"zxmc_config.h"'
+DEFINE	+= -DWITH_BREAKPOINT_SUPPORT -DWITH_EXEC_DONE -DMBEDTLS_CONFIG_FILE='"zxmc_config.h"'
 OPTIMIZE = -O3
 
 src/roms.o: roms/spectrum.rom roms/128-0.rom roms/128-1.rom

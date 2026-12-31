@@ -95,7 +95,7 @@ public:
 
 	// Para el depurador de la web (kerneldebug.cpp): la CPU, el t-state del
 	// cuadro y la memoria, solo para mirar
-	const Z80 *GetCPU (void) const		{ return &m_CPU; }
+	const Z80Regs *GetCPU (void) const		{ return &m_CPU; }
 	int GetFrameTstate (void) const		{ return m_nTstates; }
 	const CMemory *GetMemory (void) const	{ return &m_Mem; }
 	// Puntos de parada y paso a paso (los del kernel; 0: ninguno). Si paran,
@@ -122,8 +122,8 @@ public:
 	unsigned DebugRegions (TDebugRegion *pRegions, unsigned nMax) const override;
 
 	// CDebugTarget (el depurador de la web)
-	const Z80 *DebugCPU (void) const override	{ return &m_CPU; }
-	Z80 *DebugCPUWrite (void) override		{ return &m_CPU; }
+	const Z80Regs *DebugCPU (void) const override	{ return &m_CPU; }
+	Z80Regs *DebugCPUWrite (void) override		{ return &m_CPU; }
 	const char *DebugModelName (void) const override	{ return m_pTiming->pName; }
 	int DebugTstate (void) const override		{ return GetFrameTstate (); }
 	unsigned DebugFrameTstates (void) const override	{ return m_pTiming->nTstatesFrame; }
@@ -151,7 +151,7 @@ public:
 	static uint8_t DebugRead (uint16_t nAddress, void *pParam);
 	static uint16_t DebugReg (unsigned nReg, void *pParam);
 	void DebugWrite (uint16_t nAddress, int nBank, uint8_t nValue);
-	Z80 *GetCPUForDebug (void)		{ return &m_CPU; }
+	Z80Regs *GetCPUForDebug (void)		{ return &m_CPU; }
 	// Vigilancias del depurador: cada acceso a la memoria y a los puertos se
 	// le cuenta (0: ninguna; el kernel la pone solo si hay alguna)
 	void SetWatch (CDebugControl *pWatch)	{ m_pWatch = pWatch; }
@@ -631,7 +631,8 @@ private:
 private:
 	CZXKeyboard *m_pKeyboard;
 	CTape *m_pTape;
-	Z80 m_CPU;
+	friend class Z80Core<CSpectrum>;
+	Z80Core<CSpectrum> m_CPU;
 	CDebugControl *m_pDebug;	// el depurador (SetDebug)
 	CDebugControl *m_pWatch;	// el mismo, si hay vigilancias (SetWatch)
 	boolean m_bFrameOpen;		// RunFrame paró a medias (el depurador)

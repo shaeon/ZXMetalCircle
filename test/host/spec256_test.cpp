@@ -231,7 +231,7 @@ static void RandomCode (uint8_t *pMem)
 
 static void RandomRegs (void)
 {
-	Z80 &Z = Host.m_CPU;
+	Z80Regs &Z = Host.m_CPU;
 	Z.setRegAF ((uint16_t) Rand ()); Z.setRegBC ((uint16_t) Rand ());
 	Z.setRegDE ((uint16_t) Rand ()); Z.setRegHL ((uint16_t) Rand ());
 	Z.setRegAFx ((uint16_t) Rand ()); Z.setRegBCx ((uint16_t) Rand ());
@@ -246,7 +246,7 @@ static void RandomRegs (void)
 template <class E>
 static void FromMaster (E *pE)
 {
-	Z80 &Z = Host.m_CPU;
+	Z80Regs &Z = Host.m_CPU;
 	pE->SetFromMaster (Host.State (), Z.getRegAFx (), Z.getRegBCx (), Z.getRegDEx (), Z.getRegHLx ());
 }
 
@@ -254,7 +254,7 @@ static void FromMaster (E *pE)
 template <class P>
 static bool SameAsMaster (const CSpec256Engine<P> &e, unsigned p, char *pWhy)
 {
-	Z80 &Z = Host.m_CPU;
+	Z80Regs &Z = Host.m_CPU;
 	const struct { typename P::L v; uint8_t m; const char *n; } R[] =
 	{
 		{e.A, Z.getRegA (), "A"}, {e.B, Z.getRegB (), "B"}, {e.C, Z.getRegC (), "C"},

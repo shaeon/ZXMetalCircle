@@ -77,7 +77,7 @@ public:
 	const int *GetSlotsRight (void) const	{ return m_SlotRight; }
 
 	// Para las pruebas y el depurador
-	Z80 *GetCPU (void)			{ return &m_CPU; }
+	Z80Core<CGeneralSound> *GetCPU (void)	{ return &m_CPU; }
 	u8 GetStatus (void) const		{ return m_nStatus; }
 	u64 GetCycles (void) const		{ return m_nCycles; }
 
@@ -106,7 +106,8 @@ private:
 		{ return m_pRead[address >> 14][address & 0x3FFF]; }
 
 private:
-	Z80 m_CPU;
+	friend class Z80Core<CGeneralSound>;
+	Z80Core<CGeneralSound> m_CPU;
 	unsigned m_nRAMKB;
 	unsigned m_nPageMask;		// las páginas de 32 KB (bits del puerto 0)
 	u8 *m_pROM;

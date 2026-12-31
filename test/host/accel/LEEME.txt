@@ -3,7 +3,7 @@ Prueba de la aceleración de cargadores (y de la carga instantánea)
   python3 gen_turbo.py          # genera turbo.tzx y los datos esperados
   sed 's#"roms/#"../../../roms/#' ../../../src/roms.S > roms_host.S
   S=../../../src; M=../../../third_party/mame
-  g++ -O2 -std=c++17 -DWITH_BREAKPOINT_SUPPORT -I.. -I$S -I../../../third_party/z80cpp \
+  g++ -O2 -std=c++17 -DWITH_BREAKPOINT_SUPPORT -DWITH_EXEC_DONE -I.. -I$S -I../../../third_party/z80cpp \
       -I$M/compat -I$M -o accel_test accel_test.cpp $S/spectrum.cpp $S/ay8912.cpp \
       $S/audiomixer.cpp $S/tape.cpp $S/zxkeyboard.cpp $S/interface1.cpp $S/plus3disk.cpp \
       $S/sdcard.cpp $S/spectranet.cpp $S/earinput.cpp $S/zxnet.cpp $M/*.cpp $M/compat/*.cpp \

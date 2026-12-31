@@ -76,14 +76,15 @@ typedef union {
 #define REG_Z   memptr.byte8.lo
 #define REG_WZ  memptr.word
 
-class Z80 {
+// Registros y estado del Z80, sin la ejecución: no depende de la máquina.
+// Sirve para manejar cualquier Z80 (depuradores, snapshots...)
+class Z80Regs {
 public:
     // Modos de interrupción
     enum IntMode {
         IM0, IM1, IM2
     };
-private:
-    Z80operations *Z80opsImpl;
+protected:
     // Código de instrucción a ejecutar
     // Poner esta variable como local produce peor rendimiento
     // ZEXALL test: (local) 1:54 vs 1:47 (visitante)
@@ -187,7 +188,15 @@ private:
 
     RegisterPair memptr;
     // I and R registers
-    inline RegisterPair getPairIR() const;
+    RegisterPair getPairIR() const {
+        RegisterPair IR;
+        IR.byte8.hi = regI;
+        IR.byte8.lo = regR & 0x7f;
+        if (regRbit7) {
+            IR.byte8.lo |= SIGN_MASK;
+        }
+        return IR;
+    }
 
     /* Algunos flags se precalculan para un tratamiento más rápido
      * Concretamente, SIGN, ZERO, los bits 3, 5, PARITY y ADDSUB:
@@ -205,14 +214,11 @@ private:
     uint8_t sz53n_subTable[256] = {};
     uint8_t sz53pn_subTable[256] = {};
 
-    void copyToRegister(uint8_t opCode, uint8_t value);
-    void adjustINxROUTxRFlags();
+    // Solo se crea como parte de un Z80 completo
+    Z80Regs();
+    ~Z80Regs() = default;
 
 public:
-    // Constructor de la clase
-    explicit Z80(Z80operations *ops);
-    ~Z80();
-
     // Acceso a registros de 8 bits
     // Access to 8-bit registers
     uint8_t getRegA() const { return regA; }
@@ -374,19 +380,16 @@ public:
     bool isPendingEI() const { return pendingEI; }
     void setPendingEI(bool state) { pendingEI = state; }
 
-    // TRUE entre un prefijo DD o FD y su instrucción (ZXMetalCircle)
+    // True between a DD/FD prefix and its instruction
     bool isPrefixPending() const { return prefixOpcode != 0; }
 
     // Reset
     void reset();
 
-    // Execute one instruction
-    void execute();
-
 // Un true en una dirección indica que se debe notificar que se va a
 // ejecutar la instrucción que está en esa direción.
 #ifdef WITH_BREAKPOINT_SUPPORT
-private:
+protected:
     std::bitset<65536> brkAddr;
 public:
     void setBreakpointAddress(uint16_t addr, bool state) { brkAddr[addr] = state; }
@@ -394,9 +397,30 @@ public:
     void clearBreakPoints() { brkAddr.reset(); }
 #endif
 
+#ifdef WITH_EXEC_DONE
     void setExecDone(bool status) { execDone = status; }
+#endif
+};
+
+// Ejecución de las instrucciones. TOps es la clase de la máquina, con los
+// métodos de Z80operations. Si es la clase concreta y es final, el compilador
+// la conoce y se ahorra las llamadas virtuales
+template <class TOps>
+class Z80Core : public Z80Regs {
+public:
+    // Constructor de la clase
+    explicit Z80Core(TOps *ops);
+    ~Z80Core();
+
+    // Execute one instruction
+    void execute();
 
 private:
+    TOps *Z80opsImpl;
+
+    void copyToRegister(uint8_t opCode, uint8_t value);
+    void adjustINxROUTxRFlags(void);
+
     // Rota a la izquierda el valor del argumento
     inline void rlc(uint8_t &oper8);
 
@@ -526,5 +550,16 @@ private:
     //Subconjunto de instrucciones 0xED
     // Decode EDXX opcodes
     void decodeED(uint8_t opCode);
+};
+
+#include "z80core.h"
+
+// Está compilada en z80.cpp
+extern template class Z80Core<Z80operations>;
+
+// El Z80 de siempre: vale para cualquier máquina que herede de Z80operations
+class Z80 : public Z80Core<Z80operations> {
+public:
+    Z80(Z80operations *ops) : Z80Core<Z80operations>(ops) {}
 };
 #endif // Z80CPP_H

@@ -317,7 +317,7 @@ int main (void)
 		{
 			bSame = bSame && Z3->ReadMemory ((u16) a) == Z->ReadMemory ((u16) a);
 		}
-		Z80 *C = Z->GetCPU (), *C3 = Z3->GetCPU ();
+		auto *C = Z->GetCPU (), *C3 = Z3->GetCPU ();
 		chk ("snapshot: la misma memoria y los mismos registros", bSame
 		     && C3->getRegPC () == C->getRegPC () && C3->getRegSP () == C->getRegSP () && C3->getRegAF () == C->getRegAF ()
 		     && C3->getRegHLx () == C->getRegHLx () && C3->getRegIY () == C->getRegIY () && C3->getRegI () == C->getRegI ()
@@ -449,7 +449,7 @@ int main (void)
 		// calculando en FAST: la ROM mira BREAK leyendo el puerto FE, que
 		// empieza la VSYNC, y no la acaba hasta un OUT; aquí, IN A,(FE) y
 		// JR sin interrupciones: sin sincronía, el televisor se queda gris
-		Z80 *C = Z->GetCPU ();
+		auto *C = Z->GetCPU ();
 		u16 nPC = C->getRegPC ();
 		boolean bIFF1 = C->isIFF1 (), bIFF2 = C->isIFF2 ();
 		u8 Saved[4];
@@ -606,7 +606,7 @@ int main (void)
 		Z->SetHiRes (M::WRXAuto, FALSE, TRUE, M::CharNone);
 		Z->WriteMemory (0x8100, 0x3E);		// LD A,0x42
 		Z->WriteMemory (0x8101, 0x42);
-		Z80 *C = Z->GetCPU ();
+		auto *C = Z->GetCPU ();
 		C->setRegPC (0x8100);
 		C->setRegA (0);
 		C->execute ();

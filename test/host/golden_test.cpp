@@ -82,7 +82,7 @@ static uint64_t StateHash (void)
 	H.Add (S->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
 	H.Add (S->m_Mem.m_RAM, 8 * 0x4000);	// (los 8 bancos de siempre: el resto es del Pentagon 512)
 	H.Add (&s_Audio.h, sizeof s_Audio.h);
-	Z80 &C = S->m_CPU;
+	Z80Regs &C = S->m_CPU;
 	unsigned Regs[] = {C.getRegAF (), C.getRegBC (), C.getRegDE (), C.getRegHL (),
 			   C.getRegAFx (), C.getRegBCx (), C.getRegDEx (), C.getRegHLx (),
 			   C.getRegIX (), C.getRegIY (), C.getRegSP (), C.getRegPC (),

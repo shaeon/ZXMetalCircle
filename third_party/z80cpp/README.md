@@ -20,4 +20,32 @@ The core have the same features of [Z80Core](https://github.com/jsanchezv/Z80Cor
 * Strict execution order for every instruction
 * Precise timing for all instructions, totally decoupled from the core
 
+#### Usage
+
+Derive your machine from `Z80operations` and give it a `Z80`:
+
+```cpp
+class Machine : public Z80operations {
+    Z80 cpu;    // cpu(this)
+    ...
+};
+```
+
+If speed matters, use `Z80Core` with your own class and make it `final`. The core
+then calls the machine directly, without virtual calls, and the compiler can
+inline the memory accesses:
+
+```cpp
+class Machine final : public Z80operations {
+    friend class Z80Core<Machine>;    // only if the methods are private
+    Z80Core<Machine> cpu;             // cpu(this)
+    ...
+};
+```
+
+Each class used with `Z80Core` gets its own copy of the core, so the program grows.
+
+`Z80Regs` is the base of both: registers, flags, interrupt state and breakpoints,
+for code that has to work with the Z80 of any machine (debuggers, snapshots...).
+
 *jspeccy at gmail dot com*

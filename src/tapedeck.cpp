@@ -23,7 +23,7 @@
 #define AUTOPLAY_GAP		4	// cuadros sin ellas que no cortan la cuenta
 #define LOADER_READS_ACTIVE	20	// por debajo, durante 2 s, se para
 
-CTapeDeck::CTapeDeck (CTape *pTape, Z80 &rCPU, const CMemory &rMem, const CDivMMC &rDiv,
+CTapeDeck::CTapeDeck (CTape *pTape, Z80Regs &rCPU, const CMemory &rMem, const CDivMMC &rDiv,
 		      TWriteByte *pWrite, void *pWriteParam)
 :	m_pTape (pTape),
 	m_rCPU (rCPU),

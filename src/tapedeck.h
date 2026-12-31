@@ -60,7 +60,7 @@ public:
 	// Escribir un byte como el Z80 (carga instantánea)
 	typedef void TWriteByte (void *pParam, u16 nAddress, u8 nValue);
 
-	CTapeDeck (CTape *pTape, Z80 &rCPU, const CMemory &rMem, const CDivMMC &rDiv,
+	CTapeDeck (CTape *pTape, Z80Regs &rCPU, const CMemory &rMem, const CDivMMC &rDiv,
 		   TWriteByte *pWrite, void *pWriteParam);
 	~CTapeDeck (void);
 
@@ -131,7 +131,7 @@ private:
 
 private:
 	CTape *m_pTape;
-	Z80 &m_rCPU;
+	Z80Regs &m_rCPU;
 	const CMemory &m_rMem;
 	const CDivMMC &m_rDiv;
 	TWriteByte *m_pWrite;

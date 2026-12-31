@@ -239,8 +239,8 @@ public:
 	uint8_t breakpoint (uint16_t address, uint8_t opcode) override;
 
 	// CDebugTarget (el depurador de la web)
-	const Z80 *DebugCPU (void) const override	{ return &m_CPU; }
-	Z80 *DebugCPUWrite (void) override		{ return &m_CPU; }
+	const Z80Regs *DebugCPU (void) const override	{ return &m_CPU; }
+	Z80Regs *DebugCPUWrite (void) override		{ return &m_CPU; }
 	const char *DebugModelName (void) const override	{ return GetName (); }
 	int DebugTstate (void) const override		{ return m_nTstates; }
 	unsigned DebugFrameTstates (void) const override	{ return SAM_FRAME_TSTATES; }
@@ -264,7 +264,7 @@ public:
 	static const char *DebugPortName (uint16_t nPort, unsigned nKind, uint8_t nValue, void *pParam);
 
 	// Para las pruebas
-	Z80 *GetCPU (void)			{ return &m_CPU; }
+	Z80Core<CSAMCoupe> *GetCPU (void)	{ return &m_CPU; }
 	CSAMKeyboard *GetSAMKeyboard (void)	{ return &m_Keyboard; }
 	int GetTstates (void) const		{ return m_nTstates; }
 	void SetTstates (int nTstates)		{ m_nTstates = nTstates; m_nLineStart = 0; m_bLineVisible = FALSE; }
@@ -316,7 +316,8 @@ private:
 
 private:
 	CSAMKeyboard m_Keyboard;
-	Z80 m_CPU;
+	friend class Z80Core<CSAMCoupe>;
+	Z80Core<CSAMCoupe> m_CPU;
 	CDebugControl *m_pDebug;
 	CDebugControl *m_pWatch;
 	boolean m_bFrameOpen;

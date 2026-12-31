@@ -3,7 +3,7 @@
 // de Glaurung (0xDF) y Silent Shadow (0xD3).
 //
 //   sed 's#"roms/#"../../roms/#' ../../src/roms.S > roms_host.S
-//   g++ -O2 -std=c++17 -DWITH_BREAKPOINT_SUPPORT -I. -I../../src -I../../third_party/z80cpp \
+//   g++ -O2 -std=c++17 -DWITH_BREAKPOINT_SUPPORT -DWITH_EXEC_DONE -I. -I../../src -I../../third_party/z80cpp \
 //       -I../../third_party/mame/compat -I../../third_party/mame -o kempston_ports_test \
 //       kempston_ports_test.cpp ../../src/spectrum.cpp ../../src/ay8912.cpp ../../src/audiomixer.cpp \
 //       ../../src/tape.cpp ../../src/zxkeyboard.cpp ../../src/interface1.cpp ../../src/plus3disk.cpp \

@@ -38,14 +38,13 @@ public:
     virtual uint8_t breakpoint(uint16_t address, uint8_t opcode) = 0;
 #endif
 
-    /* Callback to notify that one instruction has ended (ZXMetalCircle:
-       siempre está, vacío por defecto; solo lo pide el ZX81, con
-       setExecDone, para su ULA) */
+#ifdef WITH_EXEC_DONE
+    /* Callback to notify that one instruction has ended */
     virtual void execDone(void) {}
+#endif
 
-    /* ZXMetalCircle: el byte que hay en el bus al atender la INT en modo 2
-       (el bajo del vector). 0xFF por defecto, el bus al aire; el Jupiter
-       Ace pone lo que leen en ese momento sus dos RAM de vídeo */
+    /* Byte on the data bus when an INT is acknowledged in IM 2: the low byte
+       of the vector. Floating bus (0xFF) unless the machine drives it */
     virtual uint8_t interruptVector(void) { return 0xFF; }
 };
 

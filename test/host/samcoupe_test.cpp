@@ -556,7 +556,7 @@ static u8 Snap[1200000], Snap2[1200000];
 static u32 StateHash (CSAMCoupe *p)
 {
 	u32 h = Hash (p->GetPage (0), p->GetRAMSize () * 1024) ^ Hash (p->GetScreenBuffer (), SCREEN_WIDTH * SCREEN_HEIGHT * sizeof (TPixel));
-	Z80 *c = p->GetCPU ();
+	Z80Regs *c = p->GetCPU ();
 	u16 Regs[] = {c->getRegAF (), c->getRegBC (), c->getRegDE (), c->getRegHL (), c->getRegIX (), c->getRegIY (),
 		      c->getRegSP (), c->getRegPC (), c->getRegR (), (u16) p->GetTstates ()};
 	return h ^ Hash (Regs, sizeof Regs) * 31;

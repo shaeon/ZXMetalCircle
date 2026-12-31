@@ -6,6 +6,10 @@ Leyenda: **Nuevo**, **Cambiado**, **Corregido**, **Quitado**. "Probado" dice dó
 
 Las versiones 0.1 a 0.58 se hicieron entre el 10 y el 13 de octubre de 2026; este historial se reconstruyó después a partir de las notas de desarrollo, así que no lleva fecha por versión.
 
+## Sin publicar
+
+- **Rendimiento (experimental)**: **el Z80, sin llamadas virtuales**. La ejecución de z80cpp pasa a una plantilla (`Z80Core<Maquina>`): cada máquina tiene la suya y el compilador conoce sus accesos a memoria y a puertos. Los registros van aparte (`Z80Regs`), para el depurador, los snapshots y la cinta. La idea es de José Hernández (https://github.com/doraemoncito/z80cpp), sobre la rama develop de José Luis Sánchez; las instrucciones no cambian. `interruptVector` (Jupiter Ace) e `isPrefixPending` (SAM Coupé), que eran nuestros, van ahora en la misma propuesta para z80cpp, y `execDone` se activa al compilar con `WITH_EXEC_DONE`. Los kernels crecen unos 250 KB. Probado: en el PC, millones de instrucciones al azar iguales a las de develop y zexall; suite completa del host, con las mismas 55 huellas; compila sin avisos en la Pi 1, la Pi 3 de 32 y de 64 y la Pi 5; en QEMU, el arranque y F7. Falta medirlo en Pi reales con `bench=1`.
+
 ## 1.17
 
 - **Corregido**: **un ZIP dañado o manipulado podía hacer leer memoria de más**, con basura en el fichero o un cuelgue. Tanto en las descargas de Spectrum Computing (el tamaño de un fichero sin comprimir, el largo del nombre y las posiciones) como en los ZIP que se abren de la SD o la web (la posición de un fichero). Ahora se rechazan. Con los ZIP buenos no cambia nada. Probado en el PC, en 32 y 64 bits: `zipdamaged_test`, nueva, con AddressSanitizer: ZIP cortados en cada punto, cada byte dañado y cada posición o tamaño enorme.

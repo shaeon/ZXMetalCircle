@@ -20,7 +20,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 
-class Z80;
+class Z80Regs;
 
 // Lo que ve la CPU en una zona de la memoria: de nFrom, nSize bytes; pKind
 // (ver DebugRegions de cada máquina y pgLine de la página) con su número
@@ -41,8 +41,8 @@ public:
 	virtual ~CDebugTarget (void) {}
 
 	// La CPU (para cambiar registros, la de escritura)
-	virtual const Z80 *DebugCPU (void) const = 0;
-	virtual Z80 *DebugCPUWrite (void) = 0;
+	virtual const Z80Regs *DebugCPU (void) const = 0;
+	virtual Z80Regs *DebugCPUWrite (void) = 0;
 
 	// El nombre del modelo, el t-state del cuadro, los t-states de un cuadro y
 	// de una línea, el primero del papel (o -1), los cuadros desde el reset y

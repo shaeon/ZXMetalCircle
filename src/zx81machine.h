@@ -246,8 +246,8 @@ public:
 
 	// CDebugTarget (el depurador de la web): como el Spectrum. La memoria,
 	// por KB (ROM, sus ecos, RAM, sus ecos, RAM baja, QS UDG); sin bancos
-	const Z80 *DebugCPU (void) const override	{ return &m_CPU; }
-	Z80 *DebugCPUWrite (void) override		{ return &m_CPU; }
+	const Z80Regs *DebugCPU (void) const override	{ return &m_CPU; }
+	Z80Regs *DebugCPUWrite (void) override		{ return &m_CPU; }
 	const char *DebugModelName (void) const override	{ return GetName (); }
 	int DebugTstate (void) const override		{ return m_nTstates; }
 	unsigned DebugFrameTstates (void) const override	{ return GetFrameTstates (); }
@@ -267,7 +267,7 @@ public:
 	static int DebugBankOf (uint16_t nAddress, void *pParam)	{ return -1; }
 
 	// Para las pruebas
-	Z80 *GetCPU (void)			{ return &m_CPU; }
+	Z80Core<CZX81Machine> *GetCPU (void)	{ return &m_CPU; }
 	u64 GetFrameCount (void) const		{ return m_nFrames; }
 	boolean IsNMIGenerator (void) const	{ return m_bNMIGenerator; }
 
@@ -328,7 +328,8 @@ private:
 	unsigned m_nTapePulseCount;
 	u8 m_nTapeByte;
 	u8 m_TapeData[0x10000];
-	Z80 m_CPU;
+	friend class Z80Core<CZX81Machine>;
+	Z80Core<CZX81Machine> m_CPU;
 	CDebugControl *m_pDebug;	// el depurador (DebugAttach)
 	CDebugControl *m_pWatch;	// el mismo, si quiere ver cada acceso (DebugWatch)
 	boolean m_bFrameOpen;		// RunFrame paró a medias (el depurador)

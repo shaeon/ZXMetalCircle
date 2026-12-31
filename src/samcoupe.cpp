@@ -1891,7 +1891,7 @@ unsigned CSAMCoupe::DebugJSON (char *pBuffer, unsigned nSize) const
 
 uint16_t CSAMCoupe::DebugReg (unsigned nReg, void *pParam)
 {
-	const Z80 &CPU = ((CSAMCoupe *) pParam)->m_CPU;
+	const Z80Regs &CPU = ((CSAMCoupe *) pParam)->m_CPU;
 	switch (nReg)
 	{
 	case DebugRegA:		return CPU.getRegA ();

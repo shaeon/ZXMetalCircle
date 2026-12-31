@@ -170,8 +170,8 @@ public:
 	uint8_t breakpoint (uint16_t address, uint8_t opcode) override;
 
 	// CDebugTarget (el depurador de la web)
-	const Z80 *DebugCPU (void) const override	{ return &m_CPU; }
-	Z80 *DebugCPUWrite (void) override		{ return &m_CPU; }
+	const Z80Regs *DebugCPU (void) const override	{ return &m_CPU; }
+	Z80Regs *DebugCPUWrite (void) override		{ return &m_CPU; }
 	const char *DebugModelName (void) const override	{ return GetName (); }
 	int DebugTstate (void) const override		{ return m_nTstates; }
 	unsigned DebugFrameTstates (void) const override	{ return ACE_FRAME_TSTATES; }
@@ -199,7 +199,7 @@ public:
 	static u8 AceKeys (const CZXKeyboard *pKeyboard, u8 nHighByte);
 
 	// Para las pruebas
-	Z80 *GetCPU (void)			{ return &m_CPU; }
+	Z80Core<CJupiterAce> *GetCPU (void)	{ return &m_CPU; }
 	u64 GetFrameCount (void) const		{ return m_nFrames; }
 	int GetTstates (void) const		{ return m_nTstates; }
 	u8 GetCharRAM (unsigned nOffset) const	{ return m_CharRAM[nOffset & 0x3FF]; }
@@ -226,7 +226,8 @@ private:
 
 private:
 	CZXKeyboard *m_pKeyboard;
-	Z80 m_CPU;
+	friend class Z80Core<CJupiterAce>;
+	Z80Core<CJupiterAce> m_CPU;
 	CDebugControl *m_pDebug;
 	CDebugControl *m_pWatch;
 	boolean m_bFrameOpen;

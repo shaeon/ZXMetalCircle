@@ -50,7 +50,7 @@ static CTape tape;
 
 static void CheckRegs (CSpectrum *s, const char *pWhat, u16 nPC)
 {
-	Z80 &c = s->m_CPU;
+	Z80Regs &c = s->m_CPU;
 	char Name[96];
 	snprintf (Name, sizeof Name, "%s: registros", pWhat);
 	chk (Name, c.getRegBC () == 0x1122 && c.getRegDE () == 0x3344 && c.getRegHL () == 0x5566
