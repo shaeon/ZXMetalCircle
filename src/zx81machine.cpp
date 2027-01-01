@@ -19,6 +19,7 @@
 // (at your option) any later version.
 //
 #include "zx81machine.h"
+#include "cpuinline.h"
 #include "zxkeyboard.h"
 #include "palette.h"
 #include "i18n.h"
@@ -688,7 +689,7 @@ void CZX81Machine::TapeOutSave (void)
 ////////////////////////////////////////////////////////////////////////////////
 // El Z80
 
-uint8_t CZX81Machine::fetchOpcode (uint16_t address)
+CPU_INLINE uint8_t CZX81Machine::fetchOpcode (uint16_t address)
 {
 	uint8_t nOpcode = FetchOpcode (address);
 	if (m_pWatch != 0)
@@ -698,7 +699,7 @@ uint8_t CZX81Machine::fetchOpcode (uint16_t address)
 	return nOpcode;
 }
 
-uint8_t CZX81Machine::FetchOpcode (uint16_t address)
+CPU_INLINE uint8_t CZX81Machine::FetchOpcode (uint16_t address)
 {
 	if (m_bNMITaking)			// la lectura que hace la NMI al entrar
 	{
@@ -807,7 +808,7 @@ void CZX81Machine::DrawChar (u8 nOpcode, u16 nAddress)
 	}
 }
 
-uint8_t CZX81Machine::peek8 (uint16_t address)
+CPU_INLINE uint8_t CZX81Machine::peek8 (uint16_t address)
 {
 	m_nTstates += 3;
 	uint8_t nValue = m_pPage[address >> 10][address & 0x3FF];
@@ -951,7 +952,7 @@ void CZX81Machine::outPort (uint16_t port, uint8_t value)
 	}
 }
 
-void CZX81Machine::addressOnBus (uint16_t address, int32_t wstates)
+CPU_INLINE void CZX81Machine::addressOnBus (uint16_t address, int32_t wstates)
 {
 	m_nTstates += wstates;
 }
@@ -966,12 +967,12 @@ void CZX81Machine::interruptHandlingTime (int32_t wstates)
 }
 
 // La INT, cuando el bit 6 de R pasa a 0 (picozx81: !((radjust - 1) & 0x40))
-bool CZX81Machine::isActiveINT (void)
+CPU_INLINE bool CZX81Machine::isActiveINT (void)
 {
 	return IntActive (0);
 }
 
-boolean CZX81Machine::IntActive (int nRAdd)
+CPU_INLINE boolean CZX81Machine::IntActive (int nRAdd)
 {
 	return !(((m_CPU.getRegR () + nRAdd - 1) & 0x7F) & 0x40);
 }
