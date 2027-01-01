@@ -5,7 +5,10 @@
 // Con bench=1 en cmdline.txt, al arrancar se ejecuta siempre el mismo
 // programa (el de abajo, hecho para esto: no depende de ningún fichero) en
 // el 48K, el 128K, el +3 y el TC2048 (en el modo de 512, el que más cuesta
-// dibujar; si está su ROM), 50 cuadros para empezar y 500 medidos. Se mide
+// dibujar; si está su ROM), 50 cuadros para empezar y 500 medidos. Después,
+// el 128K con el General Sound (sus dos Z80), el ZX81 con su ROM esperando
+// una tecla (lo que cuesta es su imagen, que la hace el Z80) y el Jupiter Ace
+// y el SAM Coupé con un programa sin puertos (BenchProgramOther). Se mide
 // solo lo que tarda en emularse cada cuadro (RunFrame): ni la espera al
 // refresco, ni el sonido, ni el escalado. Los cuadros van a su velocidad
 // normal (50 por segundo) y se ven en pantalla. El resultado sale abajo y se
@@ -200,6 +203,9 @@ void CKernel::RunBenchmark (void)
 	}
 	delete [] pSnapshot;
 
+	RunOtherBenchmarks (&Report);
+
+	SetModel (Model48K);			// (la imagen, desde el Spectrum)
 	RunRenderBenchmark (&Report);
 
 	Report.Append ("\r\n");
@@ -212,6 +218,90 @@ void CKernel::RunBenchmark (void)
 	ShowMessage (m_OptionWarning);
 	m_nWarningFrames = 1500;			// unos 30 s (también en medida.txt)
 	m_nMessageFrames = m_nWarningFrames;
+}
+
+// Una línea más de medida.txt, con la máquina que esté puesta
+void CKernel::MeasureAndReport (const char *pName, unsigned nWarmup, CString *pReport)
+{
+	unsigned nFrameUs = m_pMachine->GetFrameUs ();
+	unsigned nMin, nMax;
+	unsigned nAvg = MeasureFrames (pName, nWarmup, &nMin, &nMax);
+	unsigned nPercent10 = nAvg * 1000 / nFrameUs;
+	CString Line;
+	Line.Format ("%-7s media %5u us  min %5u  max %5u  (%u,%u %% de %u us)\r\n",
+		     pName, nAvg, nMin, nMax, nPercent10 / 10, nPercent10 % 10, nFrameUs);
+	pReport->Append (Line);
+	m_Logger.Write (FromBench, LogNotice, "%s", (const char *) Line);
+}
+
+// Las otras máquinas (cada una con su copia del Z80: Z80Core). Sin su ROM, no
+// se miden
+void CKernel::RunOtherBenchmarks (CString *pReport)
+{
+	// el General Sound, en un 128K: su Z80 trabaja siempre
+	CGeneralSound *pGS = m_pSpectrum->GetGeneralSound ();
+	if (m_pSpectrum->IsModelAvailable (Model128K) && pGS->HasROM ())
+	{
+		unsigned nOldKB = pGS->GetRAMKB ();
+		m_pSpectrum->SetGeneralSound (nOldKB != 0 ? nOldKB : 512);
+		SetModel (Model128K);
+		if (m_pSpectrum->IsGeneralSoundActive ())
+		{
+			MeasureAndReport ("128K+GS", 150, pReport);
+		}
+		m_pSpectrum->SetGeneralSound (nOldKB);
+	}
+
+	if (IsRealZX81ROMPresent (OtherZX81) && StartRealZX81 (OtherZX81))
+	{
+		for (unsigned i = 0; i < 300; i++)	// hasta la K del cursor
+		{
+			RunMachineFrame ();
+			m_pMachine->GetAudio ()->ClearBuffer ();
+		}
+		MeasureAndReport ("ZX81", BENCH_WARMUP, pReport);
+	}
+
+	for (unsigned n = 0; n < 2; n++)
+	{
+		CDebugTarget *pTarget;
+		if (n == 0)
+		{
+			if (!IsJupiterAceROMPresent () || !StartJupiterAce ())
+			{
+				continue;
+			}
+			m_pJupiterAce->SetRAMExpansion (48);	// (el programa va en 8000h)
+			pTarget = m_pJupiterAce;
+		}
+		else
+		{
+			if (!IsSAMROMPresent () || !StartSAM ())
+			{
+				continue;
+			}
+			pTarget = m_pSAM;
+		}
+		for (unsigned i = 0; i < 300; i++)	// que la ROM acabe de arrancar
+		{
+			RunMachineFrame ();
+			m_pMachine->GetAudio ()->ClearBuffer ();
+		}
+		for (unsigned i = 0; i < sizeof BenchProgramOther; i++)
+		{
+			pTarget->DebugPoke (BENCH_ORG + i, -1, BenchProgramOther[i]);
+		}
+		if (pTarget->DebugPeek (BENCH_ORG) != BenchProgramOther[0])
+		{
+			continue;			// (ahí no hay RAM)
+		}
+		Z80Regs *pCPU = pTarget->DebugCPUWrite ();
+		pCPU->setIFF1 (false);
+		pCPU->setIFF2 (false);
+		pCPU->setHalted (false);
+		pCPU->setRegPC (BENCH_ORG);
+		MeasureAndReport (n == 0 ? "Ace" : "SAM", BENCH_WARMUP, pReport);
+	}
 }
 
 // Lo que tarda en emularse cada cuadro (RunFrame), como en bench=1: nWarmup

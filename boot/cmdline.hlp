@@ -475,8 +475,10 @@ zx81kbd=zx81     Teclado de la ZX81+ (emulador de Paul Farrow, F7 o un .P):
  logdev=ttyS1     Mensajes de diagnostico por el puerto serie (GPIO14/15,
                   115200 baudios). Util solo para depurar.
  bench=1          Medir la velocidad al arrancar: un programa de prueba en el
-                  48K, el 128K, el +3 y el TC2048 en el modo de 64 columnas
-                  (unos 45 s); el resultado sale abajo (en ms) y
+                  48K, el 128K, el +3 y el TC2048 en el modo de 64 columnas,
+                  y luego en el 128K con General Sound, el ZX81, el Jupiter
+                  Ace (si esta su ROM) y el SAM Coupe (unos 2 minutos). El
+                  resultado de los cuatro primeros sale abajo (en ms) y todo
                   se anade a medida.txt. Para comparar versiones; quitarlo
                   despues. Mejor con force_turbo=1 en config.txt. Mide
                   tambien el paso de la imagen a la pantalla, normal y con

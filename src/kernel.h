@@ -504,6 +504,8 @@ private:
 			 WiFiStepReboot, WiFiStepCountry };
 	void RunBenchmark (void);		// bench=1 (kernelbench.cpp)
 	void RunRenderBenchmark (CString *pReport);
+	void RunOtherBenchmarks (CString *pReport);	// (las otras máquinas y el General Sound)
+	void MeasureAndReport (const char *pName, unsigned nWarmup, CString *pReport);
 	void RunSpec256Benchmark (void);	// bench=2 (kernelbench.cpp)
 	unsigned MeasureFrames (const char *pName, unsigned nWarmup, unsigned *pMin, unsigned *pMax);
 

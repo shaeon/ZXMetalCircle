@@ -31,4 +31,45 @@ static const u8 BenchProgram[] =
 	0xC3, 0x04, 0x80
 };
 
+// El de las otras máquinas (el Jupiter Ace y el SAM Coupé), también en 8000h:
+// solo memoria y registros, sin puertos, que son distintos en cada una
+//
+//	8000 F3          DI
+//	8001 31 00 9F    LD SP,9F00h
+//	8004 21 00 00 loop: LD HL,0       ; 4 KB de la ROM a A000h
+//	8007 11 00 A0    LD DE,A000h
+//	800A 01 00 10    LD BC,1000h
+//	800D ED B0       LDIR
+//	800F DD 21 00 90 LD IX,9000h      ; instrucciones con IX
+//	8013 06 00       LD B,0
+//	8015 DD 7E 01 x1: LD A,(IX+1)
+//	8018 DD 86 02    ADD A,(IX+2)
+//	801B DD 77 03    LD (IX+3),A
+//	801E DD CB 04 06 RLC (IX+4)
+//	8022 DD 23       INC IX
+//	8024 10 EF       DJNZ x1
+//	8026 21 00 A0    LD HL,A000h      ; llamadas, la pila y (HL)
+//	8029 06 00       LD B,0
+//	802B CD 33 80 c1: CALL sub
+//	802E 10 FB       DJNZ c1
+//	8030 C3 04 80    JP loop
+//	8033 F5      sub: PUSH AF
+//	8034 E5          PUSH HL
+//	8035 7E          LD A,(HL)
+//	8036 23          INC HL
+//	8037 AE          XOR (HL)
+//	8038 77          LD (HL),A
+//	8039 E1          POP HL
+//	803A F1          POP AF
+//	803B C9          RET
+static const u8 BenchProgramOther[] =
+{
+	0xF3, 0x31, 0x00, 0x9F,
+	0x21, 0x00, 0x00, 0x11, 0x00, 0xA0, 0x01, 0x00, 0x10, 0xED, 0xB0,
+	0xDD, 0x21, 0x00, 0x90, 0x06, 0x00, 0xDD, 0x7E, 0x01, 0xDD, 0x86, 0x02,
+	0xDD, 0x77, 0x03, 0xDD, 0xCB, 0x04, 0x06, 0xDD, 0x23, 0x10, 0xEF,
+	0x21, 0x00, 0xA0, 0x06, 0x00, 0xCD, 0x33, 0x80, 0x10, 0xFB, 0xC3, 0x04, 0x80,
+	0xF5, 0xE5, 0x7E, 0x23, 0xAE, 0x77, 0xE1, 0xF1, 0xC9
+};
+
 #endif
