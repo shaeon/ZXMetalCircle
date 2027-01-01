@@ -11,6 +11,7 @@
 // (at your option) any later version.
 //
 #include "spectrum.h"
+#include "cpuinline.h"
 #include "i18n.h"
 #include <circle/util.h>
 #include <stdio.h>
@@ -1015,7 +1016,7 @@ void CSpectrum::TapeWriteByte (void *pParam, u16 nAddress, u8 nValue)
 	static_cast<CSpectrum *> (pParam)->WriteByte (nAddress, nValue);
 }
 
-uint8_t CSpectrum::fetchOpcode (uint16_t address)
+CPU_INLINE uint8_t CSpectrum::fetchOpcode (uint16_t address)
 {
 	uint8_t nOpcode = FetchOpcode (address);
 	for (unsigned i = 0; i < m_nSpec256Master; i++)
@@ -1036,7 +1037,7 @@ uint8_t CSpectrum::fetchOpcode (uint16_t address)
 	return nOpcode;
 }
 
-uint8_t CSpectrum::FetchOpcode (uint16_t address)
+CPU_INLINE uint8_t CSpectrum::FetchOpcode (uint16_t address)
 {
 	// Scorpion: la RAM es de la CPU un t-state de cada dos (H1, el otro es
 	// del vídeo) y el Z80 coge el código medio t-state antes que un dato, así
@@ -1099,7 +1100,7 @@ void CSpectrum::SetSpectranetEnabled (boolean bOn)
 }
 
 // Con vigilancias del depurador (m_pWatch), cada acceso se le cuenta
-uint8_t CSpectrum::peek8 (uint16_t address)
+CPU_INLINE uint8_t CSpectrum::peek8 (uint16_t address)
 {
 	uint8_t nValue = Peek8 (address);
 	if (m_pWatch != 0)
@@ -1139,7 +1140,7 @@ void CSpectrum::outPort (uint16_t port, uint8_t value)
 	OutPort (port, value);
 }
 
-uint8_t CSpectrum::Peek8 (uint16_t address)
+CPU_INLINE uint8_t CSpectrum::Peek8 (uint16_t address)
 {
 	if (m_bEvenM1 && m_bCPUTurbo && m_Mem.IsRAMAddr (address))
 	{
@@ -1301,7 +1302,7 @@ void CSpectrum::poke16 (uint16_t address, RegisterPair word)
 	}
 }
 
-void CSpectrum::addressOnBus (uint16_t address, int32_t wstates)
+CPU_INLINE void CSpectrum::addressOnBus (uint16_t address, int32_t wstates)
 {
 	if (   m_Mem.IsContendedAddr (address)
 	    && m_pTiming->CodeModel != CodeModelPlus3)
@@ -1351,7 +1352,7 @@ void CSpectrum::interruptHandlingTime (int32_t wstates)
 	}
 }
 
-bool CSpectrum::isActiveINT (void)
+CPU_INLINE bool CSpectrum::isActiveINT (void)
 {
 	if (m_bTimex && (m_nSCLD & 0x40))
 	{
