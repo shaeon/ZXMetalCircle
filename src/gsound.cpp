@@ -7,6 +7,7 @@
 // (at your option) any later version.
 //
 #include "gsound.h"
+#include "cpuinline.h"
 #include <circle/util.h>
 
 // Un canal a todo volumen: (muestra - 128) * 63 / 2, unos ±4000 (algo más
@@ -264,13 +265,13 @@ void CGeneralSound::DAC (uint16_t address, u8 nValue)
 ////////////////////////////////////////////////////////////////////////////////
 // Su Z80
 
-uint8_t CGeneralSound::fetchOpcode (uint16_t address)
+CPU_INLINE uint8_t CGeneralSound::fetchOpcode (uint16_t address)
 {
 	m_nCycles += 4;
 	return Read (address);
 }
 
-uint8_t CGeneralSound::peek8 (uint16_t address)
+CPU_INLINE uint8_t CGeneralSound::peek8 (uint16_t address)
 {
 	m_nCycles += 3;
 	u8 nValue = Read (address);
@@ -352,7 +353,7 @@ void CGeneralSound::interruptHandlingTime (int32_t wstates)
 	}
 }
 
-bool CGeneralSound::isActiveINT (void)
+CPU_INLINE bool CGeneralSound::isActiveINT (void)
 {
 	return m_bINT;
 }
