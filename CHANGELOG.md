@@ -6,6 +6,10 @@ Leyenda: **Nuevo**, **Cambiado**, **Corregido**, **Quitado**. "Probado" dice dó
 
 Las versiones 0.1 a 0.58 se hicieron entre el 10 y el 13 de octubre de 2026; este historial se reconstruyó después a partir de las notas de desarrollo, así que no lleva fecha por versión.
 
+## Sin publicar
+
+- **Corregido**: **el +2 gris, con la interrupción donde la tienen los de verdad** (tiempos «tardíos»): llega un ciclo antes que en el 128K. Solo lo notan los programas que miden ciclos exactos. Opción nueva «Tiempos de la ULA» (`ulatiming=auto|early|late`) en las del modelo, para el 128K y el +2; en automático, el 128K sigue como estaba. Al guardar en `.szx` se anota. Salió de un test de OUTI que comentó José Luis Sánchez; los resultados de máquinas reales son los de la wiki de ZXE (https://github.com/redcode/ZXSpectrum/wiki/Late-timings). Guía 11. Probado en el PC: «OUTI Time» y «HALT2INT» de Mark Woodmass (el +2, «Late») y los «Timing Tests - 128K» de Richard y Tim Butler (el +2 pasa todos; el 128K falla los mismos cinco que los reales); `ulatiming_test`, nuevo.
+
 ## 1.17
 
 - **Corregido**: **un ZIP dañado o manipulado podía hacer leer memoria de más**, con basura en el fichero o un cuelgue. Tanto en las descargas de Spectrum Computing (el tamaño de un fichero sin comprimir, el largo del nombre y las posiciones) como en los ZIP que se abren de la SD o la web (la posición de un fichero). Ahora se rechazan. Con los ZIP buenos no cambia nada. Probado en el PC, en 32 y 64 bits: `zipdamaged_test`, nueva, con AddressSanitizer: ZIP cortados en cada punto, cada byte dañado y cada posición o tamaño enorme.

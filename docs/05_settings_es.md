@@ -68,6 +68,7 @@ Todas las opciones van en una sola línea:
 | `speed=` | `1`, `2`, `4`, `10` | `1` |
 | `ulaplus=` | `1` (ULAplus disponible), `0` (desactivado) | `1` |
 | `snow=` | `1` (efecto nieve del 16K, 48K, 128K y +2, como la máquina real), `0` (sin nieve) | `1` |
+| `ulatiming=` | `auto` (128K, tempranos; +2 gris, tardíos), `early` (tempranos), `late` (tardíos): cuándo llega la interrupción en el 128K y el +2 | `auto` |
 | `lang=` | `es` (español), `en` (inglés), `pt` (portugués de Portugal), `pt-br` (portugués de Brasil), `ru` (ruso) o cualquier otro idioma de `locales/` | `es` |
 | `net=` | `auto` (WiFi si hay alguna red guardada en `wpa_supplicant.conf`, si no cable), `wifi`, `eth`, `0` | `auto` |
 | `tz=` | diferencia horaria en minutos (60 = España peninsular, 0 = Canarias, -360 = Dallas o Chicago, -300 = Nueva York); en el menú, todas las zonas que se usan, de UTC-12 a UTC+14, también las de media hora y de 45 minutos | `60` |

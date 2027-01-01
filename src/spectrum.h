@@ -48,6 +48,13 @@ class CSnapshot;
 
 // final: nadie hereda de CSpectrum, así que sus propias llamadas a lo de
 // CMachine (RunFrame, WriteMemory...) siguen siendo directas, sin tabla virtual
+enum TINTTiming			// cuándo llega la INT en los 128K y el +2 (ulatiming=)
+{
+	INTTimingAuto,		// según el modelo
+	INTTimingEarly,
+	INTTimingLate
+};
+
 class CSpectrum final : public Z80operations, public CMachine, public CDebugTarget
 {
 	friend class CSnapshot;		// carga y grabación de snapshots
@@ -466,6 +473,12 @@ public:
 	// lenta, el refresco de la memoria choca con la lectura de la pantalla de
 	// la ULA
 	void SetSnowEnabled (boolean bEnabled)	{ m_bSnowEnabled = bEnabled; UpdateSnow (); }
+	// La INT de los 128K y del +2 gris (ulatiming=): en unas máquinas llega
+	// con el primer T del cuadro (tiempos «tempranos») y en otras, 1 T antes
+	// («tardíos»: todo lo de la ULA parece ir 1 T más tarde). Automático: el +2,
+	// tardío, como todos los que se han medido, y el 128K, temprano
+	void SetINTTiming (TINTTiming Timing)	{ m_INTTiming = Timing; UpdateINTTiming (); }
+	boolean HasLateINT (void) const		{ return m_nINTAdvance != 0; }
 	// negro puro (#000000) también en la paleta del 16K/48K (pureblack=1)
 	void SetPureBlack (boolean bPureBlack)	{ m_ULA.SetPureBlack (bPureBlack); }
 	boolean IsPureBlack (void) const	{ return m_ULA.IsPureBlack (); }
@@ -592,6 +605,12 @@ private:
 		m_bSnow128 = m_bSnowEnabled && (m_Model == Model128K || m_Model == ModelPlus2
 						 || m_Model == Model128KEs);
 	}
+	void UpdateINTTiming (void)
+	{
+		m_nINTAdvance =    ModelHas (m_Model, MODEL_INTTIMING)
+				&& (   m_INTTiming == INTTimingLate
+				    || (m_INTTiming == INTTimingAuto && m_Model == ModelPlus2)) ? 1 : 0;
+	}
 
 	void PreIO (uint16_t nPort);
 	void PostIO (uint16_t nPort);
@@ -659,6 +678,10 @@ private:
 	unsigned m_nResetCount;
 	boolean m_bEarOut;
 	boolean m_bIssue2;
+
+	// ulatiming= (128K y +2): los T que se adelanta la INT, 0 o 1
+	TINTTiming m_INTTiming;
+	int m_nINTAdvance;
 
 	// efecto nieve (lo pinta la ULA; aquí, si el modelo lo tiene)
 	boolean m_bSnowEnabled;		// snow=1

@@ -170,6 +170,8 @@ CSpectrum::CSpectrum (CZXKeyboard *pKeyboard, CTape *pTape)
 		m_pModelROM[i] = 0;
 	}
 
+	m_INTTiming = INTTimingAuto;
+	m_nINTAdvance = 0;
 	m_bSnowEnabled = TRUE;
 	m_bSnow = m_bSnow128 = FALSE;
 
@@ -370,6 +372,7 @@ void CSpectrum::SetModel (TModel Model)
 
 	m_Model = Model;
 	UpdateSnow ();
+	UpdateINTTiming ();
 	m_pTiming = &MachineTiming[Model];
 	// TK90X/TK95 con la ULA de Microdigital (50 o 60 Hz): sus propios tiempos
 	m_bTKMicro = ModelHas (Model, MODEL_TK) && m_nTKULA != TKULAFerranti;
@@ -1358,7 +1361,7 @@ bool CSpectrum::isActiveINT (void)
 		return false;		// Timex: el bit 6 del puerto FF anula la INT
 	}
 
-	int nTstates = m_nTstates;
+	int nTstates = m_nTstates + m_nINTAdvance;	// (1 T antes en los «tardíos»)
 	if (nTstates >= m_pTiming->nTstatesFrame)
 	{
 		nTstates -= m_pTiming->nTstatesFrame;

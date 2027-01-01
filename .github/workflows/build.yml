@@ -63,6 +63,8 @@ jobs:
           ./border_test
           g++ $FLAGS -o snow_test snow_test.cpp $CORE roms_host.S
           ./snow_test
+          g++ $FLAGS -o ulatiming_test ulatiming_test.cpp $CORE roms_host.S
+          ./ulatiming_test
           g++ $FLAGS -o inves_test inves_test.cpp $CORE roms_host.S
           ./inves_test
           g++ $FLAGS -o spectrum48es_test spectrum48es_test.cpp $CORE roms_host.S

@@ -50,6 +50,10 @@ The help (F1) also shows the real speed measured by the emulator, in frames per 
 
 On the 16K, 48K, 128K and grey +2, if a program leaves the I register pointing at slow memory (between 0x40 and 0x7F; on the 128K and +2 also between 0xC0 and 0xFF with an odd page at the top), the Z80's memory refresh clashes with the ULA's screen fetch and "snow" appears on the picture, as on the real machine. It is emulated with Weiv's phase table (the same as ESPectrum). The +2A/+3 and the clones have no snow. `snow=0` (or "Snow effect" in the settings, page 1, "Model options") turns it off. The crash that snow causes on some real 128Ks is not emulated.
 
+## ULA timing of the 128K and +2
+
+There were 128Ks and +2s with two different timings. On the "early" ones, the interrupt arrives with the first cycle of the frame; on the "late" ones, one cycle before, so everything the ULA does seems to be one cycle later. According to published results from real machines, the 128K usually is early and the grey +2 late, and that is how ZXMetalCircle emulates them. "ULA timing", in the model options of the settings, or `ulatiming=` (`auto`, `early` or `late`) changes it. Only programs that measure exact cycles can tell: in Mark Woodmass's "OUTI Time" the +2 says "Late", and the +2 passes all of Richard and Tim Butler's "Timing Tests - 128K", while the 128K fails the same five as the real ones (4, 17, 18, 26 and 33).
+
 ## Image: border and scanlines
 
 **Border sizes** (the same as JSpeccy):

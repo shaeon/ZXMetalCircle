@@ -1179,6 +1179,8 @@
 	"Sin jugar, recargar": "Idle: reload",
 	"no|a los 2 min|a los 5 min|a los 10 min|a los 30 min": "no|after 2 min|after 5 min|after 10 min|after 30 min",
 	"Efecto nieve": "Snow effect",
+	"Tiempos de la ULA": "ULA timing",
+	"automático|tempranos|tardíos": "automatic|early|late",
 	"Idioma del +3e": "+3e language",
 	"español|inglés": "Spanish|English",
 	"ULA del TK": "TK ULA",

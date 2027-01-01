@@ -66,6 +66,7 @@ static const TOptionDef Options[] =
 	{"gpioaudio",	"0|1"},
 	{"ulaplus",	"0|1"},
 	{"snow",	"0|1"},
+	{"ulatiming",	"auto|early|late"},
 	{"bench",	"0|1|2"},
 	{"test512",	"0|1"},
 	{"pureblack",	"0|1"},
