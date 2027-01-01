@@ -7,6 +7,7 @@
 // (at your option) any later version.
 //
 #include "jupiterace.h"
+#include "cpuinline.h"
 #include "zxkeyboard.h"
 #include "palette.h"
 #include <string.h>
@@ -167,7 +168,7 @@ const TFileType *CJupiterAce::GetFileTypes (void) const
 // datos D0-D6 son las líneas A3-A9 de esa RAM, y se juntan en el bus de la
 // CPU por las resistencias de 1K: los bits 0-6, con OR esas líneas (como
 // los demás bits a medias del Ace, que su Z80 lee como 1); el 7 sale bien
-u8 CJupiterAce::Read (u16 nAddress) const
+CPU_INLINE u8 CJupiterAce::Read (u16 nAddress) const
 {
 	switch (nAddress >> 12)
 	{
@@ -227,7 +228,7 @@ void CJupiterAce::WriteMemory (u16 nAddress, u8 nValue)
 // El WAIT: la pantalla y los caracteres por 2400-27FF y 2C00-2FFF mientras
 // el vídeo los lee (los 128 primeros t-states de las líneas 0-191). La CPU
 // sigue en cuanto el haz sale de la imagen
-void CJupiterAce::Wait (uint16_t nAddress)
+CPU_INLINE void CJupiterAce::Wait (uint16_t nAddress)
 {
 	if ((nAddress & 0xF400) != 0x2400 || m_nTstates >= ACE_VISIBLE_LINES * ACE_LINE_TSTATES)
 	{
@@ -350,7 +351,7 @@ void CJupiterAce::RunFrame (void)
 ////////////////////////////////////////////////////////////////////////////////
 // El Z80
 
-uint8_t CJupiterAce::fetchOpcode (uint16_t address)
+CPU_INLINE uint8_t CJupiterAce::fetchOpcode (uint16_t address)
 {
 	Wait (address);
 	m_nTstates += 4;
@@ -362,7 +363,7 @@ uint8_t CJupiterAce::fetchOpcode (uint16_t address)
 	return nOpcode;
 }
 
-uint8_t CJupiterAce::peek8 (uint16_t address)
+CPU_INLINE uint8_t CJupiterAce::peek8 (uint16_t address)
 {
 	Wait (address);
 	m_nTstates += 3;
@@ -518,7 +519,7 @@ void CJupiterAce::outPort (uint16_t port, uint8_t value)
 	}
 }
 
-void CJupiterAce::addressOnBus (uint16_t address, int32_t wstates)
+CPU_INLINE void CJupiterAce::addressOnBus (uint16_t address, int32_t wstates)
 {
 	m_nTstates += wstates;
 }
@@ -549,7 +550,7 @@ uint8_t CJupiterAce::interruptVector (void)
 	return nCode | m_CharRAM[((nCode & 0x7F) << 3) | (nLine & 7)];
 }
 
-bool CJupiterAce::isActiveINT (void)
+CPU_INLINE bool CJupiterAce::isActiveINT (void)
 {
 	return m_nTstates >= ACE_INT_START && m_nTstates < ACE_INT_END;
 }
