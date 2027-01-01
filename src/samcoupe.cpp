@@ -12,6 +12,7 @@
 // (at your option) any later version.
 //
 #include "samcoupe.h"
+#include "cpuinline.h"
 #include "zxkeyboard.h"
 #include "palette.h"
 #include <string.h>
@@ -863,7 +864,7 @@ void CSAMCoupe::UpdateContention (void)
 
 // El acceso, a los 2 t-states de empezar el ciclo, espera al hueco de la CPU:
 // 1 de cada 8 con el ASIC dibujando, 1 de cada 4 si no. Avanza hasta él
-void CSAMCoupe::WaitRAM (uint16_t nAddress)
+CPU_INLINE void CSAMCoupe::WaitRAM (uint16_t nAddress)
 {
 	m_nTstates += 2;
 	if (!m_bWait[nAddress >> 14])
@@ -1366,7 +1367,7 @@ void CSAMCoupe::RunFrame (void)
 ////////////////////////////////////////////////////////////////////////////////
 // El Z80
 
-uint8_t CSAMCoupe::fetchOpcode (uint16_t address)
+CPU_INLINE uint8_t CSAMCoupe::fetchOpcode (uint16_t address)
 {
 	WaitRAM (address);
 	u8 nOpcode = m_pRead[address >> 14][address & 0x3FFF];
@@ -1378,7 +1379,7 @@ uint8_t CSAMCoupe::fetchOpcode (uint16_t address)
 	return nOpcode;
 }
 
-uint8_t CSAMCoupe::peek8 (uint16_t address)
+CPU_INLINE uint8_t CSAMCoupe::peek8 (uint16_t address)
 {
 	WaitRAM (address);
 	u8 nValue = m_pRead[address >> 14][address & 0x3FFF];
@@ -1415,6 +1416,16 @@ void CSAMCoupe::poke16 (uint16_t address, RegisterPair word)
 
 // F9: las INT que hay ahora (a 0): la del cuadro (bit 3) y la de línea (0)
 u8 CSAMCoupe::Status (void) const
+{
+	return IntStatus ();
+}
+
+CPU_INLINE bool CSAMCoupe::isActiveINT (void)
+{
+	return (IntStatus () & 0x1F) != 0x1F;
+}
+
+CPU_INLINE u8 CSAMCoupe::IntStatus (void) const
 {
 	u8 nStatus = 0x1F;
 	if (m_nTstates < SAM_INT_TSTATES || m_nTstates >= SAM_FRAME_TSTATES)	// (o la del siguiente)

@@ -235,7 +235,7 @@ public:
 	void outPort (uint16_t port, uint8_t value) override;
 	void addressOnBus (uint16_t address, int32_t wstates) override	{ m_nTstates += wstates; }
 	void interruptHandlingTime (int32_t wstates) override		{ m_nTstates += wstates; }
-	bool isActiveINT (void) override	{ return (Status () & 0x1F) != 0x1F; }
+	bool isActiveINT (void) override;
 	uint8_t breakpoint (uint16_t address, uint8_t opcode) override;
 
 	// CDebugTarget (el depurador de la web)
@@ -284,6 +284,7 @@ private:
 			 : nBank < m_nPages + m_nExtPages ? m_pExtRAM + (nBank - m_nPages) * SAM_PAGE_SIZE : 0; }
 	void UpdateContention (void);
 	u8 Status (void) const;			// el puerto F9 (las INT, a 0 las que hay)
+	u8 IntStatus (void) const;		// (lo mismo, para integrarlo en el Z80)
 	void WaitRAM (uint16_t nAddress);	// la espera de la RAM (con el acceso a los 2 t-states)
 	void WriteRAM (uint16_t nAddress, u8 nValue);
 	boolean IsScreenOff (void) const	{ return (m_nBorder & 0x80) && (m_nVMPR & 0x40); }
