@@ -376,6 +376,16 @@ for T in $TARGETS; do
 			|| { echo "No se pudieron poner los contadores de TCP (tcpconnection.cpp)"; exit 1; }
 		make -C "$C/lib/net" -j"$JOBS" > /dev/null
 	fi
+	# Un paquete perdido al final de una subida: los que llegan detrás esperan en
+	# la cola de desordenados y, al llegar el repetido, pasan todos a la de
+	# lectura, pero Circle solo avisaba a quien espera si el repetido llevaba la
+	# marca PSH. Con todo ya recibido, el servidor web seguía dormido (la página,
+	# parada al 100 %) hasta cerrar la página o 60 s. Ahora avisa también entonces.
+	if ! grep -q "zxmc_tcp_wake" "$TCPC"; then
+		patch -d "$C" -p1 -s < "$ROOT/tools/circle/tcp_zxmc_wake.patch" \
+			|| { echo "No se pudo aplicar tcp_zxmc_wake.patch a Circle"; exit 1; }
+		make -C "$C/lib/net" -j"$JOBS" > /dev/null
+	fi
 
 	# Lectores de tarjetas con varias ranuras: cada ranura es una unidad lógica
 	# (LUN) y Circle solo usaba la 0, así que si la tarjeta estaba en otra no

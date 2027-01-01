@@ -9,6 +9,7 @@ Las versiones 0.1 a 0.58 se hicieron entre el 10 y el 13 de octubre de 2026; est
 ## Sin publicar
 
 - **Corregido**: **el +2 gris, con la interrupción donde la tienen los de verdad** (tiempos «tardíos»): llega un ciclo antes que en el 128K. Solo lo notan los programas que miden ciclos exactos. Opción nueva «Tiempos de la ULA» (`ulatiming=auto|early|late`) en las del modelo, para el 128K y el +2; en automático, el 128K sigue como estaba. Al guardar en `.szx` se anota. Salió de un test de OUTI que comentó José Luis Sánchez; los resultados de máquinas reales son los de la wiki de ZXE (https://github.com/redcode/ZXSpectrum/wiki/Late-timings). Guía 11. Probado en el PC: «OUTI Time» y «HALT2INT» de Mark Woodmass (el +2, «Late») y los «Timing Tests - 128K» de Richard y Tim Butler (el +2 pasa todos; el 128K falla los mismos cinco que los reales); `ulatiming_test`, nuevo.
+- **Corregido**: **las subidas por la web que se quedaban paradas al 100 %**. Si la red perdía un paquete justo al final, el servidor no se enteraba de que ya lo tenía todo y la página se quedaba esperando; al recargarla, el fichero se guardaba, y si no, a los 60 segundos se daba por cortada. Es un fallo de la parte de red de Circle, que se corrige al compilar (`tools/circle/tcp_zxmc_wake.patch`). Lo encontró Ximo. Probado en el PC con el TCP de Circle y un paquete perdido a propósito; sin probar en una Pi.
 
 ## 1.17
 
