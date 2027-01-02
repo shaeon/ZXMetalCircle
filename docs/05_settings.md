@@ -68,6 +68,7 @@ All the options go on a single line:
 | `speed=` | `1`, `2`, `4`, `10` | `1` |
 | `ulaplus=` | `1` (ULAplus available), `0` (disabled) | `1` |
 | `snow=` | `1` (16K, 48K, 128K and +2 snow effect, like the real machine), `0` (no snow) | `1` |
+| `ulatiming=` | `auto` (128K, early; grey +2, late), `early`, `late`: when the interrupt arrives on the 128K and +2 | `auto` |
 | `lang=` | `es` (Spanish), `en` (English), `pt` (European Portuguese), `pt-br` (Brazilian Portuguese), `ru` (Russian) or any other language in `locales/` | `es` |
 | `net=` | `auto` (WiFi if there is any network saved in `wpa_supplicant.conf`, otherwise cable), `wifi`, `eth`, `0` | `auto` |
 | `tz=` | time offset in minutes (60 = mainland Spain, 0 = UK and Canary Islands, -360 = Dallas or Chicago, -300 = New York); in the menu, every zone in use from UTC-12 to UTC+14, also the half-hour and 45-minute ones | `60` |

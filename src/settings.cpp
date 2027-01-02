@@ -100,6 +100,7 @@ static TSettingDef Settings[] =
 	{"kiosk",	N_("Modo kiosco"),	0, "0|1", N_("no|sí (sin menús)"),			"0",	FALSE},
 	{"kioskidle",	N_("Sin jugar, recargar"), 0, "0|2|5|10|30", N_("no|a los 2 min|a los 5 min|a los 10 min|a los 30 min"), "0", TRUE},
 	{"snow",	N_("Efecto nieve"), SETTINGS_MODEL_PAGE, "1|0", N_("sí|no"),			"1",	TRUE},
+	{"ulatiming",	N_("Tiempos de la ULA"), SETTINGS_MODEL_PAGE, "auto|early|late", N_("automático|tempranos|tardíos"), "auto", TRUE},
 	{"p3elang",	N_("Idioma del +3e"),	SETTINGS_MODEL_PAGE, "es|en", N_("español|inglés"),		"es",	TRUE},
 	{"tkula",	N_("ULA del TK"),		SETTINGS_MODEL_PAGE, "50|60|ferranti", N_("Microdigital 50Hz|Microdigital 60Hz|Ferranti"), "50", TRUE},
 	{"tkrom",	N_("ROM del TK90X"),	SETTINGS_MODEL_PAGE, "v3|v1|v2", N_("Rodolfo Guerra v3|original v1|original v2"), "v3", TRUE},
@@ -1291,6 +1292,11 @@ boolean CSettings::IsApplicable (unsigned nIndex) const
 	if (strcmp (pKey, "snow") == 0)
 	{
 		return ModelIs (MODEL_SNOW);
+	}
+	// la INT temprana o tardía, en los 128K y el +2 gris
+	if (strcmp (pKey, "ulatiming") == 0)
+	{
+		return ModelIs (MODEL_INTTIMING);
 	}
 	// idioma y disco duro del +3e
 	if (strcmp (pKey, "p3elang") == 0 || strcmp (pKey, "hdd") == 0)

@@ -939,6 +939,13 @@ static TKeyRole ParseKeyRole (const char *pValue)
 	       : strcasecmp (pValue, "alt") == 0 ? KeyRoleAlt : KeyRoleExtended;
 }
 
+// ulatiming=: la INT de los 128K y el +2
+static TINTTiming ParseINTTiming (const char *pValue)
+{
+	return   strcmp (pValue, "late") == 0 ? INTTimingLate
+	       : strcmp (pValue, "early") == 0 ? INTTimingEarly : INTTimingAuto;
+}
+
 // kbdfire=, la opción de antes (hasta la 1.14)
 static TKbdFire ParseKbdFire (const char *pValue)
 {
@@ -1162,6 +1169,8 @@ void CKernel::ParseOptions (void)
 	m_pSpectrum->SetULAplusEnabled (m_Options.GetAppOptionDecimal ("ulaplus", 1) != 0);
 	// efecto nieve del 16K, 48K, 128K y +2; snow=0 lo quita
 	m_pSpectrum->SetSnowEnabled (m_Options.GetAppOptionDecimal ("snow", 1) != 0);
+	// la INT de los 128K y el +2, temprana o tardía
+	m_pSpectrum->SetINTTiming (ParseINTTiming (m_Options.GetAppOptionString ("ulatiming", "auto")));
 	m_pSpectrum->SetPureBlack (m_Options.GetAppOptionDecimal ("pureblack", 0) != 0);
 	m_pSpectrum->SetInvesBrightError (m_Options.GetAppOptionDecimal ("invesbright", 0) != 0);
 	m_pSpectrum->SetSpectrumCartridge (m_Options.GetAppOptionDecimal ("spectrumcart", 0) != 0);
@@ -4056,6 +4065,7 @@ void CKernel::ApplySetting (unsigned nIndex)
 	else if (strcmp (pKey, "speed") == 0)		m_nSpeed = atoi (pValue);
 	else if (strcmp (pKey, "ulaplus") == 0)		m_pSpectrum->SetULAplusEnabled (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "snow") == 0)		m_pSpectrum->SetSnowEnabled (strcmp (pValue, "0") != 0);
+	else if (strcmp (pKey, "ulatiming") == 0)	m_pSpectrum->SetINTTiming (ParseINTTiming (pValue));
 	else if (strcmp (pKey, "pureblack") == 0)	m_pSpectrum->SetPureBlack (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "invesbright") == 0)	m_pSpectrum->SetInvesBrightError (strcmp (pValue, "1") == 0);
 	else if (strcmp (pKey, "spec256col") == 0)	m_pSpectrum->SetSpec256Original (strcmp (pValue, "1") == 0);

@@ -1233,7 +1233,7 @@ unsigned CSnapshot::SaveSZX (CSpectrum *p, u8 *pBuffer, unsigned nBufferSize)
 	case ModelTS2068:	pBuffer[6] = 12;	break;
 	default:		pBuffer[6] = 1;	break;
 	}
-	pBuffer[7] = 0;
+	pBuffer[7] = p->HasLateINT () ? 1 : 0;		// ZXSTMF_ALTERNATETIMINGS: los «tardíos»
 	nPos = 8;
 
 	// Creador

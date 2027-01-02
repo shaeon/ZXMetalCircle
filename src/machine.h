@@ -112,6 +112,7 @@ static constexpr const char *ModelFamilyName[ModelFamilyCount] = {"Sinclair", "A
 					// sin contención, bus flotante solo en el puerto FF
 #define MODEL_SPEC256	(1 << 13)	// Spec256: el 48K con AY; con un juego cargado, los 8
 					// planos de color detrás del Z80 (spec256.h)
+#define MODEL_INTTIMING	(1 << 14)	// 128K y +2 gris: la INT, temprana o tardía (ulatiming=)
 
 // «Versión de la ROM» del +2A y el +3 (plus2aver=, plus3ver=): 41 (4.1 inglés),
 // 40 (4.0 inglés) o es (española), de roms/plus3-41.rom, plus3-40.rom o
@@ -160,11 +161,11 @@ static constexpr TModelInfo ModelList[ModelCount] =
 	// Sinclair)
 	{Model48KEs,  "48kes",  "48es", ModelFamilySinclair,    MODEL_48K | MODEL_SNOW, "48ES",
 	 "rom48es",   "48es.rom",   0x4000,  "48K+ ES"},
-	{Model128K,   "128k",   0,     ModelFamilySinclair,     MODEL_SNOW, "128K",
+	{Model128K,   "128k",   0,     ModelFamilySinclair,     MODEL_SNOW | MODEL_INTTIMING, "128K",
 	 "rom128",    "128.rom",    0x8000,  0},
-	{Model128KEs, "128kes", "128es", ModelFamilySinclair,   MODEL_SNOW, "128ES",
+	{Model128KEs, "128kes", "128es", ModelFamilySinclair,   MODEL_SNOW | MODEL_INTTIMING, "128ES",
 	 "rom128es",  "128es.rom",  0x8000,  "128K ES"},
-	{ModelPlus2,  "plus2",  "+2",  ModelFamilyAmstrad,      MODEL_SNOW, "+2",
+	{ModelPlus2,  "plus2",  "+2",  ModelFamilyAmstrad,      MODEL_SNOW | MODEL_INTTIMING, "+2",
 	 "romplus2",  "plus2.rom",  0x8000,  "+2"},
 	{ModelPlus2A, "plus2a", "+2a", ModelFamilyAmstrad,      0, "+2A",
 	 "romplus2a", "plus2a.rom", 0x10000, "+2A"},

@@ -1,0 +1,18 @@
+--- a/lib/net/tcpconnection.cpp
++++ b/lib/net/tcpconnection.cpp
+@@ -1429,6 +1429,7 @@
+ 
+ 					m_nRCV_NXT += nDataLength;
+ 
++					u32 nRCV_NXT = m_nRCV_NXT;	// zxmc_tcp_wake
+ 					m_nRCV_NXT = m_ReassemblyQueue.Dequeue (m_nRCV_NXT);
+ 
+ 					// m_nRCV_WND should be adjusted here (section 3.7)
+@@ -1437,6 +1438,7 @@
+ 					SendSegment (TCP_FLAG_ACK, m_nSND_NXT, m_nRCV_NXT);
+ 
+ 					if (   (nFlags & TCP_FLAG_PUSH)
++					    || m_nRCV_NXT != nRCV_NXT	// a queued segment may have had PSH
+ 					    || m_RxQueue.GetBytesQueued () >= TCP_CONFIG_RX_THRESHOLD)
+ 					{
+ 						m_Event.Set ();

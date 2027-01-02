@@ -229,6 +229,15 @@ int main (void)
 	     && Shows ("zx81fps") && !Shows ("issue") && !Shows ("snow")
 	     && strcmp (S.GetValueName (S.Find ("_modelopts")), "ENTER: ZX81") == 0
 	     && strcmp (S.GetModelName (), "Sinclair ZX81") == 0);
+	chk ("ulatiming, no en el ZX81", !Shows ("ulatiming"));
+	Model ("128k");
+	bool bTiming = Shows ("ulatiming");
+	Model ("plus2");
+	bTiming = bTiming && Shows ("ulatiming");
+	Model ("plus2a");
+	bTiming = bTiming && !Shows ("ulatiming");
+	Model ("48k");
+	chk ("ulatiming, en el 128K y el +2, y no en el 48K ni el +2A", bTiming && !Shows ("ulatiming"));
 	Model ("zx81plus");
 	chk ("ZX81+ (en el 128K): sí, y su teclado; sin opciones del modelo",
 	     Shows ("divmmc") && Shows ("ulaplus") && Shows ("zx81kbd") && !Shows ("zx81ram") && !S.HasModelOptions ());
